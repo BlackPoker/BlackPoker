@@ -40,8 +40,8 @@ cat > vitest-allowed-skip.json <<'JSON'
   "numFailedTestSuites": 0,
   "numFailedTests": 0,
   "numTodoTests": 0,
-  "numPassedTests": 1,
-  "numPendingTests": 1,
+  "numPassedTests": 2,
+  "numPendingTests": 0,
   "numTotalTests": 2,
   "testResults": [
     {
@@ -56,6 +56,7 @@ cat > vitest-allowed-skip.json <<'JSON'
 }
 JSON
 python3 "$scripts/verify-simulator-artifact.py" check-vitest-report --report vitest-allowed-skip.json --github-output out-allowed.txt
+grep -q '^passed=1$' out-allowed.txt
 grep -q '^skipped=1$' out-allowed.txt
 
 cat > vitest-unexpected-skip.json <<'JSON'

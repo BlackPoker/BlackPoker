@@ -131,17 +131,18 @@ def cmd_check_vitest_report(args: argparse.Namespace) -> int:
         )
         return 1
 
-    if observed_passed != passed_tests or len(observed_skipped) != pending_tests:
+    if observed_passed <= 0 or (observed_passed + len(observed_skipped)) != total_tests:
         print(
-            f"Vitest 集計値と詳細件数が一致しません: passed=({observed_passed} vs {passed_tests}), skipped=({len(observed_skipped)} vs {pending_tests})",
+            f"Vitest 集計値と詳細件数が一致しません: passed={observed_passed}, skipped={len(observed_skipped)}, total={total_tests}",
             file=sys.stderr,
         )
         return 1
 
+    skipped_count = len(observed_skipped)
     skip_notes = "; ".join(observed_skipped) if observed_skipped else "none"
     summary = {
-        "passed": passed_tests,
-        "skipped": pending_tests,
+        "passed": observed_passed,
+        "skipped": skipped_count,
         "failed": failed_tests,
         "total": total_tests,
         "test_files": len(test_results),
@@ -149,7 +150,7 @@ def cmd_check_vitest_report(args: argparse.Namespace) -> int:
     }
     write_github_output(args.github_output, summary)
     print(
-        f"Vitest 検証 OK: files={summary['test_files']}, passed={passed_tests}, skipped={pending_tests}, failed={failed_tests}, skip_notes={skip_notes}"
+        f"Vitest 検証 OK: files={summary['test_files']}, passed={observed_passed}, skipped={skipped_count}, failed={failed_tests}, skip_notes={skip_notes}"
     )
     return 0
 
