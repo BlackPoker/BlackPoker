@@ -312,4 +312,60 @@ if python3 "$scripts/resolve-simulator-artifact.py" \
     exit 1
 fi
 
-echo "Vitest SKIP検査・Artifact解決・不正Run拒否・期限切れ/欠落検知のテストが完了しました"
+# 3. PR 検証時の実 checkout SHA（仮想マージコミット）と PR Head SHA の分離記録・改ざん/公開防止テスト
+PR_BASE_SHA="4444444444444444444444444444444444444444"
+PR_HEAD_SHA="5555555555555555555555555555555555555555"
+PR_MERGE_SHA="6666666666666666666666666666666666666666"
+
+mkdir -p pr-out
+printf '%s\n' "$PR_MERGE_SHA" > pr-out/build-sha.txt
+printf '<html>pr</html>\n' > pr-out/index.html
+
+# 3a. commit-sha (PR_HEAD_SHA) と checked-out-sha (PR_MERGE_SHA) が不一致なら生成を拒否すること
+if python3 "$scripts/verify-simulator-artifact.py" create-manifest \
+    --output-dir pr-out --repository BlackPoker/BlackPoker \
+    --commit-sha "$PR_HEAD_SHA" --checked-out-sha "$PR_MERGE_SHA" \
+    --ref refs/pull/688/merge --branch feature-branch --target pr-688-merge-preview --base-path / \
+    --publishable false --workflow-path .github/workflows/verify_simulator.yaml --event-name pull_request \
+    --run-id 7001 --run-attempt 1 --pr-number 688 --pr-head-sha "$PR_HEAD_SHA" --pr-base-sha "$PR_BASE_SHA" \
+    --test-passed 3912 --test-skipped 1 --test-failed 0 --test-total 3913 --test-files 282 --skip-notes allowed 2>/dev/null; then
+    exit 1
+fi
+
+# 3b. pull_request で publishable=true を指定した場合は拒否すること
+if python3 "$scripts/verify-simulator-artifact.py" create-manifest \
+    --output-dir pr-out --repository BlackPoker/BlackPoker \
+    --commit-sha "$PR_MERGE_SHA" --checked-out-sha "$PR_MERGE_SHA" \
+    --ref refs/pull/688/merge --branch feature-branch --target pr-688-merge-preview --base-path / \
+    --publishable true --workflow-path .github/workflows/verify_simulator.yaml --event-name pull_request \
+    --run-id 7002 --run-attempt 1 --pr-number 688 --pr-head-sha "$PR_HEAD_SHA" --pr-base-sha "$PR_BASE_SHA" \
+    --test-passed 3912 --test-skipped 1 --test-failed 0 --test-total 3913 --test-files 282 --skip-notes allowed 2>/dev/null; then
+    exit 1
+fi
+
+# 3c. 実 checkout SHA (=PR_MERGE_SHA) を commitSha / checkedOutSha / build-sha.txt に一致させ、PR HEAD/BASE SHA を別記録したPR成果物の検証成功＆公開拒否
+python3 "$scripts/verify-simulator-artifact.py" create-manifest \
+    --output-dir pr-out --repository BlackPoker/BlackPoker \
+    --commit-sha "$PR_MERGE_SHA" --checked-out-sha "$PR_MERGE_SHA" \
+    --ref refs/pull/688/merge --branch feature-branch --target pr-688-merge-preview --base-path / \
+    --publishable false --workflow-path .github/workflows/verify_simulator.yaml --event-name pull_request \
+    --run-id 7003 --run-attempt 1 --pr-number 688 --pr-head-sha "$PR_HEAD_SHA" --pr-base-sha "$PR_BASE_SHA" \
+    --pr-head-ref feature-branch --pr-base-ref develop \
+    --test-passed 3912 --test-skipped 1 --test-failed 0 --test-total 3913 --test-files 282 --skip-notes allowed
+
+python3 "$scripts/verify-simulator-artifact.py" verify-pr-manifest \
+    --output-dir pr-out \
+    --expected-checked-out-sha "$PR_MERGE_SHA" \
+    --expected-pr-number 688 \
+    --expected-pr-head-sha "$PR_HEAD_SHA" \
+    --expected-pr-base-sha "$PR_BASE_SHA"
+
+if python3 "$scripts/verify-simulator-artifact.py" verify \
+    --output-dir pr-out --expected-repository BlackPoker/BlackPoker \
+    --expected-commit-sha "$PR_MERGE_SHA" --expected-ref refs/pull/688/merge \
+    --expected-branch feature-branch --expected-target pr-688-merge-preview \
+    --expected-workflow-path .github/workflows/verify_simulator.yaml --expected-run-id 7003 2>/dev/null; then
+    exit 1
+fi
+
+echo "Vitest SKIP検査・Artifact解決・PR実checkout SHA検証・不正Run拒否・期限切れ/欠落検知のテストが完了しました"

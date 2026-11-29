@@ -14,7 +14,9 @@ on:
       - 'tools/dev/check-docs-source.sh'
       - 'tools/dev/publish-playtest.sh'
       - 'tools/dev/verify-simulator-artifact.py'
+      - 'tools/dev/resolve-simulator-artifact.py'
       - '.github/workflows/verify_simulator.yaml'
+      - '.github/workflows/refresh_docs.yaml'
       - '.gitattributes'
   pull_request:
     branches:
@@ -28,7 +30,9 @@ on:
       - 'tools/dev/check-docs-source.sh'
       - 'tools/dev/publish-playtest.sh'
       - 'tools/dev/verify-simulator-artifact.py'
+      - 'tools/dev/resolve-simulator-artifact.py'
       - '.github/workflows/verify_simulator.yaml'
+      - '.github/workflows/refresh_docs.yaml'
       - '.gitattributes'
   workflow_dispatch:
     inputs:
@@ -57,7 +61,13 @@ jobs:
       base_path: ${{ steps.meta.outputs.base_path }}
       publishable: ${{ steps.meta.outputs.publishable }}
       commit_sha: ${{ steps.meta.outputs.commit_sha }}
+      checked_out_sha: ${{ steps.meta.outputs.checked_out_sha }}
       branch_name: ${{ steps.meta.outputs.branch_name }}
+      pr_number: ${{ steps.meta.outputs.pr_number }}
+      pr_head_sha: ${{ steps.meta.outputs.pr_head_sha }}
+      pr_base_sha: ${{ steps.meta.outputs.pr_base_sha }}
+      pr_head_ref: ${{ steps.meta.outputs.pr_head_ref }}
+      pr_base_ref: ${{ steps.meta.outputs.pr_base_ref }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,17 +79,28 @@ jobs:
           SOURCE_REMOTE: ${{ github.server_url }}/${{ github.repository }}.git
           INPUT_PUBLISH: ${{ inputs.publish }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_REF: ${{ github.head_ref }}
+          PR_BASE_REF: ${{ github.base_ref }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
+          checked_out_sha=$(git rev-parse HEAD)
+          [[ "$checked_out_sha" == "$GITHUB_SHA" ]]
+
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             {
               echo "publishable=false"
               echo "target="
               echo "base_path=/"
-              echo "commit_sha=$PR_HEAD_SHA"
+              echo "commit_sha=$checked_out_sha"
+              echo "checked_out_sha=$checked_out_sha"
               echo "branch_name=$PR_HEAD_REF"
-              echo "artifact_name=verified-simulator-pr-${PR_NUMBER}-${PR_HEAD_SHA}"
+              echo "pr_number=$PR_NUMBER"
+              echo "pr_head_sha=$PR_HEAD_SHA"
+              echo "pr_base_sha=$PR_BASE_SHA"
+              echo "pr_head_ref=$PR_HEAD_REF"
+              echo "pr_base_ref=$PR_BASE_REF"
+              echo "artifact_name=verified-simulator-pr-${PR_NUMBER}-merge-${checked_out_sha}"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -95,22 +116,34 @@ jobs:
               echo "publishable=false"
               echo "target=$target"
               echo "base_path=/"
-              echo "commit_sha=$GITHUB_SHA"
+              echo "commit_sha=$checked_out_sha"
+              echo "checked_out_sha=$checked_out_sha"
               echo "branch_name=$branch_name"
-              echo "artifact_name=verified-simulator-${GITHUB_SHA}"
+              echo "pr_number="
+              echo "pr_head_sha="
+              echo "pr_base_sha="
+              echo "pr_head_ref="
+              echo "pr_base_ref="
+              echo "artifact_name=verified-simulator-${checked_out_sha}"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          bash tools/dev/check-docs-source.sh "$SOURCE_REMOTE" "$GITHUB_REF" "$GITHUB_SHA" ""
+          bash tools/dev/check-docs-source.sh "$SOURCE_REMOTE" "$GITHUB_REF" "$checked_out_sha" ""
           url_target=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe="/"))' "$target")
           {
             echo "publishable=true"
             echo "target=$target"
             echo "base_path=/BlackPoker/${url_target}/playtest/"
-            echo "commit_sha=$GITHUB_SHA"
+            echo "commit_sha=$checked_out_sha"
+            echo "checked_out_sha=$checked_out_sha"
             echo "branch_name=$branch_name"
-            echo "artifact_name=verified-simulator-${GITHUB_SHA}"
+            echo "pr_number="
+            echo "pr_head_sha="
+            echo "pr_base_sha="
+            echo "pr_head_ref="
+            echo "pr_base_ref="
+            echo "artifact_name=verified-simulator-${checked_out_sha}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js for Simulator
@@ -173,10 +206,16 @@ jobs:
       - name: Create verification manifest and write summary
         env:
           COMMIT_SHA: ${{ steps.meta.outputs.commit_sha }}
+          CHECKED_OUT_SHA: ${{ steps.meta.outputs.checked_out_sha }}
           BRANCH_NAME: ${{ steps.meta.outputs.branch_name }}
           TARGET: ${{ steps.meta.outputs.target }}
           BASE_PATH: ${{ steps.meta.outputs.base_path }}
           PUBLISHABLE: ${{ steps.meta.outputs.publishable }}
+          PR_NUMBER: ${{ steps.meta.outputs.pr_number }}
+          PR_HEAD_SHA: ${{ steps.meta.outputs.pr_head_sha }}
+          PR_BASE_SHA: ${{ steps.meta.outputs.pr_base_sha }}
+          PR_HEAD_REF: ${{ steps.meta.outputs.pr_head_ref }}
+          PR_BASE_REF: ${{ steps.meta.outputs.pr_base_ref }}
           TEST_PASSED: ${{ steps.test.outputs.passed }}
           TEST_SKIPPED: ${{ steps.test.outputs.skipped }}
           TEST_FAILED: ${{ steps.test.outputs.failed }}
@@ -184,30 +223,63 @@ jobs:
           TEST_FILES: ${{ steps.test.outputs.test_files }}
           SKIP_NOTES: ${{ steps.test.outputs.skip_notes }}
         run: |
-          python3 tools/dev/verify-simulator-artifact.py create-manifest \
-            --output-dir tools/simulator-output \
-            --repository "$GITHUB_REPOSITORY" \
-            --commit-sha "$COMMIT_SHA" \
-            --ref "$GITHUB_REF" \
-            --branch "$BRANCH_NAME" \
-            --target "${TARGET:-pr-preview}" \
-            --base-path "$BASE_PATH" \
-            --publishable "$PUBLISHABLE" \
-            --workflow-path ".github/workflows/verify_simulator.yaml" \
-            --event-name "$GITHUB_EVENT_NAME" \
-            --run-id "$GITHUB_RUN_ID" \
-            --run-attempt "$GITHUB_RUN_ATTEMPT" \
-            --test-passed "$TEST_PASSED" \
-            --test-skipped "$TEST_SKIPPED" \
-            --test-failed "$TEST_FAILED" \
-            --test-total "$TEST_TOTAL" \
-            --test-files "$TEST_FILES" \
+          actual_head_sha=$(git rev-parse HEAD)
+          [[ "$actual_head_sha" == "$CHECKED_OUT_SHA" ]]
+
+          manifest_args=(
+            --output-dir tools/simulator-output
+            --repository "$GITHUB_REPOSITORY"
+            --commit-sha "$COMMIT_SHA"
+            --checked-out-sha "$actual_head_sha"
+            --ref "$GITHUB_REF"
+            --branch "$BRANCH_NAME"
+            --base-path "$BASE_PATH"
+            --publishable "$PUBLISHABLE"
+            --workflow-path ".github/workflows/verify_simulator.yaml"
+            --event-name "$GITHUB_EVENT_NAME"
+            --run-id "$GITHUB_RUN_ID"
+            --run-attempt "$GITHUB_RUN_ATTEMPT"
+            --test-passed "$TEST_PASSED"
+            --test-skipped "$TEST_SKIPPED"
+            --test-failed "$TEST_FAILED"
+            --test-total "$TEST_TOTAL"
+            --test-files "$TEST_FILES"
             --skip-notes "$SKIP_NOTES"
+          )
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            manifest_args+=(
+              --target "pr-${PR_NUMBER}-merge-preview"
+              --pr-number "$PR_NUMBER"
+              --pr-head-sha "$PR_HEAD_SHA"
+              --pr-base-sha "$PR_BASE_SHA"
+              --pr-head-ref "$PR_HEAD_REF"
+              --pr-base-ref "$PR_BASE_REF"
+            )
+          else
+            manifest_args+=(--target "$TARGET")
+          fi
+
+          python3 tools/dev/verify-simulator-artifact.py create-manifest "${manifest_args[@]}"
+
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            python3 tools/dev/verify-simulator-artifact.py verify-pr-manifest \
+              --output-dir tools/simulator-output \
+              --expected-checked-out-sha "$actual_head_sha" \
+              --expected-pr-number "$PR_NUMBER" \
+              --expected-pr-head-sha "$PR_HEAD_SHA" \
+              --expected-pr-base-sha "$PR_BASE_SHA"
+          fi
 
           {
             echo "### Simulator Verification Result"
-            echo "- Commit SHA: \`$COMMIT_SHA\`"
+            echo "- Checked-out / Verified SHA (\`commitSha\` / \`build-sha.txt\`): \`$actual_head_sha\`"
             echo "- Branch: \`$BRANCH_NAME\`"
+            if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+              echo "- PR Number: \`#$PR_NUMBER\` (\`$PR_HEAD_REF\` -> \`$PR_BASE_REF\`)"
+              echo "- PR Head SHA: \`$PR_HEAD_SHA\`"
+              echo "- PR Base SHA: \`$PR_BASE_SHA\`"
+              echo "- Virtual Merge Commit SHA: \`$actual_head_sha\`"
+            fi
             echo "- Target: \`${TARGET:-none (pull_request)}\`"
             echo "- Publishable: \`$PUBLISHABLE\`"
             echo "- Run ID: \`$GITHUB_RUN_ID\`"

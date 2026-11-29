@@ -63,6 +63,7 @@ prepare_verified_output() {
     local workflow_path=${9:-.github/workflows/verify_simulator.yaml}
     local event_name=${10:-push}
     local failed_count=${11:-0}
+    local checked_out_sha=${12:-$sha}
 
     rm -rf simulator-output
     mkdir -p simulator-output/assets
@@ -70,25 +71,37 @@ prepare_verified_output() {
     printf '%s\n' "$html" > simulator-output/index.html
     printf 'console.log("ok");\n' > simulator-output/assets/app.js
 
-    python3 "$scripts/verify-simulator-artifact.py" create-manifest \
-        --output-dir simulator-output \
-        --repository "$GITHUB_REPOSITORY" \
-        --commit-sha "$sha" \
-        --ref "$ref" \
-        --branch "$branch" \
-        --target "$target" \
-        --base-path "$base_path" \
-        --publishable "$publishable" \
-        --workflow-path "$workflow_path" \
-        --event-name "$event_name" \
-        --run-id "$run_id" \
-        --run-attempt 1 \
-        --test-passed 3912 \
-        --test-skipped 1 \
-        --test-failed 0 \
-        --test-total 3913 \
-        --test-files 282 \
+    local manifest_args=(
+        --output-dir simulator-output
+        --repository "$GITHUB_REPOSITORY"
+        --commit-sha "$sha"
+        --checked-out-sha "$checked_out_sha"
+        --ref "$ref"
+        --branch "$branch"
+        --target "$target"
+        --base-path "$base_path"
+        --publishable "$publishable"
+        --workflow-path "$workflow_path"
+        --event-name "$event_name"
+        --run-id "$run_id"
+        --run-attempt 1
+        --test-passed 3912
+        --test-skipped 1
+        --test-failed 0
+        --test-total 3913
+        --test-files 282
         --skip-notes "stage3HoldoutRunner.test.ts: allowed"
+    )
+    if [[ "$event_name" == "pull_request" ]]; then
+        manifest_args+=(
+            --pr-number 688
+            --pr-head-sha "$integrate_sha"
+            --pr-base-sha "$develop_sha"
+            --pr-head-ref "$branch"
+            --pr-base-ref develop
+        )
+    fi
+    python3 "$scripts/verify-simulator-artifact.py" create-manifest "${manifest_args[@]}"
 
     if [[ "$failed_count" != "0" ]]; then
         python3 - <<'PY'
