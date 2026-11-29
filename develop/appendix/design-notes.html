@@ -312,6 +312,44 @@
 </ul>
 </section>
 </section>
+<section id="bdr-6">
+<span id="id27"></span><h2><span class="section-number">13.6. </span>BDR-6: エンドのリクエスト時に誘発するアクションの即時化<a class="headerlink" href="#bdr-6" title="この見出しへのパーマリンク">¶</a></h2>
+<section id="id28">
+<h3><span class="section-number">13.6.1. </span>状態<a class="headerlink" href="#id28" title="この見出しへのパーマリンク">¶</a></h3>
+<p>採用</p>
+</section>
+<section id="id29">
+<h3><span class="section-number">13.6.2. </span>背景<a class="headerlink" href="#id29" title="この見出しへのパーマリンク">¶</a></h3>
+<p>BDR-2で採用したコアフローでは、元のリクエストをステージに追加する前に誘発チェックを行います。
+このチェックでは、共通ルールのコスト支払いに伴う世代交代なども処理します。
+エンドのリクエスト時に誘発したアクションをこのチェックでステージに追加すると、その上にエンドが追加され、後から追加されたエンドが先に解決されます。</p>
+</section>
+<section id="id30">
+<h3><span class="section-number">13.6.3. </span>判断<a class="headerlink" href="#id30" title="この見出しへのパーマリンク">¶</a></h3>
+<p>エンドアクションをリクエストした時に誘発するアクションは、スピードを「即時」とします。
+幻影、充足、手札補充、魔王の囁きは、誘発条件を満たした場合にリクエスト直後の誘発チェックで解決します。</p>
+</section>
+<section id="id31">
+<h3><span class="section-number">13.6.4. </span>理由<a class="headerlink" href="#id31" title="この見出しへのパーマリンク">¶</a></h3>
+<p>エンドが手札枚数を調整し、フォグのカードを墓地へ移し、ターンを交代する前に、関連する効果を解決できるようにするためです。
+例えば、手札が6枚のときに手札補充で2枚引き、エンドの解決時に1枚捨てます。</p>
+</section>
+<section id="id32">
+<h3><span class="section-number">13.6.5. </span>影響<a class="headerlink" href="#id32" title="この見出しへのパーマリンク">¶</a></h3>
+<p>即時誘発はステージに追加されないため、解決前に割り込んだり、カウンターしたりする機会はありません。
+エンド自体は通常アクションとしてステージに追加します。
+複数の誘発が発生した場合の処理順と勝敗判定は、既存の誘発チェックに従います。
+エンドの解決時に誘発するチャージは、そのアクションの定義に従います。</p>
+</section>
+<section id="id33">
+<h3><span class="section-number">13.6.6. </span>本文ルールとの関係<a class="headerlink" href="#id33" title="この見出しへのパーマリンク">¶</a></h3>
+<ul class="simple">
+<li><p><a class="reference internal" href="../core/core.html#trigger-check"><span class="std std-ref">誘発チェック</span></a> に、即時誘発の処理と勝敗判定を記載しています。</p></li>
+<li><p><a class="reference internal" href="../auto/actionlist.html#act-end"><span class="std std-ref">エンド</span></a> とエクストラの <a class="reference internal" href="../auto/frameActionlist.html#act-illusion"><span class="std std-ref">幻影</span></a>、<a class="reference internal" href="../auto/frameActionlist.html#act-satisfaction"><span class="std std-ref">充足</span></a>、<a class="reference internal" href="../auto/frameActionlist.html#act-handrefill"><span class="std std-ref">手札補充</span></a>、<a class="reference internal" href="../auto/frameActionlist.html#act-darkwhisper"><span class="std std-ref">魔王の囁き</span></a> の定義を参照してください。</p></li>
+<li><p><a class="reference internal" href="guideline/customRule.html#end-request-trigger-speed"><span class="std std-ref">エンドのリクエスト時に誘発するアクションは即時 (必須)</span></a> に、アクションを追加する際の決まりを記載しています。</p></li>
+</ul>
+</section>
+</section>
 </section>
 
             <div class="clearer"></div>
@@ -380,6 +418,15 @@
 <li class="toctree-l3"><a class="reference internal" href="#id24">13.5.4. 理由</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id25">13.5.5. 影響</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id26">13.5.6. 本文ルールとの関係</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#bdr-6">13.6. BDR-6: エンドのリクエスト時に誘発するアクションの即時化</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#id28">13.6.1. 状態</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id29">13.6.2. 背景</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id30">13.6.3. 判断</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id31">13.6.4. 理由</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id32">13.6.5. 影響</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id33">13.6.6. 本文ルールとの関係</a></li>
 </ul>
 </li>
 </ul>
