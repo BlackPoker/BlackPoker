@@ -2,7 +2,9 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
 import { CommandRegistry, CommandContext } from "../../engine/rules/CommandRegistry";
 import { TurnManager } from "../../engine/rules/TurnManager";
+import { TriggerProcessingCoordinator } from "../../engine/rules/TriggerProcessingCoordinator";
 import { RulePackage, RequestBuffer } from "../../domain/rules/RulePackage";
+import { GraveTopCoordinator } from "../../engine/rules/GraveTopCoordinator";
 import * as path from "path";
 
 describe("Request Buffer Processor Integration Tests (Phase 14.5)", () => {
@@ -55,8 +57,8 @@ describe("Request Buffer Processor Integration Tests (Phase 14.5)", () => {
     expect(requestBuffer).toBeDefined();
     expect(requestBuffer.requests.length).toBe(1);
     expect(requestBuffer.requests[0].actionId).toBe("action.block");
-    // definitionOwner と controller の検証
-    expect(requestBuffer.requests[0].definitionOwner).toBe("p1");
+    // definitionOwner と controller の検証 (9.2仕様: p2)
+    expect(requestBuffer.requests[0].definitionOwner).toBe("p2");
     expect(requestBuffer.requests[0].controller).toBe("p2");
 
     // 2. ステージへの移送を実行
@@ -67,7 +69,7 @@ describe("Request Buffer Processor Integration Tests (Phase 14.5)", () => {
     expect(actionReq!.actionId).toBe("action.block");
     expect(actionReq!.triggered).toBe(true);
     expect(actionReq!.source).toBe("requestBuffer");
-    expect(actionReq!.definitionOwner).toBe("p1"); // 引き継ぎ確認
+    expect(actionReq!.definitionOwner).toBe("p2"); // 引き継ぎ確認
     expect(actionReq!.controller).toBe("p2");      // 引き継ぎ確認
     expect(actionReq!.status).toBe("pending");
 
@@ -303,8 +305,19 @@ describe("Request Buffer Processor Integration Tests (Phase 14.5)", () => {
       components: rulePackage.components,
     };
 
-    // 既存の即時解決を呼び出す
+    // 世代交代イベントを発火
     registry.execute("moveToGraveyard", { target: "target" }, context);
+
+    // 1. dispatchEvent 直後は未実行でバッファに積まれていること
+    const requestBuffer = state.requestBuffer as RequestBuffer;
+    expect(requestBuffer.requests.length).toBe(1);
+    expect(requestBuffer.requests[0].actionId).toBe("action.nextGeneration");
+    expect(state.players.p1.hand.length).toBe(0);
+    expect(state.players.p1.life.length).toBe(4);
+
+    // 2. TriggerProcessingCoordinator で解決
+    const coordinator = new TriggerProcessingCoordinator();
+    coordinator.processPendingTriggers(state, rulePackage, registry);
 
     // 1回だけ解決され手札は [K]
     expect(state.players.p1.hand.length).toBe(1);
@@ -312,11 +325,7 @@ describe("Request Buffer Processor Integration Tests (Phase 14.5)", () => {
     // ライフには [Joker] が残る
     expect(state.players.p1.life.length).toBe(1);
     expect(state.players.p1.life[0].rank).toBe("Joker");
-
-    // バッファには積まれているが未消費
-    const requestBuffer = state.requestBuffer as RequestBuffer;
-    expect(requestBuffer.requests.length).toBe(1);
-    expect(requestBuffer.requests[0].actionId).toBe("action.nextGeneration");
+    expect(requestBuffer.requests.length).toBe(0);
   });
 
   it("should maintain cancelled request prevention of mis-triggers (G)", () => {
@@ -419,9 +428,18 @@ describe("Request Buffer Processor Integration Tests (Phase 14.5)", () => {
     expect(actionReq).toBeDefined();
 
     // 2. ステージ上の damageJudge を手動で解決
-    registry.resolveTopRequest(context);
+    const resolveRes = registry.resolveTopRequest(context);
 
     // 検証：
+    // - 複数枚ダメージにより墓地TOP選択が発生し、解決中は resolving を維持 (Foundation 1.0-R1)
+    expect(actionReq!.status).toBe("resolving");
+    expect(state.pendingGraveTopSelections?.length).toBe(1);
+
+    // 墓地TOP選択を適用してリクエストを再開
+    const pending = state.pendingGraveTopSelections[0];
+    GraveTopCoordinator.applyGraveTopSelection(state, pending.playerId, pending.candidateCardIds[0]);
+    registry.resumeRequest(actionReq!, resolveRes!.continuation!, undefined, context);
+
     // - ブロッカー不在で正常解決されること
     expect(actionReq!.status).toBe("resolved");
     // - 防御側（p2）にアタッカーのサイズ（6）分のダメージが入ること
@@ -430,5 +448,198 @@ describe("Request Buffer Processor Integration Tests (Phase 14.5)", () => {
     expect(state.players.p2.grave.length).toBe(2);
     // - アタッカーの battle 状態がクリアされること
     expect(state.players.p1.field[0].battle).toBeUndefined();
+  });
+
+  it("should successfully resolve block with valid blocker at resolution time (I)", () => {
+    const soldier: any = {
+      unitId: "soldier-1",
+      kind: "一般兵",
+      componentId: "character.soldier",
+      state: "drive",
+      cards: [{ id: "c1", suit: "S", rank: "6", value: 6 }],
+      battle: { role: "attacker", targetPlayerKey: "p2" }
+    };
+
+    const bulwark: any = {
+      unitId: "bulwark-1",
+      kind: "防壁",
+      componentId: "character.bulwark",
+      state: "charge",
+      cards: [{ id: "c2", suit: "H", rank: "5", value: 5 }],
+      labels: ["防御"],
+    };
+
+    const state = {
+      players: {
+        p1: { name: "Player A", field: [soldier], hand: [], grave: [], life: [] },
+        p2: { name: "Player B", field: [bulwark], hand: [], grave: [], life: [] }
+      },
+      stage: { requests: [] },
+      requestBuffer: {
+        requests: [
+          {
+            id: "req-trg-1",
+            actionId: "action.block",
+            controller: "p2",
+            definitionOwner: "p1",
+            keyCards: [],
+            status: "pending",
+            sequence: 1,
+            action: rulePackage.actions.find((a) => a.id === "action.block")!
+          }
+        ],
+        history: []
+      }
+    } as Record<string, any>;
+
+    const registry = new CommandRegistry();
+    TurnManager.initializeToMain(state, "p1");
+
+    const context: CommandContext = {
+      state,
+      playerKey: "p2",
+      targetComponent: bulwark, // 解決時に選択されたブロッカー
+      actions: rulePackage.actions,
+      components: rulePackage.components,
+    };
+
+    // 1. バッファからステージへ移送（この時点では targetComponent が未設定でもバイパスされる）
+    const actionReq = registry.moveNextBufferedRequestToStage(context);
+    expect(actionReq).toBeDefined();
+
+    // 2. 効果解決時にブロッカー妥当性が検証され、正常解決される
+    registry.resolveTopRequest(context);
+
+    expect(actionReq!.status).toBe("resolved");
+    expect(bulwark.state).toBe("charge");
+    expect(bulwark.battle).toEqual({
+      role: "blocker",
+      blocksUnitId: "soldier-1"
+    });
+  });
+
+  it("should fail to resolve block when blocker is not in charge state (J)", () => {
+    const soldier: any = {
+      unitId: "soldier-1",
+      kind: "一般兵",
+      componentId: "character.soldier",
+      state: "drive",
+      cards: [{ id: "c1", suit: "S", rank: "6", value: 6 }],
+      battle: { role: "attacker", targetPlayerKey: "p2" }
+    };
+
+    const bulwark: any = {
+      unitId: "bulwark-1",
+      kind: "防壁",
+      componentId: "character.bulwark",
+      state: "drive", // 不正：ドライブ状態
+      cards: [{ id: "c2", suit: "H", rank: "5", value: 5 }],
+      labels: ["防御"],
+    };
+
+    const state = {
+      players: {
+        p1: { name: "Player A", field: [soldier], hand: [], grave: [], life: [] },
+        p2: { name: "Player B", field: [bulwark], hand: [], grave: [], life: [] }
+      },
+      stage: { requests: [] },
+      requestBuffer: {
+        requests: [
+          {
+            id: "req-trg-1",
+            actionId: "action.block",
+            controller: "p2",
+            definitionOwner: "p1",
+            keyCards: [],
+            status: "pending",
+            sequence: 1,
+            action: rulePackage.actions.find((a) => a.id === "action.block")!
+          }
+        ],
+        history: []
+      }
+    } as Record<string, any>;
+
+    const registry = new CommandRegistry();
+    TurnManager.initializeToMain(state, "p1");
+
+    const context: CommandContext = {
+      state,
+      playerKey: "p2",
+      targetComponent: bulwark,
+      actions: rulePackage.actions,
+      components: rulePackage.components,
+    };
+
+    const actionReq = registry.moveNextBufferedRequestToStage(context);
+    expect(actionReq).toBeDefined();
+
+    // ドライブ状態のため解決時にエラー
+    expect(() => {
+      registry.resolveTopRequest(context);
+    }).toThrow("ドライブ状態のキャラクターはブロッカーに指定できません。");
+  });
+
+  it("should fail to resolve block when blocker does not have defense label (K)", () => {
+    const soldier: any = {
+      unitId: "soldier-1",
+      kind: "一般兵",
+      componentId: "character.soldier",
+      state: "drive",
+      cards: [{ id: "c1", suit: "S", rank: "6", value: 6 }],
+      battle: { role: "attacker", targetPlayerKey: "p2" }
+    };
+
+    const soldier2: any = {
+      unitId: "soldier-2",
+      kind: "攻撃兵",
+      componentId: "character.attacker",
+      state: "charge",
+      cards: [{ id: "c2", suit: "H", rank: "5", value: 5 }],
+      labels: ["攻撃"], // 防御ラベルなし
+    };
+
+
+    const state = {
+      players: {
+        p1: { name: "Player A", field: [soldier], hand: [], grave: [], life: [] },
+        p2: { name: "Player B", field: [soldier2], hand: [], grave: [], life: [] }
+      },
+      stage: { requests: [] },
+      requestBuffer: {
+        requests: [
+          {
+            id: "req-trg-1",
+            actionId: "action.block",
+            controller: "p2",
+            definitionOwner: "p1",
+            keyCards: [],
+            status: "pending",
+            sequence: 1,
+            action: rulePackage.actions.find((a) => a.id === "action.block")!
+          }
+        ],
+        history: []
+      }
+    } as Record<string, any>;
+
+    const registry = new CommandRegistry();
+    TurnManager.initializeToMain(state, "p1");
+
+    const context: CommandContext = {
+      state,
+      playerKey: "p2",
+      targetComponent: soldier2,
+      actions: rulePackage.actions,
+      components: rulePackage.components,
+    };
+
+    const actionReq = registry.moveNextBufferedRequestToStage(context);
+    expect(actionReq).toBeDefined();
+
+    // 防御ラベルを持たないため解決時にエラー
+    expect(() => {
+      registry.resolveTopRequest(context);
+    }).toThrow("防御ラベルを持たないキャラクターはブロッカーに指定できません。");
   });
 });

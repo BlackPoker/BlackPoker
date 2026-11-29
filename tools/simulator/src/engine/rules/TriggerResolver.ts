@@ -1,5 +1,6 @@
 import { CommandContext } from "./CommandRegistry";
-import { ActionDefinition, RequestBuffer, TriggeredActionRequest } from "../../domain/rules/RulePackage";
+import { ActionDefinition, RequestBuffer, TriggeredActionRequest, TriggerMatch } from "../../domain/rules/RulePackage";
+import { getOpponentPlayerKey } from "./playerUtils";
 
 function isEventLike(event: unknown): event is { type: string; payload?: any } {
   return (
@@ -33,6 +34,19 @@ export class TriggerResolver {
   }
 
   /**
+   * プレイヤー参照文字列（DSL）を実際のプレイヤーキーに解決します。
+   */
+  resolvePlayerRef(ref: string | undefined, defaultPlayer: string, state: any, event?: any): string {
+    if (!ref) return defaultPlayer;
+    if (ref === "turnPlayer") return state.turnPlayer || defaultPlayer;
+    if (ref === "nonTurnPlayer") return state.nonTurnPlayer || (state.turnPlayer ? getOpponentPlayerKey(state.turnPlayer, state) : defaultPlayer);
+    if (ref === "opponent") return getOpponentPlayerKey(state.turnPlayer || defaultPlayer, state);
+    if (ref === "eventPlayer") return event?.payload?.playerKey ?? defaultPlayer;
+    if (ref === "self") return defaultPlayer;
+    return ref;
+  }
+
+  /**
    * イベント（またはアクション解決）を検知し、誘発条件に合うアクションを評価してリクエストバッファに積みます。
    */
   resolveTriggers(event: unknown, context: CommandContext): void {
@@ -42,15 +56,35 @@ export class TriggerResolver {
     if (!context.actions) return;
     if (!isEventLike(event)) return;
 
-    // 今回の同一誘発処理（resolveTriggers 呼び出し内）で誘発したアクション候補
-    const newlyTriggered: ActionDefinition[] = [];
+    // 今回の同一誘発処理（resolveTriggers 呼び出し内）で誘発したアクション候補（1アクションにつき0〜N件の一致）
+    const newlyTriggered: TriggerMatch[] = [];
 
     for (const action of context.actions) {
       const cond = action.triggerCondition;
       if (!cond || cond.event !== event.type) continue;
 
-      if (this.evaluateTriggerCondition(action, event, context)) {
-        newlyTriggered.push(action);
+      // 1. candidateController / definitionOwner を先行解決
+      const candidateController = this.resolvePlayerRef(
+        action.request?.controller,
+        event.payload?.playerKey ?? context.playerKey,
+        state,
+        event
+      );
+      const candidateOwner = this.resolvePlayerRef(
+        action.request?.definitionOwner,
+        candidateController,
+        state,
+        event
+      );
+
+      // 2. triggerCondition 評価 (sourceController 含む)
+      const matches = this.findTriggerMatches(action, event, context, candidateController);
+      for (const m of matches) {
+        newlyTriggered.push({
+          ...m,
+          resolvedController: candidateController,
+          resolvedDefinitionOwner: candidateOwner,
+        } as any);
       }
     }
 
@@ -60,9 +94,11 @@ export class TriggerResolver {
     let hasMainTriggered = false;
     const requestBuffer = state.requestBuffer as RequestBuffer;
 
-    for (const action of newlyTriggered) {
+    for (const match of newlyTriggered) {
+      const action = match.action;
       const isMain = this.isMainTriggeredRequest(action);
 
+      const logRecorder = context.logRecorder;
       if (isMain && hasMainTriggered) {
         // 6-D-9 に基づき後発メイン系アクションを破棄
         const discardReason = `6-D-9: later triggered main action discarded (actionId: ${action.id})`;
@@ -72,25 +108,32 @@ export class TriggerResolver {
           reason: discardReason,
           sourceEvent: event
         });
+        if (logRecorder) {
+          logRecorder.record({
+            type: "requestBuffer.discarded",
+            stateVersion: state.stateVersion ?? state.version ?? 1,
+            actionRef: action.id,
+            controller: (match as any).resolvedController ?? context.playerKey,
+            reason: discardReason,
+          });
+        }
         console.log(`[TRIGGER-DISCARD] 後発メインアクションのため破棄: ${action.id} (理由: ${discardReason})`);
       } else {
         // リクエストバッファへ積む
         state.nextRequestSeq = (state.nextRequestSeq || 0) + 1;
         const seq = state.nextRequestSeq;
+        const controller = (match as any).resolvedController ?? context.playerKey;
+        const definitionOwner = (match as any).resolvedDefinitionOwner ?? context.playerKey;
 
-        // リクエスト実行者の初期解決（デフォルトはイベント発生源のプレイヤー）
-        let controller = context.playerKey;
-        let definitionOwner = context.playerKey;
-
-        // アタッカー・ブロッカー等の整合
-        if (action.id === "action.block") {
-          // ブロックは防御側プレイヤー（アタックを受けた側）がコントローラーとなる
-          controller = context.playerKey === "p1" ? "p2" : "p1";
-          definitionOwner = state.turnPlayer;
-        } else if (action.id === "action.damageJudge") {
-          // ダメージ判定はターンプレイヤー
-          controller = state.turnPlayer;
-          definitionOwner = state.turnPlayer;
+        if (logRecorder) {
+          logRecorder.record({
+            type: "trigger.detected",
+            stateVersion: state.stateVersion ?? state.version ?? 1,
+            actionRef: action.id,
+            controller,
+            definitionOwner,
+            causedByEvent: event,
+          });
         }
 
         const req: TriggeredActionRequest = {
@@ -102,7 +145,8 @@ export class TriggerResolver {
           sequence: seq,
           action,
           sourceEvent: event,
-          definitionOwner
+          definitionOwner,
+          triggerBindings: match.bindings,
         };
 
         requestBuffer.requests.push(req);
@@ -111,6 +155,16 @@ export class TriggerResolver {
           status: "triggered",
           sourceEvent: event
         });
+
+        if (logRecorder) {
+          logRecorder.record({
+            type: "requestBuffer.enqueued",
+            stateVersion: state.stateVersion ?? state.version ?? 1,
+            actionRef: action.id,
+            controller,
+            definitionOwner,
+          });
+        }
 
         console.log(`[TRIGGER] ${action.name || action.id} が誘発しました (ID: ${req.id}, コントローラー: ${controller}, 所有者: ${definitionOwner})`);
 
@@ -121,27 +175,132 @@ export class TriggerResolver {
     }
   }
 
+
   /**
-   * 誘発条件の評価
+   * 単一アクション定義に対するイベント一致結果を検索します（0〜N件）。
+   * forEach が設定されている場合は、配列要素ごとに条件一致した match を生成します。
    */
-  private evaluateTriggerCondition(action: ActionDefinition, event: { type: string; payload?: any }, context: CommandContext): boolean {
+  findTriggerMatches(
+    action: ActionDefinition,
+    event: { type: string; payload?: any },
+    context: CommandContext,
+    candidateController?: string
+  ): TriggerMatch[] {
     const cond = action.triggerCondition;
-    if (!cond) return false;
-    const payload = event.payload;
+    if (!cond) return [];
+    const payload = event.payload || {};
+
+    const ctrl = candidateController ?? this.resolvePlayerRef(
+      action.request?.controller,
+      payload.playerKey ?? context.playerKey,
+      context.state,
+      event
+    );
+
+    if (!this.evaluateBaseCondition(cond, event, context, ctrl)) {
+      return [];
+    }
+
+    if (cond.condition?.forEach) {
+      const forEachDef = cond.condition.forEach;
+      const path = forEachDef.path;
+      const asKey = forEachDef.as || "item";
+      const whereCond = forEachDef.where || {};
+
+      const items = this.resolvePathValue(path, event);
+      if (!Array.isArray(items) || items.length === 0) {
+        return [];
+      }
+
+      const selfPlayerKey = payload.playerKey ?? context.playerKey;
+      const matches: TriggerMatch[] = [];
+
+      for (const item of items) {
+        let isMatch = true;
+        for (const [key, expectedVal] of Object.entries(whereCond)) {
+          const actualVal = item[key];
+          const resolvedExpected = expectedVal === "self" ? selfPlayerKey : expectedVal;
+          if (actualVal !== resolvedExpected) {
+            isMatch = false;
+            break;
+          }
+        }
+
+        if (isMatch) {
+          matches.push({
+            action,
+            bindings: { [asKey]: item },
+          });
+        }
+      }
+
+      return matches;
+    }
+
+    return [{ action }];
+  }
+
+  private resolvePathValue(pathStr: string, rootObj: any): any {
+    const path = pathStr.startsWith("payload.")
+      ? pathStr.substring("payload.".length)
+      : pathStr;
+    const segments = path.split(".");
+
+    let current = pathStr.startsWith("payload.") ? rootObj.payload : rootObj;
+    for (const seg of segments) {
+      if (current === undefined || current === null) return undefined;
+      current = current[seg];
+    }
+    return current;
+  }
+
+  /**
+   * 基本的な誘発条件の評価
+   */
+  private evaluateBaseCondition(
+    cond: { event: string; condition?: any },
+    event: { type: string; payload?: any },
+    context: CommandContext,
+    candidateController: string
+  ): boolean {
+    const payload = event.payload || {};
+    const state = context.state;
+    const selfPlayerKey = candidateController;
 
     if (event.type === "cardMoved") {
       if (cond.condition) {
         if (cond.condition.fromZone && cond.condition.fromZone !== payload.fromZone) return false;
         if (cond.condition.toZone && cond.condition.toZone !== payload.toZone) return false;
+        if (cond.condition.characterType && cond.condition.characterType !== payload.characterType) return false;
 
-        if (cond.condition.card && payload.card) {
+        // cause 条件の評価
+        if (cond.condition.cause) {
+          if (cond.condition.cause.actionId && cond.condition.cause.actionId !== payload.cause?.actionId) return false;
+          if (cond.condition.cause.command && cond.condition.cause.command !== payload.cause?.command) return false;
+        }
+
+        // combat 条件の評価
+        if (cond.condition.combat) {
+          if (cond.condition.combat.role && cond.condition.combat.role !== payload.combat?.role) return false;
+        }
+
+        // card 条件の評価
+        if (cond.condition.card) {
           const cardCond = cond.condition.card;
-          if (cardCond.rank) {
+          if (cardCond.rank && payload.card) {
             const ranks = Array.isArray(cardCond.rank) ? cardCond.rank : [cardCond.rank];
             if (!ranks.includes(payload.card.rank)) return false;
           }
           if (cardCond.owner === "self") {
-            if (payload.playerKey !== context.playerKey) return false;
+            const cardOwner = payload.card?.owner || payload.playerKey;
+            if (cardOwner !== selfPlayerKey) return false;
+          }
+        }
+
+        // activeComponent 条件の評価
+        if (cond.condition.activeComponent) {
+          if (!this.evaluateActiveComponent(cond.condition.activeComponent, selfPlayerKey, context)) {
+            return false;
           }
         }
       }
@@ -149,11 +308,39 @@ export class TriggerResolver {
     }
 
     if (event.type === "actionResolved") {
-      const state = context.state;
       const targetActionId = payload.actionId;
 
       if (cond.condition) {
         if (cond.condition.actionId && cond.condition.actionId !== targetActionId) return false;
+
+        // sourceController (generic relation) の評価
+        if (cond.condition.sourceController) {
+          const sourcePlayerKey = payload.playerKey ?? payload.controller ?? context.playerKey;
+          const expectedRelation = cond.condition.sourceController;
+          let isSourceMatch = false;
+
+          if (expectedRelation === "opponent") {
+            isSourceMatch = sourcePlayerKey === getOpponentPlayerKey(candidateController, state);
+          } else if (expectedRelation === "self") {
+            isSourceMatch = sourcePlayerKey === candidateController;
+          } else if (expectedRelation === "turnPlayer") {
+            isSourceMatch = sourcePlayerKey === state.turnPlayer;
+          } else if (expectedRelation === "nonTurnPlayer") {
+            const ntp = state.nonTurnPlayer || getOpponentPlayerKey(state.turnPlayer, state);
+            isSourceMatch = sourcePlayerKey === ntp;
+          } else {
+            isSourceMatch = sourcePlayerKey === expectedRelation;
+          }
+
+          if (!isSourceMatch) return false;
+        }
+
+        // activeComponent 条件の評価
+        if (cond.condition.activeComponent) {
+          if (!this.evaluateActiveComponent(cond.condition.activeComponent, selfPlayerKey, context)) {
+            return false;
+          }
+        }
 
         // hasAttacker の検証
         if (cond.condition.hasAttacker) {
@@ -203,5 +390,28 @@ export class TriggerResolver {
       return Object.keys(cond.condition).length === 0;
     }
     return true;
+  }
+
+  private evaluateActiveComponent(
+    actCond: any,
+    selfPlayerKey: string,
+    context: CommandContext
+  ): boolean {
+    const targetPlayerKey = actCond.relation === "self"
+      ? selfPlayerKey
+      : getOpponentPlayerKey(selfPlayerKey, context.state);
+    const targetPlayer = context.state.players?.[targetPlayerKey];
+    if (!targetPlayer) return false;
+
+    const zoneName = actCond.zone || "trump";
+    const componentList = targetPlayer[zoneName] || targetPlayer[`${zoneName}s`] || [];
+    const targetCompId = actCond.component || actCond.componentId;
+    const expectedFace = actCond.face || "up";
+
+    return Array.isArray(componentList) && componentList.some((comp: any) => {
+      const matchId = targetCompId ? comp.componentId === targetCompId || comp.id === targetCompId : true;
+      const matchFace = expectedFace ? comp.face === expectedFace : true;
+      return matchId && matchFace;
+    });
   }
 }

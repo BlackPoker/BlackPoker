@@ -8,25 +8,39 @@
     "build": "tsc && vite build",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "node test-runner.js run",
+    "test:diagnose": "node test-runner.js run --reporter verbose",
+    "test:raw": "vitest run",
     "scenario:rules-vnext": "vite-node src/cli/scenarioRunner.ts",
-    "compare:rules-vnext": "vite-node src/cli/compareRunner.ts"
+    "compare:rules-vnext": "vite-node src/cli/compareRunner.ts",
+    "playable:check": "vite-node src/cli/playableMatchRunner.ts",
+    "simulate:single": "vite-node src/cli/simulateSingleRunner.ts",
+    "simulate:batch": "vite-node src/cli/simulateBatchRunner.ts",
+    "simulate:experiment": "vite-node src/cli/policyExperimentRunner.ts",
+    "simulate:official": "vite-node src/cli/simulateOfficialRunner.ts",
+    "measure:official-baseline": "vite-node src/cli/measureOfficialBaseline.ts",
+    "diagnose:official-baseline": "vite-node src/cli/diagnoseOfficialBaseline.ts",
+    "simulate:genome-sensitivity": "vite-node src/cli/genomeSensitivityRunner.ts",
+    "evidence:feature-scaling-ab": "vite-node src/cli/featureScalingABEvidence.ts"
   },
   "dependencies": {
+    "fflate": "^0.8.3",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },
   "devDependencies": {
+    "@types/node": "^20.12.7",
     "@types/react": "^18.2.66",
     "@types/react-dom": "^18.2.22",
+    "@types/react-test-renderer": "^18.3.1",
     "@vitejs/plugin-react": "^4.2.1",
     "autoprefixer": "^10.4.19",
     "postcss": "^8.4.38",
+    "react-test-renderer": "^18.3.1",
     "tailwindcss": "^3.4.3",
     "typescript": "^5.2.2",
     "vite": "^5.2.0",
     "vitest": "^1.4.0",
-    "yaml": "^2.4.2",
-    "@types/node": "^20.12.7"
+    "yaml": "^2.4.2"
   }
 }

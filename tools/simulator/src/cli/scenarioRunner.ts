@@ -2,6 +2,9 @@ import * as path from "path";
 import { loadRulePackageFromDirectory } from "../engine/rules/RuleLoader";
 import { CommandRegistry, CommandContext } from "../engine/rules/CommandRegistry";
 import { TurnManager } from "../engine/rules/TurnManager";
+import { TriggerProcessingCoordinator } from "../engine/rules/TriggerProcessingCoordinator";
+import { GraveTopCoordinator } from "../engine/rules/GraveTopCoordinator";
+import { selectAutoGraveTopCandidate } from "../engine/playtest/GraveTopAutoSelector";
 
 const colors = {
   reset: "\x1b[0m",
@@ -69,8 +72,8 @@ function logState(state: any) {
     if (p.grave && p.grave.length > 0) {
       const graveStr = p.grave
         .map((u: any) => {
-          const cardsStr = u.cards.map((c: any) => `${c.suit}${c.rank}`).join("+");
-          return `${u.unitId}(${cardsStr})`;
+          const cardsStr = u.cards ? u.cards.map((c: any) => `${c.suit}${c.rank}`).join("+") : `${u.suit || ""}${u.rank || ""}`;
+          return `${u.unitId || "card"}(${cardsStr})`;
         })
         .join(", ");
       console.log(`    墓地    : [${graveStr}]`);
@@ -105,14 +108,14 @@ function setupRegistryHook(registry: CommandRegistry) {
         console.log(`  ${colors.bold}${colors.blue}[RESOLVE]${colors.reset} ${action?.name || req.actionId}を解決 (ID: ${req.id})`);
       }
     }
-    originalResolveTopRequest.call(this, context);
+    return originalResolveTopRequest.call(this, context);
   };
 
   // Command execution hook
   const originalExecute = registry.execute;
   registry.execute = function (name: string, args: any, context: any) {
     console.log(`  ${colors.green}[CMD]${colors.reset} ${name}: ${JSON.stringify(args)}`);
-    originalExecute.call(this, name, args, context);
+    const execResult = originalExecute.call(this, name, args, context);
     if (name === "startAttack") {
       const state = context.state;
       const attackerUnit = context.targetComponent;
@@ -143,6 +146,7 @@ function setupRegistryHook(registry: CommandRegistry) {
         console.log(`  ${colors.bold}${colors.cyan}[BLOCK]${colors.reset} blocker=${blockerName}, attacker=${attackerName}`);
       }
     }
+    return execResult;
   };
 
   // Event dispatch hook
@@ -168,6 +172,91 @@ function setupRegistryHook(registry: CommandRegistry) {
     }
     originalDispatchEvent.call(this, event, context);
   };
+}
+
+function drainResolutionDecisions(
+  registry: CommandRegistry,
+  initialResult: any,
+  context: CommandContext,
+  matchSeed: number = 1
+) {
+  let result = initialResult;
+  while (result && result.type === "WAITING_FOR_DECISION") {
+    const decisionRequest = result.decisionRequest;
+    const activeContext = result.context || context;
+    if (decisionRequest?.source?.type === "ZONE_TOP_SELECTION") {
+      const stateVersion = activeContext.state?.stateVersion ?? 1;
+      const autoSelection = selectAutoGraveTopCandidate({
+        request: decisionRequest,
+        matchSeed,
+        stateVersion,
+      });
+      console.log(
+        `  ${colors.bold}${colors.magenta}[DECISION:ZONE_TOP_SELECTION]${colors.reset} player=${decisionRequest.playerId}, reason=${(decisionRequest.source as any).reason}, candidates=[${autoSelection.candidateCardIds.join(", ")}], chosen=${autoSelection.selectedCardId} (autoGraveTop deterministic: matchSeed=${matchSeed}, stateVersion=${stateVersion})`
+      );
+      GraveTopCoordinator.applyGraveTopSelection(
+        activeContext.state,
+        decisionRequest.playerId,
+        autoSelection.selectedCardId,
+        activeContext.logRecorder || registry.logRecorder,
+        stateVersion
+      );
+      result = registry.resumeRequest(
+        result.request,
+        result.continuation,
+        undefined,
+        activeContext
+      );
+    } else {
+      const patterns = decisionRequest?.patterns || [];
+      if (patterns.length === 0) {
+        throw new Error(`シナリオ実行中の中断判断に合法パターンが存在しません: ${decisionRequest?.source?.type}`);
+      }
+      const chosenPattern = patterns[0];
+      let selectedValues: readonly string[] | undefined;
+      let assignments: readonly any[] | undefined;
+      let targetSelection: any;
+      if (chosenPattern.effectSelectionRef !== undefined) {
+        const effSel = decisionRequest.catalog?.effectSelections?.[chosenPattern.effectSelectionRef];
+        selectedValues = effSel?.selectedValues;
+        assignments = effSel?.assignments;
+        targetSelection = effSel?.targetSelection;
+      } else if (chosenPattern.orderSelectionRef !== undefined) {
+        selectedValues = decisionRequest.catalog?.orderSelections?.[chosenPattern.orderSelectionRef]?.orderedIds;
+      }
+      console.log(
+        `  ${colors.bold}${colors.magenta}[DECISION:${decisionRequest?.source?.type || "EFFECT_RESOLUTION"}]${colors.reset} player=${decisionRequest?.playerId}, chosenPattern=${chosenPattern.patternId}`
+      );
+      result = registry.resumeRequest(
+        result.request,
+        result.continuation,
+        selectedValues,
+        activeContext,
+        assignments,
+        targetSelection
+      );
+    }
+  }
+  return result;
+}
+
+function executeActionWithDecisions(
+  registry: CommandRegistry,
+  action: any,
+  context: CommandContext,
+  matchSeed: number = 1
+) {
+  const initialResult = registry.executeAction(action, context);
+  return drainResolutionDecisions(registry, initialResult, context, matchSeed);
+}
+
+function resolveTopRequestWithDecisions(
+  registry: CommandRegistry,
+  context: CommandContext,
+  matchSeed: number = 1
+) {
+  const initialResult = registry.resolveTopRequest(context);
+  return drainResolutionDecisions(registry, initialResult, context, matchSeed);
 }
 
 async function runUpScenario(rulePackage: any) {
@@ -247,7 +336,7 @@ async function runUpScenario(rulePackage: any) {
 
   subHeader("アクション実行: 「アップ」");
   console.log(`実行アクション: ${upAction.name} (Key: ${keyCard.suit}${keyCard.rank})`);
-  registry.executeAction(upAction, context);
+  executeActionWithDecisions(registry, upAction, context, 1);
 
   subHeader("最終状態");
   logState(state);
@@ -261,7 +350,7 @@ async function runUpScenario(rulePackage: any) {
 
   subHeader("アクション実行: 「エンド」 (Player A)");
   console.log(`実行アクション: ${endAction.name}`);
-  registry.executeAction(endAction, context);
+  executeActionWithDecisions(registry, endAction, context, 1);
 
   subHeader("エンド解決後の状態");
   logState(state);
@@ -271,6 +360,9 @@ async function runUpScenario(rulePackage: any) {
   const nextTurnPlayerName = state.players[state.turnPlayer]?.name || state.turnPlayer;
   const nextChancePlayerName = state.players[state.chancePlayer]?.name || state.chancePlayer;
   console.log(`結果検証: 次の手番プレイヤー = ${nextTurnPlayerName} (期待値: Player B。ターンとチャンスが移行しました！)${colors.reset}`);
+  if (finalSize !== 13) throw new Error(`シナリオ1検証失敗: 兵士の最終サイズが期待値(13)と異なります: ${finalSize}`);
+  if (cleanSize !== 6) throw new Error(`シナリオ1検証失敗: エンド解決後の兵士サイズが期待値(6)と異なります: ${cleanSize}`);
+  if (state.turnPlayer !== "p2") throw new Error(`シナリオ1検証失敗: ターンプレイヤーが期待値(p2)と異なります: ${state.turnPlayer}`);
 }
 
 async function runDownScenario(rulePackage: any) {
@@ -327,13 +419,14 @@ async function runDownScenario(rulePackage: any) {
   };
 
   console.log(`\n実行アクション: ${downAction.name} (Key: ${keyCardA.suit}${keyCardA.rank})`);
-  registryA.executeAction(downAction, contextA);
+  executeActionWithDecisions(registryA, downAction, contextA, 2);
 
   subHeader("パターンA 最終状態");
   logState(stateA);
 
   const finalSizeA = registryA.calculateUnitSize(targetUnitA, stateA.players.p1);
   console.log(`\n${colors.bold}${colors.green}結果検証: 兵士の最終サイズ = ${finalSizeA} (期待値: 3)${colors.reset}`);
+  if (finalSizeA !== 3) throw new Error(`シナリオ2A検証失敗: 兵士サイズが期待値(3)と異なります: ${finalSizeA}`);
 
   // パターンB (墓地送り)
   subHeader("パターンB: Spade 5 を適用 (サイズ5に対して減衰-5、サイズ0となり墓地へ直行、フォグは生成されない)");
@@ -383,12 +476,15 @@ async function runDownScenario(rulePackage: any) {
   };
 
   console.log(`\n実行アクション: ${downAction.name} (Key: ${keyCardB.suit}${keyCardB.rank})`);
-  registryB.executeAction(downAction, contextB);
+  executeActionWithDecisions(registryB, downAction, contextB, 2);
 
   subHeader("パターンB 最終状態");
   logState(stateB);
 
-  console.log(`\n${colors.bold}${colors.green}結果検証: フィールドの兵士数 = ${stateB.players.p1.field.length} (期待値: 0)、墓地 = ${stateB.players.p1.grave.length} (期待値: 1)、フォグ数 = ${stateB.players.p1.fog.length} (期待値: 0)${colors.reset}`);
+  console.log(`\n${colors.bold}${colors.green}結果検証: フィールドの兵士数 = ${stateB.players.p1.field.length} (期待値: 0)、墓地 = ${stateB.players.p1.grave.length} (期待値: 3 = 兵士1 + コスト1 + キーカード1)、フォグ数 = ${stateB.players.p1.fog.length} (期待値: 0)${colors.reset}`);
+  if (stateB.players.p1.field.length !== 0) throw new Error("シナリオ2B検証失敗: フィールドに兵士が残っています");
+  if (stateB.players.p1.grave.length !== 3) throw new Error(`シナリオ2B検証失敗: 墓地数が期待値(3)と異なります: ${stateB.players.p1.grave.length}`);
+  if (stateB.players.p1.fog.length !== 0) throw new Error("シナリオ2B検証失敗: フォグが生成されています");
 }
 
 async function runBulwarkAndNextGenScenario(rulePackage: any) {
@@ -398,7 +494,7 @@ async function runBulwarkAndNextGenScenario(rulePackage: any) {
   const destroyAction = rulePackage.actions.find((a: any) => a.id === "action.destroyBulwark");
   if (!destroyAction) throw new Error("action.destroyBulwark が見つかりません");
 
-  const state = {
+  const state: any = {
     players: {
       p1: {
         name: "Player A",
@@ -408,7 +504,10 @@ async function runBulwarkAndNextGenScenario(rulePackage: any) {
           { id: "life-K", suit: "S", rank: "K", value: 13 },
           { id: "life-Joker", suit: "Joker", rank: "Joker", value: 20 },
         ],
-        hand: [],
+        hand: [
+          { id: "key-heart-A", suit: "H", rank: "A", value: 1 },
+          { id: "key-diamond-A", suit: "D", rank: "A", value: 1 },
+        ],
         field: [
           {
             unitId: "bulwark-1",
@@ -449,7 +548,10 @@ async function runBulwarkAndNextGenScenario(rulePackage: any) {
 
   subHeader("アクション実行: 「防壁破壊」");
   console.log(`実行アクション: ${destroyAction.name}`);
-  registry.executeAction(destroyAction, context);
+  executeActionWithDecisions(registry, destroyAction, context, 3);
+
+  const coordinator = new TriggerProcessingCoordinator();
+  coordinator.processPendingTriggers(state, rulePackage, registry);
 
   subHeader("最終状態");
   logState(state);
@@ -457,9 +559,17 @@ async function runBulwarkAndNextGenScenario(rulePackage: any) {
   console.log(`\n${colors.bold}${colors.green}結果検証: 
   - フィールドの防壁数 = ${state.players.p1.field.length} (期待値: 0)
   - 手札のカード = ${state.players.p1.hand.map((c: any) => `${c.suit}${c.rank}`).join(", ")} (期待値: S-K)
-  - 墓地のユニット数 = ${state.players.p1.grave.length} (期待値: 3 = 防壁 + ライフから落ちた2枚)
+  - 墓地のユニット数 = ${state.players.p1.grave.length} (期待値: 5 = 防壁1 + キーカード2 + ライフから落ちた非レガシー2)
   - 残りライフ = ${state.players.p1.life.map((c: any) => `${c.suit}${c.rank}`).join(", ")} (期待値: Joker)
 ${colors.reset}`);
+  if (state.players.p1.field.length !== 0) throw new Error("シナリオ3検証失敗: 防壁がフィールドに残っています");
+  if (state.players.p1.hand.length !== 1 || state.players.p1.hand[0].suit !== "S" || state.players.p1.hand[0].rank !== "K") {
+    throw new Error(`シナリオ3検証失敗: 手札のカードが期待値(S-K)と異なります: ${JSON.stringify(state.players.p1.hand)}`);
+  }
+  if (state.players.p1.grave.length !== 5) throw new Error(`シナリオ3検証失敗: 墓地のユニット数が期待値(5)と異なります: ${state.players.p1.grave.length}`);
+  if (state.players.p1.life.length !== 1 || state.players.p1.life[0].rank !== "Joker") {
+    throw new Error(`シナリオ3検証失敗: 残りライフが期待値(Joker)と異なります: ${JSON.stringify(state.players.p1.life)}`);
+  }
 }
 
 async function runFortressDefenseScenario(rulePackage: any) {
@@ -476,7 +586,10 @@ async function runFortressDefenseScenario(rulePackage: any) {
     players: {
       p1: {
         name: "Player A (攻撃側)",
-        hand: [],
+        hand: [
+          { id: "key-spade-5", suit: "S", rank: "5", value: 5 },
+          { id: "key-club-2", suit: "C", rank: "2", value: 2 },
+        ],
         field: [],
         grave: [],
         life: [],
@@ -526,10 +639,13 @@ async function runFortressDefenseScenario(rulePackage: any) {
     state,
     playerKey: "p2", // Bが発動
     keyCard: bulwarkKeyCard,
+    selections: {
+      bulwarkCard: [bulwarkKeyCard],
+    },
     actions: rulePackage.actions,
     components: rulePackage.components,
   };
-  registry.executeAction(setBulwarkAction, setBulwarkContext);
+  executeActionWithDecisions(registry, setBulwarkAction, setBulwarkContext, 4);
 
   subHeader("防壁設置後の状態");
   logState(state);
@@ -557,12 +673,14 @@ async function runFortressDefenseScenario(rulePackage: any) {
   subHeader("アクション実行: 「投擲」 (Player A -> Player B)");
   console.log(`実行アクション: ${throwingAction.name} (Key: Spade 5 + Club 2 -> 本来 5 ダメージ)`);
   
-  registry.executeAction(throwingAction, throwingContext);
+  executeActionWithDecisions(registry, throwingAction, throwingContext, 4);
 
   subHeader("最終状態");
   logState(state);
 
   console.log(`\n${colors.bold}${colors.green}結果検証: Player B の残りライフ = ${state.players.p2.life.length} (期待値: 2。防壁設置した防壁が場にあるため、投擲ダメージが完璧に無効化されました！)${colors.reset}`);
+  if (state.players.p2.life.length !== 2) throw new Error(`シナリオ4検証失敗: Player Bの残りライフが期待値(2)と異なります: ${state.players.p2.life.length}`);
+  if (state.players.p2.field.length !== 1) throw new Error("シナリオ4検証失敗: 防壁がフィールドに存在しません");
 }
 
 async function runCounterScenario(rulePackage: any) {
@@ -603,7 +721,8 @@ async function runCounterScenario(rulePackage: any) {
         name: "Player B",
         life: [],
         hand: [
-          { id: "counter-cost", suit: "C", rank: "2", value: 2 }, // カウンターコスト用手札
+          { id: "counter-key", suit: "C", rank: "8", value: 8 },
+          { id: "counter-cost", suit: "D", rank: "5", value: 5 }, // カウンターコスト用手札 (D)
         ],
         field: [],
         grave: [],
@@ -638,11 +757,12 @@ async function runCounterScenario(rulePackage: any) {
   TurnManager.passChance(state);
 
   // 2. Player B が「カウンター」をステージに積む
+  const counterKeyCard = state.players.p2.hand[0];
   const counterContext: CommandContext = {
     state,
     playerKey: "p2",
     targetRequest: req1, // アップを対象
-    keyCard: undefined,
+    keyCard: counterKeyCard,
     actions: rulePackage.actions,
     components: rulePackage.components,
   };
@@ -654,11 +774,11 @@ async function runCounterScenario(rulePackage: any) {
   subHeader("ステージ上のリクエストを順次解決");
   // 最新のカウンターから解決 (LIFO)
   console.log(`\n--- カウンター (ID: ${req2.id}) の解決 ---`);
-  registry.resolveTopRequest(counterContext);
+  resolveTopRequestWithDecisions(registry, counterContext, 5);
 
   // 次にアップの解決
   console.log(`\n--- アップ (ID: ${req1.id}) の解決 ---`);
-  registry.resolveTopRequest(upContext);
+  resolveTopRequestWithDecisions(registry, upContext, 5);
 
   subHeader("最終状態");
   logState(state);
@@ -666,8 +786,12 @@ async function runCounterScenario(rulePackage: any) {
   const finalSize = registry.calculateUnitSize(targetUnit, state.players.p1);
   console.log(`\n${colors.bold}${colors.green}結果検証: 
   - 兵士の最終サイズ = ${finalSize} (期待値: 6。アップがカウンターされたためサイズ増幅なし！)
-  - Player A の手札数 = ${state.players.p1.hand.length} (期待値: 2。アップのDコストは支払われていない！)
-  - Player B の手札数 = ${state.players.p2.hand.length} (期待値: 0。カウンターのDコストは支払われている！)${colors.reset}`);
+  - Player A の手札数 = ${state.players.p1.hand.length} (期待値: 0。キーカードとコスト消費済み)
+  - Player B の手札数 = ${state.players.p2.hand.length} (期待値: 0。カウンターのキーカードとコスト消費済み)${colors.reset}`);
+  if (finalSize !== 6) throw new Error(`シナリオ5検証失敗: 兵士のサイズが期待値(6)と異なります: ${finalSize}`);
+  if (state.players.p1.hand.length !== 0) throw new Error(`シナリオ5検証失敗: Player Aの手札数が期待値(0)と異なります: ${state.players.p1.hand.length}`);
+  if (state.players.p2.hand.length !== 0) throw new Error(`シナリオ5検証失敗: Player Bの手札数が期待値(0)と異なります: ${state.players.p2.hand.length}`);
+  if ((state as any).stage?.requests?.length !== 0) throw new Error("シナリオ5検証失敗: ステージにリクエストが残っています");
 }
 
 async function runTwistScenario(rulePackage: any) {
@@ -723,14 +847,16 @@ async function runTwistScenario(rulePackage: any) {
 
   subHeader("ステージ上のリクエストを解決");
   console.log(`\n--- ツイスト (ID: ${req.id}) の解決 ---`);
-  registry.resolveTopRequest(context);
+  resolveTopRequestWithDecisions(registry, context, 6);
 
   subHeader("最終状態");
   logState(state);
 
   console.log(`\n${colors.bold}${colors.green}結果検証: 
   - 一般兵1の最終状態 = ${soldier.state} (期待値: drive)
-  - Player A の手札数 = ${state.players.p1.hand.length} (期待値: 1。ツイストのDコストは支払われた！)${colors.reset}`);
+  - Player A の手札数 = ${state.players.p1.hand.length} (期待値: 0。ツイストのDコストおよびキーカード消費済み)${colors.reset}`);
+  if (soldier.state !== "drive") throw new Error("シナリオ6検証失敗: 一般兵1の状態がdriveになっていません");
+  if (state.players.p1.hand.length !== 0) throw new Error(`シナリオ6検証失敗: Player Aの手札数が期待値(0)と異なります: ${state.players.p1.hand.length}`);
 }
 
 async function runAttackScenario(rulePackage: any) {
@@ -778,7 +904,9 @@ async function runAttackScenario(rulePackage: any) {
         grave: [],
         fog: [],
       }
-    }
+    },
+    stage: { requests: [], history: [] },
+    requestBuffer: { requests: [], history: [] },
   };
   TurnManager.initializeToMain(state, "p1");
 
@@ -791,19 +919,19 @@ async function runAttackScenario(rulePackage: any) {
   const contextP1: CommandContext = {
     state,
     playerKey: "p1",
-    targetComponent: soldier,
     targetPlayerKey: "p2",
     actions: rulePackage.actions,
     components: rulePackage.components,
+    selections: { attackers: ["soldier-1"] },
   };
 
   subHeader("アクション：アタック をステージへ");
-  console.log(`Player A が ${attackAction.name} をステージへ積みます（対象: ${soldier.unitId}, ディフェンダー: Player B）。`);
+  console.log(`Player A が ${attackAction.name} をステージへ積みます（ディフェンダー: Player B）。`);
   const reqAttack = registry.createRequest(attackAction, contextP1);
 
   subHeader("ステージ上のアタックリクエストを解決");
   console.log(`\n--- アタック (ID: ${reqAttack.id}) の解決 ---`);
-  registry.resolveTopRequest(contextP1);
+  resolveTopRequestWithDecisions(registry, contextP1, 7);
 
   subHeader("チャンスの移行");
   console.log("アタック解決後、チャンスを Player B へ移します。");
@@ -827,7 +955,7 @@ async function runAttackScenario(rulePackage: any) {
 
   subHeader("ステージ上のブロックリクエストを解決");
   console.log(`\n--- ブロック (ID: ${reqBlock.id}) の解決 ---`);
-  registry.resolveTopRequest(contextP2);
+  resolveTopRequestWithDecisions(registry, contextP2, 7);
 
   subHeader("チャンスを手番プレイヤーへ戻す");
   console.log("ブロック解決後、ダメージ判定を行うためチャンスを手番プレイヤー (Player A) へ戻します。");
@@ -853,7 +981,7 @@ async function runAttackScenario(rulePackage: any) {
 
   subHeader("ステージ上のダメージ判定リクエストを解決");
   console.log(`\n--- ダメージ判定 (ID: ${reqDamage.id}) の解決 ---`);
-  registry.resolveTopRequest(contextDamage);
+  resolveTopRequestWithDecisions(registry, contextDamage, 7);
 
   subHeader("最終状態");
   logState(state);
@@ -865,7 +993,123 @@ async function runAttackScenario(rulePackage: any) {
   - 墓地上の防壁1 (bulwark-1) の数 = ${state.players.p2.grave.length} (期待値: 1)
   - 墓地に送られた防壁1の戦闘情報 (bulwark.battle) = ${JSON.stringify(state.players.p2.grave[0].battle)} (期待値: undefined。クリア済み)
   - アタッカー状態 = ${soldier.state} (期待値: drive)
-  - 墓地へ送られた防壁1の状態 = ${state.players.p2.grave[0].state} (期待値: drive)${colors.reset}`);
+  - 墓地へ送られた防壁1の状態 = ${state.players.p2.grave[0].state} (期待値: charge)${colors.reset}`);
+  if (state.players.p1.field.length !== 1) throw new Error("シナリオ7検証失敗: アタッカーが生存していません");
+  if (state.players.p1.field[0].battle !== undefined) throw new Error("シナリオ7検証失敗: アタッカーのbattle情報がクリアされていません");
+  if (state.players.p2.field.length !== 0) throw new Error("シナリオ7検証失敗: 防壁がフィールドに残っています");
+  if (state.players.p2.grave.length !== 1) throw new Error("シナリオ7検証失敗: 防壁が墓地に存在しません");
+  if (state.players.p2.grave[0].battle !== undefined) throw new Error("シナリオ7検証失敗: 墓地防壁のbattle情報がクリアされていません");
+  if (soldier.state !== "drive") throw new Error("シナリオ7検証失敗: アタッカーの状態がdriveになっていません");
+  if (state.players.p2.grave[0].state !== "charge") throw new Error("シナリオ7検証失敗: 墓地防壁の状態がchargeになっていません");
+}
+
+async function runTurnCycleScenario(rulePackage: any) {
+  header("シナリオ8: 「ターンサイクル」（エンド → チャージ → ドロー）");
+  console.log("概要: Player A がエンドを宣言してターンを終了。ターンが Player B に移り、チャージが即時誘発して Player B の全キャラクターがチャージ状態に復帰。その後ドローがステージに積まれ、PASS/PASS で解決してライフから2枚引くことを検証します。");
+
+  const registry = new CommandRegistry();
+  setupRegistryHook(registry);
+
+  const soldier = {
+    unitId: "soldier-p2",
+    kind: "一般兵",
+    componentId: "character.soldier",
+    state: "drive",
+    cards: [{ id: "c-p2-1", suit: "H", rank: "6", value: 6 }],
+    labels: ["攻撃", "防御"],
+  };
+  const bulwark = {
+    unitId: "bulwark-p2",
+    kind: "防壁",
+    componentId: "character.bulwark",
+    face: "down",
+    state: "drive",
+    cards: [{ id: "c-p2-2", suit: "D", rank: "4", value: 4 }],
+    labels: ["防御"],
+  };
+
+  const state = {
+    stateVersion: 1,
+    turnPlayer: "p1",
+    chancePlayer: "p1",
+    turnCount: 1,
+    players: {
+      p1: {
+        name: "Player A",
+        life: [{ id: "l1-1", suit: "S", rank: "2", value: 2 }],
+        hand: [],
+        field: [],
+        grave: [],
+      },
+      p2: {
+        name: "Player B",
+        life: [
+          { id: "l2-1", suit: "C", rank: "5", value: 5 },
+          { id: "l2-2", suit: "S", rank: "6", value: 6 },
+          { id: "l2-3", suit: "H", rank: "7", value: 7 },
+        ],
+        hand: [],
+        field: [soldier, bulwark],
+        grave: [],
+      },
+    },
+    stage: { requests: [] },
+    requestBuffer: { requests: [], history: [] },
+  };
+
+  subHeader("初期状態");
+  logState(state);
+
+  subHeader("アクション：エンド をステージへ");
+  const endAction = rulePackage.actions.find((a: any) => a.id === "action.end")!;
+  const contextEnd: CommandContext = {
+    state,
+    playerKey: "p1",
+    actions: rulePackage.actions,
+    components: rulePackage.components,
+  };
+  const reqEnd = registry.createRequest(endAction, contextEnd);
+
+  subHeader("エンド (ID: " + reqEnd.id + ") の解決");
+  resolveTopRequestWithDecisions(registry, contextEnd, 8);
+
+  subHeader("エンド解決後の状態 (ターン交代とチャージ即時解決・ドロー積載)");
+  // エンド解決により turnPlayer が p2 へ交代し、チャージがバッファへ誘発
+  // バッファ処理によりチャージが即時解決され、続いてドローが誘発してステージへ積載される
+  const coordinator = new TriggerProcessingCoordinator();
+  coordinator.processPendingTriggers(state, rulePackage, registry);
+
+  const contextDraw: CommandContext = {
+    state,
+    playerKey: "p2",
+    actions: rulePackage.actions,
+    components: rulePackage.components,
+  };
+
+  const reqDraw = state.stage.requests[0];
+  state.chancePlayer = "p1"; // 対応機会として相手プレイヤーへチャンス設定
+  logState(state);
+
+  subHeader("ドロー (ID: " + reqDraw.id + ") の解決 (PASS/PASS成立後)");
+  resolveTopRequestWithDecisions(registry, contextDraw, 8);
+  state.chancePlayer = "p2"; // 解決後は手番プレイヤーへチャンスが戻る
+
+  subHeader("最終状態");
+  logState(state);
+
+  console.log(`\n${colors.bold}${colors.green}結果検証: 
+  - 現在のターンプレイヤー = ${state.turnPlayer} (期待値: p2。ターン交代成功！)
+  - Player B の一般兵状態 = ${soldier.state} (期待値: charge。チャージ成功！)
+  - Player B の防壁状態 = ${bulwark.state} (期待値: charge。チャージ成功！)
+  - Player B の手札数 = ${state.players.p2.hand.length} (期待値: 2。2枚ドロー成功！)
+  - Player B の残りライフ数 = ${state.players.p2.life.length} (期待値: 1)
+  - 現在のチャンスプレイヤー = ${state.chancePlayer} (期待値: p2)${colors.reset}`);
+  if (state.turnPlayer !== "p2") throw new Error("シナリオ8検証失敗: ターンプレイヤーがp2になっていません");
+  if (soldier.state !== "charge") throw new Error("シナリオ8検証失敗: 一般兵の状態がchargeになっていません");
+  if (bulwark.state !== "charge") throw new Error("シナリオ8検証失敗: 防壁の状態がchargeになっていません");
+  if (state.players.p2.hand.length !== 2) throw new Error(`シナリオ8検証失敗: Player Bの手札数が期待値(2)と異なります: ${state.players.p2.hand.length}`);
+  if (state.players.p2.life.length !== 1) throw new Error(`シナリオ8検証失敗: Player Bの残りライフが期待値(1)と異なります: ${state.players.p2.life.length}`);
+  if (state.chancePlayer !== "p2") throw new Error("シナリオ8検証失敗: チャンスプレイヤーがp2になっていません");
 }
 
 async function main() {
@@ -894,6 +1138,9 @@ async function main() {
 
   // 7. アタックで戦闘一時状態を作る
   await runAttackScenario(rulePackage);
+
+  // 8. ターンサイクル (エンド → チャージ → ドロー)
+  await runTurnCycleScenario(rulePackage);
 }
 
 async function run() {
