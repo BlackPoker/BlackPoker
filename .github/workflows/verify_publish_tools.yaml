@@ -1,0 +1,62 @@
+name: verify_publish_tools
+
+on:
+  push:
+    branches-ignore:
+      - gh-pages
+    paths:
+      - 'tools/dev/docs-target.py'
+      - 'tools/dev/check-docs-source.sh'
+      - 'tools/dev/publish-docs.sh'
+      - 'tools/dev/publish-playtest.sh'
+      - 'tools/dev/verify-simulator-artifact.py'
+      - 'tools/dev/resolve-simulator-artifact.py'
+      - 'tools/dev/tests/publish-docs.tests.sh'
+      - 'tools/dev/tests/publish-playtest.tests.sh'
+      - 'tools/dev/tests/verify-simulator-artifact.tests.sh'
+      - '.github/workflows/refresh_docs.yaml'
+      - '.github/workflows/verify_simulator.yaml'
+      - '.github/workflows/verify_publish_tools.yaml'
+  pull_request:
+    branches:
+      - develop
+      - master
+    paths:
+      - 'tools/dev/docs-target.py'
+      - 'tools/dev/check-docs-source.sh'
+      - 'tools/dev/publish-docs.sh'
+      - 'tools/dev/publish-playtest.sh'
+      - 'tools/dev/verify-simulator-artifact.py'
+      - 'tools/dev/resolve-simulator-artifact.py'
+      - 'tools/dev/tests/publish-docs.tests.sh'
+      - 'tools/dev/tests/publish-playtest.tests.sh'
+      - 'tools/dev/tests/verify-simulator-artifact.tests.sh'
+      - '.github/workflows/refresh_docs.yaml'
+      - '.github/workflows/verify_simulator.yaml'
+      - '.github/workflows/verify_publish_tools.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-publish-tools:
+    name: test publish & artifact tools
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: verify-publish-tools-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run publish-docs isolation tests
+        run: bash tools/dev/tests/publish-docs.tests.sh
+
+      - name: Run publish-playtest isolation tests
+        run: bash tools/dev/tests/publish-playtest.tests.sh
+
+      - name: Run verify-simulator-artifact isolation tests
+        run: bash tools/dev/tests/verify-simulator-artifact.tests.sh

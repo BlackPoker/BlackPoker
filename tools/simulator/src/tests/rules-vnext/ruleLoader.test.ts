@@ -1,0 +1,118 @@
+import { describe, it, expect } from "vitest";
+import * as path from "path";
+import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
+import { loadRulePackageForBrowser, getPlaytestRulePackage } from "../../engine/rules/BrowserRuleLoader";
+
+describe("RuleLoader Node & Browser Consistency Tests (Phase 21B)", () => {
+  it("should match action IDs and component IDs between Node loader and Browser loader", async () => {
+    const rulesDir = path.resolve(__dirname, "../../data/rules-vnext");
+    const nodePackage = await loadRulePackageFromDirectory(rulesDir);
+    const browserPackage = loadRulePackageForBrowser();
+
+    expect(browserPackage.id).toBe(nodePackage.id);
+    expect(browserPackage.version).toBe(nodePackage.version);
+
+    // action ID 集合の一致
+    const nodeActionIds = nodePackage.actions.map((a) => a.id).sort();
+    const browserActionIds = browserPackage.actions.map((a) => a.id).sort();
+    expect(browserActionIds).toEqual(nodeActionIds);
+
+    // component ID 集合の一致
+    const nodeCompIds = nodePackage.components.map((c) => c.id).sort();
+    const browserCompIds = browserPackage.components.map((c) => c.id).sort();
+    expect(browserCompIds).toEqual(nodeCompIds);
+
+    // 重要コンポーネントの存在確認
+    expect(browserCompIds).toContain("character.soldier");
+    expect(browserCompIds).toContain("character.bulwark");
+    expect(browserCompIds).toContain("trump.fortress");
+    expect(browserCompIds).toContain("trump.revolution");
+    expect(browserCompIds).toContain("character.giant");
+    expect(browserCompIds).toContain("fog.up");
+    expect(browserCompIds).toContain("fog.down");
+    expect(browserCompIds).toContain("character.magician");
+
+    // 重要アクションの存在確認
+    expect(nodeActionIds).toContain("action.addBulwark");
+    expect(browserActionIds).toContain("action.addBulwark");
+    expect(nodeActionIds).toContain("action.deathLance");
+    expect(browserActionIds).toContain("action.deathLance");
+    expect(nodeActionIds).toContain("action.reanimate");
+    expect(browserActionIds).toContain("action.reanimate");
+    expect(nodeActionIds).toContain("action.handeth");
+    expect(browserActionIds).toContain("action.handeth");
+    expect(nodeActionIds).toContain("action.unsummons");
+    expect(browserActionIds).toContain("action.unsummons");
+    expect(nodeActionIds).toContain("action.rareDraw");
+    expect(browserActionIds).toContain("action.rareDraw");
+    expect(nodeActionIds).toContain("action.rareSummon");
+    expect(browserActionIds).toContain("action.rareSummon");
+    expect(nodeActionIds).toContain("action.trapCounter");
+    expect(browserActionIds).toContain("action.trapCounter");
+    expect(nodeActionIds).toContain("action.quickSummonsAce");
+    expect(browserActionIds).toContain("action.quickSummonsAce");
+    expect(nodeActionIds).toContain("action.kill");
+    expect(browserActionIds).toContain("action.kill");
+    expect(nodeActionIds).toContain("action.reunion");
+    expect(browserActionIds).toContain("action.reunion");
+    expect(nodeActionIds).toContain("action.truce");
+    expect(browserActionIds).toContain("action.truce");
+    expect(nodeActionIds).toContain("action.changeTarget");
+    expect(browserActionIds).toContain("action.changeTarget");
+    expect(nodeActionIds).toContain("action.reverse");
+    expect(browserActionIds).toContain("action.reverse");
+
+    // 実総数の確認 (全43アクション、全12コンポーネント)
+    expect(browserActionIds.length).toBe(43);
+    expect(browserCompIds.length).toBe(12);
+  });
+
+  it("should extract valid Playtest RulePackage with supported action list", () => {
+    const browserPackage = loadRulePackageForBrowser();
+    const playtestPackage = getPlaytestRulePackage(browserPackage);
+
+    expect(playtestPackage.actions.length).toBeGreaterThan(0);
+    const actionIds = playtestPackage.actions.map((a) => a.id);
+
+    // 必須アクションが含まれていること
+    expect(actionIds).toContain("action.attack");
+    expect(actionIds).toContain("action.block");
+    expect(actionIds).toContain("action.damageJudge");
+    expect(actionIds).toContain("action.end");
+    expect(actionIds).toContain("action.charge");
+    expect(actionIds).toContain("action.draw");
+    expect(actionIds).toContain("action.twist");
+
+    // 全コンポーネント定義が維持されていること
+    expect(playtestPackage.components.length).toBe(browserPackage.components.length);
+    expect(playtestPackage.components.length).toBe(12);
+  });
+
+  it("should return deepFrozen RulePackage that strictly prevents runtime mutation", async () => {
+    const rulesDir = path.resolve(__dirname, "../../data/rules-vnext");
+    const pkg = await loadRulePackageFromDirectory(rulesDir);
+
+    // ルートオブジェクトの凍結確認
+    expect(Object.isFrozen(pkg)).toBe(true);
+    expect(Object.isFrozen(pkg.actions)).toBe(true);
+    expect(Object.isFrozen(pkg.components)).toBe(true);
+
+    // 子要素（ActionDefinition等）の凍結確認
+    if (pkg.actions.length > 0) {
+      expect(Object.isFrozen(pkg.actions[0])).toBe(true);
+    }
+    if (pkg.components.length > 0) {
+      expect(Object.isFrozen(pkg.components[0])).toBe(true);
+    }
+
+    // mutation を試みた場合にエラーになること（Strict mode）
+    expect(() => {
+      (pkg as any).id = "mutated-id";
+    }).toThrow();
+
+    expect(() => {
+      (pkg.actions as any).push({ id: "action.invalid" });
+    }).toThrow();
+  });
+});
+

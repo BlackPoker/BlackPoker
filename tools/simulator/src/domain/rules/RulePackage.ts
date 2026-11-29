@@ -1,3 +1,5 @@
+import type { CostPayment } from "../decision/DecisionCatalog";
+
 export type RulePackage = {
   id: string;
   version: string;
@@ -6,15 +8,57 @@ export type RulePackage = {
   components: ComponentDefinition[];
 };
 
+export interface ActionActivationCondition {
+  readonly all?: readonly ActionActivationCondition[];
+  readonly any?: readonly ActionActivationCondition[];
+  readonly turnRelation?: {
+    readonly player?: "controller" | "self";
+    readonly relation: "turnPlayer" | "nonTurnPlayer";
+  };
+  readonly zoneState?: {
+    readonly player?: "controller" | "opponent" | "turnPlayer" | "self" | string;
+    readonly zone: string;
+    readonly property: string;
+    readonly equals?: any;
+    readonly notEquals?: any;
+  };
+  readonly zoneCount?: {
+    readonly player?: "controller" | "opponent" | "turnPlayer" | "self" | string;
+    readonly zone: string;
+    readonly atMost?: number;
+    readonly atLeast?: number;
+    readonly equals?: number;
+    readonly notEquals?: number;
+  };
+}
+
+export interface ActionTargetCondition {
+  readonly relation?: "self" | "opponent" | string;
+  readonly owner?: "self" | "opponent" | string;
+  readonly component?: string;
+  readonly componentType?: "character" | "fog" | "trump" | string;
+  readonly characterType?: string;
+  readonly state?: "charge" | "drive" | string | string[];
+  readonly matchSuitWithKey?: boolean;
+  readonly [key: string]: any;
+}
+
 export type ActionDefinition = {
   id: string;
   name: string;
   ruby?: string;
   type: string;
+  uncounterable?: boolean;
   request: {
     trigger: "direct" | "triggered" | string;
     speed: "normal" | "immediate" | string;
     timing: "main" | "quick" | "block" | "damageJudge" | string;
+    controller?: "turnPlayer" | "nonTurnPlayer" | "eventPlayer" | "self" | string;
+    definitionOwner?: "turnPlayer" | "nonTurnPlayer" | "eventPlayer" | "self" | string;
+    usageLimit?: {
+      scope?: "turn" | "match" | string;
+      max?: number;
+    };
   };
   cost?: string;
   key?: {
@@ -22,13 +66,17 @@ export type ActionDefinition = {
     condition?: Record<string, any>;
     conditions?: Array<Record<string, any>>;
     count?: number;
+    sameSuit?: boolean;
+    sameRank?: boolean;
+    visibilityOnRequest?: "public" | "hidden" | string;
   };
   targets?: Array<{
     id: string;
     type?: string;
-    condition?: Record<string, any>;
+    condition?: ActionTargetCondition;
     [key: string]: any;
   }>;
+  activationCondition?: ActionActivationCondition;
   text?: {
     effect?: string;
     ability?: string;
@@ -56,6 +104,9 @@ export type ComponentDefinition = {
 export type EffectCommand =
   | { createFog: Record<string, any> }
   | { summonUnit: Record<string, any> }
+  | { selectOption: Record<string, any> }
+  | { ifSelection: Record<string, any> }
+  | { deployTopCardsAsUnits: Record<string, any> }
   | { [commandName: string]: Record<string, any> };
 
 export type ActionRequestTarget =
@@ -64,12 +115,30 @@ export type ActionRequestTarget =
       unitId: string;
       kind: string;
       componentId: string;
+      targetDefinitionId?: string;
+      id?: string;
     }
   | {
       type: "request";
       requestId: string;
       actionId: string;
+      targetDefinitionId?: string;
+      id?: string;
+    }
+  | {
+      type: "player";
+      targetPlayerKey: string;
+      name?: string;
+      targetDefinitionId?: string;
+      id?: string;
     };
+
+import type { DamageJudgeResult } from "./DamageJudgeResult";
+
+export type ActionResolutionResult = {
+  damageJudge?: DamageJudgeResult;
+  [key: string]: unknown;
+};
 
 export type ActionRequest = {
   id: string;
@@ -80,11 +149,17 @@ export type ActionRequest = {
   cost?: string;
   status: "pending" | "resolving" | "resolved" | "cancelled";
   sequence: number;
+  uncounterable?: boolean;
   action?: ActionDefinition;
   triggered?: boolean;
   source?: "requestBuffer";
   sourceEvent?: unknown;
   definitionOwner?: string;
+  selectedCostPayment?: CostPayment;
+  paidCostSummary?: string;
+  sourcePatternId?: string;
+  result?: ActionResolutionResult;
+  triggerBindings?: Record<string, any>;
 };
 
 export type Stage = {
@@ -100,11 +175,38 @@ export type TriggerCondition = {
     actionId?: string;
     hasAttacker?: boolean;
     hasAttackerAndBlocker?: boolean;
+    characterType?: string;
+    cause?: {
+      actionId?: string;
+      command?: string;
+      [key: string]: any;
+    };
+    combat?: {
+      role?: string;
+      [key: string]: any;
+    };
+    activeComponent?: {
+      relation?: "self" | "opponent";
+      zone?: string;
+      component?: string;
+      componentId?: string;
+      face?: "up" | "down";
+    };
     card?: {
       rank?: string | string[];
       owner?: "self" | string;
     };
+    forEach?: {
+      path: string;
+      as?: string;
+      where?: Record<string, any>;
+    };
   };
+};
+
+export type TriggerMatch = {
+  action: ActionDefinition;
+  bindings?: Record<string, any>;
 };
 
 export type TriggeredActionRequest = {
@@ -117,6 +219,7 @@ export type TriggeredActionRequest = {
   action: ActionDefinition;
   sourceEvent?: unknown; // anyを徹底排除
   definitionOwner?: string;
+  triggerBindings?: Record<string, any>;
 };
 
 export type TriggerHistory = {

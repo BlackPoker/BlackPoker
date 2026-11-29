@@ -1,0 +1,317 @@
+name: verify_simulator
+
+on:
+  push:
+    branches-ignore:
+      - gh-pages
+      - master
+      - '[0-9]*th'
+    paths:
+      - 'tools/simulator/**'
+      - '!tools/simulator/dist/**'
+      - 'tools/actionlist/original/act.yaml'
+      - 'tools/dev/docs-target.py'
+      - 'tools/dev/check-docs-source.sh'
+      - 'tools/dev/publish-playtest.sh'
+      - 'tools/dev/verify-simulator-artifact.py'
+      - 'tools/dev/resolve-simulator-artifact.py'
+      - '.github/workflows/verify_simulator.yaml'
+      - '.github/workflows/refresh_docs.yaml'
+      - '.gitattributes'
+  pull_request:
+    branches:
+      - develop
+      - master
+    paths:
+      - 'tools/simulator/**'
+      - '!tools/simulator/dist/**'
+      - 'tools/actionlist/original/act.yaml'
+      - 'tools/dev/docs-target.py'
+      - 'tools/dev/check-docs-source.sh'
+      - 'tools/dev/publish-playtest.sh'
+      - 'tools/dev/verify-simulator-artifact.py'
+      - 'tools/dev/resolve-simulator-artifact.py'
+      - '.github/workflows/verify_simulator.yaml'
+      - '.github/workflows/refresh_docs.yaml'
+      - '.gitattributes'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 検証成功後に確認サイト (playtest) へ自動公開する
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify & build simulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    concurrency:
+      group: verify-simulator-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    outputs:
+      artifact_name: ${{ steps.meta.outputs.artifact_name }}
+      target: ${{ steps.meta.outputs.target }}
+      base_path: ${{ steps.meta.outputs.base_path }}
+      publishable: ${{ steps.meta.outputs.publishable }}
+      commit_sha: ${{ steps.meta.outputs.commit_sha }}
+      checked_out_sha: ${{ steps.meta.outputs.checked_out_sha }}
+      branch_name: ${{ steps.meta.outputs.branch_name }}
+      pr_number: ${{ steps.meta.outputs.pr_number }}
+      pr_head_sha: ${{ steps.meta.outputs.pr_head_sha }}
+      pr_base_sha: ${{ steps.meta.outputs.pr_base_sha }}
+      pr_head_ref: ${{ steps.meta.outputs.pr_head_ref }}
+      pr_base_ref: ${{ steps.meta.outputs.pr_base_ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 公開先と生成元を確認
+        id: meta
+        env:
+          SOURCE_REMOTE: ${{ github.server_url }}/${{ github.repository }}.git
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          checked_out_sha=$(git rev-parse HEAD)
+          [[ "$checked_out_sha" == "$GITHUB_SHA" ]]
+
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            {
+              echo "publishable=false"
+              echo "target="
+              echo "base_path=/"
+              echo "commit_sha=$checked_out_sha"
+              echo "checked_out_sha=$checked_out_sha"
+              echo "branch_name=$PR_HEAD_REF"
+              echo "pr_number=$PR_NUMBER"
+              echo "pr_head_sha=$PR_HEAD_SHA"
+              echo "pr_base_sha=$PR_BASE_SHA"
+              echo "pr_head_ref=$PR_HEAD_REF"
+              echo "pr_base_ref=$PR_BASE_REF"
+              echo "artifact_name=verified-simulator-pr-${PR_NUMBER}-merge-${checked_out_sha}"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          target=$(python3 tools/dev/docs-target.py "$GITHUB_REF")
+          branch_name=${GITHUB_REF#refs/heads/}
+          if [[ "$target" == "master" || "$target" =~ ^[0-9]+th$ ]]; then
+            if [[ "$INPUT_PUBLISH" == "true" ]]; then
+              echo "正式安定版・世代別サイトへのSimulator公開は対象外です: $target" >&2
+              exit 1
+            fi
+            {
+              echo "publishable=false"
+              echo "target=$target"
+              echo "base_path=/"
+              echo "commit_sha=$checked_out_sha"
+              echo "checked_out_sha=$checked_out_sha"
+              echo "branch_name=$branch_name"
+              echo "pr_number="
+              echo "pr_head_sha="
+              echo "pr_base_sha="
+              echo "pr_head_ref="
+              echo "pr_base_ref="
+              echo "artifact_name=verified-simulator-${checked_out_sha}"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          bash tools/dev/check-docs-source.sh "$SOURCE_REMOTE" "$GITHUB_REF" "$checked_out_sha" ""
+          url_target=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe="/"))' "$target")
+          {
+            echo "publishable=true"
+            echo "target=$target"
+            echo "base_path=/BlackPoker/${url_target}/playtest/"
+            echo "commit_sha=$checked_out_sha"
+            echo "checked_out_sha=$checked_out_sha"
+            echo "branch_name=$branch_name"
+            echo "pr_number="
+            echo "pr_head_sha="
+            echo "pr_base_sha="
+            echo "pr_head_ref="
+            echo "pr_base_ref="
+            echo "artifact_name=verified-simulator-${checked_out_sha}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js for Simulator
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ./tools/simulator/package-lock.json
+
+      - name: Install Simulator dependencies
+        working-directory: ./tools/simulator
+        timeout-minutes: 10
+        run: npm ci
+
+      - name: Run full test suite and inspect SKIPs
+        id: test
+        working-directory: ./tools/simulator
+        timeout-minutes: 15
+        run: |
+          rm -f ../simulator-vitest-report.json
+          npm test -- --reporter=default --reporter=json --outputFile=../simulator-vitest-report.json
+          python3 ../dev/verify-simulator-artifact.py check-vitest-report \
+            --report ../simulator-vitest-report.json \
+            --github-output "$GITHUB_OUTPUT"
+          rm -f ../simulator-vitest-report.json
+
+      - name: Check playable match
+        working-directory: ./tools/simulator
+        timeout-minutes: 5
+        run: npm run playable:check
+
+      - name: Compare rules-vnext definitions
+        working-directory: ./tools/simulator
+        timeout-minutes: 5
+        run: npm run compare:rules-vnext
+
+      - name: Run rules-vnext scenarios
+        working-directory: ./tools/simulator
+        timeout-minutes: 5
+        run: npm run scenario:rules-vnext
+
+      - name: Restore runtime side-effect files before build
+        run: git checkout -- tools/simulator/docs/rules-vnext-compare.md tools/simulator/evidence/
+
+      - name: Build Simulator bundle
+        working-directory: ./tools/simulator
+        timeout-minutes: 10
+        env:
+          VITE_BASE_PATH: ${{ steps.meta.outputs.base_path }}
+          VITE_BUILD_SHA: ${{ steps.meta.outputs.commit_sha }}
+          VITE_BUILD_REF: ${{ steps.meta.outputs.branch_name }}
+        run: |
+          rm -rf ../simulator-output
+          npm run build
+          mkdir -p ../simulator-output
+          cp -a dist/. ../simulator-output/
+          test -s ../simulator-output/index.html
+          printf '%s\n' "$VITE_BUILD_SHA" > ../simulator-output/build-sha.txt
+
+      - name: Create verification manifest and write summary
+        env:
+          COMMIT_SHA: ${{ steps.meta.outputs.commit_sha }}
+          CHECKED_OUT_SHA: ${{ steps.meta.outputs.checked_out_sha }}
+          BRANCH_NAME: ${{ steps.meta.outputs.branch_name }}
+          TARGET: ${{ steps.meta.outputs.target }}
+          BASE_PATH: ${{ steps.meta.outputs.base_path }}
+          PUBLISHABLE: ${{ steps.meta.outputs.publishable }}
+          PR_NUMBER: ${{ steps.meta.outputs.pr_number }}
+          PR_HEAD_SHA: ${{ steps.meta.outputs.pr_head_sha }}
+          PR_BASE_SHA: ${{ steps.meta.outputs.pr_base_sha }}
+          PR_HEAD_REF: ${{ steps.meta.outputs.pr_head_ref }}
+          PR_BASE_REF: ${{ steps.meta.outputs.pr_base_ref }}
+          TEST_PASSED: ${{ steps.test.outputs.passed }}
+          TEST_SKIPPED: ${{ steps.test.outputs.skipped }}
+          TEST_FAILED: ${{ steps.test.outputs.failed }}
+          TEST_TOTAL: ${{ steps.test.outputs.total }}
+          TEST_FILES: ${{ steps.test.outputs.test_files }}
+          SKIP_NOTES: ${{ steps.test.outputs.skip_notes }}
+        run: |
+          actual_head_sha=$(git rev-parse HEAD)
+          [[ "$actual_head_sha" == "$CHECKED_OUT_SHA" ]]
+
+          manifest_args=(
+            --output-dir tools/simulator-output
+            --repository "$GITHUB_REPOSITORY"
+            --commit-sha "$COMMIT_SHA"
+            --checked-out-sha "$actual_head_sha"
+            --ref "$GITHUB_REF"
+            --branch "$BRANCH_NAME"
+            --base-path "$BASE_PATH"
+            --publishable "$PUBLISHABLE"
+            --workflow-path ".github/workflows/verify_simulator.yaml"
+            --event-name "$GITHUB_EVENT_NAME"
+            --run-id "$GITHUB_RUN_ID"
+            --run-attempt "$GITHUB_RUN_ATTEMPT"
+            --test-passed "$TEST_PASSED"
+            --test-skipped "$TEST_SKIPPED"
+            --test-failed "$TEST_FAILED"
+            --test-total "$TEST_TOTAL"
+            --test-files "$TEST_FILES"
+            --skip-notes "$SKIP_NOTES"
+          )
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            manifest_args+=(
+              --target "pr-${PR_NUMBER}-merge-preview"
+              --pr-number "$PR_NUMBER"
+              --pr-head-sha "$PR_HEAD_SHA"
+              --pr-base-sha "$PR_BASE_SHA"
+              --pr-head-ref "$PR_HEAD_REF"
+              --pr-base-ref "$PR_BASE_REF"
+            )
+          else
+            manifest_args+=(--target "$TARGET")
+          fi
+
+          python3 tools/dev/verify-simulator-artifact.py create-manifest "${manifest_args[@]}"
+
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            python3 tools/dev/verify-simulator-artifact.py verify-pr-manifest \
+              --output-dir tools/simulator-output \
+              --expected-checked-out-sha "$actual_head_sha" \
+              --expected-pr-number "$PR_NUMBER" \
+              --expected-pr-head-sha "$PR_HEAD_SHA" \
+              --expected-pr-base-sha "$PR_BASE_SHA"
+          fi
+
+          {
+            echo "### Simulator Verification Result"
+            echo "- Checked-out / Verified SHA (\`commitSha\` / \`build-sha.txt\`): \`$actual_head_sha\`"
+            echo "- Branch: \`$BRANCH_NAME\`"
+            if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+              echo "- PR Number: \`#$PR_NUMBER\` (\`$PR_HEAD_REF\` -> \`$PR_BASE_REF\`)"
+              echo "- PR Head SHA: \`$PR_HEAD_SHA\`"
+              echo "- PR Base SHA: \`$PR_BASE_SHA\`"
+              echo "- Virtual Merge Commit SHA: \`$actual_head_sha\`"
+            fi
+            echo "- Target: \`${TARGET:-none (pull_request)}\`"
+            echo "- Publishable: \`$PUBLISHABLE\`"
+            echo "- Run ID: \`$GITHUB_RUN_ID\`"
+            echo "- Tests: ${TEST_PASSED} passed / ${TEST_SKIPPED} skipped / ${TEST_FAILED} failed (${TEST_FILES} files)"
+            echo "- SKIP Notes: ${SKIP_NOTES}"
+            echo "- Additional Checks: \`playable:check\`, \`compare:rules-vnext\`, \`scenario:rules-vnext\`, \`npm run build\` passed"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.artifact_name }}
+          path: tools/simulator-output/
+          retention-days: 7
+          if-no-files-found: error
+
+  publish-simulator:
+    name: publish verified simulator
+    needs: [verify]
+    if: |
+      !cancelled() &&
+      needs.verify.result == 'success' &&
+      needs.verify.outputs.publishable == 'true' &&
+      (
+        github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' && inputs.publish)
+      )
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/refresh_docs.yaml
+    with:
+      deploy_scope: simulator-only
+      simulator_artifact_name: ${{ needs.verify.outputs.artifact_name }}
+      simulator_target: ${{ needs.verify.outputs.target }}
+      simulator_run_id: ${{ github.run_id }}

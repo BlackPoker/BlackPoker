@@ -1,6 +1,18 @@
 import { CommandContext } from "./CommandRegistry";
 import { ExpressionEvaluator } from "./ExpressionEvaluator";
 import { CostResolver } from "./CostResolver";
+import { matchesSuit, rankToValue, matchesRank, normalizeSuit } from "./cardUtils";
+import { getCharacterType } from "./characterUtils";
+import {
+  evaluateUnitTargetCondition,
+  evaluateRequestTargetCondition,
+  evaluatePlayerTargetCondition,
+} from "./targetConditionUtils";
+import { ActionActivationConditionEvaluator } from "./ActionActivationConditionEvaluator";
+import { ActionCostEvaluator, InvalidActionCostError } from "./ActionCostEvaluator";
+import { resolveKeyCardSourceZone, validateKeyCardsInSource, resolveCanonicalKeyCardsInSource } from "./keyCardUtils";
+import { isActiveStageRequest } from "./ActionTargetService";
+import { matchesKeyGroupConstraints } from "./keyCardGroupUtils";
 
 /**
  * バリデーションエラーを表すカスタム例外クラス
@@ -12,61 +24,6 @@ export class ValidationError extends Error {
     // TypeScriptでの例外クラス継承のためのボイラープレート
     Object.setPrototypeOf(this, ValidationError.prototype);
   }
-}
-
-/**
- * スートが一致するかどうかを検証
- */
-function matchesSuit(cardSuit: string, expectedSuit: string): boolean {
-  if (!expectedSuit) return true;
-  const cs = cardSuit.toLowerCase();
-  const es = expectedSuit.toLowerCase();
-  if (cs === es) return true;
-  if (es === "spade" && cs === "s") return true;
-  if (es === "club" && cs === "c") return true;
-  if (es === "heart" && cs === "h") return true;
-  if (es === "diamond" && cs === "d") return true;
-  if (es === "joker" && cs === "x") return true;
-  return false;
-}
-
-/**
- * ランクを数値にマッピング
- */
-function rankToValue(rank: string): number {
-  const r = rank.toUpperCase();
-  if (r === "A") return 1;
-  if (r === "J") return 11;
-  if (r === "Q") return 12;
-  if (r === "K") return 13;
-  if (r === "JOKER") return 0;
-  const num = parseInt(r, 10);
-  if (!isNaN(num)) return num;
-  return 0;
-}
-
-/**
- * ランクが一致するかどうかを検証 (範囲指定 "A..K" などのパースに対応)
- */
-function matchesRank(cardRank: string, cardValue: number, expectedRank: any): boolean {
-  if (!expectedRank) return true;
-  
-  if (Array.isArray(expectedRank)) {
-    return expectedRank.some((r) => r.toLowerCase() === cardRank.toLowerCase());
-  }
-  
-  if (typeof expectedRank === "string") {
-    if (expectedRank.includes("..")) {
-      const [start, end] = expectedRank.split("..");
-      const startVal = rankToValue(start);
-      const endVal = rankToValue(end);
-      return cardValue >= startVal && cardValue <= endVal;
-    } else {
-      return cardRank.toLowerCase() === expectedRank.toLowerCase();
-    }
-  }
-  
-  return false;
 }
 
 /**
@@ -120,6 +77,7 @@ function getPermutations(arr: number[]): number[][] {
  */
 export class ActionRequestValidator {
   private expressionEvaluator = new ExpressionEvaluator();
+  private costEvaluator = new ActionCostEvaluator();
 
   /**
    * アクションリクエストを事前検証します。不正な場合は ValidationError をスローします。
@@ -129,8 +87,9 @@ export class ActionRequestValidator {
       throw new ValidationError("アクションが指定されていません。");
     }
 
-    // 0.1. アクション使用タイミング (timing) の検証
-    if (!context.triggered && action.request && action.request.timing) {
+    // 0.1. アクション使用タイミング (timing) の検証（直接リクエスト時のみ）
+    const isTriggered = context.triggered || action.type === "triggered" || action.request?.trigger === "triggered";
+    if (!isTriggered && action.request && action.request.timing) {
       const state = context.state;
       if (state && state.turnPlayer !== undefined && state.chancePlayer !== undefined) {
         const timing = action.request.timing;
@@ -150,71 +109,60 @@ export class ActionRequestValidator {
               `クイックタイミングのアクションはチャンスを所持している必要があります。現在: chancePlayer=${state.chancePlayer}, requester=${requester}`
             );
           }
-        } else if (timing === "block") {
-          if (requester !== state.chancePlayer || !isStageEmpty) {
-            throw new ValidationError(
-              `ブロックタイミングのアクションはチャンス所持かつステージが空である必要があります。現在: chancePlayer=${state.chancePlayer}, requester=${requester}, stageEmpty=${isStageEmpty}`
-            );
-          }
-          // フィールド上に自分を攻撃対象とする「相手のアタッカー」が存在するか検証する
-          let hasValidOpponentAttacker = false;
+        }
+      }
+    }
+
+    // 0.1 使用回数制限 (usageLimit) の検証
+    if (action.request?.usageLimit) {
+      const { scope = "turn", max = 1 } = action.request.usageLimit;
+      const state = context.state;
+      if (scope === "turn" && state) {
+        const usedCount = state.turnUsage?.[context.playerKey]?.[action.id] || 0;
+        if (usedCount >= max) {
+          throw new ValidationError(
+            `アクション '${action.id}' はこのターンすでに上限回数 (${max}回) 使用されています。`
+          );
+        }
+      }
+    }
+
+    // 0.1.0 起動条件 (activationCondition) の検証
+    if (action.activationCondition) {
+      const condResult = ActionActivationConditionEvaluator.evaluate(
+        action.activationCondition,
+        context
+      );
+      if (!condResult.isLegal) {
+        throw new ValidationError(condResult.reason || "起動条件を満たしていません。");
+      }
+    }
+
+    // 0.1.1 ブロックアクション (action.block) の検証
+    if (action.id === "action.block") {
+      const state = context.state;
+      const requester = context.playerKey;
+      // ブロッカー指定時（targetComponent 指定時）または直接リクエスト時はアタッカー存在を厳格検証
+      if (context.targetComponent || !context.triggered) {
+        let hasValidOpponentAttacker = false;
+        if (state && state.players) {
           for (const [pKey, p] of Object.entries<any>(state.players)) {
-            if (pKey === requester) continue; // 自分の所有するユニットは除外（自分自身のアタッカーをブロックできない）
-            if (p.field?.some((u: any) => u.battle?.role === "attacker" && u.battle?.targetPlayerKey === requester)) {
+            if (pKey === requester) continue; // 自分のユニットは除外
+            if (p.field?.some((u: any) => u.battle?.role === "attacker" && (u.battle?.targetPlayerKey === requester || !u.battle?.targetPlayerKey))) {
               hasValidOpponentAttacker = true;
               break;
             }
           }
-          if (!hasValidOpponentAttacker) {
-            throw new ValidationError(
-              `自分を攻撃している相手のアタッカーが存在しないため、ブロックできません。`
-            );
-          }
-        } else if (timing === "damageJudge") {
-          if (requester !== state.turnPlayer || requester !== state.chancePlayer || !isStageEmpty) {
-            throw new ValidationError(
-              `ダメージ判定タイミングのアクションは手番かつチャンス所持かつステージが空である必要があります。現在: turnPlayer=${state.turnPlayer}, chancePlayer=${state.chancePlayer}, requester=${requester}, stageEmpty=${isStageEmpty}`
-            );
-          }
-
-          // アタッカーの検索とカウント
-          const attackers: any[] = [];
-          for (const player of Object.values<any>(state.players)) {
-            if (player.field) {
-              const uList = player.field.filter((u: any) => u.battle?.role === "attacker");
-              attackers.push(...uList);
-            }
-          }
-
-          if (attackers.length === 0) {
-            throw new ValidationError("戦闘中のアタッカーが存在しないため、ダメージ判定を行えません。");
-          }
-          if (attackers.length > 1) {
-            throw new ValidationError(`戦闘中のアタッカーが複数（${attackers.length}体）存在するため、ダメージ判定を行えません。`);
-          }
-
-          const attacker = attackers[0];
-
-          // ブロッカーの検索とカウント
-          const blockers: any[] = [];
-          for (const player of Object.values<any>(state.players)) {
-            if (player.field) {
-              const uList = player.field.filter(
-                (u: any) => u.battle?.role === "blocker" && u.battle?.blocksUnitId === attacker.unitId
-              );
-              blockers.push(...uList);
-            }
-          }
-
-          if (blockers.length === 0) {
-            throw new ValidationError("アタッカーに対するブロッカーが存在しないため、ダメージ判定を行えません。");
-          }
-          if (blockers.length > 1) {
-            throw new ValidationError(`アタッカーに対するブロッカーが複数（${blockers.length}体）存在するため、ダメージ判定を行えません。`);
-          }
+        }
+        if (!hasValidOpponentAttacker) {
+          throw new ValidationError(
+            `自分を攻撃している相手のアタッカーが存在しないため、ブロックできません。`
+          );
         }
       }
     }
+
+
 
     // 0.2. リクエスト速度 (speed) の検証
     if (action.request && action.request.speed) {
@@ -223,15 +171,32 @@ export class ActionRequestValidator {
       }
     }
 
-    // 0.5. コスト (cost) の事前検証
-    if (action.cost) {
+    // 0.5. コスト (cost) の事前検証 (Effective Cost SSOT を利用)
+    let effectiveCost: string;
+    try {
+      effectiveCost = this.costEvaluator.resolveEffectiveCost(
+        action,
+        context.state,
+        context.playerKey,
+        context.components
+      );
+    } catch (err: any) {
+      if (err instanceof InvalidActionCostError) {
+        throw new ValidationError(
+          `アクション [${action.id || "unknown"}] のコスト定義 [${action.cost}] が不正です: ${err?.message || err}`
+        );
+      }
+      throw err;
+    }
+    if (effectiveCost) {
       const costResolver = new CostResolver();
-      if (!costResolver.canPay(action.cost, context)) {
-        throw new ValidationError(`コスト [${action.cost}] を支払うことができません。`);
+      if (!costResolver.canPay(effectiveCost, context)) {
+        throw new ValidationError(`コスト [${effectiveCost}] を支払うことができません。`);
       }
     }
 
     // 1. キーカード (key) のバリデーション
+    let canonicalKeyCards: any[] = [];
     if (action.key) {
       const keyDef = action.key;
       const expectedCount = keyDef.count !== undefined ? keyDef.count : 1;
@@ -248,26 +213,43 @@ export class ActionRequestValidator {
         );
       }
 
-      // 条件の検証
+      // 元ゾーン (source zone) の検証 & 物理カード Identity の Canonical 解決
+      const sourceZone = resolveKeyCardSourceZone(action);
+      const player = context.state?.players?.[context.playerKey];
+      if (!player) {
+        throw new ValidationError(`プレイヤー '${context.playerKey}' が存在しません。`);
+      }
+      canonicalKeyCards = resolveCanonicalKeyCardsInSource(player, sourceZone, actualCards);
+
+      // 条件の検証 (Caller 提供プロパティではなく State 上の canonicalKeyCards を使用)
       if (keyDef.conditions && Array.isArray(keyDef.conditions)) {
-        if (!matchConditions(actualCards, keyDef.conditions)) {
+        if (!matchConditions(canonicalKeyCards, keyDef.conditions)) {
           throw new ValidationError("キーカードが要求される複数条件を満たしていません。");
         }
       } else if (keyDef.condition) {
         const cond = keyDef.condition.card;
         if (cond) {
-          const card = actualCards[0];
-          if (!card) {
-            throw new ValidationError("キーカードが存在しません。");
-          }
-          if (!matchesSuit(card.suit, cond.suit) || !matchesRank(card.rank, card.value || 0, cond.rank)) {
-            throw new ValidationError("キーカードが要求される条件を満たしていません。");
+          for (const card of canonicalKeyCards) {
+            if (!card) {
+              throw new ValidationError("キーカードが存在しません。");
+            }
+            if (!matchesSuit(card.suit, cond.suit) || !matchesRank(card.rank, card.value || 0, cond.rank)) {
+              throw new ValidationError("キーカードが要求される条件を満たしていません。");
+            }
           }
         }
+      }
+
+      // キーカードグループ制約 (sameSuit, sameRank 等) の検証 (canonicalKeyCards を使用)
+      const groupCheck = matchesKeyGroupConstraints(canonicalKeyCards, keyDef);
+      if (!groupCheck.isValid) {
+        throw new ValidationError(groupCheck.reason || "キーカードの組み合わせ条件を満たしていません。");
       }
     }
 
     // 2. 対象 (targets) のバリデーション
+    // context.triggered === true の場合、リクエスト時点では未確定の targets 検証をバイパスする。
+    // （効果解決時に必要な盤面整合性は各 command handler で検証する）
     if (!context.triggered && action.targets && Array.isArray(action.targets)) {
       for (const targetDef of action.targets) {
         const cond = targetDef.condition;
@@ -282,10 +264,11 @@ export class ActionRequestValidator {
           if (!context.targetPlayerKey) {
             throw new ValidationError("ターゲットとなるプレイヤーが指定されていません。");
           }
-          if (cond.relation === "opponent") {
-            if (context.playerKey === context.targetPlayerKey) {
-              throw new ValidationError("ターゲットプレイヤーは対戦相手である必要があります。");
-            }
+          const res = evaluatePlayerTargetCondition(context.targetPlayerKey, cond, {
+            requesterPlayerKey: context.playerKey,
+          });
+          if (!res.isValid) {
+            throw new ValidationError(res.detail || "ターゲットプレイヤーの条件が不適合です。");
           }
         } else if (targetType === "request") {
           // リクエストターゲットの検証
@@ -293,27 +276,26 @@ export class ActionRequestValidator {
           if (!targetReq) {
             throw new ValidationError("ターゲットとなるリクエストが指定されていません。");
           }
-          if (cond && cond.status && targetReq.status !== cond.status) {
-            throw new ValidationError(
-              `ターゲットリクエストのステータスが不適合です。期待: ${cond.status}, 実際: ${targetReq.status}`
-            );
+          const res = evaluateRequestTargetCondition(targetReq, cond, {
+            currentRequestId: context.currentRequest?.id,
+          });
+          if (!res.isValid) {
+            throw new ValidationError(res.detail || "ターゲットリクエストの条件が不適合です。");
           }
           if (context.currentRequest && targetReq.id === context.currentRequest.id) {
             throw new ValidationError("自分自身のリクエストを対象にすることはできません。");
           }
           const stageReqs = context.state.stage?.requests || [];
-          const exists = stageReqs.some((r: any) => r.id === targetReq.id);
-          if (!exists) {
+          const matchedStageReq = stageReqs.find((r: any) => r.id === targetReq.id);
+          if (!matchedStageReq) {
             throw new ValidationError(
               `ターゲットリクエスト ${targetReq.id} はステージ上に存在しません。`
             );
           }
-          if (cond && cond.hasTarget) {
-            if (!targetReq.targets || targetReq.targets.length === 0) {
-              throw new ValidationError(
-                `ターゲットリクエスト ${targetReq.id} は変更可能なターゲットを持っていません。`
-              );
-            }
+          if (!isActiveStageRequest(matchedStageReq)) {
+            throw new ValidationError(
+              `ターゲットリクエスト ${targetReq.id} はアクティブではありません (status: ${matchedStageReq.status})。`
+            );
           }
         } else if (targetType === "unit") {
           // ツイストを含むユニットターゲットの検証
@@ -357,41 +339,29 @@ export class ActionRequestValidator {
               }
             }
 
-            // キャラクタータイプの検証 (ツイストなど)
-            if (cond.componentType === "character") {
-              const compId = context.targetComponent.componentId || "";
-              const compDef = context.components?.find((c: any) => c.id === compId);
-
-              // 優先判定: ComponentDefinition.type === "character"
-              // フォールバック: componentId.startsWith("character.")
-              const isCharacter = compDef
-                ? compDef.type === "character"
-                : compId.startsWith("character.");
-
-              if (!isCharacter) {
-                throw new ValidationError("ターゲットがキャラクターではありません。");
-              }
-
-              // 状態の検証 (charge または drive であること)
-              const unitState = context.targetComponent.state;
-              if (unitState !== "charge" && unitState !== "drive") {
-                throw new ValidationError(
-                  `ターゲットユニットの状態が不適合です。期待: charge または drive, 実際: ${unitState}`
-                );
+            let unitOwnerKey: string | undefined;
+            if (context.state?.players) {
+              for (const [pKey, p] of Object.entries<any>(context.state.players)) {
+                if (p.field?.some((u: any) => u.unitId === context.targetComponent.unitId)) {
+                  unitOwnerKey = pKey;
+                  break;
+                }
               }
             }
 
-            // 既存のコンポーネントターゲット検証 (cond.component がある場合)
-            if (cond.component) {
-              const isMatch = this.expressionEvaluator.evaluateTargetCondition(
-                context.targetComponent,
-                cond
-              );
-              if (!isMatch) {
-                throw new ValidationError(
-                  `ターゲットコンポーネントが条件を満たしていません。要求: ${cond.component}, 実際: ${context.targetComponent.componentId}`
-                );
-              }
+            const keyCardForTarget =
+              canonicalKeyCards.length > 0
+                ? canonicalKeyCards[0]
+                : context.keyCard || (context.keyCards && context.keyCards[0]);
+
+            const res = evaluateUnitTargetCondition(context.targetComponent, cond, {
+              components: context.components,
+              keyCard: keyCardForTarget,
+              playerKey: context.playerKey,
+              unitOwnerKey,
+            });
+            if (!res.isValid) {
+              throw new ValidationError(res.detail || "ターゲットユニットの条件が不適合です。");
             }
           }
         }

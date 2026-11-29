@@ -6,7 +6,7 @@
 [Ll]ib
 [Ll]ib64
 [Ll]ocal
-[Ss]cripts
+/[Ss]cripts/
 pyvenv.cfg
 .venv
 pip-selfcheck.json
@@ -41,3 +41,6 @@ tools/actionlist/original/merged-frame.yaml
 
 # Issueごとのローカル作業記録（PR本文に必要な結果を転記する）
 /.ai-dlc/
+
+# tools/simulator runtime artifacts
+tools/simulator/.artifacts/

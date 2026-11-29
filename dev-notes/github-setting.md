@@ -14,9 +14,28 @@
 
 ## refresh_docs
 
-アクションリストと公式ルールのHTML/PDFを生成します。毎日4:00 (日本時間) の定期実行は、デフォルトが `develop` になった後に開発版を更新します。作業・世代ブランチは手動実行できます。`master` 向けPRは公開せずにビルドします。安定版の公開は、現在の `master` のSHAを指す正式タグを `tags` に指定した手動実行で行います。
+アクションリストと公式ルールのHTML/PDF生成、および公式ルール・検証済みSimulator確認サイト (`playtest/`) の公開を担当します。毎日4:00 (日本時間) の定期実行は、デフォルトが `develop` になった後に開発版公式ルールのみを更新します（Simulatorのテスト・ビルドは実行しません）。作業・世代ブランチは手動実行でき、`deploy_scope`（`docs-only` [既定] / `full` / `simulator-only`）で公開対象を選択します。`master` 向けPRは公開せずにビルドします。安定版の公開は、現在の `master` のSHAを指す正式タグを `tags` に指定した手動実行で行います。
 
-公開ジョブは生成物を確認し、対象のルールサイトだけを更新します。更新前に `gh-pages` の先端を取得し、他の公開が先に反映された場合は新しい先端に対象の生成物を適用し直します。ビルドに失敗すると公開ジョブは起動しません。ブランチ先端がビルド後に進んだ場合は古い成果物の公開を中止します。
+手動 `full` / `simulator-only` 実行時は、`verify_simulator` が同一リポジトリ・同一ブランチ・同一SHAで生成し保持期間内の検証済みArtifactのみを解決・SHA-256検証して公開します（対象SHAの検証済みArtifactが未存在または期限切れの場合、`simulator-only` は失敗停止し、`full` は公式ルールのみ公開してSimulator公開を保留します）。公開ジョブは生成物を確認し、対象の公開先だけを更新します。更新前に `gh-pages` の先端を取得し、他の公開が先に反映された場合は新しい先端に対象の生成物を適用し直します。ビルドや整合性検証に失敗すると公開は行われません。ブランチ先端が生成後に進んだ場合は古い成果物の公開を中止します。
+
+## verify_simulator
+
+Simulatorの依存関係導入、全件テスト（想定外SKIP検査を含む）、`playable:check`、`compare:rules-vnext`、`scenario:rules-vnext`、TypeScript・Viteビルド、および整合性マニフェスト (`verification-manifest.json`) を含むArtifact生成を担当します。`master`・`gh-pages`・`[0-9]*th` 以外のブランチへのSimulator関連push、`develop`/`master` 向けSimulator関連PR（仮想マージコミットを検証のみ・非公開）、および手動実行（`publish` 入力で検証後の自動公開有無を選択）で起動します。push時および手動 `publish: true` 時は、検証成功後に再利用可能ワークフローとして `refresh_docs` を呼び出し、同一run内の検証済みArtifactを `playtest/` へ公開します（`master` と `[0-9]*th` 世代サイトへのSimulator公開は禁止されています）。
+
+なお、PR時の品質検証では `actions/checkout` がチェックアウトした仮想マージコミットのSHA（`git rev-parse HEAD`）を `commitSha`・`checkedOutSha`・`VITE_BUILD_SHA`・`build-sha.txt` として記録し、PR元の `headSha`・`baseSha`・PR番号は別メタデータとして記録します。Artifact名は公開用（`verified-simulator-<SHA>`）とPR検証用（`verified-simulator-pr-<番号>-merge-<checkoutSHA>`）で区別し、PR由来Artifactの公開は禁止しています。
+
+### 運用上の注意（公開SHA・Artifact保持期間）
+
+- **公式ルールのみの更新とSimulatorの公開SHA**: 公式ルール文書やアクション定義だけを変更して `refresh_docs` を実行した場合、Simulatorは更新されないため、`playtest/build-sha.txt` のSHAは変わりません。
+- **公式ルールとSimulatorの公開SHAの差異**: 公式ルールの `build-sha.txt` と Simulator側の `playtest/build-sha.txt` が異なるCommit SHAを指すこと自体は、両者を個別のワークフローで検証・公開する運用上の正常な状態です。
+- **Artifactの保持期間**: `verify_simulator` が生成する検証済みSimulator Artifactの保持期間は **7日間** です。
+- **期限切れと既存公開サイトの保護**: Artifactの保持期限が切れても、既に `gh-pages` へ公開されている確認サイト（`playtest/`）が削除・巻き戻しされることはありません。
+- **期限切れ後のSimulator再公開**: 保持期限切れ後に同一または最新コミットのSimulatorを再度公開したい場合は、先に `verify_simulator` を再実行して検証済みArtifactを再生成した上で公開する必要があります。
+- **責務の境界**: `refresh_docs` ではSimulatorのテスト（`npm test` 等）およびビルド（`npm run build`）を一切実行しません。
+
+## verify_publish_tools
+
+`tools/dev/` 配下の公開・Artifact連携スクリプト（`publish-docs.sh`, `publish-playtest.sh`, `verify-simulator-artifact.py`, `resolve-simulator-artifact.py` 等）や公開ワークフローを変更した際に、隔離テスト（`tools/dev/tests/*.tests.sh`）を継続実行して検証するワークフローです。公式ルールの定時公開やSimulatorの通常更新時には起動しません。
 
 ### 公開先
 

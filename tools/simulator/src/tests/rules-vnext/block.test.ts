@@ -18,7 +18,8 @@ describe("Block Action Integration Tests (New YAML)", () => {
     const blockAction = rulePackage.actions.find((a) => a.id === "action.block")!;
 
     expect(blockAction.request.speed).toBe("normal");
-    expect(blockAction.request.timing).toBe("block");
+    expect(blockAction.request.timing).toBe("main");
+    expect(blockAction.request.trigger).toBe("triggered");
 
     const soldier: any = {
       unitId: "soldier-1",
@@ -91,8 +92,8 @@ describe("Block Action Integration Tests (New YAML)", () => {
     expect(bulwark.battle.role).toBe("blocker");
     expect(bulwark.battle.blocksUnitId).toBe("soldier-1");
 
-    // C. ブロッカーがドライブ状態に移行していることをアサート
-    expect(bulwark.state).toBe("drive");
+    // C. ブロッカーはドライブ状態にならずチャージ状態を維持することをアサート (Phase 21B.6 / P0-1)
+    expect(bulwark.state).toBe("charge");
   });
 
   it("should fail when targeting a unit not owned by the requester (D)", () => {
@@ -148,8 +149,9 @@ describe("Block Action Integration Tests (New YAML)", () => {
       components: rulePackage.components,
     };
 
-    // D. 自分の所有でないためエラー
-    expect(() => registry.createRequest(blockAction, context)).toThrow(
+    // D. 自分の所有でないため解決時にエラー
+    registry.createRequest(blockAction, context);
+    expect(() => registry.resolveTopRequest(context)).toThrow(
       "ブロッカーは自分のフィールドに存在するユニットである必要があります。"
     );
   });
@@ -167,11 +169,12 @@ describe("Block Action Integration Tests (New YAML)", () => {
 
     const attackerOnlySoldier: any = {
       unitId: "soldier-2",
-      kind: "一般兵",
-      componentId: "character.soldier",
+      kind: "攻撃兵",
+      componentId: "character.attacker",
       state: "charge",
-      labels: ["攻撃"], // 防御ラベルなし！
+      labels: ["攻撃"], // 防御ラベルなし
     };
+
 
     const state: any = {
       players: {
@@ -199,8 +202,9 @@ describe("Block Action Integration Tests (New YAML)", () => {
       components: rulePackage.components,
     };
 
-    // E. 防御ラベルなしのためエラー
-    expect(() => registry.createRequest(blockAction, context)).toThrow(
+    // E. 防御ラベルなしのため解決時にエラー
+    registry.createRequest(blockAction, context);
+    expect(() => registry.resolveTopRequest(context)).toThrow(
       "防御ラベルを持たないキャラクターはブロッカーに指定できません。"
     );
   });
@@ -244,8 +248,9 @@ describe("Block Action Integration Tests (New YAML)", () => {
       components: rulePackage.components,
     };
 
-    // F. ドライブ状態のためエラー
-    expect(() => registry.createRequest(blockAction, context)).toThrow(
+    // F. ドライブ状態のため解決時にエラー
+    registry.createRequest(blockAction, context);
+    expect(() => registry.resolveTopRequest(context)).toThrow(
       "ドライブ状態のキャラクターはブロッカーに指定できません。現在: drive"
     );
   });

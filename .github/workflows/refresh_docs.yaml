@@ -3,13 +3,49 @@ name: refresh_docs
 on:
   workflow_dispatch:
     inputs:
+      deploy_scope:
+        description: 公開対象 (Simulatorの検証・ビルドは verify_simulator が担当)
+        required: false
+        type: choice
+        options:
+          - docs-only
+          - full
+          - simulator-only
+        default: docs-only
       logLevel:
         description: ログレベル
         required: true
         default: warning
       tags:
         description: master公開時に指定する正式リリースタグ (vX.Y.Z)
+        required: false
         type: string
+      simulator_run_id:
+        description: 再利用する verify_simulator の Run ID (省略時は同一SHA・同一ブランチの最新成功Runを自動解決)
+        required: false
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      deploy_scope:
+        description: 公開対象 (docs-only / full / simulator-only)
+        required: true
+        type: string
+      simulator_artifact_name:
+        description: 同一runから引き継ぐ検証済み Simulator Artifact 名
+        required: false
+        type: string
+        default: ''
+      simulator_target:
+        description: 公開先ターゲット
+        required: false
+        type: string
+        default: ''
+      simulator_run_id:
+        description: 検証済み Simulator を生成した Run ID
+        required: false
+        type: string
+        default: ''
   schedule:
     - cron: '0 19 * * *'
   pull_request:
@@ -21,7 +57,10 @@ permissions:
 jobs:
   build:
     name: build rule site
-    if: github.event_name != 'schedule' || github.ref == 'refs/heads/develop'
+    if: |
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'schedule' && github.ref == 'refs/heads/develop') ||
+      (inputs.deploy_scope != '' && inputs.deploy_scope != 'simulator-only')
     runs-on: ubuntu-latest
     outputs:
       target: ${{ steps.target.outputs.target }}
@@ -84,21 +123,175 @@ jobs:
         with:
           name: rule-site
           path: site-output/
+          retention-days: 3
           if-no-files-found: error
 
-  publish:
-    name: publish rule site
-    needs: build
-    if: github.event_name != 'pull_request' && needs.build.outputs.target != ''
+  fetch-simulator:
+    name: resolve & verify simulator artifact
+    if: |
+      github.event_name != 'pull_request' &&
+      github.event_name != 'schedule' &&
+      (inputs.deploy_scope == 'simulator-only' || inputs.deploy_scope == 'full')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      ready: ${{ steps.result.outputs.ready }}
+      target: ${{ steps.resolve.outputs.target }}
+      artifact_name: ${{ steps.resolve.outputs.artifact_name }}
+      run_id: ${{ steps.resolve.outputs.run_id }}
+      same_run: ${{ steps.resolve.outputs.same_run }}
+      hold_reason: ${{ steps.result.outputs.hold_reason }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 公開先と検証済みArtifactを解決
+        id: resolve
+        env:
+          DEPLOY_SCOPE: ${{ inputs.deploy_scope || 'docs-only' }}
+          CALLER_ARTIFACT_NAME: ${{ inputs.simulator_artifact_name }}
+          CALLER_TARGET: ${{ inputs.simulator_target }}
+          CALLER_RUN_ID: ${{ inputs.simulator_run_id }}
+          SOURCE_REMOTE: ${{ github.server_url }}/${{ github.repository }}.git
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          target=$(python3 tools/dev/docs-target.py "$GITHUB_REF")
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+
+          if [[ -n "$CALLER_ARTIFACT_NAME" && "$CALLER_RUN_ID" == "$GITHUB_RUN_ID" ]]; then
+            if [[ "$target" == "master" || "$target" =~ ^[0-9]+th$ ]]; then
+              echo "正式安定版・世代別サイトへのSimulator公開は対象外です: $target" >&2
+              exit 1
+            fi
+            [[ "$CALLER_TARGET" == "$target" ]]
+            bash tools/dev/check-docs-source.sh "$SOURCE_REMOTE" "$GITHUB_REF" "$GITHUB_SHA" ""
+            {
+              echo "found=true"
+              echo "same_run=true"
+              echo "run_id=$CALLER_RUN_ID"
+              echo "artifact_name=$CALLER_ARTIFACT_NAME"
+              echo "reason="
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          mode=optional
+          if [[ "$DEPLOY_SCOPE" == "simulator-only" ]]; then
+            mode=strict
+          fi
+
+          resolve_tmp=$(mktemp)
+          python3 tools/dev/resolve-simulator-artifact.py \
+            --repo "$GITHUB_REPOSITORY" \
+            --ref "$GITHUB_REF" \
+            --sha "$GITHUB_SHA" \
+            --target "$target" \
+            --mode "$mode" \
+            --run-id "$CALLER_RUN_ID" \
+            --github-output "$resolve_tmp"
+
+          cat "$resolve_tmp" >> "$GITHUB_OUTPUT"
+          echo "same_run=false" >> "$GITHUB_OUTPUT"
+          if grep -q '^found=true$' "$resolve_tmp"; then
+            bash tools/dev/check-docs-source.sh "$SOURCE_REMOTE" "$GITHUB_REF" "$GITHUB_SHA" ""
+          fi
+          rm -f "$resolve_tmp"
+
+      - name: Download verified Simulator artifact (same run)
+        if: steps.resolve.outputs.found == 'true' && steps.resolve.outputs.same_run == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.resolve.outputs.artifact_name }}
+          path: tools/simulator-output
+
+      - name: Download verified Simulator artifact (verified workflow run)
+        if: steps.resolve.outputs.found == 'true' && steps.resolve.outputs.same_run != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.resolve.outputs.artifact_name }}
+          run-id: ${{ steps.resolve.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: tools/simulator-output
+
+      - name: Artifact整合性を検証
+        if: steps.resolve.outputs.found == 'true'
+        env:
+          TARGET: ${{ steps.resolve.outputs.target }}
+          EXPECTED_RUN_ID: ${{ steps.resolve.outputs.run_id }}
+        run: |
+          branch_name=${GITHUB_REF#refs/heads/}
+          python3 tools/dev/verify-simulator-artifact.py verify \
+            --output-dir tools/simulator-output \
+            --expected-repository "$GITHUB_REPOSITORY" \
+            --expected-commit-sha "$GITHUB_SHA" \
+            --expected-ref "$GITHUB_REF" \
+            --expected-branch "$branch_name" \
+            --expected-target "$TARGET" \
+            --expected-workflow-path ".github/workflows/verify_simulator.yaml" \
+            --expected-run-id "$EXPECTED_RUN_ID"
+
+      - name: 判定結果を出力
+        id: result
+        env:
+          FOUND: ${{ steps.resolve.outputs.found }}
+          REASON: ${{ steps.resolve.outputs.reason }}
+          TARGET: ${{ steps.resolve.outputs.target }}
+          RUN_ID: ${{ steps.resolve.outputs.run_id }}
+        run: |
+          if [[ "$FOUND" == "true" ]]; then
+            {
+              echo "ready=true"
+              echo "hold_reason="
+            } >> "$GITHUB_OUTPUT"
+            {
+              echo "### Simulator Artifact Check"
+              echo "- Status: Ready for publish"
+              echo "- Target: \`$TARGET\`"
+              echo "- Commit SHA: \`$GITHUB_SHA\`"
+              echo "- Source Run ID: \`$RUN_ID\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "ready=false"
+              echo "hold_reason=$REASON"
+            } >> "$GITHUB_OUTPUT"
+            echo "::warning::Simulator公開を保留しました: $REASON"
+            {
+              echo "### Simulator Publish Held"
+              echo "- Reason: $REASON"
+              echo "- Action Required: 先に \`verify_simulator.yaml\` を対象ブランチ/SHAで実行して検証済みArtifactを生成してください。"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  publish:
+    name: publish site
+    needs: [build, fetch-simulator]
+    if: |
+      !cancelled() &&
+      github.event_name != 'pull_request' &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+      (needs.fetch-simulator.result == 'success' || needs.fetch-simulator.result == 'skipped') &&
+      (
+        (needs.build.result == 'success' && needs.build.outputs.target != '') ||
+        (needs.fetch-simulator.result == 'success' && needs.fetch-simulator.outputs.ready == 'true' && needs.fetch-simulator.outputs.target != '')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
+      actions: read
     concurrency:
       group: blackpoker-gh-pages
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           path: source-repo
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -106,12 +299,58 @@ jobs:
           ref: gh-pages
           path: pages
       - uses: actions/download-artifact@v4
+        if: needs.build.result == 'success'
         with:
           name: rule-site
           path: site-output
-      - name: 検証済みの成果物を公開
+      - uses: actions/download-artifact@v4
+        if: needs.fetch-simulator.result == 'success' && needs.fetch-simulator.outputs.ready == 'true' && needs.fetch-simulator.outputs.same_run == 'true'
+        with:
+          name: ${{ needs.fetch-simulator.outputs.artifact_name }}
+          path: simulator-output
+      - uses: actions/download-artifact@v4
+        if: needs.fetch-simulator.result == 'success' && needs.fetch-simulator.outputs.ready == 'true' && needs.fetch-simulator.outputs.same_run != 'true'
+        with:
+          name: ${{ needs.fetch-simulator.outputs.artifact_name }}
+          run-id: ${{ needs.fetch-simulator.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: simulator-output
+      - name: 検証済みの公式ルール成果物を公開
+        if: needs.build.result == 'success'
         env:
           DOCS_TARGET: ${{ needs.build.outputs.target }}
           RELEASE_TAG: ${{ inputs.tags }}
           SOURCE_REMOTE: ${{ github.server_url }}/${{ github.repository }}.git
         run: bash source-repo/tools/dev/publish-docs.sh
+      - name: 検証済みのSimulator成果物を公開
+        if: needs.fetch-simulator.result == 'success' && needs.fetch-simulator.outputs.ready == 'true'
+        env:
+          DOCS_TARGET: ${{ needs.fetch-simulator.outputs.target }}
+          SIMULATOR_RUN_ID: ${{ needs.fetch-simulator.outputs.run_id }}
+          SOURCE_REMOTE: ${{ github.server_url }}/${{ github.repository }}.git
+        run: bash source-repo/tools/dev/publish-playtest.sh
+      - name: 公開サマリーを記録
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          DOCS_TARGET: ${{ needs.build.outputs.target }}
+          SIM_READY: ${{ needs.fetch-simulator.outputs.ready }}
+          SIM_TARGET: ${{ needs.fetch-simulator.outputs.target }}
+          SIM_RUN_ID: ${{ needs.fetch-simulator.outputs.run_id }}
+          SIM_HOLD_REASON: ${{ needs.fetch-simulator.outputs.hold_reason }}
+        run: |
+          {
+            echo "### Publish Summary (\`$GITHUB_SHA\`)"
+            if [[ "$BUILD_RESULT" == "success" ]]; then
+              echo "- Official Rules: Published to \`$DOCS_TARGET\`"
+            else
+              echo "- Official Rules: Skipped ($BUILD_RESULT)"
+            fi
+            if [[ "$SIM_READY" == "true" ]]; then
+              echo "- Simulator Playtest: Published to \`$SIM_TARGET/playtest/\` (verified Run ID: \`$SIM_RUN_ID\`)"
+            elif [[ -n "$SIM_HOLD_REASON" ]]; then
+              echo "- Simulator Playtest: Held ($SIM_HOLD_REASON)"
+            else
+              echo "- Simulator Playtest: Not requested"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
