@@ -13,6 +13,21 @@ fi
 [[ "$(cat simulator-output/build-sha.txt)" == "$GITHUB_SHA" ]]
 test -s simulator-output/index.html
 
+expected_branch=${GITHUB_REF#refs/heads/}
+verify_args=(
+    --output-dir simulator-output
+    --expected-repository "$GITHUB_REPOSITORY"
+    --expected-commit-sha "$GITHUB_SHA"
+    --expected-ref "$GITHUB_REF"
+    --expected-branch "$expected_branch"
+    --expected-target "$DOCS_TARGET"
+    --expected-workflow-path ".github/workflows/verify_simulator.yaml"
+)
+if [[ -n "${SIMULATOR_RUN_ID:-}" ]]; then
+    verify_args+=(--expected-run-id "$SIMULATOR_RUN_ID")
+fi
+python3 "$script_dir/verify-simulator-artifact.py" verify "${verify_args[@]}"
+
 git -C pages config user.name "github-actions[bot]"
 git -C pages config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -32,7 +47,7 @@ for attempt in 1 2 3 4 5; do
     [[ ! -L "$playtest_dir" ]]
     mkdir -p -- "$playtest_dir"
 
-    rsync -a --delete -- simulator-output/ "$playtest_dir/"
+    rsync -a --delete --exclude='/verification-manifest.json' -- simulator-output/ "$playtest_dir/"
     git -C pages add -- "$DOCS_TARGET/playtest"
     if git -C pages diff --cached --quiet; then
         exit 0

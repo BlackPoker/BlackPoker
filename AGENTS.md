@@ -36,6 +36,7 @@ Gitのコミットメッセージを生成する際（「Generate Commit Message
 - ブランチ別サイトの変更対象HTMLへの直リンク・生成元SHA・Actions runのURL・実行結果を提示し、表示を目視確認します。追加pushで生成元SHAが変わった場合は再生成・再確認してPR本文を更新します。ユーザーの確認待ちとAI自身が確認した結果を区別してください。
 - サイト確認後にPR本文案を提示し、指示を受けてDraft PRを作成します。確認用pushの承認をPR作成の承認と解釈しません。
 - 既存の公開用Actions、Simulator/Tutorialの開発環境は維持します。CIの既存障害は分けて報告し、この作業に便乗して修正しません。
+- GitHub Actions では、Simulatorのテスト・検証・ビルドは `verify_simulator`、公式ルールの生成・公開および検証済みSimulator成果物の公開は `refresh_docs` に責務分離しています。未検証のSimulator成果物は公開しません。
 
 # Docker・バックグラウンドタスクの運用規約
 
