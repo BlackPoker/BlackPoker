@@ -1,7 +1,7 @@
 @startuml
 skinparam defaultFontName "Droid Sans Fallback"
 start
-:ライフの一番上のカードを表向きにして
+:ライフの一番上のカードを裏向きにして
 「防壁」として場に出す;
 
 :ライフの次のカードを表向きにして
