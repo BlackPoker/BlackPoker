@@ -36,19 +36,19 @@ git -C initial push -q origin master 9th develop BlackPoker/issue551-core-flow B
 
 git -C initial switch -q --orphan gh-pages
 git -C initial rm -rf . >/dev/null 2>&1 || true
-mkdir -p initial/{master,9th,develop/tutorial,BlackPoker/issue551-core-flow/playtest}
+mkdir -p initial/{master,9th,develop/tutorial,develop/playtest,BlackPoker/issue551-core-flow/playtest}
 printf 'master-rule\n' > initial/master/index.html
 printf '9th-rule\n' > initial/9th/index.html
 printf 'develop-rule\n' > initial/develop/index.html
 printf 'develop-tutorial\n' > initial/develop/tutorial/index.html
 printf 'existing-sim-playtest\n' > initial/BlackPoker/issue551-core-flow/playtest/index.html
-printf 'old-sim\n' > initial/develop/playtest/stale.js || { mkdir -p initial/develop/playtest && printf 'old-sim\n' > initial/develop/playtest/stale.js; }
+printf 'old-sim\n' > initial/develop/playtest/stale.js
 git -C initial add .
 git -C initial commit -qm initial-pages
 git -C initial push -q origin gh-pages
 
-git clone -qb gh-pages "$SOURCE_REMOTE" pages 2>/dev/null || git clone -qb gh-pages "$PWD/remote.git" pages
 export SOURCE_REMOTE="$PWD/remote.git"
+git clone -qb gh-pages "$SOURCE_REMOTE" pages
 
 # 1. master と 9th への playtest 公開は拒否されること
 before=$(git -C pages rev-parse HEAD)
