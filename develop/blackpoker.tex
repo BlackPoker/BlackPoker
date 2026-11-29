@@ -118,7 +118,7 @@
 
 
 \title{BlackPoker 公式ルール}
-\date{2026年11月28日}
+\date{2026年11月29日}
 \release{2026/08/02}
 \author{もりくま}
 \newcommand{\sphinxlogo}{\vbox{}}
@@ -10597,19 +10597,20 @@ v9.1: 追撃からリクエストされるアタックが通常アタックで�
 \sphinxstylestrong{効果:}
 
 \sphinxAtStartPar
-キーカードの数字以上の全ての兵士をオーナーのライフの一番上にオーナーの好きな順で移す。
+サイズがこのリクエストのキーカードの数字以上である全ての兵士を、オーナーのライフの一番上にオーナーの好きな順で移す。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  ex5.30.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2, v9.0
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.0, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
 v9.0: タイミングをメインからクイックに修正。コストもなしとし使いやすく修正。
+v9.2: 兵士の判定に使う値が曖昧だったため、効果解決時の兵士のサイズとリクエストのキーカードの数字を比較することを明記。
 
 
 \bigskip\hrule\bigskip
@@ -20495,7 +20496,7 @@ TCGにおいて最も面白い醍醐味は、相手の行動に対して意表�
 \label{\detokenize{revision-history/9.2th:id2}}
 \sphinxAtStartPar
 この変更履歴は、正式リリース前の公式ルールの変更内容です。
-第9.1版系列のコアフローからの変更をまとめています。現在のリリースバージョンと発行日は変更していません。
+第9.1版系列からの変更をまとめています。現在のリリースバージョンと発行日は変更していません。
 
 
 \subsubsection{空ステージでのパス禁止}
@@ -20619,6 +20620,19 @@ TCGにおいて最も面白い醍醐味は、相手の行動に対して意表�
 \item {} 
 \sphinxAtStartPar
 過去の変更履歴に記された当時の名称や番号は、歴史的記録として維持しています。
+
+\end{itemize}
+
+
+\subsubsection{救済の判定基準}
+\label{\detokenize{revision-history/9.2th:id8}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+救済(\heartsym{} 8)の効果を解決するとき、有効な能力や効果を反映した兵士のサイズを、このリクエストのキーカードの数字と比較することを明記しました。
+
+\item {} 
+\sphinxAtStartPar
+サイズがキーカードの数字以上である全ての兵士を、オーナーのライフの一番上にオーナーの好きな順で移します。
 
 \end{itemize}
 
