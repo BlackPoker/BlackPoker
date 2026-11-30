@@ -19,6 +19,7 @@ Gitのコミットメッセージを生成する際（「Generate Commit Message
 - 対象は `BlackPoker/BlackPoker` です。Issueは常にリポジトリ名と番号の組で記録します。
 - 作業を開始する前に `dev-notes/ai-dlc.md` を読み、対象worktree・基点ブランチとSHA・作業ブランチ・Issueを確認してください。
 - 短い依頼の入口はCodexの `$bp-task` (既存Issue)・`$bp-task-plan` (起票前の相談) とAntigravityの `/bp-task` です。入力の扱い・承認範囲・再開判断は `dev-notes/ai-dlc.md` に集約し、入口ごとに複製しません。
+- Simulator開発も `#551` 完了後は開発目的単位の個別Issue（大きな目的では完了条件を持つ親Issueと子Issue）で進め、公式ルール修正とは原則別Issueで管理します。仕様確定・公式ルール反映・Simulator実装・検証完了を混同せず、作者の確定裁定や残存課題等はGitHub上へ永続化します（詳細は `dev-notes/ai-dlc.md` を参照）。
 - Release Task Issueを選択・起票してリリースを進める場合はCodexの `$bp-release` またはAntigravityの `/bp-release` から `dev-notes/release-ai-dlc.md` を使い、対象世代ブランチと `master` の両サイトを確認します。
 - 既存worktreeは別作業で使用中です。編集・checkout・stash・reset・削除・既存コンテナの停止をしないでください。新しいIssueは専用worktreeで扱います。
 - ブランチ名やデフォルトブランチを推測しないでください。明示された基点を優先し、未指定ならローカルの `gh` CLIで現在のデフォルトブランチを取得してください。
@@ -32,11 +33,11 @@ Gitのコミットメッセージを生成する際（「Generate Commit Message
 - ルール文書だけの修正でSimulator検証を一律必須にしないでください。文体確認・必要な生成確認・ブランチ別確認サイトの目視確認を中心に、変更内容に応じた検証を計画します。
 - Simulator本体や連携部分を変更した場合は該当テスト・ビルド、Tutorialを変更した場合は該当テスト・教材検証・ビルドを実施します。公式定義変更の影響は調査し、追加検証が必要な場合だけ計画に含めます。
 - 検証記録には対象SHA、未コミット差分の有無、コマンド、結果、未実施理由を含めます。失敗・未実施を成功扱いしません。
-- 確認サイト用pushの前に差分と検証結果を提示します。承認された対象ブランチだけをpushし、既存 `refresh_docs` の手動実行と公開反映を確認します。承認は対象と範囲を記録し、同じ範囲で再確認を繰り返しません。
-- ブランチ別サイトの変更対象HTMLへの直リンク・生成元SHA・Actions runのURL・実行結果を提示し、表示を目視確認します。追加pushで生成元SHAが変わった場合は再生成・再確認してPR本文を更新します。ユーザーの確認待ちとAI自身が確認した結果を区別してください。
+- 確認用pushの前に差分と検証結果を提示し、承認された対象ブランチだけをpushします。変更種別（公式ルールのみ / Simulator変更 / 双方変更 / 資料・手順のみ）に応じた公開・確認手順は `dev-notes/ai-dlc.md` を正本とします（Simulator変更時は `verify_simulator` 自動起動と `workflow_call` による `playtest/` 自動公開を確認し、Simulator公開だけを目的とした不要な `refresh_docs` 手動実行は行いません）。承認は対象と範囲を記録し、同じ範囲で再確認を繰り返しません。
+- ブランチ別サイトの変更対象URL・生成元SHA・Actions runのURL・実行結果を提示し、表示を目視確認します（サイト非影響の資料変更等で省略する場合は理由を記録します）。追加pushで生成元SHAが変わった場合は対象変更に応じたワークフローで再生成・再確認してPR本文を更新します。ユーザーの確認待ちとAI自身が確認した結果を区別してください。
 - サイト確認後にPR本文案を提示し、指示を受けてDraft PRを作成します。確認用pushの承認をPR作成の承認と解釈しません。
 - 既存の公開用Actions、Simulator/Tutorialの開発環境は維持します。CIの既存障害は分けて報告し、この作業に便乗して修正しません。
-- GitHub Actions では、Simulatorのテスト・検証・ビルドは `verify_simulator`、公式ルールの生成・公開および検証済みSimulator成果物の公開は `refresh_docs` に責務分離しています。未検証のSimulator成果物は公開しません。
+- GitHub Actions では、Simulatorのテスト・検証・ビルドおよび検証済み成果物の自動公開トリガーは `verify_simulator`、公式ルールの生成・公開および検証済みSimulator成果物の公開処理は `refresh_docs` に責務分離しています。未検証のSimulator成果物は公開しません。
 
 # Docker・バックグラウンドタスクの運用規約
 
