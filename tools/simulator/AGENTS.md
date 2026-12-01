@@ -18,3 +18,8 @@
 - **Docker障害発生時の手順**: `docker info` 確認、短時間の再試行（上限設定）、復旧しない場合は作業中断してユーザーへ報告。自律的な復旧試行や無期限リトライの禁止。
 - **タスクの実行管理ルール**: 常駐プロセスと終了コマンドの明確な区別、適切なタイムアウト設定、タイムアウト時の原因調査、作業完了時の不要タスク残存確認、GitHub Actions成功後のローカル全体テスト無用反復の禁止。
 
+## Issue起点の開発と共通開発手順
+- Simulatorの開発・調査・設計資料更新は、ルートの [AGENTS.md](../../AGENTS.md) および共通開発手順の正本 [dev-notes/ai-dlc.md](../../dev-notes/ai-dlc.md) に従います（Simulator専用の独立した開発手順体系は設けません）。
+- `#551` はSimulator初期開発の完了Issueとし、以後は開発目的単位の個別Issue（大きな目的では完了条件を持つ親IssueとSub-issues）として `develop` 基点のIssue専用worktreeで進めます。
+- 確認用push後の `verify_simulator` 自動検証・自動公開（不要な手動 `refresh_docs` 実行を行わない運用）を含む4パターンの確認手順、承認境界、および開発情報の永続化ルールは [dev-notes/ai-dlc.md](../../dev-notes/ai-dlc.md) を参照してください。
+

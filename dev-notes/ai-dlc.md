@@ -102,6 +102,12 @@ pwsh -File tools/dev/create-issue.ps1 -Title '[KAIZEN] 改善案' -BodyFile C:/p
 作成前の本文案はリポジトリ外の作業メモへ保存できます。Issue発行前に架空の番号を付けません。
 起票と実装計画承認は別の段階です。ただし、既に明示された指示・承認を繰り返し求めません。
 
+### 開発目的単位のIssue管理と公式ルールIssueとの分離
+
+- **Simulator開発の継続単位**: `#551` はSimulator初期開発の完了Issueとし、以後のSimulator開発（新機能・AI強化・性能改善・UI改善・研究用途対応・バグ修正等）は、公式ルールと同様に開発目的単位の個別Issueで管理します。特定の親Issue番号へ将来の全Simulator開発を永続依存させる運用は採りません。
+- **親Issueと子Issue（Sub-issues）**: 大きな開発目的（例：エクストラフレーム対応の `#690`）では、明確な完了条件を持つ親Issueを設定し、配下の実装単位をGitHub Sub-issuesで子Issue管理できます。親Issue自体では実装ブランチ・worktreeを作らず、子Issueごとに専用ブランチ・専用worktree・独立検証・`develop` 向けPRで統合します。
+- **公式ルールIssueとSimulator Issueの原則分離**: 公式ルール修正とSimulator対応は原則として別Issueで管理し、Simulator側Issueへ関連する公式ルールIssue・PR・仕様根拠を記載します。**仕様確定・公式ルール反映・Simulator実装・検証完了**の4状態は独立して扱い、公式ルールIssueが `CLOSED` でもSimulator反映完了とみなさず、逆に `OPEN` でも作者確認済み裁定を未確定扱いしません。
+
 ## 3. 調査・実装とAIの切替
 
 作成された `.ai-dlc/context.json` にrepo・Issue URL・基点名/SHA・remote・作業ブランチを保存します。
@@ -120,20 +126,26 @@ AIを切り替える際は同じworktreeを開き、開始資料・計画・検�
 記録はGit対象外です。必要な結果はPR本文へ残します。
 古い基点に共通規約・手順が存在しない場合は停止し、導入コミットを取り込むか基点を変更するか確認してください。
 
+### 承認境界と開発情報の永続化
+
+- **段階的な承認境界（Codex / Antigravity 共通）**: Issue起票 → 専用worktree作成 → 調査・計画 → 計画承認 → 実装・検証 → 確認用push → 確認サイトの検証 → Draft PR作成 → マージの順に境界を維持します。既に明示的に承認された操作について不要な再承認は求めない一方、計画承認を確認用push・PR作成・マージまでの包括的な許可として扱いません。
+- **チャット履歴非依存の永続記録**: 後続作業が特定のAIやチャット履歴に依存しないよう、**作者による確定裁定・未確定事項・関連公式ルールIssue・Simulatorの実装Issue・受入条件・検証結果・残存課題**をGitHub上のIssue・設計資料・PR・検証記録から参照できるように残します。その際、**作者の確定回答とAIが提示した提案・導出解釈を明確に区別**して記録します。
+
 ## 4. 変更内容に応じた検証
 
 | 変更 | 基本の検証 | 追加検証の判断 |
 | --- | --- | --- |
 | ルールの文章・表記・レイアウト | 文体確認、関連文書生成、確認サイトの目視 | Simulatorは原則不要。意味・データ連携への影響があれば調査 |
-| アクション定義YAML | devNote等の規約、関連生成、整合性、確認サイト | Simulator/Tutorialが参照する項目への影響がある場合に関連検証 |
+| アクション定義YAML | devNote等の規約、関連生成、整合性、確認サイト | Simulator/Tutorialが参照する項目への影響と、`verify_simulator` の起動条件（`act.yaml` 等）を確認して関連検証を計画 |
 | Simulator | 関連テスト、build、必要な動作確認 | シナリオ・新旧比較は変更範囲で判断 |
 | Tutorial | 関連テスト、教材検証、build、表示確認 | 公式定義変更の教材への反映も確認 |
-| 作業手順・開始スクリプト | 差分確認、スクリプトの隔離テスト | アプリの全テストは一律実施しない |
+| 作業手順・設計資料・開始スクリプト | 差分確認、リンク整合、スクリプト変更時は隔離テスト | アプリの全テストは一律実施しない。自動CIの `paths` 条件に該当する場合は回避せずpush後に結果を確認 |
 
 既存の `.agents/workflows/docker-build.md`、`document-style-check.md`、各ツールのREADMEを使用します。
 Maven手順の `-DskipTests` は生成の確認であり、テスト成功とは記録しません。
 必要な検証は計画で決め、環境不足・既存障害・対象ディレクトリ不在は明記します。
 検証後にコードが変わったら関連項目を再実行します。
+GitHub Actionsでビルド・テスト成功を確認した同一SHAに対して、ローカルで無用な全体テストを反復しません。
 
 ### Composeの分離
 
@@ -160,11 +172,44 @@ docker compose -p $tutorialProject -f tools/tutorial/compose.yaml run --rm app n
 
 ## 5. 確認サイトへの反映（PR作成前）
 
-作業手順・スキルだけの変更など、確認サイトの内容に影響しない場合はサイト生成・目視を省略できます。理由を検証記録とPR本文へ残し、差分・検証結果・PR本文案を提示して、指示されたpushとDraft PR作成へ進みます。サイトに影響する変更は次の手順を実施します。
+GitHub Actions は `verify_simulator`（Simulatorのテスト・検証・ビルド・検証済みArtifact生成と `workflow_call` による自動公開連携）と `refresh_docs`（公式ルールのHTML/PDF生成・公開および検証済みSimulator成果物の公開）に責務分離されています（詳細仕様は [GitHub環境設定](github-setting.md) を参照）。変更内容に応じて次の4パターンを厳密に使い分けます。
 
-差分とローカル検証結果を提示し、「この作業ブランチのpushと確認サイト生成」の承認を得ます。
+### 変更種別ごとの検証・公開フロー（4パターン）
+
+#### A. 公式ルールのみ変更
+
+- 既存の公式ルール検証手順（文体確認・関連文書生成・確認サイトの目視）を維持します。
+- 確認用push後、必要に応じて `refresh_docs` を `deploy_scope=docs-only`（既定）で手動実行し、Issue専用の公式ルール確認サイトを目視確認します。
+- ただし、`tools/actionlist/original/act.yaml` 等、`verify_simulator.yaml` の `paths` 条件にも含まれるファイルを変更した場合は確認用push時に `verify_simulator` が起動する点も考慮し、変更対象と実際のworkflow起動条件に基づいて確認項目を判断します。
+
+#### B. Simulator変更
+
+- Issue専用worktreeで関連テスト・ビルドを実施し、承認後に確認用pushを行います。
+- pushを契機に `verify_simulator` が自動起動するため、**Simulatorの公開だけを目的とした不要な `refresh_docs` の手動実行は行いません**。
+- 以下をすべて確認・記録します：対象ブランチ、対象コミットSHA、最新SHAに対応する `verify_simulator` のrun成功、検証済みArtifactの生成、`workflow_call` 経由の `refresh_docs`（`simulator-only`）による自動公開成功、GitHub Pages反映、Issue専用 `playtest/build-sha.txt` と対象SHAの一致、および必要な画面・動作確認。
+- **`verify_simulator` が自動起動しない場合**: 起動条件（`paths`・`branches-ignore` 等）、対象ブランチ、対象SHAを確認し、必要に応じて `verify_simulator` を手動実行します（手動実行から公開まで必要な場合は `publish=true` を指定します）。
+- **Simulatorの検証が成功しており公開のみ失敗した場合**: 同一ブランチ・同一SHAの有効な検証済みArtifact（保持期間7日以内）を利用できるときは、`refresh_docs` の `deploy_scope=simulator-only` による再公開を優先し、不要な全体テスト・ビルドの再実行を行いません。
+- **Artifactが利用できない場合**: Artifactの保持期限切れ、対象SHA不一致、検証未完了等の原因を確認し、必要に応じて対象SHAを `verify_simulator` で再検証します。
+
+#### C. 公式ルールとSimulatorの双方変更
+
+- 両者に必要な検証・公開を実施します。
+- 対象ブランチ・同一SHAの検証済みSimulator Artifactが保持期間内（7日以内）で利用できる場合は、`refresh_docs` を `deploy_scope=full` で手動実行でき、同一SHAのSimulatorテスト・ビルドを不要に反復しません。
+- 検証済みArtifactが存在しない場合・期限切れの場合・対象SHAが異なる場合は、`refresh_docs` の `full` では公式ルールのみ公開されてSimulator公開は保留され、`simulator-only` は失敗停止するため、現行workflowの仕様に従い先に `verify_simulator` で対象SHAのArtifactを生成します。`full` でArtifact未解決により公式ルールのみ公開される場合と、Artifact整合性検証失敗等で公開処理自体が失敗する場合を混同しません。
+- なお、公式ルールとSimulatorの公開SHAが異なることを許容する通常運用（例：定時実行の `refresh_docs` は `develop` の公式ルールのみビルド・公開し、Simulatorのresolve・公開を `SKIP` する運用）と、双方の同期確認が必要な検証を明確に区別します。
+
+#### D. 資料・開発手順のみ変更
+
+- 変更内容（設計資料、開発手順、ガイドライン等）に応じて必要なローカル検証（差分・リンク整合・記載矛盾確認等）を判断します。
+- サイトの表示・動作に影響しない場合は確認サイトの生成・目視確認を省略でき、理由を検証記録（`.ai-dlc/verification.md`）とPR本文へ明記します。
+- `tools/simulator/docs/` や `tools/simulator/AGENTS.md` 等、既存の `verify_simulator.yaml` の `paths` 条件（`tools/simulator/**`）に一致して自動CIが起動する場合は、回避するための特殊なコミットや設定変更を行わず、最新の対象SHAに対応するActions runの成功を確認します。
+- 資料・手順のみの変更を理由にCI/CDワークフロー本体（`.github/workflows/*.yaml`）を改変しません。
+
+### 確認用push・Actions確認・目視の手順
+
+差分とローカル検証結果を提示し、「この作業ブランチの確認用push（および必要な場合はサイト生成）」の承認を得ます。
 継続的な確認用pushまで承認された場合は範囲を記録し、その範囲内で繰り返し許可を求めません。
-変更ファイルを確認して個別にstageし、日本語のコミットを作成してから進めます。未コミットの変更はサイトへ反映されません。
+変更ファイルを確認して個別にstageし、日本語のコミットを作成してから進めます。未コミットの変更はCIや確認サイトへ反映されません。
 
 次のコマンドは**承認後に一段階ずつ**実行する例です。開始スクリプトは公開を行いません。
 
@@ -181,29 +226,33 @@ git diff --stat "$($context.baseCommit)...HEAD"
 git log --oneline "$($context.baseCommit)..HEAD"
 ```
 
-新規の確認用ブランチは単一階層の名前 (例: `issue-123-docs`) を使うと、公開URLから対象を判別できます。公開先の決定方法と既存URLの扱いは [GitHub環境設定](github-setting.md#公開先) を参照してください。公開先が開発版・安定版・世代別サイト・他の確認サイトと重ならないことを確認します。
+新規の確認用ブランチは単一階層の名前 (例: `issue-123-docs`, `issue-689`) を使うと、公開URLから対象を判別できます。公開先の決定方法と既存URLの扱いは [GitHub環境設定](github-setting.md#公開先) を参照してください。公開先が開発版・安定版・世代別サイト・他の確認サイトと重ならないことを確認します。
 
 ```powershell
 if ($branch -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$' -or $branch.Contains('..')) { throw '既存workflowの公開パスを個別確認してください' }
-# ブランチと公開先が今回のIssue専用であることを確認してから実行
+# ブランチと公開先が今回のIssue専用であることを確認してからpush
 git push $context.remote "HEAD:refs/heads/$branch"
-if ($LASTEXITCODE -ne 0) { throw 'push失敗。サイト生成へ進みません' }
-gh workflow run refresh_docs.yaml --repo $repo --ref $branch -f logLevel=warning
-if ($LASTEXITCODE -ne 0) { throw 'workflow起動失敗。既存Actionsの状態を確認してください' }
+if ($LASTEXITCODE -ne 0) { throw 'push失敗。公開・CI確認へ進みません' }
+
+# 【パターンA（公式ルール変更）】必要に応じて docs-only で手動実行
+gh workflow run refresh_docs.yaml --repo $repo --ref $branch -f deploy_scope=docs-only -f logLevel=warning
 gh run list --repo $repo --workflow refresh_docs.yaml --branch $branch --event workflow_dispatch --limit 10 --json databaseId,headSha,status,conclusion,createdAt,url
+
+# 【パターンB（Simulator変更）・パターンDでpaths一致時】自動起動した verify_simulator を確認（不要な refresh_docs は実行しない）
+gh run list --repo $repo --workflow verify_simulator.yaml --branch $branch --limit 10 --json databaseId,headSha,event,status,conclusion,createdAt,url
 ```
 
-今起動した日時・ブランチ・`headSha == $sha` に一致するrun IDを特定し、Actions runのURLを記録します。古い成功runを流用しません。
+今実行した日時・ブランチ・`headSha == $sha` に一致するrun IDを特定し、Actions runのURLを記録します。古い成功runを流用しません。
 `gh run view <run-id> --repo <repo> --json headSha,status,conclusion,url` で完了を確認します。
 失敗したら `gh run view <run-id> --repo <repo> --log-failed` で原因を確認し、失敗として報告します。
 同じSHAのrunが複数ある場合は起動時刻で区別します。
-Issueごとに対象ブランチのrunを確認します。`refresh_docs` の公開ジョブは同じ `gh-pages` を更新するため、公開待ちのrunがキャンセルされた場合は、その後の公開が終わってから対象ブランチを再実行します。
+Issueごとに対象ブランチのrunを確認します。`refresh_docs` の公開ジョブ（および `verify_simulator` から `workflow_call` された公開ジョブ）は同じ `gh-pages` を更新するため、公開待ちのrunがキャンセルされた場合は、その後の公開が終わってから対象ブランチを再実行します。
 
-公式ルールの確認先は `https://blackpoker.github.io/BlackPoker/<公開先>/` です。
-公開先の各階層をURLエンコードして提示します。公開先はこのルール用workflowで確認したものです。
-Pagesへの反映が遅れることがあるため、生成成功だけで表示確認済みにしません。変更対象のHTMLへ直接移動できるURLを特定し、そのページに変更が反映されたことを確認します。サイトのトップページURLだけで代用しません。
-目視結果には対象HTMLのURL、生成元SHA、Actions runのURL、確認した見出し・リンク・表・図・表示崩れ、確認者、日時を残します。
-追加pushで生成元SHAが変わった場合は、同じブランチで`refresh_docs`を再実行し、新しいSHAのrun成功と対象HTMLの表示を再確認します。PR本文のURL・生成元SHA・run URL・確認結果を更新し、古いSHAの結果を現在の確認結果として残しません。
+公式ルールの確認先は `https://blackpoker.github.io/BlackPoker/<公開先>/`、Simulator（playtest）の確認先は `https://blackpoker.github.io/BlackPoker/<公開先>/playtest/` です。
+公開先の各階層をURLエンコードして提示します。公開先ルールと各サイトの `build-sha.txt` の対応は [GitHub環境設定](github-setting.md#公開先) を確認します。
+Pagesへの反映が遅れることがあるため、生成成功だけで表示確認済みにしません。変更対象HTMLまたは `playtest/` へ直接移動できるURLを特定し、`<公開先>/build-sha.txt` または `<公開先>/playtest/build-sha.txt` と対象SHA `$sha` の一致、および実際の変更反映を確認します。サイトのトップページURLだけで代用しません。
+目視結果には対象URL、生成元SHA、Actions runのURL、確認した項目（見出し・リンク・表・図・表示崩れ・動作確認結果）、確認者、日時を残します。
+追加pushで生成元SHAが変わった場合は、変更種別に応じたworkflowを再確認・再実行し、新しいSHAのrun成功と対象ページの表示を再確認します。PR本文のURL・生成元SHA・run URL・確認結果を更新し、古いSHAの結果を現在の確認結果として残しません。
 ユーザーの目視確認待ちは待ちとして記録します。AIが確認してもユーザーの確認を代筆しません。
 
 既存CIの失敗で公開できない場合は、ローカルで可能な検証を進め、公開確認は未完了と報告します。
@@ -212,7 +261,7 @@ Pagesへの反映が遅れることがあるため、生成成功だけで表示
 ## 6. Draft PR
 
 1. 作成時点の `.github/PULL_REQUEST_TEMPLATE.md` を読み、全見出しを保って `.ai-dlc/pr-body.md` を作ります。
-2. 「チケットへのリンク」に完全なIssue URLを記載し、差分・検証・未実施項目を適切な欄へ記入します。サイトに影響する変更では「確認サイト」に変更対象HTMLへの直リンク、生成元SHA、対象SHAで成功したActions runのURL、目視結果（確認者・日時・確認箇所）を記入します。サイトに影響しない変更ではURL・SHA・run・表示確認結果を「無し」とし、省略理由を記入します。
+2. 「チケットへのリンク」に完全なIssue URLを記載し、差分・検証・未実施項目を適切な欄へ記入します。サイトに影響する変更では「確認サイト」に変更対象URL（公式ルールHTMLまたは `playtest/`）、生成元SHA、対象SHAで成功したActions run（`refresh_docs` または `verify_simulator` ＋自動公開）のURL、目視結果（確認者・日時・確認箇所）を記入します。サイトに影響しない変更ではURL・表示確認結果を「無し」とし、省略理由を記入します（push時に自動CIが起動した場合はそのrun URL・SHA・結果も検証欄へ記載します）。
 3. このPRのマージでIssueの受入条件を満たす場合は、デフォルトブランチ向けPR本文に `Closes #<番号>` を記載し、完全なIssue URLも残します。部分対応や別作業が残る場合は `Closes` を付けず、残作業を明記します。どちらか判断できない場合は確認します。GitHubの自動closeはデフォルトブランチ向けの関連付けとリポジトリ設定に依存します。
 4. 本文案を提示し、PR作成指示を受けます。確認用pushの承認だけでPRを作りません。
 5. 現在の作業ブランチ、push先、基点、最新SHAを再確認します。検証後の変更があれば再検証します。
