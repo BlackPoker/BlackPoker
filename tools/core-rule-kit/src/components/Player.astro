@@ -1,0 +1,81 @@
+---
+import type { Step } from "../lib/catalog";
+interface Props {
+  steps: Step[];
+}
+const { steps } = Astro.props;
+---
+
+<case-player
+  ><div class="controls" hidden>
+    <button data-first>最初から</button><button data-prev>← 戻る</button><button
+      data-next>次へ →</button>
+  </div><div aria-live="polite" aria-atomic="true">
+    {
+      steps.map((s, i) => (
+        <article class="snapshot">
+          <>
+            <small>
+              STEP {i + 1} / {steps.length}
+            </small>
+            <h2>{s.heading}</h2>
+            <div class="markers">
+              {[
+                ["ターン", s.turn],
+                ["チャンス", s.chance],
+                ["フォーカス", s.focus],
+              ].map(([label, p]) => (
+                <div>
+                  <small>{label}</small>
+                  <strong>{p}</strong>
+                </div>
+              ))}
+            </div>
+            <div class="board">
+              <strong>ステージ</strong>
+              {s.stage.length ? (
+                <ol>
+                  {s.stage.map((name, j) => (
+                    <li>
+                      {j === 0 ? "最上段" : "下段"}　{name}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p>空</p>
+              )}
+            </div>
+            <p>{s.cards}</p>
+            <h3>手元の操作</h3>
+            <p>{s.move}</p>
+            <h3>処理の理由</h3>
+            <p>{s.reason}</p>
+          </>
+        </article>
+      ))
+    }
+  </div></case-player
+>
+<script>
+  class CasePlayer extends HTMLElement {
+    connectedCallback() {
+      const panels = [...this.querySelectorAll<HTMLElement>(".snapshot")];
+      const first = this.querySelector<HTMLButtonElement>("[data-first]")!;
+      const prev = this.querySelector<HTMLButtonElement>("[data-prev]")!;
+      const next = this.querySelector<HTMLButtonElement>("[data-next]")!;
+      let index = 0;
+      const show = (i: number) => {
+        index = i;
+        panels.forEach((panel, n) => (panel.hidden = n !== i));
+        first.disabled = prev.disabled = i === 0;
+        next.disabled = i === panels.length - 1;
+      };
+      first.onclick = () => show(0);
+      prev.onclick = () => show(index - 1);
+      next.onclick = () => show(index + 1);
+      show(0);
+      this.querySelector<HTMLElement>(".controls")!.hidden = false;
+    }
+  }
+  customElements.define("case-player", CasePlayer);
+</script>

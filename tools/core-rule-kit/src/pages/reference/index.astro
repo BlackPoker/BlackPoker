@@ -1,0 +1,64 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { cases, casePath } from "../../lib/catalog";
+const categories = [...new Set(cases.map((c) => c.category))];
+---
+
+<Layout title="ケースを調べる"
+  ><p class="eyebrow">REFERENCE</p><h1>ケースを調べる</h1><p>
+    確認したい処理を選び、盤面と手元の操作を順番にたどります。
+  </p>
+  <div class="filters">
+    <label
+      >キーワード<input
+        type="search"
+        id="keyword"
+        placeholder="例：兵士召喚"
+      /></label
+    ><label
+      >カテゴリ<select id="category"
+        ><option value="">すべて</option>{
+          categories.map((c) => <option>{c}</option>)
+        }</select
+      ></label>
+  </div><p id="count" aria-live="polite">{cases.length}件</p>
+  <div class="tiles">
+    {
+      cases.map((c) => (
+        <a
+          data-category={c.category}
+          data-search={[c.title, c.goal, c.category, ...c.actions].join(" ")}
+          href={casePath(c.id)}
+        >
+          <>
+            <small>
+              {c.category} · {c.steps.length}ステップ
+            </small>
+            <h2>{c.title} ↗</h2>
+            <p>{c.goal}</p>
+          </>
+        </a>
+      ))
+    }
+  </div></Layout
+>
+<script>
+  const search = document.querySelector<HTMLInputElement>("#keyword")!;
+  const category = document.querySelector<HTMLSelectElement>("#category")!;
+  function filter() {
+    let count = 0;
+    for (const card of document.querySelectorAll<HTMLElement>(
+      "[data-search]",
+    )) {
+      card.hidden =
+        !card.dataset.search!.includes(search.value.trim()) ||
+        (!!category.value && category.value !== card.dataset.category);
+      if (!card.hidden) count++;
+    }
+    document.querySelector("#count")!.textContent = count
+      ? count + "件"
+      : "該当するケースはありません。";
+  }
+  search.addEventListener("input", filter);
+  category.addEventListener("change", filter);
+</script>

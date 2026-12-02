@@ -5,6 +5,8 @@ on:
     branches-ignore:
       - gh-pages
     paths:
+      - 'tools/core-rule-kit/**'
+      - 'tools/actionlist/original/version.json'
       - 'tools/dev/docs-target.py'
       - 'tools/dev/check-docs-source.sh'
       - 'tools/dev/publish-docs.sh'
@@ -22,6 +24,8 @@ on:
       - develop
       - master
     paths:
+      - 'tools/core-rule-kit/**'
+      - 'tools/actionlist/original/version.json'
       - 'tools/dev/docs-target.py'
       - 'tools/dev/check-docs-source.sh'
       - 'tools/dev/publish-docs.sh'
@@ -40,6 +44,22 @@ permissions:
   contents: read
 
 jobs:
+  verify-kit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/core-rule-kit
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
   test-publish-tools:
     name: test publish & artifact tools
     runs-on: ubuntu-latest

@@ -1,0 +1,48 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { base, casePath, version } from "../lib/catalog";
+---
+
+<Layout title="コアルールキット"
+  ><section class="hero">
+    <div>
+      <p class="eyebrow">CORE RULE KIT</p><h1>
+        見えないルールを、<br />見える形に。
+      </h1><p>
+        誰が動けるか、何から解決するか。手元のキットで対戦の進行をたどる、BlackPokerの公式ガイドです。
+      </p><a class="button" href={base + "quick-start/"}>使い方を見る →</a>
+    </div>
+    <figure class="cover">
+      <figcaption>ステージの模式図</figcaption><div class="playing back">
+        ♠ 5<small>兵士召喚</small>
+      </div><div class="playing front">♣ 7<small>カウンター</small></div><a
+        href={casePath("counter")}>この順番を再生する ↗</a>
+    </figure>
+  </section>
+  <div class="tiles">
+    {
+      [
+        ["QUICK START", "使ってみる", "配置と最初のリクエスト", "quick-start/"],
+        ["REFERENCE", "調べる", "ケースを選んで順番に再生", "reference/"],
+        ["LEARN", "深く理解する", "公式ルールと図解を読み比べる", "learn/"],
+      ].map(([en, title, desc, path]) => (
+        <a href={base + path}>
+          <>
+            <small>{en}</small>
+            <h2>{title} ↗</h2>
+            <p>{desc}</p>
+          </>
+        </a>
+      ))
+    }
+  </div>
+  <section>
+    <h2>キットを手元に置くとき</h2><p>
+      初めての対戦や、割込みの順序を誰かに説明するときに、ターン・チャンス・リクエストを目で追えます。キットは任意の補助具です。トランプだけでも対戦できます。
+    </p><div class="links">
+      <a href="https://youtu.be/ORmw-XQtKhI">製品の紹介動画 ↗</a><a
+        href={base + "compatibility/"}
+        >公式ルール{version.ver}と物理キットの対応</a>
+    </div>
+  </section></Layout
+>

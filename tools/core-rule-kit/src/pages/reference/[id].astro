@@ -1,0 +1,46 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Player from "../../components/Player.astro";
+import {
+  cases,
+  base,
+  rules,
+  core,
+  casePath,
+  kits,
+  version,
+} from "../../lib/catalog";
+export function getStaticPaths() {
+  return cases.map((c) => ({ params: { id: c.id }, props: { c } }));
+}
+const { c } = Astro.props;
+const kit = kits.find((k) => k.id === c.kit)!;
+---
+
+<Layout title={c.title}
+  ><a href={base + "reference/"}>← ケース一覧</a><p class="eyebrow">
+    {c.category} / CASE STUDY
+  </p><h1>{c.title}</h1><p>{c.goal}</p><h2>始める前に</h2><p>
+    {c.setup}
+  </p><Player steps={c.steps} /><aside>{c.note}</aside><h2>適用条件と根拠</h2><p
+  >
+    照合済みルール 第{c.verifiedRule}版 · {c.formats.join("／")} · {c.frame}
+  </p>{
+    c.verifiedRule !== version.target_ver && (
+      <p>現在のルール版との差分は未確認です。</p>
+    )
+  }<p>
+    <a href={base + "compatibility/#" + kit.id}
+      >物理キットとの対応 · {kit.status}</a>
+  </p><div class="links">
+    <a href={core + "#coreflowsec"}>公式コアフロー ↗</a><a
+      href={rules + "actionlist/html/all.html"}
+      >アクション定義 ({c.actions.join("・")}) ↗</a>
+  </div><h2>関連ケース</h2><div class="links">
+    {
+      cases
+        .filter((r) => c.related.includes(r.id))
+        .map((r) => <a href={casePath(r.id)}>{r.title} →</a>)
+    }<a href={base + "learn/"}>コアルールを学ぶ →</a>
+  </div></Layout
+>

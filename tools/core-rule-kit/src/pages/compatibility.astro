@@ -1,0 +1,42 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { version, kits } from "../lib/catalog";
+---
+
+<Layout title="対応表とFAQ"
+  ><p class="eyebrow">COMPATIBILITY</p><h1>対応表とFAQ</h1><h2>
+    公式ルールとWeb教材
+  </h2><p>
+    このWebは公式ルール{version.ver} ({version.lastupdate})
+    に対応するビルドです。各教材には個別に照合したルール版を表示します。
+  </p><h2>物理キットとの対応</h2>{
+    kits.map((k) => (
+      <article class="panel" id={k.id}>
+        <>
+          <h3>{k.name}</h3>
+          <dl>
+            <>
+              <dt>製品版数</dt>
+              <dd>{k.version ?? "未確認"}</dd>
+              <dt>対象ルール版</dt>
+              <dd>{k.rule ?? "未確認"}</dd>
+              <dt>対応状況</dt>
+              <dd>{k.status}</dd>
+            </>
+          </dl>
+          <p>{k.note}</p>
+        </>
+      </article>
+    ))
+  }<h2>変更内容</h2><p>
+    初期版で使い方ガイドとケース再生を追加しました。教材の更新は物理キットの製品版数とは独立しています。
+  </p><h2>よくある質問</h2><details>
+    <summary>対戦にキットは必要ですか？</summary><p>
+      トランプだけで遊べます。キットは進行を確かめたいときに使います。
+    </p>
+  </details><details>
+    <summary>以前のキットを使えますか？</summary><p>
+      お持ちの製品版数の対応状況を上の表で確認してください。未確認の製品は照合待ちです。
+    </p>
+  </details></Layout
+>

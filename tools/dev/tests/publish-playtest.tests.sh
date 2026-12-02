@@ -40,6 +40,8 @@ git -C initial rm -rf . >/dev/null 2>&1 || true
 mkdir -p initial/{master,9th,develop/tutorial,develop/playtest,BlackPoker/issue551-core-flow/playtest}
 printf 'master-rule\n' > initial/master/index.html
 printf '9th-rule\n' > initial/9th/index.html
+mkdir -p initial/develop/core-rule-kit
+printf 'keep-kit\n' > initial/develop/core-rule-kit/index.html
 printf 'develop-rule\n' > initial/develop/index.html
 printf 'develop-tutorial\n' > initial/develop/tutorial/index.html
 printf 'existing-sim-playtest\n' > initial/BlackPoker/issue551-core-flow/playtest/index.html
@@ -204,6 +206,7 @@ GITHUB_REF=refs/heads/BlackPoker/issue551-core-flow GITHUB_SHA=$sim_sha DOCS_TAR
 [[ "$(git --git-dir=remote.git show gh-pages:master/index.html)" == master-rule ]]
 [[ "$(git --git-dir=remote.git show gh-pages:9th/index.html)" == 9th-rule ]]
 [[ "$(git --git-dir=remote.git show gh-pages:develop/index.html)" == develop-rule ]]
+[[ "$(git --git-dir=remote.git show gh-pages:develop/core-rule-kit/index.html)" == keep-kit ]]
 [[ "$(git --git-dir=remote.git show gh-pages:develop/tutorial/index.html)" == develop-tutorial ]]
 [[ "$(git --git-dir=remote.git show gh-pages:develop/playtest/index.html)" == new-develop-playtest ]]
 [[ "$(git --git-dir=remote.git show gh-pages:develop/playtest/build-sha.txt)" == "$develop_sha" ]]

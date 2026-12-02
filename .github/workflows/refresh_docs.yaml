@@ -118,6 +118,18 @@ jobs:
           test -s site-output/blackpoker.pdf
           test -s site-output/actionlist/html/all.html
           printf '%s\n' "$GITHUB_SHA" > site-output/build-sha.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: コアルールキットを同梱
+        working-directory: tools/core-rule-kit
+        env:
+          KIT_TARGET: ${{ steps.target.outputs.target || 'preview' }}
+        run: |
+          npm ci
+          KIT_BASE="/BlackPoker/$KIT_TARGET/core-rule-kit/" npm run build
+          test -s dist/index.html
+          cp -r dist ../../site-output/core-rule-kit
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
