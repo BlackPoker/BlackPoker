@@ -71,6 +71,10 @@ export function validate(cases, kits) {
           s.stage.every((name) => c.actions.includes(name)),
         "ステージ",
       );
+      if (s.stagePlayers !== undefined) {
+        check(Array.isArray(s.stagePlayers) && s.stagePlayers.length === s.stage.length &&
+          s.stagePlayers.every(player => ["A", "B"].includes(player)), "ステージのプレイヤー");
+      }
     }
   }
 }

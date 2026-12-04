@@ -1,0 +1,141 @@
+---
+import { base, type Step } from "../lib/catalog";
+
+interface Props { steps: Step[]; combat?: boolean }
+const { steps, combat } = Astro.props;
+const kit = base + "kit/";
+const printed: Record<string, string> = {
+  アタック: "attack", ダメージ判定: "attack", ブロック: "block",
+  エンド: "end", ドロー: "draw", チャージ: "draw",
+};
+const keys: Record<string, string> = { 兵士召喚: "♠5", カウンター: "♣7" };
+// 同名のリクエストが複数積まれた場合も、それぞれの札を保持する。
+const requests = steps.flatMap(s => s.stage).filter((name, i, all) => all.indexOf(name) === i)
+  .flatMap(name => Array.from({ length: Math.max(...steps.map(s => s.stage.filter(n => n === name).length)) }, (_, occurrence) => ({ name, occurrence })));
+---
+<div class:list={["kit-board", combat && "combat-stage"]} hidden aria-hidden="true">
+  <span class="seat far">奥 · B</span>
+  <img class="mat" src={kit + "mat.png"} alt="" />
+  <img class="focus" src={kit + "focus.png"} alt="" />
+  <div class="piece turn">ターン<img src={kit + "rally-the-troops.svg"} alt="" /></div>
+  <div class="piece chance">チャンス<img src={kit + "catch.svg"} alt="" /></div>
+  {combat && <div class="request combat-card" data-combat data-name="アタック" data-occurrence="0">
+    <div class="short-hinge"><div class="side-hinge"><div class="combat-faces">
+      <img class="attack-side" src={kit + "attack.png"} alt="" />
+      <img class="block-side" src={kit + "block.png"} alt="" />
+    </div></div></div>
+  </div>}
+  {!combat && requests.map(({ name, occurrence }) => (
+    <div class="request" data-name={name} data-occurrence={occurrence}>
+      <div class="card-face">{printed[name] ? <img class:list={[name === "ダメージ判定" && "damage"]} src={kit + printed[name] + ".png"} alt="" />
+        : <span class="key-card"><b>{keys[name]}</b>{name}</span>}</div>
+    </div>
+  ))}
+  <span class="pass-speech" hidden>パス</span>
+  <strong class="resolution" hidden></strong>
+  <span class="seat near">手前 · A</span>
+</div>
+<style>
+  .kit-board {
+    position: relative; container-type: inline-size; max-width: 800px; width: 100%;
+    aspect-ratio: 2.1; background: #dce2da; border: 1px solid #bdc6bb;
+    border-radius: .4rem; overflow: hidden; margin-bottom: 1rem; color: #23352b;
+  }
+  .seat { position: absolute; right: 3%; font-weight: bold; font-size: clamp(.7rem, 2cqw, .95rem); }
+  .far { top: 3%; } .near { bottom: 3%; }
+  .mat, .focus, .piece, .request { position: absolute; box-shadow: 0 1px 4px #1d292a40; }
+  .mat { width: 73%; left: 23%; top: 50%; transform: translateY(-50%); }
+  .focus { width: 7%; left: 10%; top: 50%; transform: translateY(-50%); transition: transform .45s; }
+  [data-focus="A"] .focus { transform: translateY(-50%) rotate(180deg); }
+  .piece { top: 80%; transform: translateY(-50%) rotate(-90deg); background: white; text-align: center;
+    padding: 1% .4%; width: 10%; white-space: nowrap; font: bold clamp(.55rem, 2.1cqw, .95rem)/1.2 sans-serif;
+    color: #151515; transition: top .45s ease-in-out; }
+  .piece img { display: block; width: 78%; margin: 5% auto 0; }
+  .turn { left: 3%; } .chance { left: 17%; }
+  [data-turn="B"] .turn, [data-chance="B"] .chance { top: 20%; }
+  .chance { transition-property: top, left, transform; transition-duration: .85s; }
+  .kit-board[data-handoff] .chance { transition-delay: .6s; }
+  .pass-speech {
+    position: absolute; right: 4%; z-index: 1; padding: .15em .9em;
+    border-radius: 1em; background: #243e32; color: white;
+    font-size: clamp(.75rem, 2.5cqw, 1.15rem); font-weight: bold;
+  }
+  .pass-speech::after {
+    content: ""; position: absolute; right: .7em; width: .55em; height: .55em;
+    background: inherit; transform: rotate(45deg);
+  }
+  [data-speaker="A"] .pass-speech { bottom: 13%; }
+  [data-speaker="B"] .pass-speech { top: 13%; }
+  [data-speaker="A"] .pass-speech::after { bottom: -.2em; }
+  [data-speaker="B"] .pass-speech::after { top: -.2em; }
+  @media screen {
+    [data-handoff] .resolution:not([hidden]) { animation: reveal-resolution .25s 1.45s backwards; }
+    [data-handoff] .request[data-resolving] { animation: mark-resolution .25s 1.45s backwards; }
+    @keyframes reveal-resolution { from { opacity: 0; } }
+    @keyframes mark-resolution { from { outline-color: transparent; } }
+  }
+  /* 印刷面の左端にある「ルールシステム」の文字に札の中心を合わせる。 */
+  [data-chance="ルールシステム"] .chance {
+    top: 50%; left: 24.6%; transform: translate(-50%, -50%) rotate(-90deg);
+  }
+  .request[data-resolving] { outline: 3px solid #96601b; outline-offset: 2px; }
+  .resolution {
+    position: absolute; bottom: 3%; left: 38%; max-width: 46%; border-radius: .25em;
+    padding: .15em .6em; color: #fff; background: #71460d;
+    font-size: clamp(.7rem, 2cqw, 1rem);
+  }
+  @media (max-width: 600px) {
+    .kit-board { aspect-ratio: 1.65; }
+    .piece { width: 12%; }
+    .turn { left: 3%; }
+    .chance { left: 19%; }
+  }
+  .request { width: 10%; aspect-ratio: 118/162; left: 30%; top: 50%; background: white;
+    border-radius: .25em; transform: translate(-50%, -50%); transition: left .8s ease-in-out; }
+  .combat-card[data-name="ダメージ判定"][data-player]::after { top: calc(87% + 3px); }
+  .card-face { height: 100%; }
+  .combat-stage { margin:0; width:100%; border-inline:0; border-radius:0; }
+  .combat-stage .seat { display:none; }
+  .combat-stage .mat { left:7%; width:93%; }
+  .combat-stage .focus { left:.6%; width:5.5%; }
+  .combat-stage[data-chance="ルールシステム"] .chance { left:9%; }
+  @media(max-width:600px) { .combat-stage { aspect-ratio:2.3; } }
+  .combat-card {
+    background: transparent; box-shadow: none; perspective: 95cqw;
+  }
+  .combat-card .short-hinge, .combat-card .side-hinge, .combat-card .combat-faces {
+    position: absolute; inset: 0; transform-style: preserve-3d;
+    transition: transform 1.05s ease-in-out;
+  }
+  .short-hinge { transform-origin: top center; transform: translateY(50%) rotateX(0deg); }
+  .side-hinge { transform-origin: right center; transform: rotateY(0deg); }
+  .combat-card[data-name="ブロック"] .short-hinge { transform: translateY(50%) rotateX(180deg); }
+  .combat-card[data-name="ダメージ判定"] .short-hinge { transform: translate(-100%, 100%) rotateX(180deg); }
+  .combat-card[data-name="ダメージ判定"] .side-hinge { transform: rotateY(180deg); }
+  .combat-card[data-name="ダメージ判定"] .combat-faces { transform: rotateZ(-90deg); }
+  .combat-card img { position: absolute; inset: 0; backface-visibility: hidden; border-radius: .25em; }
+  .combat-card .block-side { transform: rotateY(180deg); }
+  .combat-card[data-resolving] { outline: 0; animation: none; }
+  .combat-card[data-resolving] img { outline: 3px solid #96601b; outline-offset: 2px; }
+  [data-handoff]:not([data-still]) .combat-card[data-resolving] img { animation: mark-resolution .25s 1.45s backwards; }
+  .combat-card[data-name="アタック"][data-player]::after { top: calc(150% + 3px); }
+  .combat-card[data-name="ブロック"][data-player]::after { bottom: calc(150% + 3px); }
+  [data-still] .combat-card :is(.short-hinge, .side-hinge, .combat-faces) { transition: none; }
+  .request[data-player="B"] .card-face { transform: rotate(180deg); }
+  .request[data-player="A"]::after, .request[data-player="B"]::after {
+    content: attr(data-player); position: absolute; left: 50%; transform: translateX(-50%);
+    padding: .08em .55em; border-radius: .25em; background: #31483c; color: white;
+    font: bold clamp(.65rem, 1.8cqw, .9rem)/1.4 sans-serif;
+  }
+  .request[data-player="A"]::after { top: calc(100% + 3px); }
+  .request[data-player="B"]::after { bottom: calc(100% + 3px); }
+  .request img { width: 100%; height: 100%; display: block; }
+  .request img.damage { transform: rotate(90deg); }
+  .request[data-away] { visibility: hidden; }
+  .key-card { border: 1px solid #303630; border-radius: .25em; padding: 6%; height: 100%;
+    display: flex; flex-direction: column; justify-content: space-between;
+    font: bold clamp(.55rem, 1.7cqw, .95rem)/1.4 sans-serif; color: #202720; }
+  .key-card b { font: bold 3.6cqw "BlackPoker Suit", Georgia, serif; }
+  .kit-board[data-still] :is(.piece, .focus, .request) { transition: none; }
+  .kit-board[data-still] :is(.resolution, .request) { animation: none; }
+</style>

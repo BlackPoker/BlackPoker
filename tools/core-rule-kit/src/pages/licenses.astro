@@ -1,0 +1,20 @@
+---
+import Layout from "../layouts/Layout.astro";
+const icons = [
+  ["ターン", "Rally the troops", "Lorc"],
+  ["チャンス", "Catch", "DarkZaitzev"],
+  ["アタック", "Punch", "Lorc"],
+  ["ダメージ判定", "Sword clash", "Lorc"],
+  ["ブロック", "Black Hand Shield", "Lorc"],
+  ["チャージ", "Up card", "Delapouite"],
+  ["ドロー", "Card draw", "Faithtoken"],
+  ["エンド", "Open palm", "Skoll"],
+];
+---
+<Layout title="アイコンのライセンス">
+  <h1>アイコンのライセンス</h1>
+  <p>コアルールキットの図柄には、Game-icons.net で公開された次の作品を使用しています。各作品のライセンスは
+    <a href="https://creativecommons.org/licenses/by/3.0/">Creative Commons 表示 3.0 非移植 (CC BY 3.0)</a> です。</p>
+  <p>ターンとチャンスにはキット同梱のSVGを縮小して配置しました。基礎アクションカードは印刷用の図柄と日本語表記を一緒に切り出し、表示サイズと向きを調整しています。</p>
+  <dl>{icons.map(([role, title, author]) => <><dt>{role}</dt><dd><a href={`https://game-icons.net/1x1/${author.toLowerCase()}/${title.toLowerCase().replaceAll(" ", "-")}.html`}>{title}</a> — {author}</dd></>)}</dl>
+</Layout>
