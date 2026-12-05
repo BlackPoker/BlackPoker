@@ -1,24 +1,29 @@
 ---
-import type { Step } from "../lib/catalog";
+import KitBoard from "./KitBoard.astro";
+import BattleField from "./BattleField.astro";
+import type { Step, BattlePair } from "../lib/catalog";
 interface Props {
   steps: Step[];
+  battle?: BattlePair[];
 }
-const { steps } = Astro.props;
+const { steps, battle } = Astro.props;
 ---
 
-<case-player
+<case-player class:list={[battle && "combat-player"]}
   ><div class="controls" hidden>
-    <button data-first>最初から</button><button data-prev>← 戻る</button><button
+    <button data-play>連続再生</button><button data-first>最初から</button><button data-prev>← 戻る</button><button
       data-next>次へ →</button>
-  </div><div aria-live="polite" aria-atomic="true">
+    <label><input type="checkbox" data-motion checked /> 札の動き</label>
+  </div>{battle ? <BattleField pairs={battle} steps={steps}><KitBoard steps={steps} combat /></BattleField> : <KitBoard steps={steps} />}<div aria-live="polite" aria-atomic="true">
     {
       steps.map((s, i) => (
-        <article class="snapshot">
+        <article class="snapshot" data-phase={s.combatPhase} data-pass-by={s.passBy} data-turn={s.turn} data-chance={s.chance} data-focus={s.focus} data-stage={JSON.stringify(s.stage)} data-players={JSON.stringify(s.stagePlayers ?? [])}>
           <>
             <small>
               STEP {i + 1} / {steps.length}
             </small>
             <h2>{s.heading}</h2>
+            {battle && s.combatPhase === "result" && battle.map(pair => <p>{pair.result}</p>)}
             <div class="markers">
               {[
                 ["ターン", s.turn],
@@ -37,7 +42,7 @@ const { steps } = Astro.props;
                 <ol>
                   {s.stage.map((name, j) => (
                     <li>
-                      {j === 0 ? "最上段" : "下段"}　{name}
+                      {j === 0 ? "最上段" : "下段"}　{name}{s.stagePlayers?.[j] && ` (${s.stagePlayers[j]})`}
                     </li>
                   ))}
                 </ol>
@@ -45,6 +50,7 @@ const { steps } = Astro.props;
                 <p>空</p>
               )}
             </div>
+
             <p>{s.cards}</p>
             <h3>手元の操作</h3>
             <p>{s.move}</p>
@@ -58,24 +64,124 @@ const { steps } = Astro.props;
 >
 <script>
   class CasePlayer extends HTMLElement {
+    private timer?: number;
+    disconnectedCallback() {
+      window.clearTimeout(this.timer);
+    }
     connectedCallback() {
       const panels = [...this.querySelectorAll<HTMLElement>(".snapshot")];
       const first = this.querySelector<HTMLButtonElement>("[data-first]")!;
       const prev = this.querySelector<HTMLButtonElement>("[data-prev]")!;
       const next = this.querySelector<HTMLButtonElement>("[data-next]")!;
+      const board = this.querySelector<HTMLElement>(".kit-board")!;
+      const battle = this.querySelector<HTMLElement>(".battle");
+      const captions = this.querySelectorAll<HTMLElement>("[data-caption]");
+      const pieces = board.querySelectorAll<HTMLElement>(".request");
+      const resolution = board.querySelector<HTMLElement>(".resolution")!;
+      const play = this.querySelector<HTMLButtonElement>("[data-play]")!;
+      const speech = board.querySelector<HTMLElement>(".pass-speech")!;
+      const motion = this.querySelector<HTMLInputElement>("[data-motion]")!;
+      const flights = new Map<HTMLElement, Animation>();
+      motion.onchange = () => {
+        board.toggleAttribute("data-still", !motion.checked);
+        for (const flight of flights.values()) flight.cancel();
+        flights.clear();
+      };
       let index = 0;
+      const stop = () => {
+        window.clearTimeout(this.timer);
+        this.timer = undefined;
+        play.textContent = "連続再生";
+      };
       const show = (i: number) => {
+        const forward = i === index + 1;
         index = i;
+        if (battle) {
+          battle.dataset.phase = panels[i].dataset.phase;
+          captions.forEach((caption, n) => caption.hidden = n !== i);
+        }
+        const speaker = panels[i].dataset.passBy;
+        board.dataset.speaker = speaker ?? "";
+        board.toggleAttribute("data-handoff", forward && !!speaker);
+        speech.hidden = !speaker;
+        const { turn, chance, focus, stage } = panels[i].dataset;
+        Object.assign(board.dataset, { turn, chance, focus });
+        const stack: string[] = JSON.parse(stage!);
+        const resolving = chance === "ルールシステム" && stack.length > 0;
+        resolution.hidden = !resolving;
+        resolution.textContent = resolving ? "解決 · " + stack[0] : "";
+        const fromBottom = [...stack].reverse();
+        const players: string[] = JSON.parse(panels[i].dataset.players!);
+        players.reverse();
+        // マットの①〜④の印字の間にある空白の中央。4件目以降は最後の区間に重ねる。
+        const slotsOnMat = [45.8, 61.7, 80.4];
+        for (const piece of pieces) {
+          if (piece.hasAttribute("data-combat") && stack.length) {
+            piece.dataset.name = stack[0];
+          }
+          const slots = fromBottom.flatMap((name, slot) => name === piece.dataset.name ? [slot] : []);
+          const slot = slots[Number(piece.dataset.occurrence)];
+          piece.toggleAttribute("data-resolving", resolving && slot === stack.length - 1);
+          const arriving = slot !== undefined;
+          const wasOnMat = !piece.hasAttribute("data-away");
+          const oldPlayer = piece.dataset.player;
+          piece.toggleAttribute("data-away", !arriving);
+          if (slot !== undefined) {
+            piece.style.left = piece.hasAttribute("data-combat") ? "35.9%" : slotsOnMat[Math.min(slot, slotsOnMat.length - 1)] + "%";
+            piece.style.zIndex = String(slot + 1);
+            piece.dataset.player = players[slot] ?? "";
+          }
+          if (board.hidden || !motion.checked || arriving === wasOnMat) continue;
+          flights.get(piece)?.cancel();
+          const player = arriving ? piece.dataset.player : oldPlayer;
+          const distance = board.clientHeight * .49 * (player === "B" ? -1 : 1);
+          const hand = { transform: "translate(-50%, calc(-50% + " + distance + "px)) scale(.94)", visibility: "visible" };
+          const mat = { transform: "translate(-50%, -50%) scale(1)", visibility: "visible" };
+          const flight = piece.animate(arriving ? [hand, mat] : [mat, hand], {
+            duration: 1050, easing: "cubic-bezier(.4, 0, .2, 1)",
+          });
+          flights.set(piece, flight);
+          flight.onfinish = () => flights.delete(piece);
+        }
         panels.forEach((panel, n) => (panel.hidden = n !== i));
         first.disabled = prev.disabled = i === 0;
         next.disabled = i === panels.length - 1;
       };
-      first.onclick = () => show(0);
-      prev.onclick = () => show(index - 1);
-      next.onclick = () => show(index + 1);
+      const goTo = (i: number) => {
+        stop();
+        show(i);
+      };
+      first.onclick = () => goTo(0);
+      prev.onclick = () => goTo(index - 1);
+      next.onclick = () => goTo(index + 1);
+      const advance = () => {
+        show(index + 1);
+        if (index === panels.length - 1) stop();
+        else this.timer = window.setTimeout(advance, 3000);
+      };
+      play.onclick = () => {
+        if (this.timer !== undefined) {
+          stop();
+          return;
+        }
+        if (index === panels.length - 1) show(0);
+        play.textContent = "一時停止";
+        this.timer = window.setTimeout(advance, 3000);
+      };
       show(0);
+      board.hidden = false;
+      if (battle) battle.hidden = false;
       this.querySelector<HTMLElement>(".controls")!.hidden = false;
     }
   }
   customElements.define("case-player", CasePlayer);
 </script>
+<style>
+  .combat-player { display:flex; flex-direction:column; }
+  .combat-player :global(.battle) { order:-1; }
+  @media(max-width:600px) {
+    .combat-player .controls { gap:.3rem; margin:.4rem 0 .65rem; }
+    .combat-player button { padding:.4rem .45rem; font-size:.82rem; min-height:40px; }
+    .combat-player label { font-size:.76rem; }
+  }
+</style>

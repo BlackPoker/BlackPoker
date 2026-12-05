@@ -1,0 +1,51 @@
+---
+import type { BattlePair, Step } from "../lib/catalog";
+interface Props { pairs: BattlePair[]; steps: Step[] }
+const { pairs, steps } = Astro.props;
+---
+<div class="battle" hidden aria-label="戦闘の場">
+  {["B", "A"].map(player => <>
+    {player === "A" && <slot />}
+    <div class="side">
+      <strong>{player === "B" ? "奥 · B" : "手前 · A"}</strong>
+      {pairs.map(pair => {
+        const defender = player === "B";
+        const wall = defender && pair.wall;
+        const card = defender ? pair.defender : pair.attacker;
+        const grave = defender || !pair.attackerSurvives;
+        return <div class="unit" data-defender={defender} data-wall={wall} data-grave={grave}>
+          <b class="face">{wall ? <><span class="concealed">裏</span><span class="revealed">{card}</span></> : card}</b>
+          <span>{wall ? "防壁" : "兵士"}
+            <strong class="initial">{defender ? "未指定" : "チャージ"}</strong>
+            <strong class="selected">{defender ? `${pair.attacker}をブロック` : "アタッカー"}</strong>
+            <strong class="outcome">{grave ? "墓地へ" : "場に残る"}</strong>
+          </span>
+        </div>;
+      })}
+    </div>
+  </>)}
+  <div class="caption" aria-live="polite">
+    {steps.map((s,i) => <div hidden data-caption><b>{i+1} / {steps.length}　{s.heading}</b>
+      <p>{s.combatPhase === "result" ? s.cards : s.move}</p>
+    </div>)}
+  </div>
+</div>
+<style>
+  .battle { max-width: 800px; overflow: hidden; border: 1px solid #bdc6bb; border-radius: .5rem; background: #edf1e9; }
+  .side { display: grid; grid-template-columns: auto repeat(2,minmax(0,1fr)); align-items: center; gap: .5rem; padding: .4rem .65rem; }
+  .side > strong { font-size: .78rem; }
+  .unit { display: flex; align-items: center; gap: .5rem; font-size: .78rem; line-height: 1.25; }
+  .unit strong { display: block; }
+  .face { display: grid; place-items: center; width: 2rem; height: 2.6rem; flex: none; border: 1px solid #42564b; border-radius: .2rem; background: #fff; }
+  .revealed,.unit .selected,.unit .outcome { display:none; }
+  .battle:not([data-phase="result"]) [data-wall="true"] .face { color: white; background: repeating-linear-gradient(45deg,#334b42 0 3px,#486254 3px 5px); }
+  [data-phase="result"] .concealed,[data-phase="result"] .initial,[data-phase="blockers"] .initial,
+  [data-phase="attackers"] [data-defender="false"] .initial {display:none;}
+  [data-phase="result"] .revealed,[data-phase="result"] .outcome,[data-phase="blockers"] .selected,
+  [data-phase="attackers"] [data-defender="false"] .selected {display:block;}
+  [data-phase="result"] [data-grave="true"] .face { border-style:dashed; background:#dedfd8; }
+  [data-phase="attackers"] [data-defender="false"] .face,[data-phase="blockers"] [data-defender="false"] .face,
+  [data-phase="result"] [data-grave="false"] .face {transform:rotate(90deg);}
+  .caption {padding:.5rem .7rem; border-top:1px solid #bdc6bb; background:white; font-size:.9rem; line-height:1.45;}
+  .caption p {margin:.2rem 0 0;}
+</style>

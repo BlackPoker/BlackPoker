@@ -1,5 +1,13 @@
+@font-face {
+  font-family: "BlackPoker Suit";
+  src: url("../../actionlist/web-site/static/fonts/suit-regular.woff") format("woff");
+  font-style: normal;
+  font-weight: 100 900;
+  unicode-range: U+2660, U+2663, U+2665-2666;
+}
+
 :root {
-  font-family: "Barlow", "Yu Gothic", Meiryo, sans-serif;
+  font-family: "BlackPoker Suit", "Barlow", "Yu Gothic", Meiryo, sans-serif;
   color: #20211e;
   background: #faf9f5;
   line-height: 1.75;
@@ -172,7 +180,7 @@ button:disabled {
   border: 2px solid #333;
   box-shadow: 4px 6px #161714;
   border-radius: 9px;
-  font: bold 2rem Georgia;
+  font: bold 2rem "BlackPoker Suit", Georgia;
   color: #222;
   transform: rotate(-13deg);
 }

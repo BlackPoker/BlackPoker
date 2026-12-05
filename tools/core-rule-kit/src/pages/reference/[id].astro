@@ -18,11 +18,11 @@ const kit = kits.find((k) => k.id === c.kit)!;
 ---
 
 <Layout title={c.title}
-  ><a href={base + "reference/"}>← ケース一覧</a><p class="eyebrow">
+  ><a href={base + "reference/"}>← ケース一覧</a><p class:list={["eyebrow",c.battle && "combat-category"]}>
     {c.category} / CASE STUDY
-  </p><h1>{c.title}</h1><p>{c.goal}</p><h2>始める前に</h2><p>
-    {c.setup}
-  </p><Player steps={c.steps} /><aside>{c.note}</aside><h2>適用条件と根拠</h2><p
+  </p><h1 class:list={[c.battle && "combat-title"]}>{c.title}</h1>
+  {c.battle ? <details class="combat-intro"><summary>教材の目的と初期配置</summary><p>{c.goal}</p><p>{c.setup}</p></details>
+    : <><p>{c.goal}</p><h2>始める前に</h2><p>{c.setup}</p></>}<Player steps={c.steps} battle={c.battle} /><aside>{c.note}</aside><h2>適用条件と根拠</h2><p
   >
     照合済みルール 第{c.verifiedRule}版 · {c.formats.join("／")} · {c.frame}
   </p>{
@@ -44,3 +44,14 @@ const kit = kits.find((k) => k.id === c.kit)!;
     }<a href={base + "learn/"}>コアルールを学ぶ →</a>
   </div></Layout
 >
+
+<style>
+  .combat-intro {padding:.25rem 0; margin-bottom:.5rem;}
+  @media(max-width:600px) {
+    .combat-category {display:none;}
+    .combat-title {font-size:1.45rem;margin:.35rem 0;}
+    :global(main:has(.combat-title)) {padding:.5rem .55rem 2rem;}
+    :global(body:has(.combat-player) main > a:first-child) {font-size:.8rem;}
+    :global(body:has(.combat-player) header) {padding:.35rem .7rem;}
+  }
+</style>
