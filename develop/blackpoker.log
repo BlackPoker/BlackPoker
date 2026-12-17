@@ -1,4 +1,4 @@
-This is e-pTeX, Version 3.141592653-p3.9.0-210218-2.6 (utf8.euc) (TeX Live 2021) (preloaded format=platex 2021.7.14)  16 DEC 2026 08:56
+This is e-pTeX, Version 3.141592653-p3.9.0-210218-2.6 (utf8.euc) (TeX Live 2021) (preloaded format=platex 2021.7.14)  17 DEC 2026 00:47
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -795,7 +795,7 @@ LaTeX Font Info:    Font shape `JT1/mc/m/n' will be
 (Font)              scaled to size 4.805pt on input line 95.
 [3] [4] [5] [6] [7] [8] [9] [10] [11]
 LaTeX Font Info:    Trying to load font information for T1+txtt on input line 4
-75.
+82.
 (/usr/local/texlive/2021/texmf-dist/tex/latex/txfonts/t1txtt.fd
 File: t1txtt.fd 2000/12/15 v3.1
 ) [12] [13])
@@ -2044,70 +2044,71 @@ Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
 
 ]
 第13章
-[149] [150] [151] [152] [153] [154] [155
+[149] [150] [151] [152] [153] [154] [155] [156
 
+] [157
 
-] [156] [157] [158]
+] [158] [159] [160]
 LaTeX Font Info:    Font shape `T1/txtt/b/n' in size <10> not available
-(Font)              Font shape `T1/txtt/bx/n' tried instead on input line 21040
+(Font)              Font shape `T1/txtt/bx/n' tried instead on input line 21086
 .
-[159] [160] [161] [162] [163] [164] [165] [166] [167] [168] [169]
+[161] [162] [163] [164] [165] [166] [167] [168] [169] [170] [171]
 
 Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
-(hyperref)                removing `math shift' on input line 22392.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
-(hyperref)                removing `\rightarrow' on input line 22392.
-
-[170]
-
-Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
-(hyperref)                removing `math shift' on input line 22473.
+(hyperref)                removing `math shift' on input line 22438.
 
 
 Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
-(hyperref)                removing `\rightarrow' on input line 22473.
+(hyperref)                removing `\rightarrow' on input line 22438.
 
-[171] [172] [173] [174
+[172]
 
-] [175]
+Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
+(hyperref)                removing `math shift' on input line 22519.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
+(hyperref)                removing `\rightarrow' on input line 22519.
+
+[173] [174] [175] [176
+
+] [177]
 File: blackpoker_logo.pdf Graphic file (type pdf)
 <blackpoker_logo.pdf>
-(./blackpoker.ind [176] [177
+(./blackpoker.ind [178] [179
 
 
-] [178])
+] [180])
 LaTeX Font Info:    Font shape `JT1/mc/b/n' in size <12> not available
-(Font)              Font shape `JT1/mc/bx/n' tried instead on input line 22965.
+(Font)              Font shape `JT1/mc/bx/n' tried instead on input line 23011.
 
 LaTeX Font Info:    Font shape `JT1/mc/bx/n' in size <12> not available
-(Font)              Font shape `JT1/gt/m/n' tried instead on input line 22965.
+(Font)              Font shape `JT1/gt/m/n' tried instead on input line 23011.
 LaTeX Font Info:    Font shape `JT1/gt/m/n' will be
-(Font)              scaled to size 11.53198pt on input line 22965.
+(Font)              scaled to size 11.53198pt on input line 23011.
 LaTeX Font Info:    Font shape `JY1/mc/b/n' in size <12> not available
-(Font)              Font shape `JY1/mc/bx/n' tried instead on input line 22965.
+(Font)              Font shape `JY1/mc/bx/n' tried instead on input line 23011.
 
 LaTeX Font Info:    Font shape `JY1/mc/bx/n' in size <12> not available
-(Font)              Font shape `JY1/gt/m/n' tried instead on input line 22965.
+(Font)              Font shape `JY1/gt/m/n' tried instead on input line 23011.
 LaTeX Font Info:    Font shape `JY1/gt/m/n' will be
-(Font)              scaled to size 11.53198pt on input line 22965.
+(Font)              scaled to size 11.53198pt on input line 23011.
 LaTeX Font Info:    Font shape `JY1/mc/m/n' will be
-(Font)              scaled to size 5.76599pt on input line 22969.
-[179
+(Font)              scaled to size 5.76599pt on input line 23015.
+[181
 
 
 ] (./blackpoker.aux)
 Package rerunfilecheck Info: File `blackpoker.out' has not changed.
-(rerunfilecheck)             Checksum: DEFFE0270C6D35C71761EEC2CBF120DD;50815.
+(rerunfilecheck)             Checksum: 150A5E994654CFF1EB4A966F3BBA9D48;51344.
  ) 
 Here is how much of TeX's memory you used:
- 17212 strings out of 480496
- 292359 string characters out of 5899437
- 705546 words of memory out of 5000000
- 34804 multiletter control sequences out of 15000+600000
+ 17221 strings out of 480496
+ 292599 string characters out of 5899437
+ 706381 words of memory out of 5000000
+ 34813 multiletter control sequences out of 15000+600000
  515199 words of font info for 131 fonts, out of 8000000 for 9000
  20 hyphenation exceptions out of 8191
  72i,15n,80p,637b,724s stack positions out of 5000i,500n,10000p,200000b,80000s
 
-Output written on blackpoker.dvi (195 pages, 1212704 bytes).
+Output written on blackpoker.dvi (197 pages, 1222256 bytes).

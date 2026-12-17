@@ -118,7 +118,7 @@
 
 
 \title{BlackPoker 公式ルール}
-\date{2026年12月16日}
+\date{2026年12月17日}
 \release{2026/08/02}
 \author{もりくま}
 \newcommand{\sphinxlogo}{\vbox{}}
@@ -10603,7 +10603,7 @@ v9.2: エンドより先に解決するため、スピードを通常から即�
 \sphinxstylestrong{効果:}
 
 \sphinxAtStartPar
-サイズがこのリクエストのキーカードの数字以上である全ての兵士を、オーナーのライフの一番上にオーナーの好きな順で移す。
+サイズがこのリクエストのキーカードの数字以上である全ての兵士を、各オーナーのライフの一番上に移す。各オーナーは、戻す兵士を構成するカードを好きな順に並べる。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  ex5.30.0
@@ -10616,7 +10616,7 @@ v9.2: エンドより先に解決するため、スピードを通常から即�
 
 \sphinxAtStartPar
 v9.0: タイミングをメインからクイックに修正。コストもなしとし使いやすく修正。
-v9.2: 兵士の判定に使う値が曖昧だったため、効果解決時の兵士のサイズとリクエストのキーカードの数字を比較することを明記。
+v9.2: 兵士の判定に使う値が曖昧だったため、効果解決時の兵士のサイズとリクエストのキーカードの数字を比較することを明記。 複数の兵士を戻す際の並べ方を明確にするため、各オーナーが戻すカード全体をカード単位で並べられることを効果欄に明記。
 
 
 \bigskip\hrule\bigskip
@@ -20568,6 +20568,39 @@ BDR\sphinxhyphen{}2で採用したコアフローでは、元のリクエスト�
 
 \end{itemize}
 
+
+\section{BDR\sphinxhyphen{}7: 救済でライフに戻すカードの並べ方}
+\label{\detokenize{appendix/design-notes:bdr-7}}\label{\detokenize{appendix/design-notes:id34}}
+
+\subsection{状態}
+\label{\detokenize{appendix/design-notes:id35}}
+\sphinxAtStartPar
+採用
+
+
+\subsection{背景}
+\label{\detokenize{appendix/design-notes:id36}}
+\sphinxAtStartPar
+救済では、条件を満たす兵士を各オーナーのライフの一番上に戻します。複数枚のカードで構成される兵士が含まれる場合も、各オーナーは自分のライフへ戻すカード全体の並び順を決めます。例えば、2枚で構成される兵士と1枚で構成される兵士を戻すとき、前者の2枚の間に後者のカードを置くことができます。
+
+
+\subsection{判断}
+\label{\detokenize{appendix/design-notes:id37}}
+\sphinxAtStartPar
+実卓では、各オーナーが自分のライフへ戻すカードの順序を決め、準備ができたら自分のライフの一番上に置きます。両者が並行して作業でき、それぞれが置き終えた時点で救済の解決が完了します。
+
+
+\subsection{理由}
+\label{\detokenize{appendix/design-notes:id38}}
+\sphinxAtStartPar
+戻すカードの順序は、決めた本人だけが知る個人公開情報です。順序を決めるために相手の選択を知る必要がないため、各自が自分の分を進められます。
+
+
+\subsection{影響}
+\label{\detokenize{appendix/design-notes:id39}}
+\sphinxAtStartPar
+Simulatorで入力を1人ずつ受け付ける場合は、双方の入力が必要なときにターンプレイヤーから順に受け付けます。相手に選択内容を表示せず、必要な配置がすべて済んだ状態で救済の解決を終えます。
+
 \backmatter
 \setcounter{secnumdepth}{-1}
 
@@ -20740,6 +20773,19 @@ BDR\sphinxhyphen{}2で採用したコアフローでは、元のリクエスト�
 \item {} 
 \sphinxAtStartPar
 エンドのリクエスト時に誘発するアクションを即時とする決まりを {\hyperref[\detokenize{appendix/guideline/customRule:end-request-trigger-speed}]{\sphinxcrossref{\DUrole{std,std-ref}{エンドのリクエスト時に誘発するアクションは即時 (必須)}}}} に追加し、判断の理由と影響を {\hyperref[\detokenize{appendix/design-notes:bdr-6}]{\sphinxcrossref{\DUrole{std,std-ref}{BDR\sphinxhyphen{}6: エンドのリクエスト時に誘発するアクションの即時化}}}} に記録しました。
+
+\end{itemize}
+
+
+\subsubsection{救済でライフに戻すカードの並べ方}
+\label{\detokenize{revision-history/9.2th:id10}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+救済の効果欄に、各オーナーが自分のライフに戻すカード全体をカード単位で並べられることを記載しました。
+
+\item {} 
+\sphinxAtStartPar
+{\hyperref[\detokenize{appendix/design-notes:bdr-7}]{\sphinxcrossref{\DUrole{std,std-ref}{BDR\sphinxhyphen{}7: 救済でライフに戻すカードの並べ方}}}} に、実卓で両者が並行して順序を決め、各自の準備ができた時点で置ける理由を記録しました。
 
 \end{itemize}
 
