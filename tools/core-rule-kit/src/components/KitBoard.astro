@@ -47,7 +47,7 @@ const requests = steps.flatMap(s => s.stage).filter((name, i, all) => all.indexO
   .mat { width: 73%; left: 23%; top: 50%; transform: translateY(-50%); }
   .focus { width: 7%; left: 10%; top: 50%; transform: translateY(-50%); transition: transform .45s; }
   [data-focus="A"] .focus { transform: translateY(-50%) rotate(180deg); }
-  .piece { top: 80%; transform: translateY(-50%) rotate(-90deg); background: white; text-align: center;
+  .piece { top: 80%; transform: translateY(-50%) rotate(90deg); background: white; text-align: center;
     padding: 1% .4%; width: 10%; white-space: nowrap; font: bold clamp(.55rem, 2.1cqw, .95rem)/1.2 sans-serif;
     color: #151515; transition: top .45s ease-in-out; }
   .piece img { display: block; width: 78%; margin: 5% auto 0; }
@@ -76,7 +76,7 @@ const requests = steps.flatMap(s => s.stage).filter((name, i, all) => all.indexO
   }
   /* 印刷面の左端にある「ルールシステム」の文字に札の中心を合わせる。 */
   [data-chance="ルールシステム"] .chance {
-    top: 50%; left: 25.3%; transform: translate(-50%, -50%) rotate(-90deg);
+    top: 50%; left: 25.3%; transform: translate(-50%, -50%) rotate(90deg);
   }
   .request[data-resolving] { outline: 3px solid #96601b; outline-offset: 2px; }
   .resolution {
