@@ -113,7 +113,7 @@ const { steps, battle } = Astro.props;
         const fromBottom = [...stack].reverse();
         const players: string[] = JSON.parse(panels[i].dataset.players!);
         players.reverse();
-        // マットの①〜④の印字の間にある空白の中央。4件目以降は最後の区間に重ねる。
+        // 1件目は「メイン or クイック」の区間、2件目以降は「クイックのみ」の区間に、印字を避けて置く。4件目以降は3件目に重ねる。
         const slotsOnMat = [45.8, 61.7, 80.4];
         for (const piece of pieces) {
           if (piece.hasAttribute("data-combat") && stack.length) {

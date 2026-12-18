@@ -76,7 +76,7 @@ const requests = steps.flatMap(s => s.stage).filter((name, i, all) => all.indexO
   }
   /* 印刷面の左端にある「ルールシステム」の文字に札の中心を合わせる。 */
   [data-chance="ルールシステム"] .chance {
-    top: 50%; left: 24.6%; transform: translate(-50%, -50%) rotate(-90deg);
+    top: 50%; left: 25.3%; transform: translate(-50%, -50%) rotate(-90deg);
   }
   .request[data-resolving] { outline: 3px solid #96601b; outline-offset: 2px; }
   .resolution {
@@ -98,7 +98,7 @@ const requests = steps.flatMap(s => s.stage).filter((name, i, all) => all.indexO
   .combat-stage .seat { display:none; }
   .combat-stage .mat { left:7%; width:93%; }
   .combat-stage .focus { left:.6%; width:5.5%; }
-  .combat-stage[data-chance="ルールシステム"] .chance { left:9%; }
+  .combat-stage[data-chance="ルールシステム"] .chance { left:9.9%; }
   @media(max-width:600px) { .combat-stage { aspect-ratio:2.3; } }
   .combat-card {
     background: transparent; box-shadow: none; perspective: 95cqw;
