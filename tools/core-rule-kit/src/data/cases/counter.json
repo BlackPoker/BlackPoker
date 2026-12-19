@@ -10,7 +10,7 @@
   "verifiedRule": "9.1",
   "formats": ["ライト", "スタンダード", "プロ", "マスター"],
   "frame": "追加フレーム不要",
-  "kit": "unspecified",
+  "kit": "core-rule-kit-1-0",
   "steps": [
     {
       "heading": "召喚の準備",

@@ -19,7 +19,7 @@ import { version, kits } from "../lib/catalog";
               <dt>製品版数</dt>
               <dd>{k.version ?? "未確認"}</dd>
               <dt>対象ルール版</dt>
-              <dd>{k.rule ?? "未確認"}</dd>
+              <dd>{k.rule ? `第${k.rule}版` : "未確認"}</dd>
               <dt>対応状況</dt>
               <dd>{k.status}</dd>
             </>
