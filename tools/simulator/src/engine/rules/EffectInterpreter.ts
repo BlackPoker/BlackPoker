@@ -717,8 +717,13 @@ export class EffectInterpreter {
 
   /**
    * 手札等から選択可能なカード群を抽出します。
+   * zone に配列を指定すると、各領域の候補を指定順に並べて返します (例: パック開封の [pack, rare])。
    */
   findSelectableCards(args: any, context: CommandContext, playerKey: PlayerKey): any[] {
+    if (Array.isArray(args.zone)) {
+      return args.zone.flatMap((zone: string) => this.findSelectableCards({ ...args, zone }, context, playerKey));
+    }
+
     const zone = args.zone || "hand";
     const condition = args.condition || {};
     const player = context.state.players?.[playerKey];
