@@ -1,6 +1,7 @@
 import * as crypto from "crypto";
 import { OfficialRegulationMatchFactory } from "./OfficialRegulationMatchFactory";
 import { RegulationCatalog } from "./RegulationLoader";
+import { RegulationRulePackageSelector } from "./RegulationRulePackageSelector";
 import { RulePackage } from "../../domain/rules/RulePackage";
 import { PolicyExperimentRunner } from "../ai/PolicyExperimentRunner";
 import { BaselineParticipants } from "../ai/BaselinePolicies";
@@ -81,6 +82,8 @@ export class OfficialBaselineMeasurementRunner {
     if (!reg) throw new Error(`Regulation not found: ${config.regulationId}`);
     const frame = catalog.frames.get(reg.frameId);
     if (!frame) throw new Error(`Frame not found: ${reg.frameId}`);
+    const format = catalog.formats.get(reg.formatId);
+    if (!format) throw new Error(`Format not found: ${reg.formatId}`);
 
     onProgress?.(`Starting Setup Audit (${config.setupAuditCount} seeds)...`);
 
@@ -88,7 +91,7 @@ export class OfficialBaselineMeasurementRunner {
     const setupAudit: SetupAuditSummary = OfficialSetupAuditor.audit(
       reg,
       frame,
-      fullRulePackage,
+      RegulationRulePackageSelector.selectRulePackage(fullRulePackage, format, reg, frame),
       {
         baseSeed: config.baseSeed,
         auditCount: config.setupAuditCount,
