@@ -93,7 +93,9 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
     expect(comp!.properties?.characterType).toBe("soldier");
     expect(comp!.properties?.size).toBe(0);
     expect(comp!.properties?.labels).toEqual(["attack", "defense", "haste"]);
-    expect(comp!.properties?.eligibleAsPresetSoldier).toBe(false);
+    // 公式ルールのプリセット配置 (source/common/common.rst) で引き直すのは「兵士として定義されていないキャラクター」の場合だけ。
+    // 魔術士は act.yaml で兵士 (format: std,pro,mast) と定義されているので、プリセットの兵士になれる (#705)
+    expect(comp!.properties?.eligibleAsPresetSoldier).toBe(true);
 
     // abilities (DSL costModifier)
     expect(comp!.abilities).toBeDefined();

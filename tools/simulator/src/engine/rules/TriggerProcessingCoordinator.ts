@@ -118,11 +118,15 @@ export class TriggerProcessingCoordinator {
    * validation 失敗時は buffer や sequence を破壊しません。
    * - immediate: stage を経由せず直接解決
    * - normal: stage へ積載 (未解決)
+   *
+   * options.isGameFinished を渡すと、即時誘発を1件解決するごとに勝敗を確認し（コアフロー[5-D-5]）、
+   * 決着していれば残りの誘発リクエストを処理せずに戻ります。
    */
   processPendingTriggers(
     state: any,
     rulePackage: RulePackage,
-    registry: CommandRegistry
+    registry: CommandRegistry,
+    options?: { readonly isGameFinished?: () => boolean }
   ): TriggerProcessingResult {
     let immediateResolvedCount = 0;
     let normalQueuedCount = 0;
@@ -258,6 +262,11 @@ export class TriggerProcessingCoordinator {
 
         this.finalizeImmediateTriggeredRequest(actionReq, context, registry);
         immediateResolvedCount++;
+
+        // [5-D-5] 即時誘発を1件解決するごとの勝敗判定（決着したら残りの誘発は処理しない）
+        if (options?.isGameFinished?.()) {
+          break;
+        }
       } else {
         // 通常誘発: stage へ積載（未解決）
         if (!state.stage) state.stage = { requests: [], history: [] };
