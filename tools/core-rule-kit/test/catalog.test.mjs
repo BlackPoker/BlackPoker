@@ -14,7 +14,8 @@ for (const [label, mutate] of [
   ["不明な参照", (cs) => cs[0].related.push("missing")],
   ["照合版の欠落", (cs) => (cs[0].verifiedRule = "")],
   ["未知のステージ項目", (cs) => cs[0].steps[0].stage.push("不明")],
-  ["製品版数が未確定の対応表示", (_, ks) => (ks[0].status = "対応確認済み")],
+  ["製品版数が未確定の対応表示", (_, ks) => Object.assign(ks[0], { version: null, status: "対応確認済み" })],
+  ["対象ルール版が未確定の対応表示", (_, ks) => Object.assign(ks[0], { rule: null, status: "対応確認済み" })],
 ]) {
   test(label + "を検出", () => {
     const cs = structuredClone(cases),
