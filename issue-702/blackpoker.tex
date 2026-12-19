@@ -118,7 +118,7 @@
 
 
 \title{BlackPoker 公式ルール}
-\date{2026年12月18日}
+\date{2026年12月19日}
 \release{2026/08/02}
 \author{もりくま}
 \newcommand{\sphinxlogo}{\vbox{}}
@@ -4720,7 +4720,7 @@ v0.1ではアクション名が誤記で投擲となっていたため、0.2か�
 \sphinxsetlistlabels{\arabic}{enumi}{enumii}{}{.}%
 \item {} 
 \sphinxAtStartPar
-対象の兵士をオーナーのライフの一番上に裏向きで移す。兵士が複数のカードから成る場合、任意の順でライフの一番上に裏向きで移す。
+対象の兵士をオーナーのライフの一番上に裏向きで移す。対象の兵士が複数枚のカードで構成されている場合、その兵士のオーナーがカードの順番を決め、決めた順番でライフの一番上に置く。
 
 \item {} 
 \sphinxAtStartPar
@@ -4747,7 +4747,13 @@ v0.1ではアクション名が誤記で投擲となっていたため、0.2か�
 \sphinxstylestrong{導入バージョン:}  v2.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v3.0, v8.0, v8.1
+\sphinxstylestrong{更新バージョン:}  v3.0, v8.0, v8.1, v9.2
+
+\sphinxAtStartPar
+\sphinxstylestrong{補足:}
+
+\sphinxAtStartPar
+v9.2: 複数枚のカードで構成される兵士をライフに戻すとき、誰が順番を決めるかが不明確だったため、その兵士のオーナーが決めることを明記。
 
 
 \bigskip\hrule\bigskip
@@ -20786,6 +20792,19 @@ Simulatorで入力を1人ずつ受け付ける場合は、双方の入力が必�
 \item {} 
 \sphinxAtStartPar
 {\hyperref[\detokenize{appendix/design-notes:bdr-7}]{\sphinxcrossref{\DUrole{std,std-ref}{BDR\sphinxhyphen{}7: 救済でライフに戻すカードの並べ方}}}} に、実卓で両者が並行して順序を決め、各自の準備ができた時点で置ける理由を記録しました。
+
+\end{itemize}
+
+
+\subsubsection{死の槍でライフに戻すカードの順番}
+\label{\detokenize{revision-history/9.2th:id11}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+死の槍の効果欄で、複数枚のカードで構成される兵士をライフに戻すときの順番を、その兵士のオーナーが決めることを明記しました。
+
+\item {} 
+\sphinxAtStartPar
+従来は「任意の順」とだけ書かれており、誰が決めるかが記載されていませんでした。
 
 \end{itemize}
 

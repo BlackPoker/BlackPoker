@@ -466,96 +466,97 @@
 \BOOKMARK [3][-]{subsubsection*.310}{救済の判定基準}{subsection*.304}% 465
 \BOOKMARK [3][-]{subsubsection*.311}{エンドのリクエスト時の誘発アクションを即時に統一}{subsection*.304}% 466
 \BOOKMARK [3][-]{subsubsection*.312}{救済でライフに戻すカードの並べ方}{subsection*.304}% 467
-\BOOKMARK [1][-]{section*.313}{第9.1版 変更履歴}{chapter*.302}% 468
-\BOOKMARK [2][-]{subsection*.314}{第9.1版}{section*.313}% 469
-\BOOKMARK [3][-]{subsubsection*.315}{第9.1版アップデートの要点}{subsection*.314}% 470
-\BOOKMARK [3][-]{subsubsection*.316}{文書構成の変更}{subsection*.314}% 471
-\BOOKMARK [4][-]{paragraph*.317}{対戦レギュレーション章の増補}{subsubsection*.316}% 472
-\BOOKMARK [4][-]{paragraph*.318}{フレーム章の増補}{subsubsection*.316}% 473
-\BOOKMARK [4][-]{paragraph*.319}{コアルール章の整理}{subsubsection*.316}% 474
-\BOOKMARK [4][-]{paragraph*.320}{付録Dの追加}{subsubsection*.316}% 475
-\BOOKMARK [3][-]{subsubsection*.321}{対戦レギュレーション・構築概念の変更}{subsection*.314}% 476
-\BOOKMARK [4][-]{paragraph*.322}{デッキ構築の定義追加}{subsubsection*.321}% 477
-\BOOKMARK [4][-]{paragraph*.323}{シナリオ構築の定義追加}{subsubsection*.321}% 478
-\BOOKMARK [4][-]{paragraph*.324}{対戦準備の流れの整理}{subsubsection*.321}% 479
-\BOOKMARK [4][-]{paragraph*.325}{シナリオ手札の定義追加}{subsubsection*.321}% 480
-\BOOKMARK [3][-]{subsubsection*.326}{用語の変更}{subsection*.314}% 481
-\BOOKMARK [4][-]{paragraph*.327}{ストラテジー から シナリオ手札 への改名}{subsubsection*.326}% 482
-\BOOKMARK [3][-]{subsubsection*.328}{フレームの変更}{subsection*.314}% 483
-\BOOKMARK [4][-]{paragraph*.329}{フレーム対応表の変更}{subsubsection*.328}% 484
-\BOOKMARK [4][-]{paragraph*.330}{ドラフトフレームの追加}{subsubsection*.328}% 485
-\BOOKMARK [4][-]{paragraph*.331}{ストラテジーフレームの表記変更}{subsubsection*.328}% 486
-\BOOKMARK [4][-]{paragraph*.332}{エクストラフレームの表記変更}{subsubsection*.328}% 487
-\BOOKMARK [4][-]{paragraph*.333}{フレームアクション・コンポーネント対応表の変更}{subsubsection*.328}% 488
-\BOOKMARK [3][-]{subsubsection*.334}{共通ルールの変更}{subsection*.314}% 489
-\BOOKMARK [4][-]{paragraph*.335}{エンドアクション の フォグ 処理修正}{subsubsection*.334}% 490
-\BOOKMARK [3][-]{subsubsection*.336}{コアルールの変更}{subsection*.314}% 491
-\BOOKMARK [4][-]{paragraph*.337}{能力の適用順 の配置変更}{subsubsection*.336}% 492
-\BOOKMARK [3][-]{subsubsection*.338}{設計ノートの追加}{subsection*.314}% 493
-\BOOKMARK [4][-]{paragraph*.339}{BDRの追加}{subsubsection*.338}% 494
-\BOOKMARK [3][-]{subsubsection*.340}{プレイヤー向け確認チェックリスト}{subsection*.314}% 495
-\BOOKMARK [2][-]{subsection*.341}{第9.1.1版}{section*.313}% 496
-\BOOKMARK [3][-]{subsubsection*.342}{第9.1.1版アップデートの要点}{subsection*.341}% 497
-\BOOKMARK [3][-]{subsubsection*.343}{共通ルールの変更}{subsection*.341}% 498
-\BOOKMARK [4][-]{paragraph*.344}{墓地の一番上のカードの扱い の追加}{subsubsection*.343}% 499
-\BOOKMARK [3][-]{subsubsection*.345}{対戦レギュレーションの変更}{subsection*.341}% 500
-\BOOKMARK [4][-]{paragraph*.346}{推奨レギュレーションへの位置づけ変更とマトリクスの整理}{subsubsection*.345}% 501
-\BOOKMARK [4][-]{paragraph*.347}{推奨レギュレーションの進み方の追加}{subsubsection*.345}% 502
-\BOOKMARK [3][-]{subsubsection*.348}{切札アクションの変更}{subsection*.341}% 503
-\BOOKMARK [4][-]{paragraph*.349}{革命ドロー の誘発条件の明確化}{subsubsection*.348}% 504
-\BOOKMARK [3][-]{subsubsection*.350}{エクストラアクションの変更}{subsection*.341}% 505
-\BOOKMARK [4][-]{paragraph*.351}{転生召喚 の即時・クイック化}{subsubsection*.350}% 506
-\BOOKMARK [4][-]{paragraph*.352}{追撃 の即時化}{subsubsection*.350}% 507
-\BOOKMARK [4][-]{paragraph*.353}{粉砕 の即時・クイック化}{subsubsection*.350}% 508
-\BOOKMARK [4][-]{paragraph*.354}{虚脱 の即時化}{subsubsection*.350}% 509
-\BOOKMARK [3][-]{subsubsection*.355}{付録の変更}{subsection*.341}% 510
-\BOOKMARK [4][-]{paragraph*.356}{周年大会記録の更新}{subsubsection*.355}% 511
-\BOOKMARK [3][-]{subsubsection*.357}{表記揺れの修正}{subsection*.341}% 512
-\BOOKMARK [4][-]{paragraph*.358}{全角括弧および比較演算子の半角統一}{subsubsection*.357}% 513
-\BOOKMARK [3][-]{subsubsection*.359}{プレイヤー向け確認チェックリスト}{subsection*.341}% 514
-\BOOKMARK [1][-]{section*.360}{第9.0版 変更履歴}{chapter*.302}% 515
-\BOOKMARK [2][-]{subsection*.361}{文書構成の変更}{section*.360}% 516
-\BOOKMARK [2][-]{subsection*.362}{対戦レギュレーション・入門導線の変更}{section*.360}% 517
-\BOOKMARK [2][-]{subsection*.363}{フレーム定義の変更}{section*.360}% 518
-\BOOKMARK [3][-]{subsubsection*.364}{エントリー}{subsection*.363}% 519
-\BOOKMARK [2][-]{subsection*.365}{共通ルールの変更}{section*.360}% 520
-\BOOKMARK [3][-]{subsubsection*.366}{プリセット配置}{subsection*.365}% 521
-\BOOKMARK [3][-]{subsubsection*.367}{ドロー}{subsection*.365}% 522
-\BOOKMARK [3][-]{subsubsection*.368}{攻撃・防御ラベル}{subsection*.365}% 523
-\BOOKMARK [3][-]{subsubsection*.369}{パス}{subsection*.365}% 524
-\BOOKMARK [3][-]{subsubsection*.370}{FAQで明文化された点}{subsection*.365}% 525
-\BOOKMARK [2][-]{subsection*.371}{アクションリスト・用語体系の変更}{section*.360}% 526
-\BOOKMARK [3][-]{subsubsection*.372}{@ 記法の追加}{subsection*.371}% 527
-\BOOKMARK [3][-]{subsubsection*.373}{魔法分類の再編}{subsection*.371}% 528
-\BOOKMARK [2][-]{subsection*.374}{レアカード操作・切札操作の変更}{section*.360}% 529
-\BOOKMARK [3][-]{subsubsection*.375}{罠カウンター}{subsection*.374}% 530
-\BOOKMARK [2][-]{subsection*.376}{エクストラ全体の傾向}{section*.360}% 531
-\BOOKMARK [2][-]{subsection*.377}{スペード系の変更}{section*.360}% 532
-\BOOKMARK [3][-]{subsubsection*.378}{スペード 2 スラッシュ}{subsection*.377}% 533
-\BOOKMARK [3][-]{subsubsection*.379}{スペード 4 威圧}{subsection*.377}% 534
-\BOOKMARK [3][-]{subsubsection*.380}{スペード 5 蘇生}{subsection*.377}% 535
-\BOOKMARK [3][-]{subsubsection*.381}{スペード J リアニメーター}{subsection*.377}% 536
-\BOOKMARK [2][-]{subsection*.382}{ハート系の変更}{section*.360}% 537
-\BOOKMARK [3][-]{subsubsection*.383}{ハート 3 激励 \040ハート 3 誘惑}{subsection*.382}% 538
-\BOOKMARK [3][-]{subsubsection*.384}{ハート 5 追撃}{subsection*.382}% 539
-\BOOKMARK [3][-]{subsubsection*.385}{ハート 8 救済}{subsection*.382}% 540
-\BOOKMARK [3][-]{subsubsection*.386}{ハート J チャリオット \040ハート J 破砕士}{subsection*.382}% 541
-\BOOKMARK [2][-]{subsection*.387}{ダイヤ系の変更}{section*.360}% 542
-\BOOKMARK [3][-]{subsubsection*.388}{ダイヤ A 防壁追加}{subsection*.387}% 543
-\BOOKMARK [3][-]{subsubsection*.389}{ダイヤ 3 交渉}{subsection*.387}% 544
-\BOOKMARK [3][-]{subsubsection*.390}{ダイヤ 4 相殺}{subsection*.387}% 545
-\BOOKMARK [3][-]{subsubsection*.391}{ダイヤ 5 喪失}{subsection*.387}% 546
-\BOOKMARK [3][-]{subsubsection*.392}{ダイヤ 8 修繕}{subsection*.387}% 547
-\BOOKMARK [3][-]{subsubsection*.393}{ダイヤ J 策士}{subsection*.387}% 548
-\BOOKMARK [2][-]{subsection*.394}{クラブ系の変更}{section*.360}% 549
-\BOOKMARK [3][-]{subsubsection*.395}{クラブ 4 スイッチ}{subsection*.394}% 550
-\BOOKMARK [3][-]{subsubsection*.396}{クラブ 7 手札補充}{subsection*.394}% 551
-\BOOKMARK [3][-]{subsubsection*.397}{クラブ 8 リセット}{subsection*.394}% 552
-\BOOKMARK [3][-]{subsubsection*.398}{クラブ 9 要塞}{subsection*.394}% 553
-\BOOKMARK [2][-]{subsection*.399}{プレイヤー向け確認チェックリスト}{section*.360}% 554
-\BOOKMARK [0][-]{chapter*.400}{あとがき}{}% 555
-\BOOKMARK [1][-]{section*.401}{第9版アップデートの要点}{chapter*.400}% 556
-\BOOKMARK [1][-]{section*.402}{ロゴと名前の由来}{chapter*.400}% 557
-\BOOKMARK [1][-]{section*.403}{さらなる楽しみ方}{chapter*.400}% 558
-\BOOKMARK [1][-]{section*.404}{最後に}{chapter*.400}% 559
-\BOOKMARK [0][-]{chapter*.405}{索引}{}% 560
+\BOOKMARK [3][-]{subsubsection*.313}{死の槍でライフに戻すカードの順番}{subsection*.304}% 468
+\BOOKMARK [1][-]{section*.314}{第9.1版 変更履歴}{chapter*.302}% 469
+\BOOKMARK [2][-]{subsection*.315}{第9.1版}{section*.314}% 470
+\BOOKMARK [3][-]{subsubsection*.316}{第9.1版アップデートの要点}{subsection*.315}% 471
+\BOOKMARK [3][-]{subsubsection*.317}{文書構成の変更}{subsection*.315}% 472
+\BOOKMARK [4][-]{paragraph*.318}{対戦レギュレーション章の増補}{subsubsection*.317}% 473
+\BOOKMARK [4][-]{paragraph*.319}{フレーム章の増補}{subsubsection*.317}% 474
+\BOOKMARK [4][-]{paragraph*.320}{コアルール章の整理}{subsubsection*.317}% 475
+\BOOKMARK [4][-]{paragraph*.321}{付録Dの追加}{subsubsection*.317}% 476
+\BOOKMARK [3][-]{subsubsection*.322}{対戦レギュレーション・構築概念の変更}{subsection*.315}% 477
+\BOOKMARK [4][-]{paragraph*.323}{デッキ構築の定義追加}{subsubsection*.322}% 478
+\BOOKMARK [4][-]{paragraph*.324}{シナリオ構築の定義追加}{subsubsection*.322}% 479
+\BOOKMARK [4][-]{paragraph*.325}{対戦準備の流れの整理}{subsubsection*.322}% 480
+\BOOKMARK [4][-]{paragraph*.326}{シナリオ手札の定義追加}{subsubsection*.322}% 481
+\BOOKMARK [3][-]{subsubsection*.327}{用語の変更}{subsection*.315}% 482
+\BOOKMARK [4][-]{paragraph*.328}{ストラテジー から シナリオ手札 への改名}{subsubsection*.327}% 483
+\BOOKMARK [3][-]{subsubsection*.329}{フレームの変更}{subsection*.315}% 484
+\BOOKMARK [4][-]{paragraph*.330}{フレーム対応表の変更}{subsubsection*.329}% 485
+\BOOKMARK [4][-]{paragraph*.331}{ドラフトフレームの追加}{subsubsection*.329}% 486
+\BOOKMARK [4][-]{paragraph*.332}{ストラテジーフレームの表記変更}{subsubsection*.329}% 487
+\BOOKMARK [4][-]{paragraph*.333}{エクストラフレームの表記変更}{subsubsection*.329}% 488
+\BOOKMARK [4][-]{paragraph*.334}{フレームアクション・コンポーネント対応表の変更}{subsubsection*.329}% 489
+\BOOKMARK [3][-]{subsubsection*.335}{共通ルールの変更}{subsection*.315}% 490
+\BOOKMARK [4][-]{paragraph*.336}{エンドアクション の フォグ 処理修正}{subsubsection*.335}% 491
+\BOOKMARK [3][-]{subsubsection*.337}{コアルールの変更}{subsection*.315}% 492
+\BOOKMARK [4][-]{paragraph*.338}{能力の適用順 の配置変更}{subsubsection*.337}% 493
+\BOOKMARK [3][-]{subsubsection*.339}{設計ノートの追加}{subsection*.315}% 494
+\BOOKMARK [4][-]{paragraph*.340}{BDRの追加}{subsubsection*.339}% 495
+\BOOKMARK [3][-]{subsubsection*.341}{プレイヤー向け確認チェックリスト}{subsection*.315}% 496
+\BOOKMARK [2][-]{subsection*.342}{第9.1.1版}{section*.314}% 497
+\BOOKMARK [3][-]{subsubsection*.343}{第9.1.1版アップデートの要点}{subsection*.342}% 498
+\BOOKMARK [3][-]{subsubsection*.344}{共通ルールの変更}{subsection*.342}% 499
+\BOOKMARK [4][-]{paragraph*.345}{墓地の一番上のカードの扱い の追加}{subsubsection*.344}% 500
+\BOOKMARK [3][-]{subsubsection*.346}{対戦レギュレーションの変更}{subsection*.342}% 501
+\BOOKMARK [4][-]{paragraph*.347}{推奨レギュレーションへの位置づけ変更とマトリクスの整理}{subsubsection*.346}% 502
+\BOOKMARK [4][-]{paragraph*.348}{推奨レギュレーションの進み方の追加}{subsubsection*.346}% 503
+\BOOKMARK [3][-]{subsubsection*.349}{切札アクションの変更}{subsection*.342}% 504
+\BOOKMARK [4][-]{paragraph*.350}{革命ドロー の誘発条件の明確化}{subsubsection*.349}% 505
+\BOOKMARK [3][-]{subsubsection*.351}{エクストラアクションの変更}{subsection*.342}% 506
+\BOOKMARK [4][-]{paragraph*.352}{転生召喚 の即時・クイック化}{subsubsection*.351}% 507
+\BOOKMARK [4][-]{paragraph*.353}{追撃 の即時化}{subsubsection*.351}% 508
+\BOOKMARK [4][-]{paragraph*.354}{粉砕 の即時・クイック化}{subsubsection*.351}% 509
+\BOOKMARK [4][-]{paragraph*.355}{虚脱 の即時化}{subsubsection*.351}% 510
+\BOOKMARK [3][-]{subsubsection*.356}{付録の変更}{subsection*.342}% 511
+\BOOKMARK [4][-]{paragraph*.357}{周年大会記録の更新}{subsubsection*.356}% 512
+\BOOKMARK [3][-]{subsubsection*.358}{表記揺れの修正}{subsection*.342}% 513
+\BOOKMARK [4][-]{paragraph*.359}{全角括弧および比較演算子の半角統一}{subsubsection*.358}% 514
+\BOOKMARK [3][-]{subsubsection*.360}{プレイヤー向け確認チェックリスト}{subsection*.342}% 515
+\BOOKMARK [1][-]{section*.361}{第9.0版 変更履歴}{chapter*.302}% 516
+\BOOKMARK [2][-]{subsection*.362}{文書構成の変更}{section*.361}% 517
+\BOOKMARK [2][-]{subsection*.363}{対戦レギュレーション・入門導線の変更}{section*.361}% 518
+\BOOKMARK [2][-]{subsection*.364}{フレーム定義の変更}{section*.361}% 519
+\BOOKMARK [3][-]{subsubsection*.365}{エントリー}{subsection*.364}% 520
+\BOOKMARK [2][-]{subsection*.366}{共通ルールの変更}{section*.361}% 521
+\BOOKMARK [3][-]{subsubsection*.367}{プリセット配置}{subsection*.366}% 522
+\BOOKMARK [3][-]{subsubsection*.368}{ドロー}{subsection*.366}% 523
+\BOOKMARK [3][-]{subsubsection*.369}{攻撃・防御ラベル}{subsection*.366}% 524
+\BOOKMARK [3][-]{subsubsection*.370}{パス}{subsection*.366}% 525
+\BOOKMARK [3][-]{subsubsection*.371}{FAQで明文化された点}{subsection*.366}% 526
+\BOOKMARK [2][-]{subsection*.372}{アクションリスト・用語体系の変更}{section*.361}% 527
+\BOOKMARK [3][-]{subsubsection*.373}{@ 記法の追加}{subsection*.372}% 528
+\BOOKMARK [3][-]{subsubsection*.374}{魔法分類の再編}{subsection*.372}% 529
+\BOOKMARK [2][-]{subsection*.375}{レアカード操作・切札操作の変更}{section*.361}% 530
+\BOOKMARK [3][-]{subsubsection*.376}{罠カウンター}{subsection*.375}% 531
+\BOOKMARK [2][-]{subsection*.377}{エクストラ全体の傾向}{section*.361}% 532
+\BOOKMARK [2][-]{subsection*.378}{スペード系の変更}{section*.361}% 533
+\BOOKMARK [3][-]{subsubsection*.379}{スペード 2 スラッシュ}{subsection*.378}% 534
+\BOOKMARK [3][-]{subsubsection*.380}{スペード 4 威圧}{subsection*.378}% 535
+\BOOKMARK [3][-]{subsubsection*.381}{スペード 5 蘇生}{subsection*.378}% 536
+\BOOKMARK [3][-]{subsubsection*.382}{スペード J リアニメーター}{subsection*.378}% 537
+\BOOKMARK [2][-]{subsection*.383}{ハート系の変更}{section*.361}% 538
+\BOOKMARK [3][-]{subsubsection*.384}{ハート 3 激励 \040ハート 3 誘惑}{subsection*.383}% 539
+\BOOKMARK [3][-]{subsubsection*.385}{ハート 5 追撃}{subsection*.383}% 540
+\BOOKMARK [3][-]{subsubsection*.386}{ハート 8 救済}{subsection*.383}% 541
+\BOOKMARK [3][-]{subsubsection*.387}{ハート J チャリオット \040ハート J 破砕士}{subsection*.383}% 542
+\BOOKMARK [2][-]{subsection*.388}{ダイヤ系の変更}{section*.361}% 543
+\BOOKMARK [3][-]{subsubsection*.389}{ダイヤ A 防壁追加}{subsection*.388}% 544
+\BOOKMARK [3][-]{subsubsection*.390}{ダイヤ 3 交渉}{subsection*.388}% 545
+\BOOKMARK [3][-]{subsubsection*.391}{ダイヤ 4 相殺}{subsection*.388}% 546
+\BOOKMARK [3][-]{subsubsection*.392}{ダイヤ 5 喪失}{subsection*.388}% 547
+\BOOKMARK [3][-]{subsubsection*.393}{ダイヤ 8 修繕}{subsection*.388}% 548
+\BOOKMARK [3][-]{subsubsection*.394}{ダイヤ J 策士}{subsection*.388}% 549
+\BOOKMARK [2][-]{subsection*.395}{クラブ系の変更}{section*.361}% 550
+\BOOKMARK [3][-]{subsubsection*.396}{クラブ 4 スイッチ}{subsection*.395}% 551
+\BOOKMARK [3][-]{subsubsection*.397}{クラブ 7 手札補充}{subsection*.395}% 552
+\BOOKMARK [3][-]{subsubsection*.398}{クラブ 8 リセット}{subsection*.395}% 553
+\BOOKMARK [3][-]{subsubsection*.399}{クラブ 9 要塞}{subsection*.395}% 554
+\BOOKMARK [2][-]{subsection*.400}{プレイヤー向け確認チェックリスト}{section*.361}% 555
+\BOOKMARK [0][-]{chapter*.401}{あとがき}{}% 556
+\BOOKMARK [1][-]{section*.402}{第9版アップデートの要点}{chapter*.401}% 557
+\BOOKMARK [1][-]{section*.403}{ロゴと名前の由来}{chapter*.401}% 558
+\BOOKMARK [1][-]{section*.404}{さらなる楽しみ方}{chapter*.401}% 559
+\BOOKMARK [1][-]{section*.405}{最後に}{chapter*.401}% 560
+\BOOKMARK [0][-]{chapter*.406}{索引}{}% 561
