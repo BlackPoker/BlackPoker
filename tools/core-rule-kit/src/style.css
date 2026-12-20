@@ -226,6 +226,32 @@ button:disabled {
 .guide h2 {
   font-size: 1.25rem;
 }
+.numbered {
+  counter-reset: step;
+  list-style: none;
+  padding: 0;
+}
+.numbered > li {
+  counter-increment: step;
+}
+.numbered h2 {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5em;
+  margin-bottom: 0.4em;
+  font-size: 1.25rem;
+}
+.numbered h2::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  background: #31483c;
+  color: #fff;
+  font-size: 0.95em;
+}
 .flow,
 aside {
   padding: 1rem;
@@ -338,4 +364,23 @@ footer {
 }
 .playing.back {
   left: 23%;
+}
+@media (max-width: 430px) {
+  .playing {
+    padding: 6px;
+  }
+  .playing.front {
+    left: 52%;
+  }
+  .playing small {
+    font-size: 0.62rem;
+  }
+}
+@media (max-width: 360px) {
+  nav {
+    gap: 0.45rem;
+  }
+  nav a {
+    font-size: 0.82rem;
+  }
 }

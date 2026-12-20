@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import Words from "../components/Words.astro";
 import StageScene from "../components/StageScene.astro";
 import { base, casePath, core, rules } from "../lib/catalog";
 const action = rules + "common/common-action.html";
@@ -10,53 +11,54 @@ const three = { no: "③", card: "♣9", by: "A", name: "カウンター" } as c
 
 <Layout title="混乱したとき"
   ><p class="eyebrow">RETRACE</p><h1>混乱したとき</h1><p>
-    リクエストが重なって「今、だれの番？」「次はどれ？」と分からなくなったら、2人で次の4つを順にたどってください。キットがなくても、同じ順でたどれます。
-  </p><aside>
+    リクエストが重なって「今、誰の番？」「次はどれ？」と分からなくなったら、2人で次の4つを順にたどってください。キットがなくても、同じ順でたどれます。
+  </p><details>
+    <summary>言葉の意味を見る</summary>
+    <Words list={["リクエスト", "ステージ", "キーカード", "ターン", "チャンス", "フォーカス", "パス", "通常／即時", "メイン／クイック", "割り込み", "解決", "対象", "無効", "誘発", "フォグ", "墓地", "基礎アクションカード"]} />
+  </details><aside>
     <strong>解決するのは、いつも一番上の1件だけ。</strong>1件解決したら、もう一度2人ともパスするまで、次の1件は解決しません。
-  </aside><ol class="retrace">
+  </aside><ol class="retrace numbered">
     <li>
       <h2>止めて、2人とも分かる所まで戻る</h2>
-      <p>食い違ったまま進めず、最後に2人の考えが合っていた所まで戻します。「何もない」の確認を省いていたときは、省いた所からやり直します。</p>
+      <p>食い違ったまま進めず、最後に2人の考えが合っていた所まで戻します。パスの確認を省いて進めていたときは、省いた所からやり直します。</p>
     </li>
     <li>
       <h2>ステージを並べ直す</h2>
-      <p>まだ解決していないリクエストを、積んだ順に、マットの「下」から「上」へ並べます。1件ずつ「だれの、何のアクションか。対象はどれか」を声に出して確かめます。</p>
+      <p>まだ解決も無効にもなっていないリクエストを、積んだ順に、マットの左の「下」から右の「上」へ並べます。1件ずつ「誰の、何のアクションか。対象はどれか」を声に出して確かめます。</p>
       <ul>
         <li><strong>キーカードがあるもの</strong>は、そのキーカードを置きます。</li>
-        <li><strong>キーカードがないもの</strong>（アタック、エンドなど）は、基礎アクションカードか、代わりの目印を置きます。</li>
-        <li><strong>即時のアクション</strong>（チャージ、防壁設置など）は置きません。リクエストしたら、割り込めずにすぐ解決するからです。</li>
+        <li><strong>キーカードがないもの</strong>（アタック、エンドなど）は、基礎アクションカードか、代わりになる物を置きます。</li>
+        <li><strong>即時のアクション</strong>（チャージ、防壁設置、サーチなど）は置きません。リクエストしたら、すぐに解決するからです。</li>
       </ul>
-      <p>最後に積んだ、一番上のものが、次に解決する1件です。</p>
+      <p>最後に積んだ、一番上（右端）のものが、次に解決する1件です。</p>
     </li>
     <li id="whose">
-      <h2>だれの番かを決める</h2>
-      <p><strong>札が正しく置いてあるとき</strong>は、チャンスの札を持つ人の番です。「ルールシステム」の上にあるときは、全員がパスした後なので、4に進みます。</p>
-      <p><strong>札の位置も分からないとき</strong>は、次の2つのうち、最後に起きたほうで決めます。</p>
-      <div class="scroll"><table>
-        <thead><tr><th>最後に起きたこと</th><th>チャンス</th><th>フォーカス</th></tr></thead>
-        <tbody>
-          <tr><td>ステージの1件を解決した</td><td>ターンプレイヤー</td><td>ターンプレイヤー</td></tr>
-          <tr><td>だれかが自分でリクエストした</td><td>リクエストした人</td><td>リクエストした人</td></tr>
-        </tbody>
-      </table></div>
-      <p>その後にパスした人がいれば、ここから札を進めます。誘発でステージに積まれたリクエストは、チャンスもフォーカスも動かしません。</p>
+      <h2>誰の番かを決める</h2>
+      <p><strong>ステージが空なら</strong>、いつもターンプレイヤーの番です。</p>
+      <p><strong>チャンスの札の位置が、2人の考えと合っているなら</strong>、その札を持つ人の番です。札が「ルールシステム」の上にあれば、全員がパスした後なので、手順4に進みます。もう1件を解決していたら、手順4の「勝敗」から続けます。</p>
+      <p><strong>札の位置も分からないなら</strong>、次の2つのうち、最後に起きたほうで決めます。</p>
+      <ul>
+        <li>ステージの1件を解決した → チャンスもフォーカスも、<strong>ターンプレイヤー</strong>（エンドを解決した後は、ターンを渡された人）</li>
+        <li>誰かが自分でリクエストした → チャンスもフォーカスも、<strong>その人</strong></li>
+      </ul>
+      <p>その後にパスした人がいれば、ここから札を進めます。誘発で自動的に積まれたものは、「自分でリクエストした」に数えません。</p>
       <p>番の人は、次のどちらかを選びます。</p>
       <ul>
-        <li><strong>割り込む</strong>：クイックのアクションをリクエストして、一番上に積みます。チャンスもフォーカスも、その人になります。</li>
-        <li><strong>パスする</strong>：相手がフォーカスでなければ、チャンスを相手に渡します。相手がフォーカスなら、全員がパスしたことになるので、4に進みます。</li>
+        <li><strong>割り込む</strong>：クイックのアクションをリクエストします。自分のリクエストの上にも重ねられます。通常なら一番上に積み、即時なら積まずにすぐ解決して、勝敗を確かめます。誘発も確かめてから（手順4の5）、チャンスとフォーカスを、その人に合わせます。</li>
+        <li><strong>パスする</strong>：チャンスを相手に渡します。ただし、相手がフォーカスなら、全員がパスしたことになるので、手順4に進みます。</li>
       </ul>
     </li>
     <li>
       <h2>一番上の1件だけを解決する</h2>
       <ol>
-        <li>対象がまだあるかを確かめます。なくなっていれば、効果は起こりません。</li>
-        <li>効果を、できる分だけ実行します。</li>
-        <li>ステージから取り除き、キーカードを墓地に置きます。効果で場に出したカードや、手札に戻したカードは、墓地に置きません。</li>
-        <li>勝敗を、ターンプレイヤーから順に確かめます。ライフが0枚なら、その人の負けです。</li>
-        <li>誘発したアクションを確かめます。即時ならすぐに解決し、通常ならステージの一番上に積みます。</li>
-        <li>チャンスとフォーカスを、ターンプレイヤーに合わせます。</li>
+        <li><strong>対象</strong>：対象を選んだリクエストなら、対象を確かめます。なくなったか、分裂していれば、効果は起こりません。</li>
+        <li><strong>効果</strong>：できる分だけ実行します。カウンターで無効にしたリクエストは、このときにステージから取り除き、そのキーカードを墓地に置きます。</li>
+        <li><strong>片付け</strong>：解決したリクエストをステージから取り除き、キーカードを墓地に置きます。効果で場やフォグに置いたカードと、手札に戻したカードは、そのままにします。</li>
+        <li><strong>勝敗</strong>：ライフが0枚の人の負けです。2人とも0枚なら、ターンプレイヤーの負けです。</li>
+        <li><strong>誘発</strong>：誘発したアクションを確かめます。即時ならすぐに解決して勝敗も確かめ、通常ならステージの一番上に積みます。新しい誘発がなくなるまで続けます。</li>
+        <li><strong>次の番</strong>：チャンスとフォーカスを、ターンプレイヤーに合わせます。</li>
       </ol>
-      <p><strong>ステージにまだ残っていれば、続けて解決せず、<a href="#whose">3の「割り込む」か「パスする」</a>に戻ります。</strong>空になったら、ターンプレイヤーが次のアクションを選びます。空のときは、パスできません。</p>
+      <p><strong>ステージにまだ残っていれば、続けて解決せず、<a href="#whose">手順3の「割り込む」か「パスする」</a>に戻ります。</strong>空になったら、ターンプレイヤーが次のアクションを選びます。空のときは、パスできません。</p>
     </li>
   </ol><section id="example">
     <h2>例：カウンターにカウンターを重ねた</h2>
@@ -82,8 +84,8 @@ const three = { no: "③", card: "♣9", by: "A", name: "カウンター" } as c
   </section><section>
     <h2>間違えやすいところ</h2>
     <ul>
-      <li><strong>「何もない」は、次の1件への返事です。</strong>残りの全部にパスしたことにはなりません。</li>
-      <li><strong>対象がなくなったリクエストも、ステージに残ります。</strong>一番上になって解決するときに、効果が起こらないまま取り除きます。</li>
+      <li><strong>パスは、一番上の1件だけへの返事です。</strong>残りの全部にパスしたことにはなりません。まとめて進めるのは、2人とも納得しているときだけです。</li>
+      <li><strong>対象がなくなったリクエストも、ステージに残ります。</strong>一番上になって解決するときに、効果が起こらないまま取り除きます。カウンターで無効になったリクエストは、残らずに、すぐ取り除きます。</li>
       <li><strong>パスした後でも、割り込めることがあります。</strong>相手が新しくリクエストを積んだときや、1件解決した後は、またチャンスが回ってきます。</li>
     </ul>
   </section><section>
@@ -91,7 +93,7 @@ const three = { no: "③", card: "♣9", by: "A", name: "カウンター" } as c
     <ul>
       <li><strong>カードの効果の読み方。</strong>対象にできるか、条件を満たすかは、<a href={rules + "actionlist/html/all.html"}>アクションリスト</a>で確かめてください。</li>
       <li><strong>誘発が2件以上あるときの細かい順番。</strong><a href={core + "#trigger-check"}>公式ルールの「誘発チェック」</a>で確かめてください。</li>
-      <li><strong>引いたカードや、見えてしまったカードがあるときの戻し方。</strong>公式の指針にあるのは「直前の明確な地点まで巻き戻す」ことだけです。2人で決めて、決まらないときは、大会ならジャッジか主催者に聞いてください。</li>
+      <li><strong>引いたカードや、見えてしまったカードがあるときの戻し方。</strong>公式の指針は、確認を省いて食い違ったときに「直前の明確な地点まで巻き戻す」とだけ決めています。戻し方は2人で決めて、決まらないときは、大会ならジャッジか主催者に聞いてください。</li>
     </ul>
   </section><h2>根拠になる公式ルール</h2><div class="links">
     <a href={core + "#coreflowsec"}>コアフロー ↗</a>
@@ -102,23 +104,14 @@ const three = { no: "③", card: "♣9", by: "A", name: "カウンター" } as c
 >
 
 <style>
-  .retrace { counter-reset: step; list-style: none; padding: 0; max-width: 800px; }
-  .retrace > li { counter-increment: step; padding: 1.1rem 0; border-bottom: 1px solid #ccc; scroll-margin-top: 1rem; }
-  .retrace h2 { display: grid; grid-template-columns: auto 1fr; align-items: start; font-size: 1.25rem; margin-bottom: .4em; }
-  .retrace h2::before { content: counter(step); display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; margin-right: .5em;
-    border-radius: 50%; background: #31483c; color: #fff; font-size: .95em; }
+  .retrace { max-width: 800px; }
+  .retrace > li { padding: 1.1rem 0; border-bottom: 1px solid #ccc; scroll-margin-top: 1rem; }
   ul, .retrace ol { margin: 0 0 .7em; padding-left: 1.4rem; max-width: 72ch; }
   ul li, .retrace ol li { margin: .3rem 0; }
-  .scroll { overflow-x: auto; margin-bottom: .7em; }
-  table { border-collapse: collapse; background: #fff; font-size: .95rem; }
-  th, td { border: 1px solid #c7c8be; padding: .4rem .7rem; text-align: left; }
-  th { background: #eeeee7; }
+  details :global(dl) { margin-top: .6rem; }
   #example { scroll-margin-top: 1rem; }
   .scenes { list-style: none; padding: 0; }
   .scenes li { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: .6rem 2rem; align-items: start; padding: 1rem 0; border-bottom: 1px solid #ccc; }
   .scenes .point { background: #f3eee3; box-shadow: 0 0 0 .7rem #f3eee3; border-bottom: 0; margin: .7rem 0; }
-  @media (max-width: 760px) {
-    .scenes li { grid-template-columns: minmax(0, 1fr); }
-    th, td { padding: .35rem .45rem; font-size: .88rem; }
-  }
+  @media (max-width: 760px) { .scenes li { grid-template-columns: minmax(0, 1fr); } }
 </style>

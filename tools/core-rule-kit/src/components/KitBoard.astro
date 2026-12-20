@@ -16,10 +16,12 @@ const all = frames(c);
 const used = list ?? all;
 const now = used[at];
 const cards = Object.entries(c.table.cards);
+// Aの墓地に3枚目が入る教材は、ライフと墓地を内側に寄せて、盤面に収める。
+const deep = all.some(f => cards.filter(([id, card]) => card.owner === "A" && f.cards[id]["data-place"] === "墓地").length > 2);
 const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => card.owner === owner && all.some(f => f.cards[id]["data-place"] === "手札")));
 ---
 <div class="kit-frame" aria-hidden="true">
-  <div class:list={["kit-board", short && "short"]} {...now.board} data-still data-frames={JSON.stringify(used)}>
+  <div class:list={["kit-board", short && "short", deep && "deep"]} {...now.board} data-still data-frames={JSON.stringify(used)}>
     {(["B", "A"] as const).map(owner => <>
       <div class="row" data-owner={owner} />
       <span class="seat" data-owner={owner}>{owner === "B" ? "奥 · B" : "手前 · A"}</span>
@@ -82,6 +84,8 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
       --small: clamp(8.6px, 2.6cqw, 13px); --say: var(--small); --pad: .35em; --side-x: calc(var(--stage-0) - 2cqw); --piece-font: 2.6cqw; --icon: 6.4cqw; --b-turn: 10.6cqw; --b-chance: 23.8cqw; --a-chance: 56.2cqw; --a-turn: 69.4cqw;
     }
   }
+  .kit-board.deep { --a-life: 79cqw; --a-grave: 88cqw; }
+  @container (max-width: 560px) { .kit-board.deep { --a-life: 72.5cqw; --a-grave: 83cqw; } }
   .kit-board :is(.row, .seat, .spot, .zone, .pile, .mat, .piece, .pair, .paper, .card, .ghost, .chip, .speech) { position: absolute; }
   .kit-board [data-owner="A"] { --y: var(--a-y); }
   .kit-board [data-owner="B"] { --y: var(--b-y); }
@@ -134,7 +138,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .card[data-place="ライフ"][data-owner="B"] { --x: var(--b-life); }
   .card[data-place="手札"][data-owner="A"] { --x: calc(var(--a-hand) + var(--i) * var(--hand-gap)); }
   .card[data-place="手札"][data-owner="B"] { --x: calc(var(--b-hand) + var(--i) * var(--hand-gap)); }
-  .card[data-place="墓地"][data-owner="A"] { --x: calc(var(--a-grave) + min(var(--i) * var(--grave-gap), 4.8cqw)); }
+  .card[data-place="墓地"][data-owner="A"] { --x: calc(var(--a-grave) + var(--i) * var(--grave-gap)); }
   .card[data-place="墓地"][data-owner="B"] { --x: calc(var(--b-grave) + var(--i) * var(--grave-gap)); }
   .card:is([data-place="チャージ"], [data-place="ドライブ"]) { --x: var(--slot); }
   /* 1件目は「メイン or クイック」の区間、2件目以降は「クイックのみ」の区間に、印字を避けて置く。4件目以降は3件目に重ねる。 */
@@ -199,7 +203,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   /* 狭い盤面で3件重なったときは、3件目の札に説明の札と吹き出しが重ならないようにする。 */
   @container (max-width: 560px) {
     [data-full="1"] .chip span { display: none; }
-    [data-full="1"][data-chip="通常"][data-speaker="A"] .speech { top: calc(var(--stage-y) + .1088 * var(--mat-w) + 3.4cqw); right: 40cqw; }
+    [data-full="1"][data-chip="通常"][data-speaker="A"] .speech { top: calc(var(--stage-y) + .1088 * var(--mat-w) + 2.8cqw); right: 44cqw; }
   }
   .ghost { display: none; left: var(--slot); top: var(--y); width: var(--card-w); height: var(--card-h); transform: translate(-50%, -50%);
     place-items: center; border: 1px dashed #5d6f63; border-radius: .3em; white-space: nowrap; font-weight: bold; }

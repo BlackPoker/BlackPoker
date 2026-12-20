@@ -9,10 +9,10 @@ import { base, casePath, version } from "../lib/catalog";
       <p class="eyebrow">CORE RULE KIT</p><h1>
         見えないルールを、<br />見える形に。
       </h1><p>
-        トランプだけで遊べるカードゲームBlackPokerを、正しく遊ぶための道具です。ここは、その公式ガイドです。
+        コアルールキットは、トランプだけで遊べるカードゲーム「BlackPoker」を、正しく遊ぶための補助の道具です。マットと札を机に並べて、今は誰の番か、次に何が起きるかを確かめます。なくても遊べます。
       </p><ul>
-        <li><strong>はじめての人は</strong>、割り込みの順番が、目で見て分かります。</li>
-        <li><strong>慣れた人も</strong>、重なって混乱したときに、2人で順番をたどれます。</li>
+        <li><strong>はじめての人は</strong>、相手の行動に割り込む順番が、目で見て分かります。</li>
+        <li><strong>慣れた人も</strong>、割り込みが重なって混乱したときに、2人で順番をたどれます。</li>
       </ul><div class="buttons"><a class="button" href={base + "quick-start/"}>使ってみる →</a><a class="button second" href={base + "retrace/"}>混乱したとき →</a></div>
     </div>
     <figure class="cover">
@@ -28,7 +28,7 @@ import { base, casePath, version } from "../lib/catalog";
         ["QUICK START", "使ってみる", "配置と最初のリクエスト", "quick-start/"],
         ["RETRACE", "混乱したとき", "重なった順番を、2人でたどり直す", "retrace/"],
         ["REFERENCE", "調べる", "ケースを選んで順番に再生", "reference/"],
-        ["LEARN", "深く理解する", "用語から、公式ルールと教材を開く", "learn/"],
+        ["LEARN", "深く理解する", "用語から、公式ルールとケースを開く", "learn/"],
       ].map(([en, title, desc, path]) => (
         <a href={base + path}>
           <>
@@ -51,7 +51,7 @@ import { base, casePath, version } from "../lib/catalog";
   </section></Layout
 >
 <style>
-  .tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); }
+  @media (min-width: 681px) { .tiles { grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); } }
   ul { margin: 0 0 1em; padding-left: 1.2rem; }
   .buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
   .second { background: #fff; color: #242522; }

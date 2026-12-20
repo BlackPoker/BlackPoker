@@ -1,15 +1,15 @@
 ---
 import { base } from "../lib/catalog";
-// ステージマットに、積んだ順に左の「下」から並べた図。next は次に解決する1件、gone は取り除いた番号。
+// ステージマットに、積んだ順に左の「下」から並べた図。next は次に解決する1件。
 interface Props {
   cards: { no: string; card: string; by: "A" | "B"; name: string }[];
   chance: "A" | "B" | "ルールシステム";
   focus: "A" | "B";
-  next?: string;
+  next: string;
 }
 const { cards, chance, focus, next } = Astro.props;
 const x = [130, 211, 306];
-const label = cards.length ? cards.map(({ no, card, by, name }) => `${no} ${by}の${name}（${card}）`).join("、") : "空";
+const label = cards.map(({ no, card, by, name }) => `${no} ${by}の${name}（${card}）`).join("、");
 ---
 <figure>
   <svg viewBox="0 0 400 152" role="img" aria-label={`ステージは下から順に、${label}。`}>
@@ -21,7 +21,7 @@ const label = cards.length ? cards.map(({ no, card, by, name }) => `${no} ${by}�
       </g>
       <text x={x[i]} y="19">{no} {by}の</text><text x={x[i]} y="36">{name}</text>
     </>)}
-    {next && <text class="note" x={x[cards.findIndex(({ no }) => no === next)]} y="143">次に解決</text>}
+    <text class="note" x={x[cards.findIndex(({ no }) => no === next)]} y="143">次に解決</text>
   </svg>
   <figcaption class="markers">
     {[["チャンス", chance], ["フォーカス", focus]].map(([name, who]) => <div><small>{name}</small><strong>{who}</strong></div>)}

@@ -1,0 +1,9 @@
+---
+import { words, type Word } from "../lib/words";
+interface Props { list: readonly Word[] }
+---
+<dl>{Astro.props.list.map((word) => <><dt>{word}</dt><dd>{words[word]}</dd></>)}</dl>
+<style>
+  dl { grid-template-columns: 7.6em minmax(0, 1fr); gap: .25rem .6rem; max-width: 72ch; margin: 0 0 .5rem; padding: .6rem .8rem; border-left: 4px solid #bdc6bb; background: #f1f1eb; font-size: .88rem; line-height: 1.55; }
+  dt { font-weight: bold; }
+</style>

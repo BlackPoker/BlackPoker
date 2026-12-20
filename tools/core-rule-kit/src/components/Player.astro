@@ -45,7 +45,7 @@ const { steps, battle } = c;
                 <ol>
                   {s.stage.map((name, j) => (
                     <li>
-                      {j === 0 ? "最上段" : s.stage.length > 2 ? `上から${j + 1}段目` : "下段"}　{name}{s.stagePlayers?.[j] && ` (${s.stagePlayers[j]})`}
+                      {j === 0 ? "一番上" : `上から${j + 1}件目`}　{name}{s.stagePlayers?.[j] && ` (${s.stagePlayers[j]})`}
                     </li>
                   ))}
                 </ol>

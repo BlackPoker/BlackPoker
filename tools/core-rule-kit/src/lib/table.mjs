@@ -140,9 +140,6 @@ export function tableErrors(c) {
     for (const [id, to] of Object.entries(s.moves ?? {})) {
       if (!cards[id] || !PLACES.includes(to)) bad(`知らない札か場所 ${id}: ${to}`, n);
     }
-    for (const name of s.stage) {
-      if (!paperOf(name) && !Object.values(cards).some((card) => card.request === name)) bad(`${name} のキーカード`, n);
-    }
     if (s.stage.length !== (s.stagePlayers?.length ?? 0)) bad("ステージのプレイヤー", n);
     if (s.instant !== undefined && (!c.actions.includes(s.instant) || s.stage.includes(s.instant))) bad("即時アクション", n);
     if (s.say !== undefined && (!["A", "B"].includes(s.say.by) || !s.say.text?.trim())) bad("宣言", n);
