@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import StageCompare from "../components/StageCompare.astro";
 import { casePath } from "../lib/catalog";
 const guide = [
   [
@@ -37,7 +38,7 @@ const guide = [
   ><p class="eyebrow">QUICK START</p><h1>使ってみる</h1><p>
     まず2人で、召喚1回を手元に再現してみましょう。
   </p><aside>
-    教材の盤面では手前がA、奥がBです。ステージマットの横にフォーカスを置き、矢印をフォーカスを持つ人に向けます。ターンとチャンスは、それぞれを持つ人の側に置きます。
+    教材の盤面では手前がA、奥がBです。ステージマットの横にフォーカスを置き、矢印をフォーカスを持つ人に向けます。ターンとチャンスは、それぞれを持つ人の側に置きます。キットがなくても、<a href="#without-kit">トランプだけの置き方</a>で遊べます。
   </aside><ol class="guide">
     {
       guide.map(([name, body]) => (
@@ -57,5 +58,5 @@ const guide = [
         ["turn", "ターンの受け渡し"],
       ].map(([id, label]) => <a href={casePath(id)}>{label}を再生 →</a>)
     }
-  </div></Layout
+  </div><StageCompare /></Layout
 >
