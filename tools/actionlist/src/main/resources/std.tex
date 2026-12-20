@@ -41,6 +41,16 @@
 \setstretch{1} % ページ全体の行間を設定
 \parindent = 0pt %インデントを無効化
 
+% 箇条書きの余白を縮ませない(段の下端で縮むと、行が重なるため)
+\makeatletter
+\def\@listi{\leftmargin\leftmargini
+  \parsep 4\p@ \topsep 8\p@ \itemsep 4\p@}
+\let\@listI\@listi
+\def\@listii{\leftmargin\leftmarginii
+  \labelwidth\leftmarginii \advance\labelwidth-\labelsep
+  \topsep 4\p@ \parsep 2\p@ \itemsep\parsep}
+\makeatother
+
 \title{\empty}
 \author{\empty}
 \date{\empty}
