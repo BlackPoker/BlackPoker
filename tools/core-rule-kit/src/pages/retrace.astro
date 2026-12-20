@@ -1,7 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import StageScene from "../components/StageScene.astro";
-import { base, core, rules } from "../lib/catalog";
+import { base, casePath, core, rules } from "../lib/catalog";
 const action = rules + "common/common-action.html";
 const one = { no: "①", card: "♠5", by: "A", name: "兵士召喚" } as const;
 const two = { no: "②", card: "♣7", by: "B", name: "カウンター" } as const;
@@ -60,7 +60,7 @@ const three = { no: "③", card: "♣9", by: "A", name: "カウンター" } as c
     </li>
   </ol><section id="example">
     <h2>例：カウンターにカウンターを重ねた</h2>
-    <p>Aのターンです。Aの兵士召喚（①）に、Bがカウンター（②）を重ね、Aがそのカウンターに、カウンター（③）を重ねました。</p>
+    <p>Aのターンです。Aの兵士召喚（①）に、Bがカウンター（②）を重ね、Aがそのカウンターに、カウンター（③）を重ねました。<a href={casePath("chain")}>この場面を、盤面で動かす →</a></p>
     <ol class="scenes">
       <li>
         <StageScene cards={[one, two, three]} chance="A" focus="A" next="③" />

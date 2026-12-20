@@ -32,6 +32,8 @@ for (const [label, mutate] of [
   ["もうある場所への動き", (cs) => (find("soldier", cs).steps[1].moves["a-wall"] = "チャージ")],
   ["ステージに出ていないキーカード", (cs) => delete find("soldier", cs).steps[1].moves["key-soldier"]],
   ["解決後もステージに残るキーカード", (cs) => delete find("counter", cs).steps[6].moves["key-counter"]],
+  ["重なった同じアクションの、積んだ人の食い違い", (cs) => (find("chain", cs).steps[5].stagePlayers = ["B", "A", "A"])],
+  ["重なった同じアクションの、片方の札の欠落", (cs) => delete find("chain", cs).steps[5].moves["key-counter-a"]],
   ["場の同じ位置の2枚", (cs) => (find("soldier", cs).table.cards["key-soldier"].slot = 2)],
   ["表が分からない札", (cs) => delete find("attack", cs).table.cards["b-wall"].face],
   ["ステージに積まれた即時アクション", (cs) => (find("turn", cs).steps[4].stage = ["チャージ"], find("turn", cs).steps[4].stagePlayers = ["B"])],
@@ -54,6 +56,9 @@ for (const [id, flow] of Object.entries({
   bulwark: ["A A A", "A A A"],
   soldier: ["A A A", "A A A 兵士召喚", "A B A 兵士召喚", "A ルールシステム A 兵士召喚", "A A A"],
   counter: ["A A A", "A A A 兵士召喚", "A B A 兵士召喚", "A B B カウンター 兵士召喚", "A A B カウンター 兵士召喚", "A ルールシステム B カウンター 兵士召喚", "A A A"],
+  chain: ["A A A", "A A A 兵士召喚", "A B A 兵士召喚", "A B B カウンター 兵士召喚", "A A B カウンター 兵士召喚",
+    "A A A カウンター カウンター 兵士召喚", "A B A カウンター カウンター 兵士召喚", "A ルールシステム A カウンター カウンター 兵士召喚",
+    "A A A 兵士召喚", "A B A 兵士召喚", "A ルールシステム A 兵士召喚", "A A A"],
   turn: ["A A A エンド", "A B A エンド", "A ルールシステム A エンド", "B ルールシステム A", "B ルールシステム A", "B B B ドロー", "B A B ドロー", "B ルールシステム B ドロー", "B B B"],
   attack: [...["アタック", "ブロック", "ダメージ判定"].flatMap((name) => ["A A A " + name, "A B A " + name, "A ルールシステム A " + name]), "A A A"],
 })) {
@@ -108,6 +113,18 @@ test("召喚とカウンター：コストを払い、キーカードがステ�
   assert.match(counter[3].cards["key-soldier"].style, /--i:0/);
   assert.match(counter[3].cards["key-counter"].style, /--i:1/);
   assert.deepEqual([places(counter[6])["key-soldier"], places(counter[6])["key-counter"]], ["墓地", "墓地"]);
+});
+
+test("3件重なった場面：同じアクションの札も重ならず、上の1件だけが解決の対象になる", () => {
+  const all = frames(find("chain")), keys = ["key-soldier", "key-counter-b", "key-counter-a"];
+  const stage = (frame) => keys.filter((id) => frame.cards[id]["data-place"] === "ステージ").map((id) => frame.cards[id].style.match(/--i:(\d)/)[1]);
+  assert.deepEqual([stage(all[3]), stage(all[7]), stage(all[8])], [["0", "1"], ["0", "1", "2"], ["0"]]);
+  assert.deepEqual(keys.map((id) => all[7].cards[id]["data-resolving"]), ["", "", "1"]);
+  assert.deepEqual(keys.map((id) => all[10].cards[id]["data-resolving"]), ["1", "", ""]);
+  assert.deepEqual(keys.map((id) => places(all[8])[id]), ["ステージ", "墓地", "墓地"]);
+  assert.equal(places(all[11])["key-soldier"], "チャージ");
+  // 1件解決して減っただけの場面を、「新しく積んだ」と見せない。
+  assert.deepEqual([all[5].text.chip, all[7].text.chip, all[8].text.chip], ["通常", "解決", ""]);
 });
 
 test("札を配る前の場面は、元の場面を変えない", () => {

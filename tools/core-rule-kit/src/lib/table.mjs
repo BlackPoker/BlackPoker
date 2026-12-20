@@ -20,6 +20,12 @@ function paperUse(step, names) {
   if (names.includes(step.instant)) return { name: step.instant, at: "side", slot: 0, by: step.turn };
 }
 
+/** ステージの札ごとの段（0が最上段）。同じアクションが重なっても、積んだ順で見分ける。pile は下から順の札。 */
+function rowsOf(stage, pile) {
+  const rows = stage.map((_, row) => row).filter((row) => !paperOf(stage[row])).reverse();
+  return new Map(pile.map((id, i) => [id, rows[i] ?? -1]));
+}
+
 /**
  * 手順ごとの盤面。board・cards・papers は HTML の属性、text は文字をそのまま持つ。
  * @param {any} c 教材
@@ -29,8 +35,9 @@ export function frames(c) {
   const { life, cards } = c.table;
   const ids = Object.keys(cards);
   const at = Object.fromEntries(ids.map((id) => [id, cards[id].at]));
-  // 手札と墓地は、入った順に並べる。
-  const piles = { A: { 手札: [], 墓地: [] }, B: { 手札: [], 墓地: [] } };
+  // 手札、墓地、2人で使うステージは、入った順に並べる。
+  const ステージ = [];
+  const piles = { A: { 手札: [], 墓地: [], ステージ }, B: { 手札: [], 墓地: [], ステージ } };
   for (const id of ids) piles[cards[id].owner][at[id]]?.push(id);
   const count = { A: life.A, B: life.B };
   const papers = Object.keys(PAPERS).filter((id) => c.steps.some((s) => paperUse(s, PAPERS[id].names)));
@@ -47,6 +54,7 @@ export function frames(c) {
       if (to === "ライフ") count[cards[id].owner]++;
       at[id] = to;
     }
+    const rows = rowsOf(step.stage, ステージ);
     const pairs = step.combatPhase === "blockers" || step.combatPhase === "result" ? c.battle : [];
     const role = (id) => {
       if (!step.combatPhase || step.combatPhase === "ready") return;
@@ -57,7 +65,8 @@ export function frames(c) {
       if (step.combatPhase === "blockers") return "ブロッカー";
     };
     const speaker = step.passBy ?? step.say?.by ?? "";
-    const added = step.stage.length > 0 && (before?.stage.length !== step.stage.length || before.stage[0] !== step.stage[0]);
+    const grown = step.stage.length - (before?.stage.length ?? 0);
+    const added = step.stage.length > 0 && (grown > 0 || (grown === 0 && before.stage[0] !== step.stage[0]));
     const resolving = step.chance === "ルールシステム" && step.stage.length > 0;
     const [chip, chipText] = resolving ? ["解決", step.stage[0]]
       : step.instant ? ["即時", "ステージに置かない"]
@@ -74,21 +83,21 @@ export function frames(c) {
         "data-turn": step.turn, "data-chance": step.chance, "data-focus": step.focus,
         "data-moved": before ? ["turn", "chance", "focus"].filter((k) => step[k] !== before[k]).join(" ") : "",
         "data-speaker": speaker, "data-pass": step.passBy ? "1" : "", "data-chip": chip,
-        "data-bare": "", "data-pairs": pairs.length ? step.combatPhase : "",
+        "data-bare": "", "data-full": step.stage.length > 2 ? "1" : "", "data-pairs": pairs.length ? step.combatPhase : "",
         style: "--moves:" + moves.length,
       },
       cards: Object.fromEntries(ids.map((id) => {
         const { owner, kind, request } = cards[id];
         const place = at[id];
         const order = moves.findIndex(([moved]) => moved === id);
-        const i = place === "ステージ" ? step.stage.length - 1 - step.stage.indexOf(request)
+        const i = place === "ステージ" ? step.stage.length - 1 - rows.get(id)
           : piles[owner][place]?.indexOf(id) ?? 0;
         // 見えるのは、ステージ、墓地、場の兵士、手前の人の手札。
         const up = place === "ステージ" || place === "墓地" || (onField(place) && kind !== "防壁") || (place === "手札" && owner === "A");
         text["tag-" + id] = onField(place) ? kind + "\n" + (role(id) ?? place) : place === "ステージ" ? owner + " " + request : "";
         return [id, {
           "data-place": place, "data-up": up ? "1" : "", "data-moved": order >= 0 ? "1" : "",
-          "data-resolving": resolving && place === "ステージ" && request === step.stage[0] ? "1" : "",
+          "data-resolving": resolving && rows.get(id) === 0 ? "1" : "",
           "data-fell": place === "墓地" && onField(was[id]) ? "1" : "",
           style: `--i:${i};--order:${Math.max(order, 0)}`,
         }];
@@ -148,12 +157,19 @@ export function tableErrors(c) {
 
   const at = Object.fromEntries(Object.entries(cards).map(([id, card]) => [id, card.at]));
   const left = { ...c.table.life };
+  const pile = Object.keys(at).filter((id) => at[id] === "ステージ");
   c.steps.forEach((s, n) => {
     for (const [id, to] of Object.entries(s.moves ?? {})) {
       if (at[id] === to) bad(`${id} は、もう${to}にあります`, n);
       if (at[id] === "ライフ") left[cards[id].owner]--;
       if (to === "ライフ") left[cards[id].owner]++;
+      if (at[id] === "ステージ") pile.splice(pile.indexOf(id), 1);
+      if (to === "ステージ") pile.push(id);
       at[id] = to;
+    }
+    const rows = rowsOf(s.stage, pile);
+    for (const [row, name] of s.stage.entries()) {
+      if (!paperOf(name) && ![...rows.values()].includes(row)) bad(`ステージの${name}の札`, n);
     }
     if (left.A < 0 || left.B < 0) bad("ライフの枚数", n);
     const slots = new Set();
@@ -166,8 +182,8 @@ export function tableErrors(c) {
       }
       const shown = place === "ステージ" || place === "墓地" || (onField(place) && card.kind === "兵士") || (place === "手札" && card.owner === "A");
       if (shown && !/^Joker$|^[♠♥♦♣](10|[2-9AJQK])$/.test(card.face ?? "")) bad(id + " の表", n);
-      const row = s.stage.indexOf(card.request);
-      if ((place === "ステージ") !== (row >= 0) || (row >= 0 && s.stagePlayers[row] !== card.owner)) bad(`${id} とステージ`, n);
+      const row = rows.get(id);
+      if (place === "ステージ" && (s.stage[row] !== card.request || s.stagePlayers[row] !== card.owner)) bad(`${id} とステージ`, n);
     }
   });
   return errors;

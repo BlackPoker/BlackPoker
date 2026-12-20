@@ -134,7 +134,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .card[data-place="ライフ"][data-owner="B"] { --x: var(--b-life); }
   .card[data-place="手札"][data-owner="A"] { --x: calc(var(--a-hand) + var(--i) * var(--hand-gap)); }
   .card[data-place="手札"][data-owner="B"] { --x: calc(var(--b-hand) + var(--i) * var(--hand-gap)); }
-  .card[data-place="墓地"][data-owner="A"] { --x: calc(var(--a-grave) + var(--i) * var(--grave-gap)); }
+  .card[data-place="墓地"][data-owner="A"] { --x: calc(var(--a-grave) + min(var(--i) * var(--grave-gap), 4.8cqw)); }
   .card[data-place="墓地"][data-owner="B"] { --x: calc(var(--b-grave) + var(--i) * var(--grave-gap)); }
   .card:is([data-place="チャージ"], [data-place="ドライブ"]) { --x: var(--slot); }
   /* 1件目は「メイン or クイック」の区間、2件目以降は「クイックのみ」の区間に、印字を避けて置く。4件目以降は3件目に重ねる。 */
@@ -196,6 +196,11 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
     width: 0; border-left: 2px dashed #96601b; z-index: 15; }
   .pair b { position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%); padding: 0 .45em; border: 1px solid #96601b; border-radius: .3em; background: #fff; white-space: nowrap; }
   [data-pairs=""] .pair, [data-pairs="blockers"] .pair b { display: none; }
+  /* 狭い盤面で3件重なったときは、3件目の札に説明の札と吹き出しが重ならないようにする。 */
+  @container (max-width: 560px) {
+    [data-full="1"] .chip span { display: none; }
+    [data-full="1"][data-chip="通常"][data-speaker="A"] .speech { top: calc(var(--stage-y) + .1088 * var(--mat-w) + 3.4cqw); right: 40cqw; }
+  }
   .ghost { display: none; left: var(--slot); top: var(--y); width: var(--card-w); height: var(--card-h); transform: translate(-50%, -50%);
     place-items: center; border: 1px dashed #5d6f63; border-radius: .3em; white-space: nowrap; font-weight: bold; }
   .card[data-fell="1"] + .ghost { display: grid; }
