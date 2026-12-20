@@ -733,9 +733,9 @@ repeat while()
 <section id="trigger-check">
 <span id="id32"></span><h3><span class="section-number">9.4.1. </span>誘発チェック<a class="headerlink" href="#trigger-check" title="この見出しへのパーマリンク">¶</a></h3>
 <p>アクションの中には誘発条件を持っているアクションがあります。
-誘発条件に該当した場合、アクションからリクエストが誘発されます。</p>
+誘発条件に該当した場合、そのアクションのオーナーをコントローラーとして、リクエストが誘発されます。
+このとき、オーナーがチャンスを持っている必要も、自分のターンである必要もありません。</p>
 <p>誘発チェックでは、誘発したリクエストを解決またはステージに追加します。
-誘発したリクエストのコントローラーは起因となったアクションのオーナーがコントローラーとなります。
 誘発チェックの内部では、即時アクションの解決や通常アクションのステージへの追加があっても、チャンスとフォーカスは変更しません。
 誘発チェックは次の図のように行います。(<a class="reference internal" href="#trigger-flow"><span class="std std-numref">Fig. 9.7</span></a>)</p>
 <div class="admonition note">
@@ -745,7 +745,7 @@ repeat while()
 </div>
 <figure class="align-default" id="id41">
 <span id="trigger-flow"></span><p class="plantuml">
-<img src="../_images/plantuml-a32e223341db667a2760a0c5fa4f9398b6181597.svg" alt="&#64;startuml
+<img src="../_images/plantuml-57cd9e888fc385e24f0699f8a5990304dca7da87.svg" alt="&#64;startuml
 skinparam defaultFontName &quot;Droid Sans Fallback&quot;
 '==============================
 '【Main method】（アクション分類・プレイヤー毎処理）
@@ -757,9 +757,9 @@ note right
     「即時/通常 × メイン/クイック」で分類
 end note
 note right
-    誘発したアクションのコントローラーは
-    起因となったアクションのオーナー
-    になります。
+    誘発されるアクションのオーナーが
+    リクエストのコントローラーに
+    なります。
 end note
 
 while ([5-2] バッファは空か？) is (No) 
@@ -886,7 +886,7 @@ stop
 誘発アクション処理は次の図のように行います。(<a class="reference internal" href="#trigger-flow-detail"><span class="std std-numref">Fig. 9.8</span></a>)</p>
 <figure class="align-default" id="id42">
 <span id="trigger-flow-detail"></span><p class="plantuml">
-<img src="../_images/plantuml-2f4486a586635c5ebaaba0cb4dd6273238beac6f.svg" alt="&#64;startuml
+<img src="../_images/plantuml-7705d471fb2cf5019c266803f8b7f7f83e496a5a.svg" alt="&#64;startuml
 skinparam defaultFontName &quot;Droid Sans Fallback&quot;
 '==============================
 '【誘発アクション処理】（即時・通常 統合）
@@ -924,9 +924,9 @@ while ([5-D-1] バッファから指定条件に該当するリクエストは�
   if ([5-D-11] リクエストが新たな誘発を発生させたか？) then (Yes)
     :[5-D-12] 誘発したリクエストをバッファに追加;
     note left
-      誘発したリクエストのコントローラーは
-      起因となったアクションのオーナー
-      になります。
+      誘発されるアクションのオーナーが
+      リクエストのコントローラーに
+      なります。
     end note
   endif
 endwhile (No)

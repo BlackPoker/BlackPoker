@@ -118,7 +118,7 @@
 
 
 \title{BlackPoker 公式ルール}
-\date{2026年12月19日}
+\date{2026年12月20日}
 \release{2026/08/02}
 \author{もりくま}
 \newcommand{\sphinxlogo}{\vbox{}}
@@ -3263,19 +3263,20 @@ BlackPokerにはいくつかのフォーマットがあり、
 \sphinxstylestrong{効果:}
 
 \sphinxAtStartPar
-ターンを持っているプレイヤーの場にいるキャラクターを全てチャージ状態にする。
+自分の場にいるキャラクターを全てチャージ状態にする。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  v4.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.0
+\sphinxstylestrong{更新バージョン:}  v8.0, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
-第3版以前は、チャージ\&ドローという名称でターンの構成に含まれていましたが、第4版からアクションに分離
+第3版以前は、チャージ\&ドローという名称でターンの構成に含まれていましたが、第4版からアクションに分離。
+v9.2: 誘発したリクエストのコントローラーの決め方の変更に合わせ、「ターンを持っているプレイヤーの場」を「自分の場」に変更。
 
 
 \bigskip\hrule\bigskip
@@ -3479,13 +3480,13 @@ v9.0: \textless{}アタッカー\textgreater{}を\textless{}攻撃\textgreater{}
 \sphinxstylestrong{誘発条件:}
 
 \sphinxAtStartPar
-ターンプレイヤーであり、かつ、アタックアクションが解決した時にアタッカーが1体以上いる場合、誘発する。
+非ターンプレイヤーであり、かつ、アタックアクションが解決した時にアタッカーが1体以上いる場合、誘発する。
 
 \sphinxAtStartPar
 \sphinxstylestrong{効果:}
 
 \sphinxAtStartPar
-対戦相手はアタックアクションにて指定されたアタッカー毎にそれをブロックするキャラクター(ブロッカー)を指定する。
+アタックアクションにて指定されたアタッカー毎にそれをブロックするキャラクター(ブロッカー)を指定する。
 
 \sphinxAtStartPar
 ・ブロッカーは \textless{}防御\textgreater{} を持っているキャラクターを指定できる。
@@ -3497,13 +3498,14 @@ v9.0: \textless{}アタッカー\textgreater{}を\textless{}攻撃\textgreater{}
 \sphinxstylestrong{導入バージョン:}  v0.2
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.0, v8.1, v9.0
+\sphinxstylestrong{更新バージョン:}  v8.0, v8.1, v9.0, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
 v9.0: \textless{}ブロッカー\textgreater{}を\textless{}防御\textgreater{}に変更。関連するキャラクターのラベルも変更。
+v9.2: ブロッカーを指定する非ターンプレイヤーをコントローラーにするため、誘発条件を「非ターンプレイヤーであり」に変更し、効果の「対戦相手は」を削除。
 
 
 \bigskip\hrule\bigskip
@@ -5812,10 +5814,10 @@ v9.2: 複数枚のカードで構成される兵士をライフに戻すとき�
 
 \item {} 
 \sphinxAtStartPar
-めくったカードの点数を合計点に加える。
+すべての公開カードの点数を合計し、合計点とする。
 
 \sphinxAtStartPar
-・A は 11 点として扱う。ただし合計点が 22 点以上になる場合は 1 点として扱う。
+・A は 1 点として扱う。ただし 1 枚だけは、11 点としても合計点が 21 点以下なら 11 点として扱う。
 
 \sphinxAtStartPar
 ・J,Q,K は 10 点、Joker は 0 点、2〜10 は数字どおりとして扱う。
@@ -5855,13 +5857,14 @@ v9.2: 複数枚のカードで構成される兵士をライフに戻すとき�
 \sphinxstylestrong{導入バージョン:}  v3.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.0, v8.1
+\sphinxstylestrong{更新バージョン:}  v8.0, v8.1, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
 v8.1で効果の内容を大きく変更した。今までライフから2枚持ってくる効果となっていたが、利用率が低いため、ブラックジャックを意識しつつ、使いやすい効果に変更となった。
+v9.2: A の点数がめくった時点で決まるとも読めたため、ヒットのたびにすべての公開カードの点数を合計し直すことを明記。
 
 
 \bigskip\hrule\bigskip
@@ -18985,11 +18988,11 @@ BlackPokerはこのコアフローに則りリクエストが処理されます�
 \label{\detokenize{core/core:trigger-check}}\label{\detokenize{core/core:id32}}
 \sphinxAtStartPar
 アクションの中には誘発条件を持っているアクションがあります。
-誘発条件に該当した場合、アクションからリクエストが誘発されます。
+誘発条件に該当した場合、そのアクションのオーナーをコントローラーとして、リクエストが誘発されます。
+このとき、オーナーがチャンスを持っている必要も、自分のターンである必要もありません。
 
 \sphinxAtStartPar
 誘発チェックでは、誘発したリクエストを解決またはステージに追加します。
-誘発したリクエストのコントローラーは起因となったアクションのオーナーがコントローラーとなります。
 誘発チェックの内部では、即時アクションの解決や通常アクションのステージへの追加があっても、チャンスとフォーカスは変更しません。
 誘発チェックは次の図のように行います。(\hyperref[\detokenize{core/core:trigger-flow}]{Fig.\@ \ref{\detokenize{core/core:trigger-flow}}})
 
@@ -19005,7 +19008,7 @@ BlackPokerはこのコアフローに則りリクエストが処理されます�
 \centering
 \capstart
 
-\noindent\sphinxincludegraphics[scale=0.5]{{plantuml-a32e223341db667a2760a0c5fa4f9398b6181597}.pdf}
+\noindent\sphinxincludegraphics[scale=0.5]{{plantuml-57cd9e888fc385e24f0699f8a5990304dca7da87}.pdf}
 \caption{誘発チェック}\label{\detokenize{core/core:id41}}\label{\detokenize{core/core:trigger-flow}}\end{figure}
 \phantomsection\label{\detokenize{core/core:trigger-act-gather}}\begin{description}
 \sphinxlineitem{\sphinxstylestrong{{[}5\sphinxhyphen{}1{]} 誘発したリクエストを分類しバッファに追加}}
@@ -19093,7 +19096,7 @@ BlackPokerはこのコアフローに則りリクエストが処理されます�
 \centering
 \capstart
 
-\noindent\sphinxincludegraphics[scale=0.5]{{plantuml-2f4486a586635c5ebaaba0cb4dd6273238beac6f}.pdf}
+\noindent\sphinxincludegraphics[scale=0.5]{{plantuml-7705d471fb2cf5019c266803f8b7f7f83e496a5a}.pdf}
 \caption{誘発アクション処理}\label{\detokenize{core/core:id42}}\label{\detokenize{core/core:trigger-flow-detail}}\end{figure}
 \begin{description}
 \sphinxlineitem{\sphinxstylestrong{{[}5\sphinxhyphen{}D\sphinxhyphen{}1{]} バッファから指定条件に該当するリクエストはあるか？}}
@@ -20805,6 +20808,44 @@ Simulatorで入力を1人ずつ受け付ける場合は、双方の入力が必�
 \item {} 
 \sphinxAtStartPar
 従来は「任意の順」とだけ書かれており、誰が決めるかが記載されていませんでした。
+
+\end{itemize}
+
+
+\subsubsection{B・JのAの点数の数え直し}
+\label{\detokenize{revision-history/9.2th:bja}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+B・Jでヒットするたびに、先にめくったAも含めて、すべての公開カードの点数を合計し直すことを明記しました。
+
+\item {} 
+\sphinxAtStartPar
+Aは1点として扱い、1枚だけは、11点としても合計点が21点以下なら11点として扱います。例えば、A、Aの合計点は12点で、続けて10をめくっても12点です。A、2、9も12点です。
+
+\item {} 
+\sphinxAtStartPar
+第9.1版系列の文面では、めくった時点でAの点数が決まるとも読めました。
+
+\end{itemize}
+
+
+\subsubsection{ブロックのコントローラーを非ターンプレイヤーに変更}
+\label{\detokenize{revision-history/9.2th:id12}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+ブロックの誘発条件を「非ターンプレイヤーであり」にし、効果の「対戦相手は」を削除しました。
+
+\item {} 
+\sphinxAtStartPar
+チャージの効果を「ターンを持っているプレイヤーの場」から「自分の場」にしました。
+
+\item {} 
+\sphinxAtStartPar
+誘発したリクエストのコントローラーを、起因となったアクションのオーナーから、誘発されるアクションのオーナーにしました。誘発するとき、オーナーがチャンスを持っている必要も、自分のターンである必要もないことを、コアルールに追記しました。
+
+\item {} 
+\sphinxAtStartPar
+ブロッカーを指定するプレイヤー、チャンスとフォーカスの動きは変わりません。
 
 \end{itemize}
 
