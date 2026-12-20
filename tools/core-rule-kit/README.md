@@ -2,7 +2,7 @@
 
 Node.js 22.12以降とnpmを使用します。このディレクトリで `npm ci`、`npm run dev` を実行し、表示されたURLの `/BlackPoker/local/core-rule-kit/` を開きます。検証は `npm run check`、`npm test`、`npm run build` です。`dist/` に各ページのHTMLが生成されます。
 
-Astroが静的HTMLを生成し、絞り込みとケース再生だけをブラウザーのTypeScriptで動かします。この2機能はDOM操作で完結するためReactの実行環境は追加していません。
+Astroが静的HTMLを生成し、絞り込み、ケース再生、「使ってみる」の絵の動きだけをブラウザーのTypeScriptで動かします。これらはDOM操作で完結するためReactの実行環境は追加していません。
 
 ## ケースと版数の更新
 
@@ -12,7 +12,7 @@ Webの版数・発行日は `tools/actionlist/original/version.json` から取�
 
 ### 両側の場と札の動き
 
-盤面の両側の場は、`table` と各stepの `moves` から作ります（`src/lib/table.mjs`）。
+盤面の両側の場は、`table` と各stepの `moves` から作ります（`src/lib/table.mjs`）。「使ってみる」の絵も、同じデータの場面を選んで見せます。
 
 * `table.life` は開始時のライフの枚数です。その後の枚数は、札の動きから数えます。
 * `table.cards` は動きを見せる札です。持ち主の `owner`、最初の置き場所の `at`、場に出る札の種類 `kind`（兵士・防壁）と位置 `slot`、表が見える札の `face`、キーカードになる札のアクション名 `request` を書きます。

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { frames } from "../src/lib/table.mjs";
+import { bare, frames } from "../src/lib/table.mjs";
 import { validate } from "../src/lib/validate.mjs";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -108,4 +108,11 @@ test("召喚とカウンター：コストを払い、キーカードがステ�
   assert.match(counter[3].cards["key-soldier"].style, /--i:0/);
   assert.match(counter[3].cards["key-counter"].style, /--i:1/);
   assert.deepEqual([places(counter[6])["key-soldier"], places(counter[6])["key-counter"]], ["墓地", "墓地"]);
+});
+
+test("札を配る前の場面は、元の場面を変えない", () => {
+  const [first] = frames(find("soldier"));
+  assert.equal(bare(first).board["data-bare"], "1");
+  assert.equal(first.board["data-bare"], "");
+  assert.equal(first.board["data-turn"], "A");
 });

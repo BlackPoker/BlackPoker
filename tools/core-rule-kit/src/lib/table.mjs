@@ -74,7 +74,7 @@ export function frames(c) {
         "data-turn": step.turn, "data-chance": step.chance, "data-focus": step.focus,
         "data-moved": before ? ["turn", "chance", "focus"].filter((k) => step[k] !== before[k]).join(" ") : "",
         "data-speaker": speaker, "data-pass": step.passBy ? "1" : "", "data-chip": chip,
-        "data-pairs": pairs.length ? step.combatPhase : "",
+        "data-bare": "", "data-pairs": pairs.length ? step.combatPhase : "",
         style: "--moves:" + moves.length,
       },
       cards: Object.fromEntries(ids.map((id) => {
@@ -110,6 +110,12 @@ export function frames(c) {
       text,
     };
   });
+}
+
+/** 札を配る前の場面。ステージマットと3つの目印だけを見せる。 */
+export function bare(frame) {
+  const board = { ...frame.board, "data-bare": "1", "data-turn": "", "data-chance": "", "data-focus": "", "data-moved": "", "data-speaker": "", "data-chip": "通常" };
+  return { ...frame, board, text: { ...frame.text, chip: "中央に", chipText: "ステージマット" } };
 }
 
 /** 盤面のデータの食い違いを、{手順, 内容} で返す。なければ空。 */

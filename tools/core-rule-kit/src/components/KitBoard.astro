@@ -1,19 +1,25 @@
 ---
-import { base, type Case } from "../lib/catalog";
+import { base, type Case, type Frame } from "../lib/catalog";
 import { frames, PAPERS } from "../lib/table.mjs";
 
 interface Props {
   c: Case;
+  /** 見せる場面と、最初に見せる場面の番号。省くと、教材の全手順の1つ目。 */
+  list?: Frame[];
+  at?: number;
+  /** 札を配る前だけを見せる、低い盤面 */
+  short?: boolean;
 }
-const { c } = Astro.props;
+const { c, list, at = 0, short } = Astro.props;
 const kit = base + "kit/";
 const all = frames(c);
-const now = all[0];
+const used = list ?? all;
+const now = used[at];
 const cards = Object.entries(c.table.cards);
 const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => card.owner === owner && all.some(f => f.cards[id]["data-place"] === "手札")));
 ---
 <div class="kit-frame" aria-hidden="true">
-  <div class="kit-board" {...now.board} data-still data-frames={JSON.stringify(all)}>
+  <div class:list={["kit-board", short && "short"]} {...now.board} data-still data-frames={JSON.stringify(used)}>
     {(["B", "A"] as const).map(owner => <>
       <div class="row" data-owner={owner} />
       <span class="seat" data-owner={owner}>{owner === "B" ? "奥 · B" : "手前 · A"}</span>
@@ -90,6 +96,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .seat { left: 0; width: calc(2 * var(--column)); text-align: center; font-weight: bold; white-space: nowrap; }
   .seat[data-owner="A"] { bottom: .8cqw; } .seat[data-owner="B"] { top: .8cqw; }
   .spot, .pile { width: var(--card-w); height: var(--card-h); left: var(--x); top: var(--y); transform: translate(-50%, -50%); border-radius: .25em; }
+  .spot, .pile, .zone { transition: opacity .6s; }
   .spot { border: 1px dashed #8b9a8e; }
   [data-owner="A"][data-zone="ライフ"], .pile[data-owner="A"] { --x: var(--a-life); }
   [data-owner="B"][data-zone="ライフ"], .pile[data-owner="B"] { --x: var(--b-life); }
@@ -111,7 +118,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .piece img { display: block; width: var(--icon); margin: 0 auto; }
   .turn { top: var(--a-turn); } .chance { top: var(--a-chance); z-index: 31; }
   [data-turn="B"] .turn { top: var(--b-turn); } [data-chance="B"] .chance { top: var(--b-chance); }
-  .focus { left: var(--column); top: var(--stage-y); height: calc(2.2 * var(--icon)); transform: translate(-50%, -50%); box-shadow: 0 1px 4px #1d292a40; transition: transform .6s ease-in-out; }
+  .focus { left: var(--column); top: var(--stage-y); height: calc(2.2 * var(--icon)); transform: translate(-50%, -50%); box-shadow: 0 1px 4px #1d292a40; transition: top .85s ease-in-out, left .85s ease-in-out, transform .6s ease-in-out; }
   [data-focus="A"] .focus { transform: translate(-50%, -50%) rotate(180deg); }
   /* 印刷面の左端にある「ルールシステム」の文字に札の中心を合わせる。 */
   [data-chance="ルールシステム"] .chance { top: var(--stage-y); left: calc(var(--mat-x) + .0315 * var(--mat-w)); }
@@ -119,7 +126,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
 
   /* 兵士・防壁・手札・キーカード。外側は場所、body は向き、faces は裏表。 */
   .card { left: var(--x); top: var(--to-y, var(--y)); width: var(--card-w); height: var(--card-h); z-index: calc(10 + var(--i));
-    transform: translate(-50%, -50%); transition: left .8s ease-in-out, top .8s ease-in-out; }
+    transform: translate(-50%, -50%); transition: left .8s ease-in-out, top .8s ease-in-out, opacity .6s; }
   .card[data-moved="1"] { z-index: calc(40 + var(--i)); }
   .card[data-place="ライフ"] { z-index: 1; }
   .card[data-place="ライフ"][data-owner="A"] { --x: var(--a-life); }
@@ -197,6 +204,12 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   [data-forward] .card[data-moved="1"] .tag { animation: appear .3s calc(.9s + var(--order) * .45s) backwards; }
   /* 場から墓地へは、数字を見比べてから動く。 */
   [data-forward] .card[data-fell="1"], [data-forward] .card[data-fell="1"] .body { transition-delay: calc(1.5s + var(--order) * .45s); }
+  /* 配置の前。札はまだなく、目印を手前に並べておく。 */
+  [data-bare="1"] :is(.card, .pile, .spot, .zone, .paper) { opacity: 0; }
+  [data-bare="1"] :is(.turn, .chance, .focus) { top: var(--a-y); }
+  [data-bare="1"] .turn { left: var(--slot-0); } [data-bare="1"] .chance { left: var(--slot-1); } [data-bare="1"] .focus { left: var(--slot-2); }
+  .kit-board.short { --high: 50cqw; --stage-y: 17.5cqw; --a-y: 38cqw; }
+  .short .row { display: none; }
   [data-forward] .ghost { animation: appear .3s 2s backwards; }
   [data-forward] :is(.piece, .focus, .paper, .paper :is(.short-hinge, .side-hinge, .faces)) { transition-delay: calc(.3s + var(--wait, 0s) + var(--moves) * .45s); }
   [data-pairs="result"] { --wait: 1.3s; }
