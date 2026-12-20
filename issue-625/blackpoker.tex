@@ -3275,7 +3275,7 @@ BlackPokerにはいくつかのフォーマットがあり、
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
-第3版以前は、チャージ\&ドローという名称でターンの構成に含まれていましたが、第4版からアクションに分離
+第3版以前は、チャージ\&ドローという名称でターンの構成に含まれていましたが、第4版からアクションに分離。
 v9.2: 誘発したリクエストのコントローラーの決め方の変更に合わせ、「ターンを持っているプレイヤーの場」を「自分の場」に変更。
 
 
@@ -5814,10 +5814,10 @@ v9.2: 複数枚のカードで構成される兵士をライフに戻すとき�
 
 \item {} 
 \sphinxAtStartPar
-めくったカードの点数を合計点に加える。
+すべての公開カードの点数を合計し、合計点とする。
 
 \sphinxAtStartPar
-・A は 11 点として扱う。ただし合計点が 22 点以上になる場合は 1 点として扱う。
+・A は 1 点として扱う。ただし 1 枚だけは、11 点としても合計点が 21 点以下なら 11 点として扱う。
 
 \sphinxAtStartPar
 ・J,Q,K は 10 点、Joker は 0 点、2〜10 は数字どおりとして扱う。
@@ -5857,13 +5857,14 @@ v9.2: 複数枚のカードで構成される兵士をライフに戻すとき�
 \sphinxstylestrong{導入バージョン:}  v3.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.0, v8.1
+\sphinxstylestrong{更新バージョン:}  v8.0, v8.1, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
 v8.1で効果の内容を大きく変更した。今までライフから2枚持ってくる効果となっていたが、利用率が低いため、ブラックジャックを意識しつつ、使いやすい効果に変更となった。
+v9.2: A の点数がめくった時点で決まるとも読めたため、ヒットのたびにすべての公開カードの点数を合計し直すことを明記。
 
 
 \bigskip\hrule\bigskip
@@ -20809,6 +20810,23 @@ Simulatorで入力を1人ずつ受け付ける場合は、双方の入力が必�
 \item {} 
 \sphinxAtStartPar
 従来は「任意の順」とだけ書かれており、誰が決めるかが記載されていませんでした。
+
+\end{itemize}
+
+
+\subsubsection{B・JのAの点数の数え直し}
+\label{\detokenize{revision-history/9.2th:bja}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+B・Jでヒットするたびに、先にめくったAも含めて、すべての公開カードの点数を合計し直すことを明記しました。
+
+\item {} 
+\sphinxAtStartPar
+Aは1点として扱い、1枚だけは、11点としても合計点が21点以下なら11点として扱います。例えば、A、Aの合計点は12点で、続けて10をめくっても12点です。A、2、9も12点です。
+
+\item {} 
+\sphinxAtStartPar
+第9.1版系列の文面では、めくった時点でAの点数が決まるとも読めました。
 
 \end{itemize}
 
