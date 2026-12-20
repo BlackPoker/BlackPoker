@@ -1,141 +1,212 @@
 ---
-import { base, type Step } from "../lib/catalog";
+import { base, type Case } from "../lib/catalog";
+import { frames, PAPERS } from "../lib/table.mjs";
 
-interface Props { steps: Step[]; combat?: boolean }
-const { steps, combat } = Astro.props;
+interface Props {
+  c: Case;
+}
+const { c } = Astro.props;
 const kit = base + "kit/";
-const printed: Record<string, string> = {
-  アタック: "attack", ダメージ判定: "attack", ブロック: "block",
-  エンド: "end", ドロー: "draw", チャージ: "draw",
-};
-const keys: Record<string, string> = { 兵士召喚: "♠5", カウンター: "♣7" };
-// 同名のリクエストが複数積まれた場合も、それぞれの札を保持する。
-const requests = steps.flatMap(s => s.stage).filter((name, i, all) => all.indexOf(name) === i)
-  .flatMap(name => Array.from({ length: Math.max(...steps.map(s => s.stage.filter(n => n === name).length)) }, (_, occurrence) => ({ name, occurrence })));
+const all = frames(c);
+const now = all[0];
+const cards = Object.entries(c.table.cards);
+const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => card.owner === owner && all.some(f => f.cards[id]["data-place"] === "手札")));
 ---
-<div class:list={["kit-board", combat && "combat-stage"]} hidden aria-hidden="true">
-  <span class="seat far">奥 · B</span>
-  <img class="mat" src={kit + "mat.png"} alt="" />
-  <img class="focus" src={kit + "focus.png"} alt="" />
-  <div class="piece turn">ターン<img src={kit + "rally-the-troops.svg"} alt="" /></div>
-  <div class="piece chance">チャンス<img src={kit + "catch.svg"} alt="" /></div>
-  {combat && <div class="request combat-card" data-combat data-name="アタック" data-occurrence="0">
-    <div class="short-hinge"><div class="side-hinge"><div class="combat-faces">
-      <img class="attack-side" src={kit + "attack.png"} alt="" />
-      <img class="block-side" src={kit + "block.png"} alt="" />
-    </div></div></div>
-  </div>}
-  {!combat && requests.map(({ name, occurrence }) => (
-    <div class="request" data-name={name} data-occurrence={occurrence}>
-      <div class="card-face">{printed[name] ? <img class:list={[name === "ダメージ判定" && "damage"]} src={kit + printed[name] + ".png"} alt="" />
-        : <span class="key-card"><b>{keys[name]}</b>{name}</span>}</div>
-    </div>
-  ))}
-  <span class="pass-speech" hidden>パス</span>
-  <strong class="resolution" hidden></strong>
-  <span class="seat near">手前 · A</span>
+<div class="kit-frame" aria-hidden="true">
+  <div class="kit-board" {...now.board} data-still data-frames={JSON.stringify(all)}>
+    {(["B", "A"] as const).map(owner => <>
+      <div class="row" data-owner={owner} />
+      <span class="seat" data-owner={owner}>{owner === "B" ? "奥 · B" : "手前 · A"}</span>
+      {["ライフ", "墓地", "手札"].filter(zone => zone !== "手札" || hands.includes(owner)).map(zone => <>
+        <span class="spot" data-owner={owner} data-zone={zone} />
+        <span class="zone" data-owner={owner} data-zone={zone} data-text={zone + owner}>{now.text[zone + owner]}</span>
+      </>)}
+      <span class="pile" data-owner={owner} />
+    </>)}
+    <img class="mat" src={kit + "mat.png"} alt="" />
+    <img class="focus" src={kit + "focus.png"} alt="" />
+    <div class="piece turn">ターン<img src={kit + "rally-the-troops.svg"} alt="" /></div>
+    <div class="piece chance">チャンス<img src={kit + "catch.svg"} alt="" /></div>
+    {c.battle?.map(pair => <span class="pair" data-slot={c.table.cards[pair.attacker].slot}><b>{pair.verdict}</b></span>)}
+    {Object.entries(now.papers).map(([id, attributes]) => <div class="paper" data-paper={id} {...attributes}>
+      <div class="short-hinge"><div class="side-hinge"><div class="faces">
+        <img src={kit + PAPERS[id as keyof typeof PAPERS].front} alt="" />
+        <div class="back"><img src={kit + PAPERS[id as keyof typeof PAPERS].back} alt="" /></div>
+      </div></div></div>
+      <span class="tag" data-text={"paper-" + id}>{now.text["paper-" + id]}</span>
+    </div>)}
+    {cards.map(([id, card]) => <>
+      <div class="card" data-card={id} data-owner={card.owner} data-slot={card.slot} {...now.cards[id]}>
+        <div class="body"><div class="faces">
+          <div class="front">{card.face && <><b>{card.face}</b><b>{card.face}</b></>}</div>
+          <div class="back" />
+        </div></div>
+        <span class="tag" data-text={"tag-" + id}>{now.text["tag-" + id]}</span>
+      </div>
+      {all.some(f => f.cards[id]["data-fell"]) && <span class="ghost" data-owner={card.owner} data-slot={card.slot}>墓地へ</span>}
+    </>)}
+    <span class="chip"><small data-text="chip">{now.text.chip}</small><span data-text="chipText">{now.text.chipText}</span></span>
+    <span class="speech" data-text="speech">{now.text.speech}</span>
+  </div>
 </div>
 <style>
+  /* 長さはすべて盤面の幅を100とした cqw。広い盤面と狭い盤面で、下の数だけを変える。 */
+  .kit-frame { container-type: inline-size; max-width: 800px; width: 100%; border: 1px solid #bdc6bb; border-radius: .4rem; overflow: hidden; }
   .kit-board {
-    position: relative; container-type: inline-size; max-width: 800px; width: 100%;
-    aspect-ratio: 2.1; background: #dce2da; border: 1px solid #bdc6bb;
-    border-radius: .4rem; overflow: hidden; margin-bottom: 1rem; color: #23352b;
+    --high: 62cqw; --stage-y: 31cqw; --a-y: 50.8cqw; --b-y: 11.2cqw;
+    --card-w: 7.6cqw; --card-h: 10.6cqw; --paper-w: 9.4cqw; --judge: .95;
+    --mat-x: 12.6cqw; --mat-w: 86.4cqw; --column: 6.3cqw;
+    --slot-0: 43cqw; --slot-1: 56cqw; --slot-2: 69cqw;
+    --a-hand: 20cqw; --a-life: 82cqw; --a-grave: 91cqw;
+    --b-hand: 83cqw; --b-life: 20cqw; --b-grave: 29cqw; --hand-gap: 5cqw; --grave-gap: 3.4cqw;
+    --piece-font: 1.6cqw; --icon: 5.4cqw; --b-turn: 8.4cqw; --b-chance: 17.6cqw; --a-chance: 44.4cqw; --a-turn: 53.6cqw;
+    --small: clamp(9.5px, 1.65cqw, 13.5px); --say: clamp(10px, 1.9cqw, 15px); --pad: .6em; --side-x: var(--stage-0);
+    --stage-0: calc(var(--mat-x) + .312 * var(--mat-w)); --stage-gap: calc(.218 * var(--mat-w));
+    position: relative; height: var(--high); background: #dce2da; color: #23352b; overflow: hidden;
+    font-size: var(--small); line-height: 1.3;
   }
-  .seat { position: absolute; right: 3%; font-weight: bold; font-size: clamp(.7rem, 2cqw, .95rem); }
-  .far { top: 3%; } .near { bottom: 3%; }
-  .mat, .focus, .piece, .request { position: absolute; box-shadow: 0 1px 4px #1d292a40; }
-  .mat { width: 73%; left: 23%; top: 50%; transform: translateY(-50%); }
-  .focus { width: 7%; left: 10%; top: 50%; transform: translateY(-50%); transition: transform .45s; }
-  [data-focus="A"] .focus { transform: translateY(-50%) rotate(180deg); }
-  .piece { top: 80%; transform: translateY(-50%) rotate(90deg); background: white; text-align: center;
-    padding: 1% .4%; width: 10%; white-space: nowrap; font: bold clamp(.55rem, 2.1cqw, .95rem)/1.2 sans-serif;
-    color: #151515; transition: top .45s ease-in-out; }
-  .piece img { display: block; width: 78%; margin: 5% auto 0; }
-  .turn { left: 3%; } .chance { left: 17%; }
-  [data-turn="B"] .turn, [data-chance="B"] .chance { top: 20%; }
-  .chance { transition-property: top, left, transform; transition-duration: .85s; }
-  .kit-board[data-handoff] .chance { transition-delay: .6s; }
-  .pass-speech {
-    position: absolute; right: 4%; z-index: 1; padding: .15em .9em;
-    border-radius: 1em; background: #243e32; color: white;
-    font-size: clamp(.75rem, 2.5cqw, 1.15rem); font-weight: bold;
+  @container (max-width: 560px) {
+    .kit-board {
+      --high: 80cqw; --stage-y: 40cqw; --a-y: 61.5cqw; --b-y: 18.5cqw;
+      --card-w: 10cqw; --card-h: 14cqw; --paper-w: 11cqw; --judge: .8;
+      --mat-x: 16.6cqw; --mat-w: 82.6cqw; --column: 7.1cqw;
+      --slot-0: 38.8cqw; --slot-1: 53.1cqw; --slot-2: 67.7cqw;
+      --a-hand: 22.5cqw; --a-life: 79.5cqw; --a-grave: 89.8cqw;
+      --b-hand: 82.5cqw; --b-life: 22.5cqw; --b-grave: 32.3cqw; --grave-gap: 4.4cqw;
+      --small: clamp(8.6px, 2.6cqw, 13px); --say: var(--small); --pad: .35em; --side-x: calc(var(--stage-0) - 2cqw); --piece-font: 2.6cqw; --icon: 6.4cqw; --b-turn: 10.6cqw; --b-chance: 23.8cqw; --a-chance: 56.2cqw; --a-turn: 69.4cqw;
+    }
   }
-  .pass-speech::after {
-    content: ""; position: absolute; right: .7em; width: .55em; height: .55em;
-    background: inherit; transform: rotate(45deg);
-  }
-  [data-speaker="A"] .pass-speech { bottom: 13%; }
-  [data-speaker="B"] .pass-speech { top: 13%; }
-  [data-speaker="A"] .pass-speech::after { bottom: -.2em; }
-  [data-speaker="B"] .pass-speech::after { top: -.2em; }
-  @media screen {
-    [data-handoff] .resolution:not([hidden]) { animation: reveal-resolution .25s 1.45s backwards; }
-    [data-handoff] .request[data-resolving] { animation: mark-resolution .25s 1.45s backwards; }
-    @keyframes reveal-resolution { from { opacity: 0; } }
-    @keyframes mark-resolution { from { outline-color: transparent; } }
-  }
+  .kit-board :is(.row, .seat, .spot, .zone, .pile, .mat, .focus, .piece, .pair, .paper, .card, .ghost, .chip, .speech) { position: absolute; }
+  .kit-board [data-owner="A"] { --y: var(--a-y); }
+  .kit-board [data-owner="B"] { --y: var(--b-y); }
+  .kit-board [data-slot="0"] { --slot: var(--slot-0); }
+  .kit-board [data-slot="1"] { --slot: var(--slot-1); }
+  .kit-board [data-slot="2"] { --slot: var(--slot-2); }
+
+  /* 場とステージ */
+  .row { left: var(--mat-x); right: 0; height: calc(var(--stage-y) - .1088 * var(--mat-w) - 4cqw); background: #edf1e9; border-radius: .3rem 0 0 .3rem; }
+  .row[data-owner="A"] { bottom: 0; } .row[data-owner="B"] { top: 0; }
+  .mat { left: var(--mat-x); top: var(--stage-y); width: var(--mat-w); transform: translateY(-50%); box-shadow: 0 1px 4px #1d292a40; }
+  .seat { left: 0; width: calc(2 * var(--column)); text-align: center; font-weight: bold; white-space: nowrap; }
+  .seat[data-owner="A"] { bottom: .8cqw; } .seat[data-owner="B"] { top: .8cqw; }
+  .spot, .pile { width: var(--card-w); height: var(--card-h); left: var(--x); top: var(--y); transform: translate(-50%, -50%); border-radius: .25em; }
+  .spot { border: 1px dashed #8b9a8e; }
+  [data-owner="A"][data-zone="ライフ"], .pile[data-owner="A"] { --x: var(--a-life); }
+  [data-owner="B"][data-zone="ライフ"], .pile[data-owner="B"] { --x: var(--b-life); }
+  [data-owner="A"][data-zone="墓地"] { --x: var(--a-grave); }
+  [data-owner="B"][data-zone="墓地"] { --x: var(--b-grave); }
+  [data-owner="A"][data-zone="手札"] { --x: var(--a-hand); }
+  [data-owner="B"][data-zone="手札"] { --x: var(--b-hand); }
+  .zone, .tag { white-space: pre-line; text-align: center; }
+  .zone { left: var(--x); transform: translateX(-50%); line-height: 1.25; }
+  .zone[data-owner="A"] { top: calc(var(--y) + var(--card-h) / 2 + .7cqw); }
+  .zone[data-owner="B"] { bottom: calc(var(--high) - var(--y) + var(--card-h) / 2 + .7cqw); }
+  .pile, .back { background: repeating-linear-gradient(45deg, #334b42 0 3px, #486254 3px 5px); }
+  .pile { box-shadow: .3cqw .3cqw 0 #8b9a8e, .6cqw .6cqw 0 #6f8074; }
+
+  /* ターン・チャンス・フォーカス */
+  .piece { left: var(--column); z-index: 30; padding: .45cqw; background: #fff; color: #151515; box-shadow: 0 1px 4px #1d292a40;
+    font: bold var(--piece-font)/1.25 sans-serif; text-align: center; white-space: nowrap; transform: translate(-50%, -50%) rotate(90deg);
+    transition: top .85s ease-in-out, left .85s ease-in-out, transform .6s ease-in-out; }
+  .piece img { display: block; width: var(--icon); margin: 0 auto; }
+  .turn { top: var(--a-turn); } .chance { top: var(--a-chance); z-index: 31; }
+  [data-turn="B"] .turn { top: var(--b-turn); } [data-chance="B"] .chance { top: var(--b-chance); }
+  .focus { left: var(--column); top: var(--stage-y); height: calc(2.2 * var(--icon)); transform: translate(-50%, -50%); box-shadow: 0 1px 4px #1d292a40; transition: transform .6s ease-in-out; }
+  [data-focus="A"] .focus { transform: translate(-50%, -50%) rotate(180deg); }
   /* 印刷面の左端にある「ルールシステム」の文字に札の中心を合わせる。 */
-  [data-chance="ルールシステム"] .chance {
-    top: 50%; left: 25.3%; transform: translate(-50%, -50%) rotate(90deg);
-  }
-  .request[data-resolving] { outline: 3px solid #96601b; outline-offset: 2px; }
-  .resolution {
-    position: absolute; bottom: 3%; left: 38%; max-width: 46%; border-radius: .25em;
-    padding: .15em .6em; color: #fff; background: #71460d;
-    font-size: clamp(.7rem, 2cqw, 1rem);
-  }
-  @media (max-width: 600px) {
-    .kit-board { aspect-ratio: 1.65; }
-    .piece { width: 12%; }
-    .turn { left: 3%; }
-    .chance { left: 19%; }
-  }
-  .request { width: 10%; aspect-ratio: 118/162; left: 30%; top: 50%; background: white;
-    border-radius: .25em; transform: translate(-50%, -50%); transition: left .8s ease-in-out; }
-  .combat-card[data-name="ダメージ判定"][data-player]::after { top: calc(87% + 3px); }
-  .card-face { height: 100%; }
-  .combat-stage { margin:0; width:100%; border-inline:0; border-radius:0; }
-  .combat-stage .seat { display:none; }
-  .combat-stage .mat { left:7%; width:93%; }
-  .combat-stage .focus { left:.6%; width:5.5%; }
-  .combat-stage[data-chance="ルールシステム"] .chance { left:9.9%; }
-  @media(max-width:600px) { .combat-stage { aspect-ratio:2.3; } }
-  .combat-card {
-    background: transparent; box-shadow: none; perspective: 95cqw;
-  }
-  .combat-card .short-hinge, .combat-card .side-hinge, .combat-card .combat-faces {
-    position: absolute; inset: 0; transform-style: preserve-3d;
-    transition: transform 1.05s ease-in-out;
-  }
-  .short-hinge { transform-origin: top center; transform: translateY(50%) rotateX(0deg); }
-  .side-hinge { transform-origin: right center; transform: rotateY(0deg); }
-  .combat-card[data-name="ブロック"] .short-hinge { transform: translateY(50%) rotateX(180deg); }
-  .combat-card[data-name="ダメージ判定"] .short-hinge { transform: translate(-100%, 100%) rotateX(180deg); }
-  .combat-card[data-name="ダメージ判定"] .side-hinge { transform: rotateY(180deg); }
-  .combat-card[data-name="ダメージ判定"] .combat-faces { transform: rotateZ(-90deg); }
-  .combat-card img { position: absolute; inset: 0; backface-visibility: hidden; border-radius: .25em; }
-  .combat-card .block-side { transform: rotateY(180deg); }
-  .combat-card[data-resolving] { outline: 0; animation: none; }
-  .combat-card[data-resolving] img { outline: 3px solid #96601b; outline-offset: 2px; }
-  [data-handoff]:not([data-still]) .combat-card[data-resolving] img { animation: mark-resolution .25s 1.45s backwards; }
-  .combat-card[data-name="アタック"][data-player]::after { top: calc(150% + 3px); }
-  .combat-card[data-name="ブロック"][data-player]::after { bottom: calc(150% + 3px); }
-  [data-still] .combat-card :is(.short-hinge, .side-hinge, .combat-faces) { transition: none; }
-  .request[data-player="B"] .card-face { transform: rotate(180deg); }
-  .request[data-player="A"]::after, .request[data-player="B"]::after {
-    content: attr(data-player); position: absolute; left: 50%; transform: translateX(-50%);
-    padding: .08em .55em; border-radius: .25em; background: #31483c; color: white;
-    font: bold clamp(.65rem, 1.8cqw, .9rem)/1.4 sans-serif;
-  }
-  .request[data-player="A"]::after { top: calc(100% + 3px); }
-  .request[data-player="B"]::after { bottom: calc(100% + 3px); }
-  .request img { width: 100%; height: 100%; display: block; }
-  .request img.damage { transform: rotate(90deg); }
-  .request[data-away] { visibility: hidden; }
-  .key-card { border: 1px solid #303630; border-radius: .25em; padding: 6%; height: 100%;
-    display: flex; flex-direction: column; justify-content: space-between;
-    font: bold clamp(.55rem, 1.7cqw, .95rem)/1.4 sans-serif; color: #202720; }
-  .key-card b { font: bold 3.6cqw "BlackPoker Suit", Georgia, serif; }
-  .kit-board[data-still] :is(.piece, .focus, .request) { transition: none; }
-  .kit-board[data-still] :is(.resolution, .request) { animation: none; }
+  [data-chance="ルールシステム"] .chance { top: var(--stage-y); left: calc(var(--mat-x) + .0315 * var(--mat-w)); }
+  [data-moved~="turn"] .turn, [data-moved~="chance"] .chance, [data-moved~="focus"] .focus { box-shadow: 0 0 0 2px #1f7a54; }
+
+  /* 兵士・防壁・手札・キーカード。外側は場所、body は向き、faces は裏表。 */
+  .card { left: var(--x); top: var(--to-y, var(--y)); width: var(--card-w); height: var(--card-h); z-index: calc(10 + var(--i));
+    transform: translate(-50%, -50%); transition: left .8s ease-in-out, top .8s ease-in-out; }
+  .card[data-moved="1"] { z-index: calc(40 + var(--i)); }
+  .card[data-place="ライフ"] { z-index: 1; }
+  .card[data-place="ライフ"][data-owner="A"] { --x: var(--a-life); }
+  .card[data-place="ライフ"][data-owner="B"] { --x: var(--b-life); }
+  .card[data-place="手札"][data-owner="A"] { --x: calc(var(--a-hand) + var(--i) * var(--hand-gap)); }
+  .card[data-place="手札"][data-owner="B"] { --x: calc(var(--b-hand) + var(--i) * var(--hand-gap)); }
+  .card[data-place="墓地"][data-owner="A"] { --x: calc(var(--a-grave) + var(--i) * var(--grave-gap)); }
+  .card[data-place="墓地"][data-owner="B"] { --x: calc(var(--b-grave) + var(--i) * var(--grave-gap)); }
+  .card:is([data-place="チャージ"], [data-place="ドライブ"]) { --x: var(--slot); }
+  /* 1件目は「メイン or クイック」の区間、2件目以降は「クイックのみ」の区間に、印字を避けて置く。4件目以降は3件目に重ねる。 */
+  .card[data-place="ステージ"], .paper { --x: calc(var(--stage-0) + min(var(--i), 2) * var(--stage-gap)); --to-y: var(--stage-y); }
+  .body, .card .faces { height: 100%; transform-style: preserve-3d; transition: transform .6s ease-in-out; }
+  .card[data-owner="B"] .body { transform: rotate(180deg); }
+  .card[data-owner="A"][data-place="ドライブ"] .body { transform: rotate(90deg); }
+  .card[data-owner="B"][data-place="ドライブ"] .body { transform: rotate(270deg); }
+  .card[data-up=""] .faces { transform: rotateY(180deg); }
+  .card .faces > * { position: absolute; inset: 0; border: 1px solid #303630; border-radius: .3em; backface-visibility: hidden; }
+  .card .back { transform: rotateY(180deg); }
+  .card .front { background: #fff; color: #202720; font: bold calc(.36 * var(--card-w))/1.1 "BlackPoker Suit", Georgia, serif; }
+  .card .front b { position: absolute; left: .12em; top: .1em; }
+  .card .front b + b { left: auto; top: auto; right: .12em; bottom: .1em; transform: rotate(180deg); }
+  .card[data-moved="1"] .faces > * { box-shadow: 0 0 0 2px #1f7a54; }
+  .tag { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; font-weight: bold; line-height: 1.25; letter-spacing: -.03em; }
+  .tag:empty { display: none; }
+  .card[data-owner="A"] .tag { top: calc(100% + .7cqw); }
+  .card[data-owner="B"] .tag { bottom: calc(100% + .7cqw); }
+  .card[data-place="ステージ"] .tag, .paper .tag { padding: 0 var(--pad); border-radius: .3em; background: #31483c; color: #fff; }
+  .paper[data-by="A"] .tag { top: calc(100% + .7cqw); }
+  .paper[data-by="B"] .tag { bottom: calc(100% + .7cqw); }
+  .paper[data-name="ダメージ判定"] .tag { top: calc(87% + .4cqw); }
+
+  /* 基礎アクションカード。奥側の短辺を軸に返すと相手向きの裏、続けて長辺を軸に返すと横向きの表になる。 */
+  .paper { left: var(--x); top: var(--to-y); width: var(--paper-w); aspect-ratio: 467/652; z-index: 20; perspective: 95cqw;
+    transform: translate(-50%, -50%); transition: top .9s ease-in-out, left .9s ease-in-out, opacity .4s, transform 1.05s ease-in-out; }
+  /* 横向きでも、マットの「メイン or クイック」と点線の間に収める。 */
+  .paper[data-name="ダメージ判定"] { transform: translate(-50%, -50%) scale(var(--judge)); }
+  .paper[data-place="side"] { --x: var(--side-x); --to-y: var(--b-y); z-index: 25; }
+  .paper[data-place="away"] { --to-y: var(--a-y); opacity: 0; }
+  .paper[data-place="away"][data-by="B"] { --to-y: var(--b-y); }
+  .paper :is(.short-hinge, .side-hinge, .faces) { height: 100%; transform-style: preserve-3d; transition: transform 1.05s ease-in-out; }
+  .paper:not([data-name="アタック"], [data-name="エンド"]) .short-hinge { transform: rotateX(180deg); }
+  .paper[data-name="ダメージ判定"] .side-hinge { transform: rotateY(180deg); }
+  .paper[data-name="ダメージ判定"] .faces { transform: rotateZ(-90deg); }
+  .paper .faces > * { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: .3em; background: #fff; backface-visibility: hidden; box-shadow: 0 1px 4px #1d292a60; }
+  .paper .back { transform: rotateY(180deg); }
+  .paper .back img { display: block; width: 100%; height: 100%; }
+  .paper[data-resolving="1"] .faces > *, .paper[data-instant="1"] .faces > *, .card[data-resolving="1"] .faces > * { box-shadow: 0 0 0 3px #96601b; }
+  /* チャージとドローは同じ面にあるので、使わない半分を薄くする。 */
+  .paper .back::after { content: ""; position: absolute; left: 6%; right: 6%; height: 45%; background: #fffffff0; opacity: 0; transition: opacity .4s; }
+  .paper[data-name="チャージ"] .back::after { bottom: 4%; }
+  .paper[data-name="ドロー"] .back::after { top: 4%; }
+  .paper:is([data-instant="1"], [data-name="ドロー"]) .back::after { opacity: .82; }
+
+  /* 説明の札 */
+  .chip { right: 1.5cqw; top: var(--stage-y); transform: translateY(-50%); white-space: nowrap; padding: .2em .7em; border-radius: .35em; background: #31483c; color: #fff;
+    text-align: center; font-weight: bold; z-index: 45; }
+  .chip small { display: block; font-size: .9em; letter-spacing: .1em; opacity: .9; }
+  :is([data-chip="解決"], [data-chip="即時"]) .chip { background: #71460d; }
+  [data-chip=""] .chip, [data-speaker=""] .speech { display: none; }
+  .speech { right: 1cqw; z-index: 46; padding: .15em calc(var(--pad) + .15em); border-radius: 1em; background: #243e32; color: #fff; font-weight: bold; font-size: var(--say); }
+  .speech::after { content: ""; position: absolute; right: 1em; width: .55em; height: .55em; background: inherit; transform: rotate(45deg); }
+  [data-speaker="A"] .speech { top: calc(var(--stage-y) + .1088 * var(--mat-w) - 1.2cqw); }
+  [data-speaker="B"] .speech { bottom: calc(var(--high) - var(--stage-y) + .1088 * var(--mat-w) - 1.2cqw); }
+  [data-speaker="A"] .speech::after { bottom: -.2em; } [data-speaker="B"] .speech::after { top: -.2em; }
+  .pair { left: var(--slot); top: calc(var(--b-y) + var(--card-h) / 2); bottom: calc(var(--high) - var(--a-y) + var(--card-w) / 2);
+    width: 0; border-left: 2px dashed #96601b; z-index: 15; }
+  .pair b { position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%); padding: 0 .45em; border: 1px solid #96601b; border-radius: .3em; background: #fff; white-space: nowrap; }
+  [data-pairs=""] .pair, [data-pairs="blockers"] .pair b { display: none; }
+  .ghost { display: none; left: var(--slot); top: var(--y); width: var(--card-w); height: var(--card-h); transform: translate(-50%, -50%);
+    place-items: center; border: 1px dashed #5d6f63; border-radius: .3em; white-space: nowrap; font-weight: bold; }
+  .card[data-fell="1"] + .ghost { display: grid; }
+
+  /* 動き。進むときだけ、データに書いた順に少しずつ遅らせる。 */
+  [data-forward] .card[data-moved="1"], [data-forward] .card[data-moved="1"] :is(.body, .faces) { transition-delay: calc(.2s + var(--order) * .45s); }
+  [data-forward] .card[data-moved="1"] .tag { animation: appear .3s calc(.9s + var(--order) * .45s) backwards; }
+  /* 場から墓地へは、数字を見比べてから動く。 */
+  [data-forward] .card[data-fell="1"], [data-forward] .card[data-fell="1"] .body { transition-delay: calc(1.5s + var(--order) * .45s); }
+  [data-forward] .ghost { animation: appear .3s 2s backwards; }
+  [data-forward] :is(.piece, .focus, .paper, .paper :is(.short-hinge, .side-hinge, .faces)) { transition-delay: calc(.3s + var(--wait, 0s) + var(--moves) * .45s); }
+  [data-pairs="result"] { --wait: 1.3s; }
+  /* ステージに置いてから、チャンスとフォーカスを合わせる。 */
+  [data-forward][data-chip="通常"] .piece { transition-delay: calc(1.2s + var(--moves) * .45s); }
+  /* 紙の札の持ち主の印は、返し終わってから出す。 */
+  [data-forward][data-chip="通常"] .paper .tag { animation: appear .3s calc(1.1s + var(--moves) * .45s) backwards; }
+  [data-forward] .pair { animation: appear .3s .3s backwards; }
+  [data-forward][data-pass="1"] :is(.piece, .focus) { transition-delay: .6s; }
+  [data-forward][data-pass="1"] .chip { animation: appear .25s 1.45s backwards; }
+  @keyframes appear { from { opacity: 0; } }
+  .kit-board[data-still] * { transition: none !important; animation: none !important; }
 </style>

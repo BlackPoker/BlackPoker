@@ -11,6 +11,15 @@
   "formats": ["ライト", "スタンダード", "プロ", "マスター"],
   "frame": "追加フレーム不要",
   "kit": "core-rule-kit-1-0",
+  "table": {
+    "life": { "A": 8, "B": 7 },
+    "cards": {
+      "a-six": { "owner": "A", "kind": "兵士", "face": "♦6", "at": "チャージ", "slot": 1 },
+      "a-five": { "owner": "A", "kind": "兵士", "face": "♠5", "at": "チャージ", "slot": 2 },
+      "b-wall": { "owner": "B", "kind": "防壁", "face": "♣6", "at": "チャージ", "slot": 1 },
+      "b-three": { "owner": "B", "kind": "兵士", "face": "♥3", "at": "チャージ", "slot": 2 }
+    }
+  },
   "steps": [
     {
       "heading": "アタックを置く",
@@ -19,6 +28,7 @@
       "focus": "A",
       "stage": ["アタック"],
       "stagePlayers": ["A"],
+      "say": { "by": "A", "text": "アタック" },
       "cards": "Aの♠5・♦6とBの♥3はチャージ状態。防壁は裏向きです。",
       "move": "Aがアタックを宣言し、空のステージに置きます。",
       "reason": "アタッカーの指定はアタックの解決時です。",
@@ -57,6 +67,7 @@
       "focus": "A",
       "stage": ["ブロック"],
       "stagePlayers": ["B"],
+      "moves": { "a-five": "ドライブ", "a-six": "ドライブ" },
       "cards": "Aの♠5・♦6がドライブ状態のアタッカーです。Bのブロッカーはこれから指定します。",
       "move": "アタック解決。Aは♠5と♦6をドライブしてアタッカーに指定します。札の奥側の短辺を軸に相手側へ返し、B向きのブロック面を出します。",
       "reason": "アタッカーがいるので、非ターンプレイヤー（B）のブロックが誘発します。",
@@ -132,6 +143,7 @@
       "chance": "A",
       "focus": "A",
       "stage": [],
+      "moves": { "b-three": "墓地", "a-six": "墓地", "b-wall": "墓地" },
       "cards": "Aの場に♠5が残り、♥3・♦6・防壁はそれぞれの墓地に移ります。Bへの戦闘ダメージは0点です。",
       "move": "ダメージ判定を解決します。兵士同士は数字を比較し、防壁はここで表にしてアタッカーと数字を照合します。",
       "reason": "兵士同士は小さい方が墓地へ移り、同値なら両方が墓地へ移ります。防壁がJokerかアタッカーと同じ数字ならアタッカーも墓地へ移り、防壁は判定後に墓地へ移ります。",
@@ -140,17 +152,15 @@
   ],
   "battle": [
     {
-      "attacker": "♠5",
-      "defender": "♥3",
-      "wall": false,
-      "attackerSurvives": true,
+      "attacker": "a-five",
+      "blocker": "b-three",
+      "verdict": "5 ＞ 3",
       "result": "5は3より大きいので、♥3はBの墓地へ。♠5はドライブ状態で場に残ります。"
     },
     {
-      "attacker": "♦6",
-      "defender": "♣6",
-      "wall": true,
-      "attackerSurvives": false,
+      "attacker": "a-six",
+      "blocker": "b-wall",
+      "verdict": "6 ＝ 6",
       "result": "防壁を表にすると♣6。♦6と数字が同じなので♦6はAの墓地へ、防壁はBの墓地へ移ります。"
     }
   ]

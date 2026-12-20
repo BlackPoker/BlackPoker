@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
+import { frames } from "../src/lib/table.mjs";
 import { validate } from "../src/lib/validate.mjs";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -24,3 +25,87 @@ for (const [label, mutate] of [
     assert.throws(() => validate(cs, ks));
   });
 }
+
+const find = (id, cs = cases) => cs.find((c) => c.id === id);
+for (const [label, mutate] of [
+  ["知らない札", (cs) => (find("soldier", cs).steps[1].moves.unknown = "墓地")],
+  ["もうある場所への動き", (cs) => (find("soldier", cs).steps[1].moves["a-wall"] = "チャージ")],
+  ["ステージに出ていないキーカード", (cs) => delete find("soldier", cs).steps[1].moves["key-soldier"]],
+  ["解決後もステージに残るキーカード", (cs) => delete find("counter", cs).steps[6].moves["key-counter"]],
+  ["場の同じ位置の2枚", (cs) => (find("soldier", cs).table.cards["key-soldier"].slot = 2)],
+  ["表が分からない札", (cs) => delete find("attack", cs).table.cards["b-wall"].face],
+  ["ステージに積まれた即時アクション", (cs) => (find("turn", cs).steps[4].stage = ["チャージ"], find("turn", cs).steps[4].stagePlayers = ["B"])],
+  ["パスの後のチャンス", (cs) => (find("turn", cs).steps[2].chance = "A")],
+  ["戦闘の組の知らない札", (cs) => (find("attack", cs).battle[0].blocker = "unknown")],
+  ["ライフの枚数の欠落", (cs) => delete find("turn", cs).table.life.B],
+]) {
+  test("盤面の" + label + "を検出", () => {
+    const cs = structuredClone(cases);
+    mutate(cs);
+    assert.throws(() => validate(cs, kits));
+  });
+}
+
+const places = (frame) => Object.fromEntries(Object.entries(frame.cards).map(([id, card]) => [id, card["data-place"]]));
+const paper = (frame, id) => ["data-name", "data-place", "data-by"].map((key) => frame.papers[id][key]).join(" ");
+
+// 手順ごとの「ターン チャンス フォーカス 上から順のステージ」。公式ルールのコアフローと誘発チェックから決まる。
+for (const [id, flow] of Object.entries({
+  bulwark: ["A A A", "A A A"],
+  soldier: ["A A A", "A A A 兵士召喚", "A B A 兵士召喚", "A ルールシステム A 兵士召喚", "A A A"],
+  counter: ["A A A", "A A A 兵士召喚", "A B A 兵士召喚", "A B B カウンター 兵士召喚", "A A B カウンター 兵士召喚", "A ルールシステム B カウンター 兵士召喚", "A A A"],
+  turn: ["A A A エンド", "A B A エンド", "A ルールシステム A エンド", "B ルールシステム A", "B ルールシステム A", "B B B ドロー", "B A B ドロー", "B ルールシステム B ドロー", "B B B"],
+  attack: [...["アタック", "ブロック", "ダメージ判定"].flatMap((name) => ["A A A " + name, "A B A " + name, "A ルールシステム A " + name]), "A A A"],
+})) {
+  test(id + " の進行", () => assert.deepEqual(find(id).steps.map((s) => [s.turn, s.chance, s.focus, ...s.stage].join(" ")), flow));
+}
+
+test("防壁設置：即時なのでステージに置かず、1点ダメージを受けて裏向きのチャージ状態で出す", () => {
+  const [before, after] = frames(find("bulwark"));
+  assert.deepEqual([after.text.chip, after.text["ライフA"]], ["即時", "ライフ\n7枚"]);
+  assert.deepEqual([places(before)["new-wall"], places(after)["new-wall"], after.cards["new-wall"]["data-up"], places(after).damage], ["手札", "チャージ", "", "墓地"]);
+});
+
+test("ターンの受け渡し：エンドの札が裏返り、チャージはステージの外、ドローはステージの上", () => {
+  const all = frames(find("turn"));
+  assert.deepEqual(all.map((f) => paper(f, "end")), [
+    "エンド stage A", "エンド stage A", "エンド stage A",
+    "チャージ side B", "チャージ side B",
+    "ドロー stage B", "ドロー stage B", "ドロー stage B", "ドロー away B",
+  ]);
+  assert.deepEqual(all.map((f) => f.papers.end["data-instant"]), ["", "", "", "", "1", "", "", "", ""]);
+  const before = places(all[3]), after = places(all[4]);
+  assert.deepEqual([before["b-wall"], before["b-soldier"], before["a-soldier"]], ["ドライブ", "ドライブ", "ドライブ"]);
+  assert.deepEqual([after["b-wall"], after["b-soldier"], after["a-soldier"]], ["チャージ", "チャージ", "ドライブ"]);
+  assert.deepEqual([all[7].text["ライフB"], all[7].text["手札B"]], ["ライフ\n5枚", "手札\n1枚"]);
+  assert.deepEqual([all[8].text["ライフB"], all[8].text["手札B"]], ["ライフ\n3枚", "手札\n3枚"]);
+});
+
+test("攻撃：1枚の札が3つの面を順に見せ、防壁は判定まで裏向き", () => {
+  const all = frames(find("attack"));
+  assert.deepEqual(all.map((f) => paper(f, "attack")), [
+    ...Array(3).fill("アタック stage A"), ...Array(3).fill("ブロック stage B"), ...Array(3).fill("ダメージ判定 stage A"), "ダメージ判定 away A",
+  ]);
+  assert.deepEqual(all.map((f) => f.cards["b-wall"]["data-up"]), [...Array(9).fill(""), "1"]);
+  assert.deepEqual(places(all[9]), { "a-six": "墓地", "a-five": "ドライブ", "b-wall": "墓地", "b-three": "墓地" });
+  assert.equal(all[9].text["ライフB"], "ライフ\n7枚");
+  // 原文の順：同じ数字のアタッカーを墓地へ移してから、防壁を墓地へ移す。
+  const order = Object.keys(find("attack").steps[9].moves);
+  assert.ok(order.indexOf("a-six") < order.indexOf("b-wall"));
+  const { battle, table } = find("attack"), face = (id) => table.cards[id].face;
+  assert.deepEqual(battle.map((p) => [face(p.attacker), face(p.blocker), p.verdict]), [["♠5", "♥3", "5 ＞ 3"], ["♦6", "♣6", "6 ＝ 6"]]);
+});
+
+test("召喚とカウンター：コストを払い、キーカードがステージを通る", () => {
+  const soldier = frames(find("soldier")), counter = frames(find("counter"));
+  assert.deepEqual(soldier.map((f) => f.cards["key-soldier"]["data-place"]), ["手札", "ステージ", "ステージ", "ステージ", "チャージ"]);
+  for (const all of [soldier, counter]) {
+    assert.deepEqual([all[0].text["ライフA"], all[1].text["ライフA"]], ["ライフ\n8枚", "ライフ\n7枚"]);
+    const { damage, "a-wall": wall } = places(all[1]);
+    assert.deepEqual([damage, wall], ["墓地", "ドライブ"]);
+  }
+  assert.equal(places(counter[3]).discard, "墓地");
+  assert.match(counter[3].cards["key-soldier"].style, /--i:0/);
+  assert.match(counter[3].cards["key-counter"].style, /--i:1/);
+  assert.deepEqual([places(counter[6])["key-soldier"], places(counter[6])["key-counter"]], ["墓地", "墓地"]);
+});
