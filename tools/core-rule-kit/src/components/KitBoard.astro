@@ -30,7 +30,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
       <span class="pile" data-owner={owner} />
     </>)}
     <img class="mat" src={kit + "mat.png"} alt="" />
-    <img class="focus" src={kit + "focus.png"} alt="" />
+    <div class="piece focus"><svg viewBox="0 0 18.742 35.278"><path d="M9.371 0 18.742 17.791H13.637V35.278H5.105V17.791H0z" /></svg>フォーカス</div>
     <div class="piece turn">ターン<img src={kit + "rally-the-troops.svg"} alt="" /></div>
     <div class="piece chance">チャンス<img src={kit + "catch.svg"} alt="" /></div>
     {c.battle?.map(pair => <span class="pair" data-slot={c.table.cards[pair.attacker].slot}><b>{pair.verdict}</b></span>)}
@@ -82,7 +82,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
       --small: clamp(8.6px, 2.6cqw, 13px); --say: var(--small); --pad: .35em; --side-x: calc(var(--stage-0) - 2cqw); --piece-font: 2.6cqw; --icon: 6.4cqw; --b-turn: 10.6cqw; --b-chance: 23.8cqw; --a-chance: 56.2cqw; --a-turn: 69.4cqw;
     }
   }
-  .kit-board :is(.row, .seat, .spot, .zone, .pile, .mat, .focus, .piece, .pair, .paper, .card, .ghost, .chip, .speech) { position: absolute; }
+  .kit-board :is(.row, .seat, .spot, .zone, .pile, .mat, .piece, .pair, .paper, .card, .ghost, .chip, .speech) { position: absolute; }
   .kit-board [data-owner="A"] { --y: var(--a-y); }
   .kit-board [data-owner="B"] { --y: var(--b-y); }
   .kit-board [data-slot="0"] { --slot: var(--slot-0); }
@@ -116,9 +116,10 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
     font: bold var(--piece-font)/1.25 sans-serif; text-align: center; white-space: nowrap; transform: translate(-50%, -50%) rotate(90deg);
     transition: top .85s ease-in-out, left .85s ease-in-out, transform .6s ease-in-out; }
   .piece img { display: block; width: var(--icon); margin: 0 auto; }
+  .piece svg { display: block; height: calc(1.35 * var(--icon)); margin: 0 auto .2cqw; }
   .turn { top: var(--a-turn); } .chance { top: var(--a-chance); z-index: 31; }
   [data-turn="B"] .turn { top: var(--b-turn); } [data-chance="B"] .chance { top: var(--b-chance); }
-  .focus { left: var(--column); top: var(--stage-y); height: calc(2.2 * var(--icon)); transform: translate(-50%, -50%); box-shadow: 0 1px 4px #1d292a40; transition: top .85s ease-in-out, left .85s ease-in-out, transform .6s ease-in-out; }
+  .focus { top: var(--stage-y); transform: translate(-50%, -50%); }
   [data-focus="A"] .focus { transform: translate(-50%, -50%) rotate(180deg); }
   /* 印刷面の左端にある「ルールシステム」の文字に札の中心を合わせる。 */
   [data-chance="ルールシステム"] .chance { top: var(--stage-y); left: calc(var(--mat-x) + .0315 * var(--mat-w)); }
@@ -211,14 +212,14 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .kit-board.short { --high: 50cqw; --stage-y: 17.5cqw; --a-y: 38cqw; }
   .short .row { display: none; }
   [data-forward] .ghost { animation: appear .3s 2s backwards; }
-  [data-forward] :is(.piece, .focus, .paper, .paper :is(.short-hinge, .side-hinge, .faces)) { transition-delay: calc(.3s + var(--wait, 0s) + var(--moves) * .45s); }
+  [data-forward] :is(.piece, .paper, .paper :is(.short-hinge, .side-hinge, .faces)) { transition-delay: calc(.3s + var(--wait, 0s) + var(--moves) * .45s); }
   [data-pairs="result"] { --wait: 1.3s; }
   /* ステージに置いてから、チャンスとフォーカスを合わせる。 */
   [data-forward][data-chip="通常"] .piece { transition-delay: calc(1.2s + var(--moves) * .45s); }
   /* 紙の札の持ち主の印は、返し終わってから出す。 */
   [data-forward][data-chip="通常"] .paper .tag { animation: appear .3s calc(1.1s + var(--moves) * .45s) backwards; }
   [data-forward] .pair { animation: appear .3s .3s backwards; }
-  [data-forward][data-pass="1"] :is(.piece, .focus) { transition-delay: .6s; }
+  [data-forward][data-pass="1"] .piece { transition-delay: .6s; }
   [data-forward][data-pass="1"] .chip { animation: appear .25s 1.45s backwards; }
   @keyframes appear { from { opacity: 0; } }
   .kit-board[data-still] * { transition: none !important; animation: none !important; }
