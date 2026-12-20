@@ -1,0 +1,40 @@
+---
+import { base } from "../lib/catalog";
+// ステージマットに、積んだ順に左の「下」から並べた図。next は次に解決する1件、gone は取り除いた番号。
+interface Props {
+  cards: { no: string; card: string; by: "A" | "B"; name: string }[];
+  chance: "A" | "B" | "ルールシステム";
+  focus: "A" | "B";
+  next?: string;
+}
+const { cards, chance, focus, next } = Astro.props;
+const x = [130, 211, 306];
+const label = cards.length ? cards.map(({ no, card, by, name }) => `${no} ${by}の${name}（${card}）`).join("、") : "空";
+---
+<figure>
+  <svg viewBox="0 0 400 152" role="img" aria-label={`ステージは下から順に、${label}。`}>
+    <rect class="table" width="400" height="152" />
+    <image href={base + "kit/mat.png"} x="14" y="45" width="372" height="81" />
+    {cards.map(({ no, card, by, name }, i) => <>
+      <g class:list={["card", no === next && "next"]} transform={`translate(${x[i]} 85.5)`}>
+        <rect x="-21" y="-29" width="42" height="58" rx="4" /><text y="6" transform={by === "B" ? "rotate(180)" : undefined}>{card}</text>
+      </g>
+      <text x={x[i]} y="19">{no} {by}の</text><text x={x[i]} y="36">{name}</text>
+    </>)}
+    {next && <text class="note" x={x[cards.findIndex(({ no }) => no === next)]} y="143">次に解決</text>}
+  </svg>
+  <figcaption class="markers">
+    {[["チャンス", chance], ["フォーカス", focus]].map(([name, who]) => <div><small>{name}</small><strong>{who}</strong></div>)}
+  </figcaption>
+</figure>
+<style>
+  figure { margin: 0; }
+  svg { display: block; width: 100%; height: auto; border: 1px solid #bdc6bb; border-radius: .4rem; }
+  text { font-size: 13px; font-weight: bold; text-anchor: middle; fill: #23352b; }
+  .table { fill: #dce2da; }
+  .card rect { fill: #fff; stroke: #303630; }
+  .card text { font: bold 19px "BlackPoker Suit", Georgia, serif; fill: #202720; }
+  .next rect { stroke: #96601b; stroke-width: 3; }
+  .note { fill: #71460d; }
+  figcaption { margin-top: .4rem; }
+</style>

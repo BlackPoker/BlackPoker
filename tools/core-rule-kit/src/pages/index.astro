@@ -9,8 +9,11 @@ import { base, casePath, version } from "../lib/catalog";
       <p class="eyebrow">CORE RULE KIT</p><h1>
         見えないルールを、<br />見える形に。
       </h1><p>
-        誰が動けるか、何から解決するか。手元のキットで対戦の進行をたどる、BlackPokerの公式ガイドです。
-      </p><a class="button" href={base + "quick-start/"}>使い方を見る →</a>
+        トランプだけで遊べるカードゲームBlackPokerを、正しく遊ぶための道具です。ここは、その公式ガイドです。
+      </p><ul>
+        <li><strong>はじめての人は</strong>、割り込みの順番が、目で見て分かります。</li>
+        <li><strong>慣れた人も</strong>、重なって混乱したときに、2人で順番をたどれます。</li>
+      </ul><div class="buttons"><a class="button" href={base + "quick-start/"}>使ってみる →</a><a class="button second" href={base + "retrace/"}>混乱したとき →</a></div>
     </div>
     <figure class="cover">
       <figcaption>ステージの模式図</figcaption><div class="playing back">
@@ -23,8 +26,9 @@ import { base, casePath, version } from "../lib/catalog";
     {
       [
         ["QUICK START", "使ってみる", "配置と最初のリクエスト", "quick-start/"],
+        ["RETRACE", "混乱したとき", "重なった順番を、2人でたどり直す", "retrace/"],
         ["REFERENCE", "調べる", "ケースを選んで順番に再生", "reference/"],
-        ["LEARN", "深く理解する", "公式ルールと図解を読み比べる", "learn/"],
+        ["LEARN", "深く理解する", "用語から、公式ルールと教材を開く", "learn/"],
       ].map(([en, title, desc, path]) => (
         <a href={base + path}>
           <>
@@ -38,7 +42,7 @@ import { base, casePath, version } from "../lib/catalog";
   </div>
   <section>
     <h2>キットを手元に置くとき</h2><p>
-      初めての対戦や、割込みの順序を誰かに説明するときに、ターン・チャンス・リクエストを目で追えます。キットは任意の補助具です。トランプだけでも対戦できます。
+      初めての対戦や、割り込みの順番を誰かに説明するときに、ターン・チャンス・リクエストを目で追えます。キットは任意の補助具です。トランプだけでも対戦できます。
     </p><div class="links">
       <a href="https://youtu.be/ORmw-XQtKhI">製品の紹介動画 ↗</a><a
         href={base + "compatibility/"}
@@ -46,3 +50,9 @@ import { base, casePath, version } from "../lib/catalog";
     </div>
   </section></Layout
 >
+<style>
+  .tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); }
+  ul { margin: 0 0 1em; padding-left: 1.2rem; }
+  .buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .second { background: #fff; color: #242522; }
+</style>
