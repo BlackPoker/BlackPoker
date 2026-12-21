@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { bare, frames } from "../src/lib/table.mjs";
+import { frames, tableErrors } from "../src/lib/table.mjs";
 import { validate } from "../src/lib/validate.mjs";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -41,6 +41,7 @@ for (const [label, mutate] of [
   ["パスの後のチャンス", (cs) => (find("turn", cs).steps[2].chance = "A")],
   ["戦闘の組の知らない札", (cs) => (find("attack", cs).battle[0].blocker = "unknown")],
   ["ライフの枚数の欠落", (cs) => delete find("turn", cs).table.life.B],
+  ["知らない物への吹き出し", (cs) => (find("attack", cs).steps[9].notes.unknown = "説明")],
 ]) {
   test("盤面の" + label + "を検出", () => {
     const cs = structuredClone(cases);
@@ -49,6 +50,7 @@ for (const [label, mutate] of [
   });
 }
 
+const notes = (frame) => frame.beats.filter((beat) => beat.note).map(({ at, note }) => at + " " + note);
 const places = (frame) => Object.fromEntries(Object.entries(frame.cards).map(([id, card]) => [id, card["data-place"]]));
 const paper = (frame, id) => ["data-name", "data-place", "data-by"].map((key) => frame.papers[id][key]).join(" ");
 
@@ -68,7 +70,7 @@ for (const [id, flow] of Object.entries({
 
 test("防壁設置：即時なのでステージに置かず、1点ダメージを受けて裏向きのチャージ状態で出す", () => {
   const [before, after] = frames(find("bulwark"));
-  assert.deepEqual([after.text.chip, after.text["ライフA"]], ["即時", "ライフ\n7枚"]);
+  assert.deepEqual([notes(after), after.text["ライフA"]], [["damage コスト：1点ダメージ", "new-wall 即時：すぐ場に出る"], "ライフ 7"]);
   assert.deepEqual([places(before)["new-wall"], places(after)["new-wall"], after.cards["new-wall"]["data-up"], places(after).damage], ["手札", "チャージ", "", "墓地"]);
 });
 
@@ -83,8 +85,8 @@ test("ターンの受け渡し：エンドの札が裏返り、チャージは�
   const before = places(all[3]), after = places(all[4]);
   assert.deepEqual([before["b-wall"], before["b-soldier"], before["a-soldier"]], ["ドライブ", "ドライブ", "ドライブ"]);
   assert.deepEqual([after["b-wall"], after["b-soldier"], after["a-soldier"]], ["チャージ", "チャージ", "ドライブ"]);
-  assert.deepEqual([all[7].text["ライフB"], all[7].text["手札B"]], ["ライフ\n5枚", "手札\n1枚"]);
-  assert.deepEqual([all[8].text["ライフB"], all[8].text["手札B"]], ["ライフ\n3枚", "手札\n3枚"]);
+  assert.deepEqual([all[7].text["ライフB"], all[7].text["手札B"]], ["ライフ 5", "手札 1"]);
+  assert.deepEqual([all[8].text["ライフB"], all[8].text["手札B"]], ["ライフ 3", "手札 3"]);
 });
 
 test("攻撃：1枚の札が3つの面を順に見せ、防壁は判定まで裏向き", () => {
@@ -94,7 +96,7 @@ test("攻撃：1枚の札が3つの面を順に見せ、防壁は判定まで裏
   ]);
   assert.deepEqual(all.map((f) => f.cards["b-wall"]["data-up"]), [...Array(9).fill(""), "1"]);
   assert.deepEqual(places(all[9]), { "a-six": "墓地", "a-five": "ドライブ", "b-wall": "墓地", "b-three": "墓地" });
-  assert.equal(all[9].text["ライフB"], "ライフ\n7枚");
+  assert.equal(all[9].text["ライフB"], "ライフ 7");
   // 原文の順：同じ数字のアタッカーを墓地へ移してから、防壁を墓地へ移す。
   const order = Object.keys(find("attack").steps[9].moves);
   assert.ok(order.indexOf("a-six") < order.indexOf("b-wall"));
@@ -106,7 +108,7 @@ test("召喚とカウンター：コストを払い、キーカードがステ�
   const soldier = frames(find("soldier")), counter = frames(find("counter"));
   assert.deepEqual(soldier.map((f) => f.cards["key-soldier"]["data-place"]), ["手札", "ステージ", "ステージ", "ステージ", "チャージ"]);
   for (const all of [soldier, counter]) {
-    assert.deepEqual([all[0].text["ライフA"], all[1].text["ライフA"]], ["ライフ\n8枚", "ライフ\n7枚"]);
+    assert.deepEqual([all[0].text["ライフA"], all[1].text["ライフA"]], ["ライフ 8", "ライフ 7"]);
     const { damage, "a-wall": wall } = places(all[1]);
     assert.deepEqual([damage, wall], ["墓地", "ドライブ"]);
   }
@@ -124,13 +126,44 @@ test("3件重なった場面：同じアクションの札も重ならず、上�
   assert.deepEqual(keys.map((id) => all[10].cards[id]["data-resolving"]), ["1", "", ""]);
   assert.deepEqual(keys.map((id) => places(all[8])[id]), ["ステージ", "墓地", "墓地"]);
   assert.equal(places(all[11])["key-soldier"], "チャージ");
-  // 1件解決して減っただけの場面を、「新しく積んだ」と見せない。
-  assert.deepEqual([all[5].text.chip, all[7].text.chip, all[8].text.chip], ["通常", "解決", ""]);
+  assert.deepEqual(notes(all[5]), ["discard-a コスト：1枚捨てる", "key-counter-a ステージで待つ", "focus フォーカスはAへ"]);
+  assert.deepEqual(notes(all[7]), ["chance 2人ともパス", "key-counter-a 一番上の1件だけ解決"]);
+  assert.deepEqual(notes(all[8]), ["key-counter-b 無効になって墓地へ", "key-counter-a 使い終わって墓地へ", "chance チャンスはAへ"]);
 });
 
-test("札を配る前の場面は、元の場面を変えない", () => {
-  const [first] = frames(find("soldier"));
-  assert.equal(bare(first).board["data-bare"], "1");
-  assert.equal(first.board["data-bare"], "");
-  assert.equal(first.board["data-turn"], "A");
+const story = read("../src/data/guide.json");
+test("使ってみる：盤面に食い違いがなく、1本の対戦としてつながる", () => {
+  assert.deepEqual(tableErrors(story), []);
+  assert.deepEqual([...new Set(story.steps.map((s) => s.chapter))], story.chapters.map((_, i) => i));
+  assert.ok(story.steps.every((s) => s.caption.trim()));
+  // 教材と同じ進み方になる。
+  const flow = (steps) => steps.map((s) => [s.turn, s.chance, s.focus, ...s.stage].join(" "));
+  const all = flow(story.steps);
+  assert.deepEqual(all.slice(2, 7), flow(find("soldier").steps));
+  assert.deepEqual(all.slice(6, 13), flow(find("counter").steps));
+  assert.deepEqual(all.slice(13), flow(find("turn").steps));
+  const last = frames(story).at(-1);
+  assert.deepEqual([last.text["ライフA"], last.text["ライフB"], last.text["手札B"], places(last).five, places(last).four], ["ライフ 6", "ライフ 5", "手札 2", "チャージ", "墓地"]);
+});
+
+test("動きの順番：1つずつ動かすと、どの手順も最後の盤面になる", () => {
+  for (const c of [...cases, story]) {
+    const all = frames(c);
+    all.slice(1).forEach((frame, n) => {
+      const board = { ...all[n].board }, cards = structuredClone(all[n].cards), papers = structuredClone(all[n].papers);
+      for (const { set, at, note } of frame.beats) {
+        for (const [key, names] of Object.entries(set)) {
+          const [from, to] = key === "board" ? [frame.board, board] : key.startsWith("paper-") ? [frame.papers[key.slice(6)], papers[key.slice(6)]] : [frame.cards[key], cards[key]];
+          for (const name of names.length ? names : Object.keys(from)) to[name] = from[name];
+        }
+        if (note) assert.ok(at, note);
+      }
+      // 話す人は手順の始めに変える。重なりの番号と、解決の枠は、最後に合わせる。
+      const rest = ({ style, "data-resolving": _, ...attributes }) => attributes;
+      board["data-speaker"] = frame.board["data-speaker"];
+      assert.deepEqual(board, frame.board);
+      assert.deepEqual(Object.values(cards).map(rest), Object.values(frame.cards).map(rest));
+      for (const [id, paper] of Object.entries(papers)) if (frame.papers[id]["data-place"] !== "away") assert.deepEqual(paper["data-name"] + paper["data-place"], frame.papers[id]["data-name"] + frame.papers[id]["data-place"]);
+    });
+  }
 });

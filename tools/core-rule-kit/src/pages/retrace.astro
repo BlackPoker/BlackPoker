@@ -1,12 +1,10 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Words from "../components/Words.astro";
-import StageScene from "../components/StageScene.astro";
-import { base, casePath, core, rules } from "../lib/catalog";
+import Player from "../components/Player.astro";
+import { base, cases, core, rules } from "../lib/catalog";
 const action = rules + "common/common-action.html";
-const one = { no: "①", card: "♠5", by: "A", name: "兵士召喚" } as const;
-const two = { no: "②", card: "♣7", by: "B", name: "カウンター" } as const;
-const three = { no: "③", card: "♣9", by: "A", name: "カウンター" } as const;
+const chain = cases.find((c) => c.id === "chain")!;
 ---
 
 <Layout title="混乱したとき"
@@ -34,28 +32,28 @@ const three = { no: "③", card: "♣9", by: "A", name: "カウンター" } as c
     </li>
     <li id="whose">
       <h2>誰の番かを決める</h2>
-      <p>上から順に見て、最初に当てはまったもので決めます。</p>
-      <ul>
-        <li><strong>リクエストか解決の途中で、チャンスとフォーカスの札をまだ合わせていない</strong> → 止まった所から続けて、最後に札を合わせます。リクエストの途中なら下の「リクエストする」、ステージの1件を解決している途中なら手順4です。</li>
-        <li><strong>ステージが空</strong> → ターンプレイヤーの番です。</li>
-        <li><strong>チャンスとフォーカスの札の位置が、2人の考えと合っている</strong> → チャンスの札を持つ人の番です。札が「ルールシステム」の上で、まだ解決を始めていないなら、全員がパスした後なので、手順4に進みます。</li>
-        <li><strong>札の位置が分からない</strong> → 次の2つのうち、最後に起きたほうで決めます。
+      <p>上から順に見て、最初に当てはまったものを開きます。</p>
+      <div class="cases">
+        <details><summary>リクエストか解決の途中で、チャンスとフォーカスの札をまだ合わせていない</summary><p>止まった所から続けて、最後に札を合わせます。リクエストの途中なら下の「リクエストする」、ステージの1件を解決している途中なら手順4です。</p></details>
+        <details><summary>ステージが空</summary><p>ターンプレイヤーの番です。</p></details>
+        <details><summary>チャンスとフォーカスの札の位置が、2人の考えと合っている</summary><p>チャンスの札を持つ人の番です。札が「ルールシステム」の上で、まだ解決を始めていないなら、全員がパスした後なので、手順4に進みます。</p></details>
+        <details><summary>札の位置が分からない</summary><p>次の2つのうち、最後に起きたほうで決めます。</p>
           <ul>
             <li>ステージの1件を解決した → チャンスもフォーカスも、<strong>ターンプレイヤー</strong>（エンドを解決した後は、ターンを渡された人）</li>
             <li>誰かが自分でリクエストした → チャンスもフォーカスも、<strong>その人</strong></li>
           </ul>
-          その後にパスした人がいれば、ここからチャンスの札だけを進めます。誘発で自動的に積まれたものは、「自分でリクエストした」に数えません。</li>
-      </ul>
+          <p>その後にパスした人がいれば、ここからチャンスの札だけを進めます。誘発で自動的に積まれたものは、「自分でリクエストした」に数えません。</p></details>
+      </div>
       <p>番の人は、次のどちらかを選びます。</p>
-      <ul>
-        <li><strong>リクエストする</strong>：ステージに残りがあるときは割り込みになるので、クイックのアクションだけです。自分のリクエストの上にも重ねられます。
+      <div class="cases">
+        <details><summary>リクエストする</summary><p>ステージに残りがあるときは割り込みになるので、クイックのアクションだけです。自分のリクエストの上にも重ねられます。</p>
           <ul>
             <li>通常なら、ステージの一番上に積みます。</li>
             <li>即時なら、積まずにすぐ解決して、勝敗を確かめます。</li>
           </ul>
-          どちらも、次に誘発を確かめ（手順4の5）、最後にチャンスとフォーカスを、リクエストした人に合わせます。即時を解決してステージが空なら、ターンプレイヤーに合わせます。</li>
-        <li><strong>パスする</strong>：ステージに残りがあるときだけ、できます。チャンスを相手に渡します。ただし、相手がフォーカスなら、全員がパスしたことになるので、手順4に進みます。</li>
-      </ul>
+          <p>どちらも、次に誘発を確かめ（手順4の5）、最後にチャンスとフォーカスを、リクエストした人に合わせます。即時を解決してステージが空なら、ターンプレイヤーに合わせます。</p></details>
+        <details><summary>パスする（ステージに残りがあるときだけ）</summary><p>チャンスを相手に渡します。ただし、相手がフォーカスなら、全員がパスしたことになるので、手順4に進みます。</p></details>
+      </div>
     </li>
     <li>
       <h2>一番上の1件だけを解決する</h2>
@@ -71,25 +69,10 @@ const three = { no: "③", card: "♣9", by: "A", name: "カウンター" } as c
     </li>
   </ol><section id="example">
     <h2>例：カウンターにカウンターを重ねた</h2>
-    <p>Aのターンです。Aの兵士召喚（①）に、Bがカウンター（②）を重ね、Aがそのカウンターに、カウンター（③）を重ねました。<a href={casePath("chain")}>はじめから、盤面で動かす →</a></p>
-    <ol class="scenes">
-      <li>
-        <StageScene cards={[one, two, three]} chance="A" focus="A" next="③" />
-        <div><h3>③を積んだところ</h3><p>最後にリクエストしたのはAなので、チャンスもフォーカスもAです。Aがパスすると、チャンスはBへ移ります。</p></div>
-      </li>
-      <li>
-        <StageScene cards={[one, two, three]} chance="ルールシステム" focus="A" next="③" />
-        <div><h3>Bもパスした</h3><p>次の人がフォーカスのAなので、全員がパスしました。一番上の③だけを解決します。♣9は♣7以上なので、②は無効になります。②と③をステージから取り除き、♣7と♣9をそれぞれの墓地に置きます。</p></div>
-      </li>
-      <li class="point">
-        <StageScene cards={[one]} chance="A" focus="A" next="①" />
-        <div><h3>ここで、いったん止まる</h3><p>①が残っていますが、続けて解決しません。チャンスとフォーカスをターンプレイヤーのAに合わせます。Aがパスすると、<strong>Bはもう一度、①に割り込めます</strong>。</p></div>
-      </li>
-      <li>
-        <StageScene cards={[one]} chance="ルールシステム" focus="A" next="①" />
-        <div><h3>AもBもパスした</h3><p>①を解決して、♠5が兵士として場に出ます。ステージは空になり、Aが次のアクションを選びます。</p></div>
-      </li>
-    </ol>
+    <Player c={chain} captions={chain.steps.map((s) => ({ title: s.heading, text: s.move }))}>
+      <p>Aのターンです。Aの兵士召喚に、Bがカウンターを重ね、Aがそのカウンターに、カウンターを重ねます。</p>
+      <p>9番目の場面で、いったん止まります。兵士召喚が残っていますが、続けて解決しません。チャンスとフォーカスをターンプレイヤーのAに合わせます。Aがパスすると、<strong>Bはもう一度、兵士召喚に割り込めます</strong>。2人ともパスして、はじめて解決します。</p>
+    </Player>
   </section><section>
     <h2>間違えやすいところ</h2>
     <ul>
@@ -119,8 +102,9 @@ const three = { no: "③", card: "♣9", by: "A", name: "カウンター" } as c
   ul li, .retrace ol li { margin: .3rem 0; }
   details :global(dl) { margin-top: .6rem; }
   #example { scroll-margin-top: 1rem; }
-  .scenes { list-style: none; padding: 0; }
-  .scenes li { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: .6rem 2rem; align-items: start; padding: 1rem 0; border-bottom: 1px solid #ccc; }
-  .scenes .point { background: #f3eee3; box-shadow: 0 0 0 .7rem #f3eee3; border-bottom: 0; margin: .7rem 0; }
-  @media (max-width: 760px) { .scenes li { grid-template-columns: minmax(0, 1fr); } }
+  .cases { margin-bottom: .9rem; border: 1px solid #bdc6bb; border-radius: .4rem; background: #fff; }
+  .cases details { padding: 0; }
+  .cases details:last-child { border: 0; }
+  .cases summary { padding: .65rem .8rem; font-weight: bold; line-height: 1.5; }
+  .cases details > :not(summary) { margin-inline: .8rem; }
 </style>

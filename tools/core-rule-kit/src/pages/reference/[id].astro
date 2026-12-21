@@ -15,12 +15,35 @@ export function getStaticPaths() {
   return cases.map((c) => ({ params: { id: c.id }, props: { c } }));
 }
 const { c } = Astro.props;
+const { steps, battle } = c;
 const kit = kits.find((k) => k.id === c.kit)!;
 ---
 
 <Layout title={c.title}
-  ><p class="top"><a href={base + "reference/"}>← ケース一覧</a><small>{c.category} / CASE STUDY</small></p><h1>{c.title}</h1><p class="goal">{c.goal}</p>
-  <details><summary>始める前の場面と条件</summary><p>{c.setup}</p><p>図のカードの置き場所は、<a href={field}>公式の配置図</a>と同じです（この例で使わない場所は省いています）。</p></details><Player c={c} /><aside>{c.note}</aside><h2>適用条件と根拠</h2><p
+  ><p class="top"><a href={base + "reference/"}>← ケース一覧</a><small>{c.category} / CASE STUDY</small></p><h1>{c.title}</h1>
+  <Player c={c} captions={steps.map((s) => ({ title: s.heading, text: s.combatPhase === "result" ? s.cards : s.move }))}>
+    <p>{c.goal}</p>
+    <details data-more open><summary>この場面のくわしい説明</summary>
+      {steps.map((s, i) => <article class="snapshot" data-panel hidden={i > 0}>
+        <small>STEP {i + 1} / {steps.length}</small>
+        <h2>{s.heading}</h2>
+        {battle && s.combatPhase === "result" && battle.map((pair) => <p>{pair.result}</p>)}
+        <div class="markers">
+          {[["ターン", s.turn], ["チャンス", s.chance], ["フォーカス", s.focus]].map(([label, p]) => <div><small>{label}</small><strong>{p}</strong></div>)}
+        </div>
+        <div class="board">
+          <strong>ステージ</strong>
+          {s.stage.length ? <ol>
+            {s.stage.map((name, j) => <li>{j === 0 ? "一番上" : `上から${j + 1}件目`}　{name}{s.stagePlayers?.[j] && ` (${s.stagePlayers[j]})`}</li>)}
+          </ol> : <p>空</p>}
+        </div>
+        <p>{s.cards}</p>
+        <h3>手元の操作</h3><p>{s.move}</p>
+        <h3>処理の理由</h3><p>{s.reason}</p>
+      </article>)}
+    </details>
+    <details><summary>始める前の場面と条件</summary><p>{c.setup}</p><p>図のカードの置き場所は、<a href={field}>公式の配置図</a>と同じです（この例で使わない場所は省いています）。</p></details>
+  </Player><aside>{c.note}</aside><h2>適用条件と根拠</h2><p
   >
     照合済みルール 第{c.verifiedRule}版 · {c.formats.join("／")} · {c.frame}
   </p>{
@@ -45,16 +68,13 @@ const kit = kits.find((k) => k.id === c.kit)!;
 
 <style>
   /* 盤面・短い文・ボタンが、1画面に入るようにする。 */
-  :global(main:has(case-player)) { padding-top: 1.2rem; }
   .top { display: flex; align-items: baseline; gap: 1.2rem; margin-bottom: .4rem; }
-  h1 { font-size: clamp(1.45rem, 4vw, 2.4rem); margin-bottom: .3em; }
-  .goal { margin-bottom: .2rem; }
-  details { padding: .25rem 0; margin-bottom: .5rem; max-width: 800px; }
-  @media(max-width:600px) {
-    .top { font-size: .8rem; margin-bottom: 0; }
-    h1 { margin: .35rem 0; }
-    .goal, details { font-size: .9rem; line-height: 1.5; }
-    :global(main:has(case-player)) { padding: .5rem .55rem 2rem; }
-    :global(body:has(case-player) header) { padding: .35rem .7rem; }
+  h1 { font-size: clamp(1.4rem, 4vw, 2.4rem); margin-bottom: .3em; }
+  summary { font-weight: bold; }
+  .snapshot { margin-top: .6rem; }
+  @media (max-width: 600px) {
+    /* 一覧へは、上の「調べる」から戻れる。 */
+    .top { display: none; }
+    h1 { margin: .2rem 0; }
   }
 </style>

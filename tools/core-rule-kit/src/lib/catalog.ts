@@ -1,6 +1,8 @@
 import kits from "../data/kits.json";
 import version from "../../../actionlist/original/version.json";
 import { validate } from "./validate.mjs";
+import { tableErrors } from "./table.mjs";
+import guide from "../data/guide.json";
 
 type Player = "A" | "B";
 /** 札の置き場所。チャージとドライブは、場での状態。 */
@@ -34,6 +36,10 @@ export interface Step {
   say?: { by: Player; text: string };
   instant?: string;
   moves?: Record<string, Place>;
+  /** 動く物に付ける吹き出しを、自動の文から変えるとき。動かない物を書くと、最後に指して説明する。 */
+  notes?: Record<string, string>;
+  /** 札を配る前の場面 */
+  empty?: boolean;
   cards: string;
   move: string;
   reason: string;
@@ -56,13 +62,29 @@ export interface Case {
   steps: Step[];
   battle?: BattlePair[];
 }
-type Attributes = Record<string, string>;
+export type Attributes = Record<string, string>;
+/** 手順の中の1つの動き。set は変える物と属性（空なら全部）、text は変える文字、note は at に付ける吹き出し。 */
+export interface Beat {
+  set: Record<string, string[]>;
+  text: Record<string, string>;
+  at?: string;
+  note?: string;
+}
 /** 1手順の盤面。属性と文字をそのまま持つ。 */
 export interface Frame {
   board: Attributes;
   cards: Record<string, Attributes>;
   papers: Record<string, Attributes>;
   text: Record<string, string>;
+  beats: Beat[];
+}
+/** 「使ってみる」の、1本につながった対戦の流れ。盤面の形は教材と同じ。 */
+export interface Story {
+  chapters: string[];
+  actions: string[];
+  table: Case["table"];
+  battle?: BattlePair[];
+  steps: (Omit<Step, "heading" | "cards" | "move" | "reason"> & { chapter: number; caption: string })[];
 }
 const modules = import.meta.glob<Case>("../data/cases/*.json", {
   eager: true,
@@ -70,6 +92,9 @@ const modules = import.meta.glob<Case>("../data/cases/*.json", {
 });
 export const cases = Object.values(modules);
 validate(cases, kits);
+export const story = guide as Story;
+const wrong = tableErrors(story);
+if (wrong.length) throw new Error("使ってみる の " + wrong.join("、"));
 export { kits, version };
 export const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 export const rules = base.slice(0, -"core-rule-kit/".length);
