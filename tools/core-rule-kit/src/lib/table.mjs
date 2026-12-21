@@ -28,14 +28,14 @@ function rowsOf(stage, pile) {
 
 /** 札の動きに付ける吹き出し。n は一緒に動く枚数、pay はコストとして動くとき。 */
 const MOVE_NOTES = {
-  "チャージ>ドライブ": (_, pay) => pay ? "コスト：横向きにする" : "横向きにする＝使った",
+  "チャージ>ドライブ": ({ pay, kind }) => pay ? `コスト：${kind}を横向きに` : "横向きにする＝使った",
   "ドライブ>チャージ": () => "縦向きに戻す＝また使える",
-  "ライフ>墓地": (n, pay) => (pay ? "コスト：" : "") + n + "点ダメージ",
-  "ライフ>手札": (n) => n + "枚引く",
-  "手札>墓地": (n, pay) => (pay ? "コスト：" : "") + n + "枚捨てる",
-  "手札>ステージ": () => "ステージで待つ",
+  "ライフ>墓地": ({ n, pay, life }) => `${pay ? "コスト：" : ""}${n}点ダメージ${life}`,
+  "ライフ>手札": ({ n, life }) => `${n}枚引く${life}`,
+  "手札>墓地": ({ n, pay }) => `${pay ? "コスト：" : ""}${n}枚捨てる`,
+  "手札>ステージ": ({ over }) => over ? "上（右）に重ねる＝割り込み" : "ステージで待つ",
   "手札>チャージ": () => "場に置く",
-  "ステージ>チャージ": () => "場に出る",
+  "ステージ>チャージ": ({ kind }) => `解決：${kind}になる`,
 };
 
 /**
@@ -168,7 +168,7 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
   }
   const count = Object.fromEntries(["ライフA", "手札A", "ライフB", "手札B"].map((zone) => [zone, Number(last.text[zone].split(" ")[1])]));
   for (const { way, owner, ids } of groups) {
-    const [first] = ids, counts = {};
+    const [first] = ids, counts = {}, before = count["ライフ" + owner];
     way.split(">").forEach((place, to) => {
       const zone = place + owner;
       if (zone in count) counts[zone] = `${place} ${(count[zone] += to ? ids.length : -ids.length)}`;
@@ -176,13 +176,28 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
     const note = way === "ステージ>墓地" ? (wasRows.get(first) === 0 ? "使い終わって墓地へ" : "無効になって墓地へ")
       : way === "手札>チャージ" && step.instant ? "即時：すぐ場に出る"
       : way === "チャージ>ドライブ" && step.combatPhase ? "横向きにして攻撃"
-      : MOVE_NOTES[way]?.(ids.length, pay) ?? "墓地へ";
+      : MOVE_NOTES[way]?.({ n: ids.length, pay, kind: cards[first].kind, over: wasRows.size > 0, life: `（ライフ${before}→${count["ライフ" + owner]}）` }) ?? "墓地へ";
     beat(first, note, Object.fromEntries(ids.map((id) => [id, []])), { ...words(...ids.map((id) => "tag-" + id)), ...counts });
+  }
+
+  // ステージで使い終わった紙は、札を合わせる前に片付ける。
+  for (const id of Object.keys(frame.papers)) {
+    if (step.combatPhase !== "result" && last.papers[id]["data-place"] === "stage" && frame.papers[id]["data-place"] === "away") {
+      beat("paper-" + id, "使い終わって片付ける", { ["paper-" + id]: [] }, words("paper-" + id), "mat");
+    }
   }
 
   const label = { turn: "ターン", chance: "チャンス", focus: "フォーカス" };
   const moved = Object.keys(label).filter((k) => step[k] !== before[k]);
-  const piece = (...keys) => beat(keys[0], step[keys[0]] === "ルールシステム" ? "2人ともパス" : `${keys.map((k) => label[k]).join("と")}は${step[keys[0]]}へ`, { board: keys.map((k) => "data-" + k) });
+  const piece = (...keys) => {
+    const names = keys.map((k) => label[k]).join("と"), who = step[keys[0]];
+    beat(keys[0], who === "ルールシステム" ? "1周した＝2人ともパス"
+      : keys[0] === "turn" ? `ターンは${who}へ`
+      : before.chance === "ルールシステム" ? `${names}は、ターンを持つ${who}へ`
+      : step.passBy ? `次は、${who}が動ける`
+      : keys[0] === "focus" ? `重ねた${who}から、1周を数え直す`
+      : `${names}は${who}へ`, { board: keys.map((k) => "data-" + k) });
+  };
   if (moved.includes("turn")) piece("turn");
   if (paper && !instant) showPaper();
   if (moved.includes("chance") && moved.includes("focus") && !notes.focus) piece("chance", "focus");
@@ -190,7 +205,7 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
 
   if (resolving) {
     const top = [...rows].find(([, row]) => row === 0)?.[0] ?? "paper-" + paperOf(step.stage[0]);
-    beat("top", step.stage.length > 1 ? "一番上の1件だけ解決" : "これを解決", { [top]: ["data-resolving"] }, {}, top);
+    beat("top", step.stage.length > 1 ? "一番上（右端）だけ解決" : "これを解決", { [top]: ["data-resolving"] }, {}, top);
   }
   return [...beats, ...pointing(notes)];
 }

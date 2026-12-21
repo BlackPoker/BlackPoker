@@ -79,8 +79,11 @@ export function act(board: HTMLElement, frame: Frame, { set, text, at, note }: B
   const place = ({ x, top, bottom }: ReturnType<typeof box>, below: boolean) => {
     const left = Math.min(Math.max(x, half + 3), wide - half - 3);
     const y = Math.min(Math.max(below ? bottom + gap : top - gap - high, 2), board.clientHeight - high - 2);
-    bubble.style.cssText = `left:${left}px;top:${y}px;--tail:${Math.min(Math.max(x - left, 14 - half), half - 14)}px`;
+    // 画面の向きや幅が変わってもずれないように、盤面の幅に対する割合で書く。
+    const part = (length: number) => (length / wide) * 100 + "cqw";
+    bubble.style.cssText = `left:${part(left)};top:${part(y)};--tail:${part(Math.min(Math.max(x - left, 14 - half), half - 14))}`;
     bubble.toggleAttribute("data-below", below);
+    return { left, top: y };
   };
   const from = box(), old = keys.map((key) => [find(board, key), Object.fromEntries(Object.keys(of(frame, key)).map((name) => [name, find(board, key).getAttribute(name) ?? ""]))] as const);
   let to = from;
@@ -92,9 +95,9 @@ export function act(board: HTMLElement, frame: Frame, { set, text, at, note }: B
   const below = owner === "B" || to.top - gap - high < 2;
   still(board, () => place(from, below));
   change();
-  place(to, below);
+  const { left, top } = place(to, below);
   // 人の言葉に重なるときは、人の言葉を引っ込める。
-  const speech = board.querySelector<HTMLElement>(".speech")!, left = parseFloat(bubble.style.left), top = parseFloat(bubble.style.top);
+  const speech = board.querySelector<HTMLElement>(".speech")!;
   const apart = left + half < speech.offsetLeft || left - half > speech.offsetLeft + speech.offsetWidth || top + high < speech.offsetTop || top > speech.offsetTop + speech.offsetHeight;
   speech.toggleAttribute("data-quiet", !apart);
 }

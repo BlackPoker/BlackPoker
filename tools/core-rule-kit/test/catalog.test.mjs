@@ -70,7 +70,7 @@ for (const [id, flow] of Object.entries({
 
 test("防壁設置：即時なのでステージに置かず、1点ダメージを受けて裏向きのチャージ状態で出す", () => {
   const [before, after] = frames(find("bulwark"));
-  assert.deepEqual([notes(after), after.text["ライフA"]], [["damage コスト：1点ダメージ", "new-wall 即時：すぐ場に出る"], "ライフ 7"]);
+  assert.deepEqual([notes(after), after.text["ライフA"]], [["damage コスト：1点ダメージ（ライフ8→7）", "new-wall 即時：すぐ場に出る"], "ライフ 7"]);
   assert.deepEqual([places(before)["new-wall"], places(after)["new-wall"], after.cards["new-wall"]["data-up"], places(after).damage], ["手札", "チャージ", "", "墓地"]);
 });
 
@@ -126,16 +126,16 @@ test("3件重なった場面：同じアクションの札も重ならず、上�
   assert.deepEqual(keys.map((id) => all[10].cards[id]["data-resolving"]), ["1", "", ""]);
   assert.deepEqual(keys.map((id) => places(all[8])[id]), ["ステージ", "墓地", "墓地"]);
   assert.equal(places(all[11])["key-soldier"], "チャージ");
-  assert.deepEqual(notes(all[5]), ["discard-a コスト：1枚捨てる", "key-counter-a ステージで待つ", "focus フォーカスはAへ"]);
-  assert.deepEqual(notes(all[7]), ["chance 2人ともパス", "key-counter-a 一番上の1件だけ解決"]);
-  assert.deepEqual(notes(all[8]), ["key-counter-b 無効になって墓地へ", "key-counter-a 使い終わって墓地へ", "chance チャンスはAへ"]);
+  assert.deepEqual(notes(all[5]), ["discard-a コスト：1枚捨てる", "key-counter-a 上（右）に重ねる＝割り込み", "focus 重ねたAから、1周を数え直す"]);
+  assert.deepEqual(notes(all[7]), ["chance 1周した＝2人ともパス", "key-counter-a 一番上（右端）だけ解決"]);
+  assert.deepEqual(notes(all[8]), ["key-counter-b 無効になって墓地へ", "key-counter-a 使い終わって墓地へ", "chance チャンスは、ターンを持つAへ"]);
 });
 
 const story = read("../src/data/guide.json");
 test("使ってみる：盤面に食い違いがなく、1本の対戦としてつながる", () => {
   assert.deepEqual(tableErrors(story), []);
   assert.deepEqual([...new Set(story.steps.map((s) => s.chapter))], story.chapters.map((_, i) => i));
-  assert.ok(story.steps.every((s) => s.caption.trim()));
+  assert.ok(story.steps.every((s) => s.caption.trim() && s.caption.length <= 33));
   // 教材と同じ進み方になる。
   const flow = (steps) => steps.map((s) => [s.turn, s.chance, s.focus, ...s.stage].join(" "));
   const all = flow(story.steps);
