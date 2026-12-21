@@ -2,6 +2,9 @@
 import KitBoard from "./KitBoard.astro";
 import type { Case, Story } from "../lib/catalog";
 import { rich } from "../lib/rich";
+import { frames } from "../lib/table.mjs";
+import { base } from "../lib/catalog";
+import voice from "../data/voice.json";
 /** 盤面を、再生ボタンで動かす。右（狭い画面では下）には、渡した説明を置く。 */
 interface Props {
   c: Case | Story;
@@ -13,8 +16,12 @@ interface Props {
 const { c, captions, parts } = Astro.props;
 const many = parts.length > 1;
 const by = c.steps.map((s) => s.passBy ?? s.say?.by);
+// 画面の文ごとの、音声のファイルの名前と秒数。
+const clip = (text: string) => (voice as Record<string, (string | number)[]>)[text];
+const notes = frames(c as Case).flatMap((f) => f.beats.flatMap(({ note }) => note ?? []));
+const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => clip(text)), notes: Object.fromEntries(notes.map((note) => [note, clip(note)])) };
 ---
-<case-player>
+<case-player data-clips={JSON.stringify(clips)} data-folder={base + "voice/"}>
   <div class="movie">
     {many && <div class="chapters">
       {parts.map(({ name, at }, i) => <button data-at={at} aria-label={`${i + 1} ${name}`}><b>{i + 1}</b><span>{name}</span></button>)}
@@ -33,6 +40,7 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
     </div>
     <div class="controls">
       <button data-prev>← 前へ</button><button data-play>▶ 再生</button><button data-next>次へ →</button>
+      <label><input type="checkbox" data-voice />音で解説する<small>（合成音声）</small></label>
     </div>
   </div>
   <div class="side"><slot /></div>
@@ -41,7 +49,11 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
 <script>
   import { act, framesOf, reducedMotion, settle, speak } from "../lib/board";
 
+  /** 音声のファイルの名前と、秒数。 */
+  type Clip = [string, number] | null | undefined;
+
   class CasePlayer extends HTMLElement {
+    private audio = new Audio();
     private timer?: number;
     private observer?: IntersectionObserver;
     private index = 0;
@@ -51,6 +63,7 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
     open!: (part: number) => void;
     disconnectedCallback() {
       window.clearTimeout(this.timer);
+      this.audio.pause();
       this.observer?.disconnect();
     }
     connectedCallback() {
@@ -72,11 +85,40 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
       // 自分で開いた説明は、図に合わせて閉じない。
       let follow = true;
 
-      /** 手順ごとの時間。文を読む時間を動く前と後に取り、吹き出しの時間とは別にする。 */
+      // 音での解説。画面の短い文と吹き出しを、出したときに読む。同じ audio を使い回し、押したときに一度鳴らせば、続きも鳴らせる。
+      const { audio } = this, voice = get<HTMLInputElement>("voice");
+      const clips: { captions: Clip[]; parts: Clip[]; notes: Record<string, Clip> } = JSON.parse(this.dataset.clips!);
+      /** 読んでいる音声と、読み終わらなくても先へ進む時刻。 */
+      let speech: Clip, limit = 0;
+      const talking = () => !!speech && !audio.paused && !audio.ended && performance.now() < limit;
+      const sound = () => {
+        limit = performance.now() + (speech![1] - audio.currentTime) * 1000 + 4000;
+        audio.play().catch(({ name }) => {
+          // 鳴らせない端末では、文を読む速さに戻す。次の文に替えたときの中断は、そのままでよい。
+          if (name === "AbortError") return;
+          voice.checked = false;
+          speech = undefined;
+          times();
+        });
+      };
+      const hush = () => {
+        audio.pause();
+        speech = undefined;
+      };
+      const say = (clip: Clip) => {
+        hush();
+        if (!voice.checked || !clip) return;
+        speech = clip;
+        audio.src = this.dataset.folder + clip[0] + ".mp3";
+        sound();
+      };
+
+      /** 手順ごとの時間。文を読む時間を動く前と後に取り、吹き出しの時間とは別にする。音で解説するときは、音声の長さに合わせる。 */
       const reading = (i: number) => 50 * captions[i].textContent!.trim().length;
-      const before = (i: number) => (frames[i].board["data-speaker"] ? 900 : 300) + reading(i);
-      const after = (i: number) => 500 + reading(i);
-      const hold = (note?: string) => (note ? 1200 + 80 * note.length : 700);
+      const heard = (clip: Clip) => (voice.checked && clip ? clip[1] * 1000 + 150 : 0);
+      const before = (i: number) => heard(clips.captions[i]) || (frames[i].board["data-speaker"] ? 900 : 300) + reading(i);
+      const after = (i: number) => 500 + (heard(clips.captions[i]) ? 0 : reading(i));
+      const hold = (note?: string) => (!note ? 700 : heard(clips.notes[note]) ? Math.max(heard(clips.notes[note]), 1100) : 1200 + 80 * note.length);
       const time = (i: number) => before(i) + after(i) + frames[i].beats.reduce((sum, { note }) => sum + hold(note), 0);
 
       const mark = (i: number) => {
@@ -103,6 +145,7 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
       };
       const show = (this.show = (i) => {
         window.clearTimeout(this.timer);
+        hush();
         rest = ready = undefined;
         moving = false;
         settle(board, frames[i], false);
@@ -120,6 +163,8 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
         window.clearTimeout(this.timer);
         rest = next;
         this.timer = window.setTimeout(() => {
+          // 音声が遅れて始まったときは、読み終わるまで待つ。
+          if (talking()) return later(100, next);
           rest = undefined;
           next();
         }, time);
@@ -127,8 +172,10 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
       /** 1つ先の手順へ。まとまりの始めなら、先に、何をするかを見せる。 */
       const go = (i: number) => {
         const part = at.indexOf(i);
-        if (part > 0 && !(playing && through)) open(part);
-        else run(i);
+        if (part > 0 && !(playing && through)) {
+          open(part);
+          say(clips.parts[part]);
+        } else run(i);
       };
       /** 手順が終わった後。まとまりの終わりでは止まり、手元で並べられるように、盤面をそのまま見せる。 */
       const ended = (i: number) => {
@@ -145,9 +192,11 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
         moving = true;
         mark(i);
         speak(board, frame);
+        say(clips.captions[i]);
         const beat = (n: number) => {
           if (n < beats.length) {
             act(board, frame, beats[n]);
+            if (beats[n].note) say(clips.notes[beats[n].note!]);
             return later(hold(beats[n].note), () => beat(n + 1));
           }
           settle(board, frame, true);
@@ -166,6 +215,7 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
           auto = false;
         }
         playing = false;
+        audio.pause();
         label();
       };
       /** 前の手順の最後の状態に戻してから、その手順を動かす。 */
@@ -174,10 +224,16 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
         run(i);
       };
       const start = () => {
-        if (ready === undefined && this.index === last && !moving) return open(0);
+        if (ready === undefined && this.index === last && !moving) {
+          open(0);
+          return say(clips.parts[0]);
+        }
         playing = true;
         if (ready !== undefined) run(at[ready]);
-        else if (rest) later(400, rest);
+        else if (rest) {
+          if (speech && !audio.ended) sound();
+          later(400, rest);
+        }
         else go(this.index + 1);
         label();
       };
@@ -200,13 +256,24 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
       play.onclick = by(() => (playing ? stop() : start()));
       prev.onclick = by(() => { stop(); jump(ready === undefined ? this.index - 1 : this.index); });
       next.onclick = by(() => { stop(); if (ready === undefined) go(this.index + 1); else run(at[ready]); });
-      chapters.forEach((button, part) => (button.onclick = by(() => open(part))));
+      chapters.forEach((button, part) => (button.onclick = by(() => { open(part); say(clips.parts[part]); })));
       for (const button of list("[data-go]")) button.onclick = by(() => { through = false; start(); });
       for (const button of list("[data-through]")) button.onclick = by(() => { through = true; start(); });
-      covers.forEach((cover, part) => {
+      const times = () => covers.forEach((cover, part) => {
         const total = frames.reduce((sum, _, i) => (i >= at[part] && i < (at[part + 1] ?? frames.length) ? sum + time(i) : sum), 0);
         cover.querySelector("[data-time]")!.textContent = `約${Math.max(5, Math.round(total / 5000) * 5)}秒`;
       });
+      // 音で解説するかどうかは、次に開いたページでも覚えておく。覚えられない設定の端末では、毎回選ぶ。
+      const KEY = "kit-voice";
+      try { voice.checked = localStorage.getItem(KEY) === "1"; } catch {}
+      voice.onchange = () => {
+        try { localStorage.setItem(KEY, voice.checked ? "1" : ""); } catch {}
+        // 付けたらすぐに、今出ている文を読む。鳴ることが分かり、押したときに一度鳴らさないと後で鳴らせない端末でも、続きが鳴る。
+        const note = board.querySelector<HTMLElement>(".note")!, shown = note.hidden ? undefined : clips.notes[note.textContent!];
+        say(ready === undefined ? shown ?? clips.captions[this.index] : clips.parts[ready]);
+        times();
+      };
+      times();
       for (const text of texts) text.querySelector("summary")!.addEventListener("click", () => (follow = false));
 
       for (const more of list<HTMLDetailsElement>("[data-more]")) more.open = wide.matches;
@@ -214,7 +281,7 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
       this.observer = new IntersectionObserver(([entry]) => {
         const seen = entry.intersectionRatio > .45;
         if (seen && auto && !playing) start();
-        else if (!seen && playing) stop();
+        else if (!seen && (playing || moving || talking())) stop();
       }, { threshold: 0.5 });
       this.observer.observe(board);
     }
@@ -224,7 +291,7 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
 <style>
   case-player { display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 1fr); gap: 1.5rem 2.5rem; align-items: start; }
   /* 低い画面では、図と文とボタンが1画面に入る幅まで縮める。 */
-  .movie { position: sticky; top: .6rem; width: 100%; max-width: max(300px, calc((100svh - 372px) / .812)); scroll-margin-top: .3rem; }
+  .movie { position: sticky; top: .6rem; width: 100%; max-width: max(300px, calc((100svh - 408px) / .812)); scroll-margin-top: .3rem; }
   /* 短い文は、図の上に大きく出す。話す人の色で塗り、変わったときに一瞬光らせて、目を向けやすくする。 */
   .captions { display: grid; overflow: hidden; border-radius: .5rem .5rem 0 0; background: #2b302b; color: #fff; }
   /* 文の長さが変わっても、下の図が動かないように重ねておく。 */
@@ -248,14 +315,20 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
   .start button { min-height: 50px; padding: .4rem 1.6rem; border-color: #a8560a; border-radius: 2rem; background: #a8560a; font-size: 1.1rem; }
   .start button small { margin-left: .7em; font-size: .8rem; font-weight: normal; letter-spacing: 0; }
   .start .plain { min-height: 36px; padding: .2rem .8rem; border: 0; background: none; color: #31483c; font-size: .88rem; font-weight: normal; text-decoration: underline; text-underline-offset: .25em; }
+  @media (min-width: 900px) and (max-height: 700px) { .start > div { gap: .45rem; padding: .7rem .9rem .5rem; } }
   .controls { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: .4rem; margin: 0; padding: .45rem 0; background: #faf9f5; }
   .controls button { min-height: 46px; padding: .3rem; }
   .controls button:not([data-play]) { background: #fff; color: #242522; }
+  .controls label { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: .45rem; min-height: 32px; font-size: .95rem; font-weight: bold; cursor: pointer; }
+  .controls label input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: #31483c; }
+  .controls label small { margin-left: -.45rem; font-size: .8rem; font-weight: normal; }
   .chapters { display: flex; gap: .25rem; padding-bottom: .4rem; }
   .chapters button { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: .3rem; min-width: 0; min-height: 40px; padding: 0 .2rem; border-color: #bdc6bb; background: #fff; color: #31483c; white-space: nowrap; }
   .chapters span { display: none; font-size: .9rem; }
   .chapters [aria-current] { flex: 0 0 auto; padding: 0 .7rem; background: #31483c; color: #fff; }
   .chapters [aria-current] span { display: inline; }
+  /* 狭い画面では、番号を押しやすい幅にする。まとまりの名前は、再生の前の説明の上に出る。 */
+  @media (max-width: 374px), (max-height: 500px) and (min-width: 560px) and (max-width: 800px) { .chapters [aria-current] { flex: 1 1 0; padding: 0 .2rem; } .chapters [aria-current] span { display: none; } }
   @media (max-width: 899px) {
     case-player { grid-template-columns: minmax(0, 1fr); }
     .movie { position: static; max-width: 560px; margin-inline: auto; }
@@ -269,16 +342,16 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
     .chapters, .controls { padding-inline: .5rem; }
     .captions p { padding: .4rem .7rem; }
     /* 図のほかに要る高さ（上のメニュー、番号か題名、短い文、ボタン）を引いて、1画面に収める。 */
-    .movie :global(.kit-frame) { width: min(100%, max(270px, calc((100svh - var(--rest, 254px)) / .812))); margin-inline: auto; }
+    .movie :global(.kit-frame) { width: min(100%, max(270px, calc((100svh - var(--rest, 290px)) / .812))); margin-inline: auto; }
   }
-  @media (max-width: 600px) and (max-height: 620px) { .movie { --rest: 222px; } }
+  @media (max-width: 600px) and (min-height: 501px) and (max-height: 620px) { .movie { --rest: 258px; } }
   @media (max-width: 360px) { .captions p { font-size: 1.05rem; } .start > div { padding: .7rem .8rem .5rem; gap: .5rem; } .start p { font-size: 1rem; } }
   /* 横向きのスマートフォンでは、図を左、文とボタンを右に並べる。 */
   @media (max-height: 500px) and (min-width: 560px) {
     case-player { grid-template-columns: minmax(0, 1fr); }
     .movie { position: static; display: grid; grid-template: "board chapters" auto "board captions" auto "board controls" 1fr / auto minmax(0, 1fr); column-gap: .8rem; width: 100%; max-width: none; margin: 0; }
     .view { grid-area: board; }
-    .movie :global(.kit-frame) { width: max(240px, calc((100svh - var(--rest, 62px)) / .812)); margin: 0; border: 1px solid #bdc6bb; border-radius: .5rem; }
+    .movie :global(.kit-frame) { width: min(max(240px, calc((100svh - var(--rest, 62px)) / .812)), max(270px, calc(100vw - 310px))); margin: 0; border: 1px solid #bdc6bb; border-radius: .5rem; }
     .start { border-radius: .5rem; }
     .chapters { grid-area: chapters; } .captions { grid-area: captions; border-radius: .5rem; } .controls { grid-area: controls; position: static; align-self: start; }
   }

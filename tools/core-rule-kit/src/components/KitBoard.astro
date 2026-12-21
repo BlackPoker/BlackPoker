@@ -52,7 +52,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   /* 置き場所は公式の配置図に合わせる。兵士とライフが前（マット側）、防壁と墓地と手札が後ろ。Bは、Aを180度回した形。 */
   .kit-board {
     --high: 81.2cqw; --stage-y: 40.6cqw; --a-front: 57.9cqw; --a-back: 73.1cqw; --b-front: 23.3cqw; --b-back: 8.1cqw;
-    --card-w: 11.6cqw; --card-h: 14.2cqw; --paper-w: 11.4cqw;
+    --card-w: 10.2cqw; --card-h: 14.2cqw; --paper-w: 11.4cqw;
     --mat-x: 16.6cqw; --mat-w: 82.6cqw; --column: 8.1cqw;
     --slot-0: 41.4cqw; --slot-1: 58.9cqw; --slot-2: 76.4cqw;
     --a-life: 91.2cqw; --a-hand: 34.6cqw; --a-person: 22.6cqw;
@@ -103,7 +103,11 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   /* ターン・チャンス・フォーカス。まだ合わせていないときは、マットの手前に並べる。 */
   .piece { left: var(--column); z-index: 30; padding: .7cqw .8cqw; border-radius: .2em; background: #fff; color: #151515; box-shadow: 0 1px 4px #1d292a60;
     font-size: clamp(10px, 2.8cqw, 14px); letter-spacing: -.05em; line-height: 1.2; text-align: center; white-space: nowrap; transform: translate(-50%, -50%);
-    transition: top .9s ease-in-out, left .9s ease-in-out; }
+    transition: top .9s ease-in-out, left .9s ease-in-out, transform .6s; }
+  /* ターンとチャンスは、マットの「ルールシステム」と同じ向きに置く。 */
+  :is(.turn, .chance) { transform: translate(-50%, -50%) rotate(90deg); }
+  /* 3つの札だけの場面では、札を大きく見せる。 */
+  [data-empty="1"] :is(.turn, .chance) { transform: translate(-50%, -50%) rotate(90deg) scale(1.22); }
   .piece :is(img, svg) { display: block; height: 7.6cqw; margin: 0 auto .2cqw; }
   .piece svg { height: 9.4cqw; transition: transform .7s ease-in-out; }
   .turn, .chance, .focus { top: 62cqw; }
@@ -137,20 +141,20 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .card[data-up=""] .faces { transform: rotateY(180deg); }
   .card .faces > * { position: absolute; inset: 0; border: 2px solid var(--color); border-radius: .35em; backface-visibility: hidden; }
   .card .back { transform: rotateY(180deg); }
-  .card .front { display: grid; place-items: center; background: #fff; color: #151515; font-size: calc(.5 * var(--card-w)); line-height: 1; }
+  .card .front { display: grid; place-items: center; background: #fff; color: #151515; font-size: 5.6cqw; line-height: 1; }
   .card .front :global(.pip i) { font-size: 1.15em; line-height: 0; }
-  /* 数字とマークは、カードの向きが変わっても、いつも正面から読める向きにする。 */
+  /* 縦向きのカードの数字とマークは、Bのものも正面から読める向きにする。横向きにすると、カードと一緒に倒れる。 */
   .card .front b { transform: rotate(var(--upright, 0deg)) translateY(-1.9cqw); transition: transform .7s ease-in-out; }
   .card[data-owner="B"] { --upright: -180deg; }
-  .card[data-owner="A"][data-place="ドライブ"] { --upright: -90deg; }
-  .card[data-owner="B"][data-place="ドライブ"] { --upright: -270deg; }
   .tag { position: absolute; left: 50%; top: calc(100% - .5cqw); width: max-content; text-align: center; white-space: pre-line; transition: top .7s ease-in-out; }
   .tag:empty { display: none; }
-  .card[data-place="ドライブ"] .tag { top: calc(100% - 1.4cqw); }
-  .card[data-place="ドライブ"][data-role="1"] .tag { top: calc(100% - 2.1cqw); }
-  .card[data-place="ドライブ"] .front b { transform: rotate(var(--upright)) translateY(-2.6cqw); }
+  /* 横向きでは、倒れた数字と重ならないように、数字を上へ、名前を下へ少しずらす。 */
+  .card[data-place="ドライブ"] .front b { transform: rotate(var(--upright, 0deg)) translateX(-1.15cqw); }
+  .card[data-place="ドライブ"] .tag { top: calc(100% + .4cqw); }
   /* ステージのカードには、誰の何かを書く。攻撃の間は、アタッカーとブロッカーも同じ形の帯にする。 */
   :is(.card[data-place="ステージ"], .card[data-role="1"], .paper) .tag { background: var(--color); color: #fff; line-height: 1.12; }
+  /* 小さい画面で、「アタッカー」の端が「ライフ」の帯に隠れないように、帯を短くする。 */
+  @container (max-width: 345px) { .card[data-role="1"] .tag { padding: 0 .15em; letter-spacing: -.1em; } }
   .card[data-place="ステージ"] .tag { top: calc(100% + 2.1cqw); }
   .card[data-place="ステージ"] .front b { transform: rotate(var(--upright, 0deg)) translateY(-2.9cqw); }
   /* 基礎アクションカードは、印刷された名前と絵が見えるように、右の空いた所に書く。 */

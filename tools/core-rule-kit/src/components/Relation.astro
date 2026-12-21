@@ -13,30 +13,30 @@ const roles = [
   <h2>3つの札と、ルールシステムの関係</h2>
   <p>動くのは、ほとんどがチャンスの札です。チャンスが1周して、フォーカスが指す人に戻るとき、その人の代わりに、ルールシステムが受け取ります。</p>
   <figure>
-    <svg viewBox="0 0 400 372" role="img" aria-labelledby="relation-title relation-desc">
+    <svg viewBox="0 0 400 404" role="img" aria-labelledby="relation-title relation-desc">
       <title id="relation-title">チャンスの札が1周して、ルールシステムに移り、ターンを持つ人に戻る図</title>
       <desc id="relation-desc">ターンもフォーカスもAのとき。1、Aがパスすると、チャンスはBへ。2、Bもパスすると、次はA。しかし、フォーカスがAなので、1周したことになる。3、Aの代わりに、ルールシステムがチャンスを受け取り、一番上の1件を解決する。4、誘発も済んだら、チャンスとフォーカスを、ターンを持つAに合わせる。</desc>
       <defs>
         <marker id="go" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#a8560a" /></marker>
       </defs>
-      <rect width="400" height="372" rx="8" fill="#dce2da" />
+      <rect width="400" height="404" rx="8" fill="#dce2da" />
       <g class="route">
-        <path d="M112 74 H284" marker-end="url(#go)" />
-        <path d="M322 114 V224" marker-end="url(#go)" />
-        <path d="M150 262 H78 V186" marker-end="url(#go)" />
-        <path class="no" d="M292 100 L130 128" />
+        <path d="M112 112 H284" marker-end="url(#go)" />
+        <path d="M322 150 V256" marker-end="url(#go)" />
+        <path d="M150 294 H78 V150" marker-end="url(#go)" />
+        <path class="no" d="M294 132 Q 200 166 108 134" />
       </g>
-      <g class="who"><circle cx="78" cy="74" r="30" fill="#1c6b48" /><text x="78" y="85">A</text><circle cx="322" cy="74" r="30" fill="#46438c" /><text x="322" y="85">B</text></g>
-      <g class="piece"><rect x="14" y="116" width="58" height="62" rx="4" /><image href={kit + "rally-the-troops.svg"} x="26" y="120" width="34" height="34" /><text x="43" y="171">ターン</text></g>
-      <g class="piece"><rect x="78" y="116" width="66" height="62" rx="4" /><path d="M9.371 0 18.742 17.791H13.637V35.278H5.105V17.791H0z" transform="translate(101.6 121)" /><text x="111" y="171">フォーカス</text></g>
-      <g class="piece"><rect x="150" y="232" width="226" height="62" rx="4" /><image href={kit + "catch.svg"} x="160" y="240" width="34" height="34" /><text x="177" y="288">チャンス</text><text class="big" x="288" y="260">ルールシステム</text><text x="288" y="281">一番上の1件を解決</text></g>
+      <g class="who"><circle cx="78" cy="112" r="30" fill="#1c6b48" /><text x="78" y="123">A</text><circle cx="322" cy="112" r="30" fill="#46438c" /><text x="322" y="123">B</text></g>
+      <g class="piece"><rect x="14" y="12" width="58" height="62" rx="4" /><image href={kit + "rally-the-troops.svg"} x="26" y="16" width="34" height="34" /><text x="43" y="67">ターン</text></g>
+      <g class="piece"><rect x="78" y="12" width="66" height="62" rx="4" /><path d="M9.371 0 18.742 17.791H13.637V35.278H5.105V17.791H0z" transform="rotate(180 60.4 26.15)" /><text x="111" y="67">フォーカス</text></g>
+      <g class="piece"><rect x="150" y="264" width="226" height="62" rx="4" /><image href={kit + "catch.svg"} x="160" y="272" width="34" height="34" /><text x="177" y="320">チャンス</text><text class="big" x="288" y="292">ルールシステム</text><text x="288" y="313">一番上の1件を解決</text></g>
       <g class="say">
-        <text x="198" y="42">① Aがパス</text><text x="198" y="60">チャンスはBへ</text>
-        <text x="308" y="144" class="end">② Bもパス。次はA</text><text x="308" y="162" class="end">でも、フォーカスがA</text><text x="308" y="180" class="end">＝1周した</text>
-        <text x="308" y="212" class="end">③ Aの代わりに受け取る</text>
-        <text x="16" y="324" class="left">④ 解決し、誘発も済んだら、チャンスと</text><text x="34" y="344" class="left">フォーカスを、ターンを持つ人（A）に合わせる</text>
+        <text x="210" y="80">① Aがパス</text><text x="210" y="98">チャンスはBへ</text>
+        <text x="308" y="184" class="end">② Bもパス。次はA</text><text x="308" y="202" class="end">でも、フォーカスがA</text><text x="308" y="220" class="end">＝1周した</text>
+        <text x="308" y="248" class="end">③ Aの代わりに受け取る</text>
+        <text x="16" y="356" class="left">④ 解決し、誘発も済んだら、チャンスと</text><text x="34" y="376" class="left">フォーカスを、ターンを持つ人（A）に合わせる</text>
       </g>
-      <g class="cross"><path d="M200 106 l18 18 m0 -18 l-18 18" /></g>
+      <g class="cross"><path d="M192 140 l18 18 m0 -18 l-18 18" /></g>
     </svg>
   </figure>
   <dl>{roles.map(([name, file, text]) => <><dt>{file ? <img src={kit + file} alt="" /> : <svg viewBox="0 0 18.742 35.278" aria-hidden="true"><path d="M9.371 0 18.742 17.791H13.637V35.278H5.105V17.791H0z" /></svg>}{name}</dt><dd>{text}</dd></>)}

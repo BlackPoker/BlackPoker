@@ -62,7 +62,7 @@ for (const [id, flow] of Object.entries({
   chain: ["A A A", "A A A 兵士召喚", "A B A 兵士召喚", "A B B カウンター 兵士召喚", "A A B カウンター 兵士召喚",
     "A A A カウンター カウンター 兵士召喚", "A B A カウンター カウンター 兵士召喚", "A ルールシステム A カウンター カウンター 兵士召喚",
     "A A A 兵士召喚", "A B A 兵士召喚", "A ルールシステム A 兵士召喚", "A A A"],
-  turn: ["A A A", "A A A エンド", "A B A エンド", "A ルールシステム A エンド", "B ルールシステム A", "B ルールシステム A", "B B B ドロー", "B A B ドロー", "B ルールシステム B ドロー", "B B B"],
+  turn: ["A A A", "A A A エンド", "A B A エンド", "A ルールシステム A エンド", "B ルールシステム A", "B ルールシステム B", "B B B ドロー", "B A B ドロー", "B ルールシステム B ドロー", "B B B"],
   attack: ["A A A", ...["アタック", "ブロック", "ダメージ判定"].flatMap((name) => ["A A A " + name, "A B A " + name, "A ルールシステム A " + name]), "A A A"],
 })) {
   test(id + " の進行", () => assert.deepEqual(find(id).steps.map((s) => [s.turn, s.chance, s.focus, ...s.stage].join(" ")), flow));
@@ -137,13 +137,16 @@ test("使ってみる：盤面に食い違いがなく、1本の対戦として�
   assert.deepEqual([...new Set(story.steps.map((s) => s.chapter))], story.chapters.map((_, i) => i));
   assert.ok(story.steps.every((s) => s.caption.trim() && s.caption.length <= 33));
   // 再生の前に見せる説明があり、まとまりの長さがそろっている。
-  assert.ok(story.chapters.every(({ name, text }, i) => name.trim() && text.trim() && text.length <= 60 && story.steps.filter((s) => s.chapter === i).length <= 5));
+  assert.ok(story.chapters.every(({ name, text }, i) => name.trim() && text.trim() && text.length <= 60 && story.steps.filter((s) => s.chapter === i).length <= 7));
   // 教材と同じ進み方になる。
   const flow = (steps) => steps.map((s) => [s.turn, s.chance, s.focus, ...s.stage].join(" "));
   const all = flow(story.steps);
-  assert.deepEqual(all.slice(2, 7), flow(find("soldier").steps));
-  assert.deepEqual(all.slice(6, 13), flow(find("counter").steps));
-  assert.deepEqual(all.slice(12), flow(find("turn").steps));
+  assert.deepEqual(all.slice(13, 18), flow(find("soldier").steps));
+  assert.deepEqual(all.slice(17, 24), flow(find("counter").steps));
+  assert.deepEqual(all.slice(23), flow(find("turn").steps));
+  // 最初の2つのまとまりは、カードを出さずに、3つの札だけを動かす。
+  assert.deepEqual(story.steps.map((s) => Boolean(s.empty)), story.steps.map((s) => s.chapter < 2));
+  assert.deepEqual(all.slice(1, 13), ["A A A", "A A A", "A B A", "A ルールシステム A", "A A A", "A B A", "A B B", "A A B", "A ルールシステム B", "A A A", "B B B", "A A A"]);
   const last = frames(story).at(-1);
   assert.deepEqual([last.text["ライフA"], last.text["ライフB"], last.text["手札B"], places(last).five, places(last).four], ["ライフ 6", "ライフ 5", "手札 2", "チャージ", "墓地"]);
 });
@@ -168,4 +171,16 @@ test("動きの順番：1つずつ動かすと、どの手順も最後の盤面�
       for (const [id, paper] of Object.entries(papers)) if (frame.papers[id]["data-place"] !== "away") assert.deepEqual(paper["data-name"] + paper["data-place"], frame.papers[id]["data-name"] + frame.papers[id]["data-place"]);
     });
   }
+});
+
+test("音での解説：動く図の文の全部に、音声がある", () => {
+  const voice = read("../src/data/voice.json"), folder = new URL("../public/voice/", import.meta.url);
+  const texts = [...cases, story].flatMap((c) => [
+    ...(c.chapters?.map(({ text }) => text) ?? [c.goal]),
+    ...c.steps.map((s) => s.caption ?? s.heading),
+    ...frames(c).flatMap((f) => f.beats.flatMap(({ note }) => note ?? [])),
+  ]);
+  assert.deepEqual([...new Set(texts)].filter((text) => !voice[text]), [], "文を変えたら、音声を作り直します（README の「音での解説」）");
+  assert.deepEqual(Object.keys(voice).filter((text) => !texts.includes(text)), [], "使わなくなった文が、voice.json に残っています");
+  assert.deepEqual(readdirSync(folder).sort(), [...new Set(Object.values(voice).map(([name]) => name + ".mp3"))].sort());
 });
