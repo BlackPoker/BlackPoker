@@ -160,6 +160,11 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
       /** 札も吹き出しも、その場に残して止める。 */
       const stop = () => {
         window.clearTimeout(this.timer);
+        // まとまりが終わっていれば、続きの動きは残っていない。
+        if (!moving && at.includes(this.index + 1)) {
+          rest = undefined;
+          auto = false;
+        }
         playing = false;
         label();
       };

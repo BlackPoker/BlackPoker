@@ -91,7 +91,7 @@ export function act(board: HTMLElement, frame: Frame, { set, text, at, note }: B
     const width = Math.ceil(words.getBoundingClientRect().width + bubble.offsetWidth - bubble.clientWidth + 2 * parseFloat(getComputedStyle(bubble).paddingLeft)) + 1;
     bubble.style.cssText = `width:${part(width)};max-width:none`;
     const height = bubble.offsetHeight;
-    if (!sizes.some((size) => size.height === height)) sizes.push({ width, height });
+    if (!sizes.some((size) => size.height === height)) sizes.push({ width: bubble.offsetWidth, height });
   }
   const box = (element: Element): Box => {
     const outer = board.getBoundingClientRect(), r = element.getBoundingClientRect();
@@ -126,20 +126,27 @@ export function act(board: HTMLElement, frame: Frame, { set, text, at, note }: B
       .filter((element) => element.checkVisibility?.({ opacityProperty: true }) ?? true)
       .map((element) => ({ box: box(element), weight: element.closest("[data-live]") ? Math.max(weight, 9) : weight }));
     const things = [
-      ...weigh('.card[data-up="1"]:not([data-place=ライフ]) .front .pip, .card > .tag:not(:empty), .paper > .tag:not(:empty)', 14),
-      ...weigh(".paper:not([data-place=away]) .faces, .zone, .piece, .pair b", 7),
+      ...weigh('.card[data-up="1"]:not([data-place=ライフ]) .front .pip, .card > .tag:not(:empty), .paper > .tag:not(:empty)', 40),
+      ...weigh(".paper:not([data-place=away]) .faces, .zone, .piece, .pair b", 10),
       ...weigh(".person", 4),
-      ...weigh(".card:not([data-place=ライフ]) .faces, .pile, .spot, .speech, .system", 1),
+      ...weigh(".speech", 3),
+      ...weigh(".card:not([data-place=ライフ]) .faces", 1),
+      // 山札の裏と空の枠には、読む所がない。
+      ...weigh(".pile, .spot, .system", 0.3),
       // マットの印字を指すときは、マットの外に置く。
       ...weigh(at === "mat" || at === "system" ? ".mat" : ".none", 9),
     ];
     // 同じくらいなら、近い所に、折らずに置く。広さは、盤面の大きさに合わせて比べる。
-    const unit = (wide / 390) ** 2, step = wide / 65;
+    const unit = (wide / 390) ** 2, step = wide / 50;
     let least = Infinity;
-    for (const size of sizes) for (let left = 3; left <= wide - size.width - 3; left += step) for (let top = 2; top <= tall - size.height - 2; top += step) {
+    // 近い所から探すと、遠い所をほとんど計算せずに済む。
+    const lanes = (from: number, last: number) => Array.from({ length: Math.max(1, Math.ceil((last - from) / step) + 1) }, (_, k) => Math.min(from + k * step, Math.max(last, from)));
+    const near = (low: number, high: number) => (a: number, b: number) => Math.abs(a - (low + high) / 2) - Math.abs(b - (low + high) / 2);
+    for (const size of sizes) for (const left of lanes(3, wide - size.width - 3).sort(near(to.left - size.width, to.right))) for (const top of lanes(2, tall - size.height - 2).sort(near(to.top - size.height, to.bottom))) {
       const note = { left, top, right: left + size.width, bottom: top + size.height };
       const gap = Math.hypot(Math.max(to.left - note.right, note.left - to.right, 0), Math.max(to.top - note.bottom, note.top - to.bottom, 0));
-      let cost = unit * (12 * Math.abs(gap * (390 / wide) - 9) + 120 * sizes.indexOf(size));
+      const far = gap * (390 / wide);
+      let cost = unit * (16 * Math.abs(far - 9) + 80 * Math.max(far - 110, 0) + 120 * sizes.indexOf(size));
       if (cost >= least) continue;
       for (const thing of things) cost += thing.weight * shared(note, thing.box);
       if (cost >= least) continue;
@@ -147,7 +154,7 @@ export function act(board: HTMLElement, frame: Frame, { set, text, at, note }: B
       const { start, tip } = point(note, to);
       for (let k = 1; k < 8; k++) {
         const x = start.x + ((tip.x - start.x) * k) / 8, y = start.y + ((tip.y - start.y) * k) / 8, dot = { left: x - 4, top: y - 4, right: x + 4, bottom: y + 4 };
-        if (!shared(dot, note)) for (const thing of things) if (thing.weight > 1) cost += 2 * thing.weight * shared(dot, thing.box);
+        if (!shared(dot, note)) for (const thing of things) cost += 5 * thing.weight * shared(dot, thing.box);
       }
       if (cost < least) [least, best] = [cost, { size, left, top }];
     }

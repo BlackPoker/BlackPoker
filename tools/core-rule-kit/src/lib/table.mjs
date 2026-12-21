@@ -199,21 +199,20 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
 
   const label = { turn: "ターン", chance: "チャンス", focus: "フォーカス" };
   const moved = Object.keys(label).filter((k) => step[k] !== before[k]);
-  const piece = (...keys) => {
-    const who = step[keys[0]];
-    beat(keys[0], who === "ルールシステム" ? "だから、ルールシステムが持つ"
-      : keys[0] === "turn" ? `ターンは${who}へ`
-      : before.chance === "ルールシステム" ? `${keys.length > 1 ? "2つとも、" : ""}ターンを持つ${who}へ`
-      : step.passBy ? `次は${who}`
-      : keys[0] === "focus" ? `重ねた${who}から、1周を数え直す`
-      : `${keys.map((k) => label[k]).join("と")}は${who}へ`, { board: keys.map((k) => "data-" + k) });
+  const piece = (key) => {
+    const who = step[key];
+    beat(key, who === "ルールシステム" ? "だから、ルールシステムが持つ"
+      : key === "turn" ? `ターンは${who}へ`
+      : before.chance === "ルールシステム" ? (key === "focus" && moved.includes("chance") ? `フォーカスも、${who}へ` : `ターンを持つ${who}へ`)
+      : step.passBy ? `${who}が動ける`
+      : key === "focus" ? `重ねた${who}から、1周を数え直す`
+      : `${label[key]}は${who}へ`, { board: ["data-" + key] });
   };
   if (moved.includes("turn")) piece("turn");
   // チャンスが、フォーカスの指す人に戻る所で、ルールシステムに移る。先に、フォーカスを指して理由を見せる。
   if (moved.includes("chance") && step.chance === "ルールシステム") beat("focus", `次は${step.focus}。フォーカスも${step.focus}＝1周した`, {});
   if (paper && !instant) showPaper();
-  if (moved.includes("chance") && moved.includes("focus") && !notes.focus) piece("chance", "focus");
-  else for (const k of ["chance", "focus"]) if (moved.includes(k)) piece(k);
+  for (const k of ["chance", "focus"]) if (moved.includes(k)) piece(k);
 
   if (resolving) {
     const top = [...rows].find(([, row]) => row === 0)?.[0] ?? "paper-" + paperOf(step.stage[0]);
