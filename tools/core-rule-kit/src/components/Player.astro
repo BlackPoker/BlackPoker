@@ -99,9 +99,15 @@ const { steps, battle } = c;
         next.disabled = i === panels.length - 1;
       };
       motion.onchange = () => show(index);
+      const scene = this.querySelector<HTMLElement>(".scene")!, controls = this.querySelector<HTMLElement>(".controls")!;
+      // 狭い画面で、短い文がボタンの下に隠れているときは、盤面を画面の上に合わせる。
+      const reveal = () => {
+        if (scene.getBoundingClientRect().bottom > controls.getBoundingClientRect().top + 1) scene.scrollIntoView({ behavior: motion.checked ? "smooth" : "auto" });
+      };
       const goTo = (i: number) => {
         stop();
         show(i);
+        reveal();
       };
       first.onclick = () => goTo(0);
       prev.onclick = () => goTo(index - 1);
@@ -120,10 +126,11 @@ const { steps, battle } = c;
         }
         if (index === panels.length - 1) show(0);
         play.textContent = "一時停止";
+        reveal();
         this.timer = window.setTimeout(advance, wait());
       };
       show(0);
-      this.querySelector<HTMLElement>(".controls")!.hidden = false;
+      controls.hidden = false;
     }
   }
   customElements.define("case-player", CasePlayer);
@@ -131,7 +138,7 @@ const { steps, battle } = c;
 <style>
   case-player { display: block; }
   /* 低い画面では、盤面と文とボタンが1画面に入る幅まで縮める。 */
-  .scene { max-width: clamp(560px, calc((100svh - 450px) * 1.42), 800px); }
+  .scene { max-width: clamp(564px, calc((100svh - 450px) * 1.42), 800px); }
   .scene :global(.kit-frame) { border-radius: .5rem .5rem 0 0; }
   /* 文の長さが変わっても、下のボタンが動かないように重ねておく。 */
   .captions { display: grid; border: 1px solid #bdc6bb; border-top: 0; border-radius: 0 0 .5rem .5rem; background: #fff; }

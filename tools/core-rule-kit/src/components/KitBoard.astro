@@ -108,7 +108,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   [data-owner="A"][data-zone="手札"] { --x: var(--a-hand); }
   [data-owner="B"][data-zone="手札"] { --x: var(--b-hand); }
   .zone, .tag { white-space: pre-line; text-align: center; }
-  .zone { left: var(--x); transform: translateX(-50%); line-height: 1.25; }
+  .zone { left: var(--x); width: max-content; transform: translateX(-50%); line-height: 1.25; }
   .zone[data-owner="A"] { top: calc(var(--y) + var(--card-h) / 2 + .7cqw); }
   .zone[data-owner="B"] { bottom: calc(var(--high) - var(--y) + var(--card-h) / 2 + .7cqw); }
   .pile, .back { background: repeating-linear-gradient(45deg, #334b42 0 3px, #486254 3px 5px); }

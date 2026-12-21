@@ -84,6 +84,8 @@ const list = scenes.map(([heading]) => {
 </script>
 <style>
   guide-board { display: block; }
+  /* とても狭い画面では、図の文字が札に重ならないように、図を左右に広げる。 */
+  @media (max-width: 360px) { guide-board { margin-inline: -14px; } }
   .line { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding-top: .45rem; }
   .captions { display: grid; flex: 1; }
   .captions p { grid-area: 1 / 1; margin: 0; font-size: .9rem; line-height: 1.45; }
