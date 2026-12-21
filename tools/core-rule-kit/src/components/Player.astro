@@ -96,7 +96,8 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
         if (wide.matches && follow && texts[now]) texts[now].open = true;
       };
       const label = () => {
-        play.textContent = playing ? "❚❚ 止める" : this.index === last && !moving && ready === undefined ? "↺ もう一度" : "▶ 再生";
+        const done = !moving && ready === undefined, part = at.indexOf(this.index + 1);
+        play.textContent = playing ? "❚❚ 止める" : done && this.index === last ? "↺ もう一度" : done && part > 0 ? `▶ ${part + 1}へ進む` : "▶ 再生";
         // 動いている間は、読み上げを続けて割り込ませない。
         captions[0].parentElement!.setAttribute("aria-live", playing ? "off" : "polite");
       };
@@ -111,8 +112,8 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
         stop();
         show(Math.max(at[part] - 1, 0));
         ready = part;
+        through = auto = false;
         mark(this.index);
-        auto = false;
         label();
       });
       const later = (time: number, next: () => void) => {
@@ -126,8 +127,14 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
       /** 1つ先の手順へ。まとまりの始めなら、先に、何をするかを見せる。 */
       const go = (i: number) => {
         const part = at.indexOf(i);
-        if (part > 0 && ready !== part && !(playing && through)) open(part);
+        if (part > 0 && !(playing && through)) open(part);
         else run(i);
+      };
+      /** 手順が終わった後。まとまりの終わりでは止まり、手元で並べられるように、盤面をそのまま見せる。 */
+      const ended = (i: number) => {
+        if (i < last && (through || !at.includes(i + 1))) return go(i + 1);
+        auto = false;
+        stop();
       };
       /** 前の手順から続けて、1つずつ順番に動かす。 */
       const run = (i: number) => {
@@ -146,7 +153,7 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
           settle(board, frame, true);
           moving = false;
           label();
-          if (playing) later(after(i), () => (i < last ? go(i + 1) : stop()));
+          if (playing) later(after(i), () => ended(i));
         };
         later(before(i), () => beat(0));
       };
@@ -177,10 +184,13 @@ const by = c.steps.map((s) => s.passBy ?? s.say?.by);
       // 再生の途中で画面から外れたら止め、戻ったら続ける。自分で止めた後と、1手順ずつ進めた後は、動かさない。
       let auto = false;
       const by = (action: () => void) => () => {
+        const used = document.activeElement as HTMLButtonElement;
         action();
         auto = playing;
         label();
         reveal();
+        // 押したボタンが消えたり、押せなくなったりしたら、キーで続けられるように、再生ボタンへ移る。
+        if (this.contains(used) && (used.disabled || !used.offsetParent)) play.focus({ preventScroll: true });
       };
       play.onclick = by(() => (playing ? stop() : start()));
       prev.onclick = by(() => { stop(); jump(ready === undefined ? this.index - 1 : this.index); });

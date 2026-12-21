@@ -128,7 +128,7 @@ test("3件重なった場面：同じアクションの札も重ならず、上�
   assert.equal(places(all[11])["key-soldier"], "チャージ");
   assert.deepEqual(notes(all[5]), ["discard-a コスト：1枚捨てる", "key-counter-a 上（右）に重ねる＝割り込み", "focus 重ねたAから、1周を数え直す"]);
   assert.deepEqual(notes(all[7]), ["focus 次はA。フォーカスもA＝1周した", "chance だから、ルールシステムが持つ", "key-counter-a 一番上（右端）だけ解決"]);
-  assert.deepEqual(notes(all[8]), ["key-counter-b 無効になって墓地へ", "key-counter-a 使い終わって墓地へ", "chance チャンスは、ターンを持つAへ"]);
+  assert.deepEqual(notes(all[8]), ["key-counter-b 無効になって墓地へ", "key-counter-a 使い終わって墓地へ", "chance ターンを持つAへ"]);
 });
 
 const story = read("../src/data/guide.json");

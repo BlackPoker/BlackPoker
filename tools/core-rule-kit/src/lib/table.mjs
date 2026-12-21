@@ -108,7 +108,7 @@ export function frames(c) {
         // 見えるのは、ステージ、墓地、場の兵士、手前の人の手札。
         const up = place === "ステージ" || place === "墓地" || (onField(place) && kind !== "防壁") || (place === "手札" && owner === "A");
         text["tag-" + id] = onField(place) ? role(id) ?? kind : place === "ステージ" ? owner + "の\n" + request : "";
-        return [id, { "data-place": place, "data-up": up ? "1" : "", "data-resolving": resolving && rows.get(id) === 0 ? "1" : "", style: "--i:" + i }];
+        return [id, { "data-place": place, "data-up": up ? "1" : "", "data-resolving": resolving && rows.get(id) === 0 ? "1" : "", "data-role": onField(place) && role(id) ? "1" : "", style: "--i:" + i }];
       })),
       papers: Object.fromEntries(papers.map((id) => {
         const { names } = PAPERS[id];
@@ -166,7 +166,7 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
   }
   quiet("data-pairs", ...(step.combatPhase === "result" ? Object.keys(frame.papers) : []));
   if (step.combatPhase === "blockers" && before.combatPhase !== "blockers") {
-    for (const { attacker, blocker } of c.battle) beat(blocker, cards[attacker].face + "をブロック", {}, words("tag-" + blocker));
+    for (const { attacker, blocker } of c.battle) beat(blocker, cards[attacker].face + "をブロック", { [blocker]: ["data-role"] }, words("tag-" + blocker));
   }
 
   // 同じ人の同じ動きが続くときは、一緒に動かす。
@@ -200,13 +200,13 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
   const label = { turn: "ターン", chance: "チャンス", focus: "フォーカス" };
   const moved = Object.keys(label).filter((k) => step[k] !== before[k]);
   const piece = (...keys) => {
-    const names = keys.map((k) => label[k]).join("と"), who = step[keys[0]];
+    const who = step[keys[0]];
     beat(keys[0], who === "ルールシステム" ? "だから、ルールシステムが持つ"
       : keys[0] === "turn" ? `ターンは${who}へ`
-      : before.chance === "ルールシステム" ? `${names}は、ターンを持つ${who}へ`
-      : step.passBy ? `次は、${who}が動ける`
+      : before.chance === "ルールシステム" ? `${keys.length > 1 ? "2つとも、" : ""}ターンを持つ${who}へ`
+      : step.passBy ? `次は${who}`
       : keys[0] === "focus" ? `重ねた${who}から、1周を数え直す`
-      : `${names}は${who}へ`, { board: keys.map((k) => "data-" + k) });
+      : `${keys.map((k) => label[k]).join("と")}は${who}へ`, { board: keys.map((k) => "data-" + k) });
   };
   if (moved.includes("turn")) piece("turn");
   // チャンスが、フォーカスの指す人に戻る所で、ルールシステムに移る。先に、フォーカスを指して理由を見せる。
@@ -250,7 +250,7 @@ export function tableErrors(c) {
     }
     if (s.combatPhase && !c.battle) bad("戦闘の組", n);
     for (const [at, note] of Object.entries(s.notes ?? {})) {
-      if (!note?.trim() || !(at in cards || parts.includes(at) || ["mat", "turn", "chance", "focus", "top"].includes(at) || /^paper-(attack|end)$/.test(at) || cards[at.replace(/^open-/, "")])) bad("吹き出し " + at, n);
+      if (!note?.trim() || !(at in cards || parts.includes(at) || ["mat", "system", "turn", "chance", "focus", "top"].includes(at) || /^paper-(attack|end)$/.test(at) || cards[at.replace(/^open-/, "")])) bad("吹き出し " + at, n);
     }
   });
   for (const pair of c.battle ?? []) if (!cards[pair.attacker] || !cards[pair.blocker]) bad("戦闘の組の札");

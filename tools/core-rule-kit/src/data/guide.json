@@ -3,8 +3,8 @@
     {"name": "札とカードを置く", "text": "マット、3つの札、2人のトランプを置きます。どこに何を置くかを見てください。"},
     {"name": "兵士を出す", "text": "Aが、♠5を兵士にします。すぐには出ません。2人が「何もしない」と決めるまで、♠5が待つ所を見てください。"},
     {"name": "割り込む", "text": "Aが、♦4も兵士にしようとします。Bが、それを止めに入ります。右に重なるカードを見てください。"},
-    {"name": "上から解決", "text": "2枚が重なっています。どちらを先に実行するかを見てください。"},
-    {"name": "ターンを渡す", "text": "Aが、ターンを終えます。ここでも、2人ともパスするまで待ちます。"},
+    {"name": "上から解決", "text": "2枚が重なっています。どちらから実行するかと、♦4がどうなるかを見てください。"},
+    {"name": "ターンを渡す", "text": "Aが、ターンを終えます。ここでも、2人ともパスするまで待ちます。ターンの札が動く所を見てください。"},
     {"name": "次の人の番", "text": "Bのターンが始まります。使ったカードを縦に戻し、2枚引きます。すぐ終わる方と、待つ方の違いを見てください。"}
   ],
   "actions": ["兵士召喚", "カウンター", "エンド", "チャージ", "ドロー"],
@@ -26,7 +26,7 @@
     }
   },
   "steps": [
-    {"chapter": 0, "caption": "真ん中に、ステージマットを置きます。3つの札も用意します。", "turn": "", "chance": "", "focus": "", "stage": [], "empty": true, "notes": {"mat": "ステージ：行動を積んで待つ所"}},
+    {"chapter": 0, "caption": "真ん中に、ステージマットを置きます。3つの札も用意します。", "turn": "", "chance": "", "focus": "", "stage": [], "empty": true, "notes": {"mat": "ステージ：行動を積んで待つ所", "system": "ルールシステム：人ではなく、ルールの席"}},
     {"chapter": 0, "caption": "先に動く人がAです。3つの札を、Aに合わせます。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "empty": true, "notes": {"turn": "ターン：Aの番", "chance": "チャンス：今、動ける人", "focus": "フォーカス：1周を数え始める人"}},
     {"chapter": 0, "caption": "カードを置きます。場所は、AもBも同じです。枚数は例です。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "notes": {"ライフA": "ライフ：山札。0枚になると負け", "墓地A": "墓地：捨て札を置く所", "wall-1": "防壁：裏向きの守り", "b-soldier": "兵士：攻めにも守りにも使う", "b-wall": "横向きは、使った後の印"}},
     {"chapter": 1, "caption": "Aは、♠5を兵士にしたい。コストを払い、ステージに置きます。", "turn": "A", "chance": "A", "focus": "A", "stage": ["兵士召喚"], "stagePlayers": ["A"], "say": {"by": "A", "text": "♠5で兵士召喚"}, "moves": {"wall-1": "ドライブ", "damage-1": "墓地", "five": "ステージ"}},
@@ -38,7 +38,7 @@
     {"chapter": 2, "caption": "Bが割り込み！ 相手の行動を止める「カウンター」です。", "turn": "A", "chance": "B", "focus": "B", "stage": ["カウンター", "兵士召喚"], "stagePlayers": ["B", "A"], "say": {"by": "B", "text": "♦4にカウンター"}, "moves": {"discard": "墓地", "seven": "ステージ"}},
     {"chapter": 3, "caption": "Bはパス。今度は、Aが割り込めます。", "turn": "A", "chance": "A", "focus": "B", "stage": ["カウンター", "兵士召喚"], "stagePlayers": ["B", "A"], "passBy": "B"},
     {"chapter": 3, "caption": "Aもパス。1件ずつ、後から重ねたほうを先に解決します。", "turn": "A", "chance": "ルールシステム", "focus": "B", "stage": ["カウンター", "兵士召喚"], "stagePlayers": ["B", "A"], "passBy": "A"},
-    {"chapter": 3, "caption": "♣で、4以上の数字なので、♦4を止めました。兵士になれません。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "moves": {"four": "墓地", "seven": "墓地"}},
+    {"chapter": 3, "caption": "♣7は、♦4の「4」以上なので止めました。兵士になれません。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "moves": {"four": "墓地", "seven": "墓地"}},
     {"chapter": 4, "caption": "Aは、ターンを終えたい。キットの「エンド」のカードを置きます。", "turn": "A", "chance": "A", "focus": "A", "stage": ["エンド"], "stagePlayers": ["A"], "say": {"by": "A", "text": "エンド"}},
     {"chapter": 4, "caption": "Aはパス。Bにも、動く機会があります。", "turn": "A", "chance": "B", "focus": "A", "stage": ["エンド"], "stagePlayers": ["A"], "passBy": "A"},
     {"chapter": 4, "caption": "Bもパス。エンドを解決します。", "turn": "A", "chance": "ルールシステム", "focus": "A", "stage": ["エンド"], "stagePlayers": ["A"], "passBy": "B"},
@@ -47,6 +47,6 @@
     {"chapter": 5, "caption": "次に、ドロー（カードを引く）。こちらは、ステージで待ちます。", "turn": "B", "chance": "B", "focus": "B", "stage": ["ドロー"], "stagePlayers": ["B"]},
     {"chapter": 5, "caption": "Bはパス。Aにも、動く機会があります。", "turn": "B", "chance": "A", "focus": "B", "stage": ["ドロー"], "stagePlayers": ["B"], "passBy": "B"},
     {"chapter": 5, "caption": "Aもパス。ドローを解決します。", "turn": "B", "chance": "ルールシステム", "focus": "B", "stage": ["ドロー"], "stagePlayers": ["B"], "passBy": "A"},
-    {"chapter": 5, "caption": "Bが2枚引きました。ここからはBのターン。同じことの繰り返しです。", "turn": "B", "chance": "B", "focus": "B", "stage": [], "moves": {"draw-1": "手札", "draw-2": "手札"}}
+    {"chapter": 5, "caption": "Bが2枚引きました。次はBが動きます。同じことの繰り返しです。", "turn": "B", "chance": "B", "focus": "B", "stage": [], "moves": {"draw-1": "手札", "draw-2": "手札"}}
   ]
 }

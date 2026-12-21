@@ -23,14 +23,15 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
       </>)}
     </>)}
     <img class="mat" src={kit + "mat.png"} alt="" data-key="mat" />
+    <span class="system" data-key="system" />
     <div class="piece focus" data-key="focus"><svg viewBox="0 0 18.742 35.278"><path d="M9.371 0 18.742 17.791H13.637V35.278H5.105V17.791H0z" /></svg>フォーカス</div>
     <div class="piece turn" data-key="turn"><img src={kit + "rally-the-troops.svg"} alt="" />ターン</div>
     <div class="piece chance" data-key="chance"><img src={kit + "catch.svg"} alt="" />チャンス</div>
     {c.battle?.map(pair => <span class="pair" data-slot={c.table.cards[pair.attacker].slot} data-kind={c.table.cards[pair.blocker].kind}><b>{pair.verdict}</b></span>)}
     {Object.entries(now.papers).map(([id, attributes]) => <div class="paper" data-key={"paper-" + id} {...attributes}>
       <div class="short-hinge"><div class="side-hinge"><div class="faces">
-        <img src={kit + PAPERS[id as keyof typeof PAPERS].front} alt="" />
-        <div class="back"><img src={kit + PAPERS[id as keyof typeof PAPERS].back} alt="" /></div>
+        <div class="face"><img src={kit + PAPERS[id as keyof typeof PAPERS].front} alt="" /></div>
+        <div class="face back"><img src={kit + PAPERS[id as keyof typeof PAPERS].back} alt="" /></div>
       </div></div></div>
       <span class="tag" data-text={"paper-" + id}>{now.text["paper-" + id]}</span>
     </div>)}
@@ -64,7 +65,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
     position: relative; height: var(--high); background: #dce2da; color: #23352b; overflow: hidden;
     font-size: clamp(10px, 2.95cqw, 15px); font-weight: bold; line-height: 1.25;
   }
-  .kit-board :is(.row, .person, .spot, .zone, .pile, .mat, .piece, .pair, .paper, .card, .speech, .note) { position: absolute; }
+  .kit-board :is(.row, .person, .spot, .zone, .pile, .mat, .piece, .system, .pair, .paper, .card, .speech, .note) { position: absolute; }
   .kit-board [data-owner="A"] { --y: var(--a-front); --back: var(--a-back); --color: var(--a-color); --back-side: var(--a-back-side); }
   .kit-board [data-owner="B"] { --y: var(--b-front); --back: var(--b-back); --color: var(--b-color); --back-side: var(--b-back-side); }
   .kit-board :is(.person, [data-kind="防壁"], [data-place="墓地"], [data-place="手札"], [data-zone="墓地"], [data-zone="手札"])[data-owner] { --y: var(--back); }
@@ -76,6 +77,8 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .row { left: var(--mat-x); right: 0; height: calc(var(--stage-y) - .1088 * var(--mat-w) - 1cqw); background: #edf1e9; border-radius: .3rem 0 0 .3rem; }
   .row[data-owner="A"] { bottom: 0; } .row[data-owner="B"] { top: 0; }
   .mat { left: var(--mat-x); top: var(--stage-y); width: var(--mat-w); transform: translateY(-50%); box-shadow: 0 1px 4px #1d292a40; }
+  /* マットの左端の「ルールシステム」の印字。指して説明するときだけ囲む。 */
+  .system { left: calc(var(--mat-x) + .7cqw); top: calc(var(--stage-y) - 8.1cqw); width: 4cqw; height: 16.2cqw; border-radius: .25em; }
   .spot, .pile { width: var(--card-w); height: var(--card-h); left: var(--x); top: var(--y); transform: translate(-50%, -50%); border-radius: .25em; }
   .spot, .pile, .zone, .card { transition: opacity .6s; }
   .spot { border: 1px dashed #8b9a8e; }
@@ -135,6 +138,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .card .faces > * { position: absolute; inset: 0; border: 2px solid var(--color); border-radius: .35em; backface-visibility: hidden; }
   .card .back { transform: rotateY(180deg); }
   .card .front { display: grid; place-items: center; background: #fff; color: #151515; font-size: calc(.5 * var(--card-w)); line-height: 1; }
+  .card .front :global(.pip i) { font-size: 1.15em; line-height: 0; }
   /* 数字とマークは、カードの向きが変わっても、いつも正面から読める向きにする。 */
   .card .front b { transform: rotate(var(--upright, 0deg)) translateY(-1.9cqw); transition: transform .7s ease-in-out; }
   .card[data-owner="B"] { --upright: -180deg; }
@@ -144,8 +148,8 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .tag:empty { display: none; }
   .card[data-place="ドライブ"] .tag { top: calc(100% - 1.4cqw); }
   .card[data-place="ドライブ"] .front b { transform: rotate(var(--upright)) translateY(-2.6cqw); }
-  /* ステージのカードには、誰の何かを書く。 */
-  .card[data-place="ステージ"] .tag, .paper .tag { background: var(--color); color: #fff; line-height: 1.12; }
+  /* ステージのカードには、誰の何かを書く。攻撃の間は、アタッカーとブロッカーも同じ形の帯にする。 */
+  :is(.card[data-place="ステージ"], .card[data-role="1"], .paper) .tag { background: var(--color); color: #fff; line-height: 1.12; }
   .card[data-place="ステージ"] .tag { top: calc(100% + 2.1cqw); }
   .card[data-place="ステージ"] .front b { transform: rotate(var(--upright, 0deg)) translateY(-2.9cqw); }
   /* 基礎アクションカードは、印刷された名前と絵が見えるように、右の空いた所に書く。 */
@@ -166,16 +170,16 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .paper[data-name="ダメージ判定"] .faces { transform: rotateZ(-90deg); }
   .paper .faces > * { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: .35em; background: #fff; backface-visibility: hidden; box-shadow: 0 1px 4px #1d292a60; }
   .paper .back { transform: rotateY(180deg); }
-  .paper .back img { display: block; width: 100%; height: 100%; }
-  /* チャージとドローは同じ面にあるので、使わない半分を薄くする。 */
-  .paper .back::after { content: ""; position: absolute; left: 6%; right: 6%; height: 45%; background: #fffffff0; opacity: 0; transition: opacity .4s; }
-  .paper[data-name="チャージ"] .back::after { bottom: 4%; }
-  .paper[data-name="ドロー"] .back::after { top: 4%; }
-  .paper:is([data-instant="1"], [data-name="ドロー"]) .back::after { opacity: .82; }
+  .paper .face img { display: block; width: 100%; height: 100%; }
+  /* 1つの面に2つのアクションがあるので、今使わない半分を薄くする。 */
+  .paper .face::after { content: ""; position: absolute; left: 6%; right: 6%; height: 45%; background: #fffffff0; opacity: 0; transition: opacity .4s; }
+  .paper:is([data-name="アタック"], [data-name="チャージ"]) .face::after { bottom: 4%; }
+  .paper:is([data-name="ダメージ判定"], [data-name="ドロー"]) .face::after { top: 4%; }
+  .paper:is([data-instant="1"], [data-name="ドロー"]) .back::after, .paper:is([data-name="アタック"], [data-name="ダメージ判定"]) .face:not(.back)::after { opacity: .82; }
 
   /* 今動いている物と、次に解決する1件を、同じ色の枠で囲む。 */
   .spot[data-live] { z-index: 5; }
-  :is(.spot, .piece, .mat)[data-live], .card:is([data-live], [data-resolving="1"]) .faces > *, .paper:is([data-live], [data-resolving="1"], [data-instant="1"]) .faces > * { box-shadow: 0 0 0 .8cqw var(--mark); }
+  :is(.spot, .system, .piece, .mat)[data-live], .card:is([data-live], [data-resolving="1"]) .faces > *, .paper:is([data-live], [data-resolving="1"], [data-instant="1"]) .faces > * { box-shadow: 0 0 0 .8cqw var(--mark); }
 
   /* 白い吹き出しは人の言葉、黄色い吹き出しは動きの説明。 */
   .speech { z-index: 45; padding: .2em .4em; border: 2px solid var(--color); border-radius: .8em; background: #fff; color: #1d2320; font-size: clamp(12px, 3.7cqw, 19px); white-space: nowrap; }
@@ -187,17 +191,21 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   [data-speaker="B"] .speech { --color: var(--b-color); right: .8cqw; top: calc(var(--b-back) + 7.6cqw); }
   [data-speaker="A"] .speech::after { left: 3.4cqw; bottom: calc(-.25em - 2px); transform: rotate(45deg); }
   [data-speaker="B"] .speech::after { right: 3.4cqw; top: calc(-.25em - 2px); transform: rotate(225deg); }
-  .note { z-index: 60; width: max-content; max-width: 78cqw; text-wrap: balance; word-break: auto-phrase; padding: .3em .7em; border-radius: .6em; background: #ffd968; color: #231c05; box-shadow: 0 2px 6px #1d292a66; transform: translateX(-50%);
-    font-size: clamp(13px, 3.75cqw, 19px); line-height: 1.3; text-align: center; transition: left .9s ease-in-out, top .9s ease-in-out; }
-  .note::after { content: ""; position: absolute; left: calc(50% + var(--tail, 0px)); bottom: -.35em; width: .75em; height: .75em; background: inherit; transform: translateX(-50%) rotate(45deg); }
-  .note[data-narrow] { max-width: 34cqw; }
-  .note[data-side="below"]::after { bottom: auto; top: -.35em; }
-  .note[data-side="left"]::after { left: 100%; bottom: calc(50% - .375em); }
-  .note[data-side="right"]::after { left: 0; bottom: calc(50% - .375em); }
+  .note { z-index: 60; text-wrap: balance; word-break: keep-all; padding: .3em .7em; border-radius: .6em; background: #ffd968; color: #231c05; filter: drop-shadow(0 1px 2px #1d292a80);
+    font-size: clamp(13px, 3.75cqw, 19px); line-height: 1.3; text-align: center; transition: left .9s ease-in-out, top .9s ease-in-out, --tail-x .9s ease-in-out, --tail-y .9s ease-in-out, --tail-l .9s ease-in-out, --tail-a .9s ease-in-out; }
+  /* とがった先。空いている所に置いた吹き出しから、指す物まで伸ばす。 */
+  .note::after { content: ""; position: absolute; z-index: -1; left: var(--tail-x); top: var(--tail-y); width: 18px; height: var(--tail-l); background: inherit; clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; transform: translateX(-50%) rotate(var(--tail-a)); }
 
   .pair { --from: var(--b-front); left: var(--slot); top: calc(var(--from) + var(--card-h) / 2); bottom: calc(var(--high) - var(--a-front) + var(--card-w) / 2); width: 0; border-left: 2px dashed var(--mark); z-index: 9; }
   .pair[data-kind="防壁"] { --from: var(--b-back); }
   .pair b { position: absolute; bottom: calc(var(--a-front) - var(--card-w) / 2 - var(--stage-y)); left: 0; transform: translate(-50%, 50%); padding: 0 .4em; border: 2px solid var(--mark); border-radius: .3em; background: #fff; font-size: 1.35em; white-space: nowrap; }
   [data-pairs=""] .pair, [data-pairs="blockers"] .pair b { display: none; }
+  /* 判定が終わって、チャンスがターンを持つ人に渡ったら、線と数字の見比べを片付ける。 */
+  [data-pairs="result"]:not([data-chance="ルールシステム"]) .pair { opacity: 0; transition: opacity .6s; }
   .kit-board[data-still] * { transition: none !important; }
+
+  @property --tail-x { syntax: "<length>"; inherits: true; initial-value: 0px; }
+  @property --tail-y { syntax: "<length>"; inherits: true; initial-value: 0px; }
+  @property --tail-l { syntax: "<length>"; inherits: true; initial-value: 0px; }
+  @property --tail-a { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
 </style>

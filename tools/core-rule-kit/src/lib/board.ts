@@ -75,69 +75,90 @@ export function act(board: HTMLElement, frame: Frame, { set, text, at, note }: B
     return change();
   }
   const target = find(board, at);
-  target.toggleAttribute("data-live", true);
-  for (const key of keys) if (key !== "board") find(board, key).toggleAttribute("data-live", true);
+  // 一緒に動く札とカードも、同じ枠で囲む。
+  const moving = keys.flatMap((key) => (key === "board" ? set[key].map((name) => name.replace("data-", "")).filter((name) => ["turn", "chance", "focus"].includes(name)) : key));
+  for (const key of [at, ...moving]) find(board, key).toggleAttribute("data-live", true);
   bubble.hidden = false;
-  bubble.firstElementChild!.innerHTML = rich(note);
+  // 折るのは、読点や記号の後と、「～って」の後だけ。言葉の途中では折らない。
+  bubble.firstElementChild!.innerHTML = rich(note).replace(/＝|って/g, "$&<wbr>");
 
-  const wide = board.clientWidth, tall = board.clientHeight, gap = 9;
-  // 横に長い形と、2行に折った形の大きさ。
-  const sizes = [false, true].map((narrow) => {
-    bubble.toggleAttribute("data-narrow", narrow);
-    return { narrow, half: bubble.offsetWidth / 2, high: bubble.offsetHeight };
-  });
+  const wide = board.clientWidth, tall = board.clientHeight;
+  // 1行の形と、折った形の大きさ。折ったときは、いちばん長い行の幅まで縮める。
+  const words = bubble.firstElementChild as HTMLElement, part = (length: number) => (length / wide) * 100 + "cqw";
+  const sizes: { width: number; height: number }[] = [];
+  for (const most of [78, 42, 34, 26]) {
+    bubble.style.cssText = `width:max-content;max-width:${most}cqw`;
+    const width = Math.ceil(words.getBoundingClientRect().width + bubble.offsetWidth - bubble.clientWidth + 2 * parseFloat(getComputedStyle(bubble).paddingLeft)) + 1;
+    bubble.style.cssText = `width:${part(width)};max-width:none`;
+    const height = bubble.offsetHeight;
+    if (!sizes.some((size) => size.height === height)) sizes.push({ width, height });
+  }
   const box = (element: Element): Box => {
     const outer = board.getBoundingClientRect(), r = element.getBoundingClientRect();
     return { left: r.left - outer.left, top: r.top - outer.top, right: r.right - outer.left, bottom: r.bottom - outer.top };
   };
-  const named = ":is(.paper, .card[data-place=ステージ]) > .tag:not(:empty)";
-  /** 指す物の周り。ステージのカードは、横や下に書いた名前も入れる。 */
-  const around = () => {
-    const all = [target, ...target.querySelectorAll(named)].map(box);
-    return { left: Math.min(...all.map((b) => b.left)), top: Math.min(...all.map((b) => b.top)), right: Math.max(...all.map((b) => b.right)), bottom: Math.max(...all.map((b) => b.bottom)) };
+  const between = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
+  /** 吹き出しの中から、指す物のいちばん近い所へ伸びる、とがった先。 */
+  const point = (note: Box, goal: Box) => {
+    const inset = Math.min(8, (goal.right - goal.left) / 3, (goal.bottom - goal.top) / 3);
+    const middle = { x: (note.left + note.right) / 2, y: (note.top + note.bottom) / 2 };
+    const end = { x: between(middle.x, goal.left + inset, goal.right - inset), y: between(middle.y, goal.top + inset, goal.bottom - inset) };
+    const start = { x: between(end.x, note.left + 14, note.right - 14), y: between(end.y, note.top + 10, note.bottom - 10) };
+    // 指す物の中に少しだけ入った所で止める。
+    const x = end.x - start.x, y = end.y - start.y, far = Math.hypot(x, y), reach = Math.max(far - inset + 1, 0);
+    return { start, reach, angle: Math.atan2(-x, y), tip: { x: start.x + (x / (far || 1)) * reach, y: start.y + (y / (far || 1)) * reach } };
   };
-  /** 置き方。指す物の上・下・左・右、横へのずらし（-1〜1）、折った形かどうか。 */
-  type Way = { side: string; shift: number; size: (typeof sizes)[number] };
-  const spot = ({ side, shift, size: { half, high } }: Way, b: Box) => {
-    // tip は、とがった先が指す所。吹き出しは、図の外に出ないように置く。
-    const tip = (b.left + b.right) / 2;
-    const x = side === "left" ? b.left - gap - half : side === "right" ? b.right + gap + half : tip + shift * (half - 16);
-    const y = side === "above" ? b.top - gap - high : side === "below" ? b.bottom + gap : (b.top + b.bottom - high) / 2;
-    const left = Math.min(Math.max(x, half + 3), wide - half - 3), top = Math.min(Math.max(y, 2), tall - high - 2);
-    return { tip, off: Math.abs(x - left) * +(side === "left" || side === "right") + Math.abs(y - top), left, top, box: { left: left - half, right: left + half, top, bottom: top + high } };
-  };
-  const place = (way: Way, b: Box) => {
-    const { tip, left, top, box } = spot(way, b), { half, narrow } = way.size;
-    // 画面の向きや幅が変わってもずれないように、盤面の幅に対する割合で書く。
-    const part = (length: number) => (length / wide) * 100 + "cqw";
-    bubble.style.cssText = `left:${part(left)};top:${part(top)};--tail:${part(Math.min(Math.max(tip - left, 14 - half), half - 14))}`;
-    bubble.dataset.side = way.side;
-    bubble.toggleAttribute("data-narrow", narrow);
-    return box;
+  const place = (size: (typeof sizes)[number], left: number, top: number, goal: Box, turn?: number) => {
+    const note = { left, top, right: left + size.width, bottom: top + size.height }, { start, reach, angle } = point(note, goal);
+    // 画面の向きや幅が変わってもずれないように、盤面の幅に対する割合で書く。角度は、近いほうへ回す。
+    const around = turn === undefined ? angle : angle + Math.round((turn - angle) / (2 * Math.PI)) * 2 * Math.PI;
+    bubble.style.cssText = `width:${part(size.width)};left:${part(left)};top:${part(top)};--tail-x:${part(start.x - left)};--tail-y:${part(start.y - top)};--tail-l:${part(reach)};--tail-a:${around}rad`;
+    return { note, angle: around };
   };
 
-  const from = around(), old = keys.map((key) => [find(board, key), Object.fromEntries(Object.keys(of(frame, key)).map((name) => [name, find(board, key).getAttribute(name) ?? ""]))] as const);
-  let to = from, best: Way = { side: "above", shift: 0, size: sizes[0] };
+  const from = box(target), old = keys.map((key) => [find(board, key), Object.fromEntries(Object.keys(of(frame, key)).map((name) => [name, find(board, key).getAttribute(name) ?? ""]))] as const);
+  let to = from, best = { size: sizes[0], left: 0, top: 0 };
   still(board, () => {
     change();
-    to = around();
-    // 動いた後の盤面で、カードや札をいちばん隠さない置き方を選ぶ。動く物とステージのカードは、特に隠さない。
-    const things = [...board.querySelectorAll<HTMLElement>(`.card:not([data-place=ライフ]), .paper:not([data-place=away]), ${named}, .pile, .zone, .piece, .person`)]
-      .map((element) => ({ box: box(element), weight: element.closest("[data-live]") ? 9 : element.closest("[data-place=ステージ], [data-place=stage]") ? 4 : element.matches(".piece") ? 2 : 1 }));
+    to = box(target);
+    // 動いた後の盤面で、いちばん隠さない所を探す。読む所（数字、名前、札）と、動く物は、特に隠さない。
+    const weigh = (selector: string, weight: number) => [...board.querySelectorAll<HTMLElement>(selector)]
+      .filter((element) => element.checkVisibility?.({ opacityProperty: true }) ?? true)
+      .map((element) => ({ box: box(element), weight: element.closest("[data-live]") ? Math.max(weight, 9) : weight }));
+    const things = [
+      ...weigh('.card[data-up="1"]:not([data-place=ライフ]) .front .pip, .card > .tag:not(:empty), .paper > .tag:not(:empty)', 14),
+      ...weigh(".paper:not([data-place=away]) .faces, .zone, .piece, .pair b", 7),
+      ...weigh(".person", 4),
+      ...weigh(".card:not([data-place=ライフ]) .faces, .pile, .spot, .speech, .system", 1),
+      // マットの印字を指すときは、マットの外に置く。
+      ...weigh(at === "mat" || at === "system" ? ".mat" : ".none", 9),
+    ];
+    // 同じくらいなら、近い所に、折らずに置く。広さは、盤面の大きさに合わせて比べる。
+    const unit = (wide / 390) ** 2, step = wide / 65;
     let least = Infinity;
-    for (const size of sizes) for (const side of (target.dataset.owner ?? target.dataset.by) === "B" ? ["below", "above", "right", "left"] : ["above", "below", "right", "left"]) {
-      for (const shift of side === "above" || side === "below" ? [0, -1, 1] : [0]) {
-        const way = { side, shift, size }, { off, box } = spot(way, to);
-        // 同じくらいなら、折らず、ずらさない。指す物から離れる置き方は避ける。
-        const cost = things.reduce((sum, thing) => sum + thing.weight * shared(box, thing.box), 0) + 40 * off + 60 * Math.abs(shift) + 120 * +size.narrow;
-        if (cost < least) [least, best] = [cost, way];
+    for (const size of sizes) for (let left = 3; left <= wide - size.width - 3; left += step) for (let top = 2; top <= tall - size.height - 2; top += step) {
+      const note = { left, top, right: left + size.width, bottom: top + size.height };
+      const gap = Math.hypot(Math.max(to.left - note.right, note.left - to.right, 0), Math.max(to.top - note.bottom, note.top - to.bottom, 0));
+      let cost = unit * (12 * Math.abs(gap * (390 / wide) - 9) + 120 * sizes.indexOf(size));
+      if (cost >= least) continue;
+      for (const thing of things) cost += thing.weight * shared(note, thing.box);
+      if (cost >= least) continue;
+      // とがった先が、読む所を横切らないようにする。
+      const { start, tip } = point(note, to);
+      for (let k = 1; k < 8; k++) {
+        const x = start.x + ((tip.x - start.x) * k) / 8, y = start.y + ((tip.y - start.y) * k) / 8, dot = { left: x - 4, top: y - 4, right: x + 4, bottom: y + 4 };
+        if (!shared(dot, note)) for (const thing of things) if (thing.weight > 1) cost += 2 * thing.weight * shared(dot, thing.box);
       }
+      if (cost < least) [least, best] = [cost, { size, left, top }];
     }
     old.forEach(([element, attributes]) => assign(element, attributes));
   });
-  still(board, () => place(best, from));
+  // 指す物の動く前の位置から、同じ間隔のまま、一緒に動かす。
+  const { size } = best, x = best.left + (from.left + from.right - to.left - to.right) / 2, y = best.top + (from.top + from.bottom - to.top - to.bottom) / 2;
+  let turn = 0;
+  still(board, () => (turn = place(size, between(x, 3, wide - size.width - 3), between(y, 2, tall - size.height - 2), from).angle));
   change();
-  const now = place(best, to);
+  const now = place(size, best.left, best.top, to, turn).note;
   // 人の言葉に重なるときは、人の言葉を引っ込める。
   const speech = board.querySelector<HTMLElement>(".speech")!;
   speech.toggleAttribute("data-quiet", shared(now, { left: speech.offsetLeft, top: speech.offsetTop, right: speech.offsetLeft + speech.offsetWidth, bottom: speech.offsetTop + speech.offsetHeight }) > 0);
