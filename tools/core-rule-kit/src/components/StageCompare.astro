@@ -1,5 +1,6 @@
 ---
 import { base, rules } from "../lib/catalog";
+import { rich } from "../lib/rich";
 
 // 2つの図は同じ場面。回転は、②が①、③が②の方を向く角度。①は対象がないので、傾けるだけ。
 const requests = [
@@ -26,9 +27,9 @@ const etc = rules + "common/common-etc.html";
         </g>
         <text x="95" y="107">場</text><text x="346" y="107">フォグ</text>
         <text x="54" y="329">フォグ</text><text x="305" y="329">場</text>
-        {requests.map(({ card, bare: [x, y, turn] }, i) => (
-          <g class:list={["card", i === last && "next"]} transform={`translate(${x} ${y}) rotate(${turn})`}>
-            <rect x="-21" y="-29" width="42" height="58" rx="4" /><text y="6">{card}</text>
+        {requests.map(({ card, by, bare: [x, y, turn] }, i) => (
+          <g class:list={["card", i === last && "next"]} data-by={by} transform={`translate(${x} ${y}) rotate(${turn})`}>
+            <rect x="-21" y="-29" width="42" height="58" rx="4" /><text y="7" transform={by === "B" ? "rotate(180)" : undefined}><tspan class="suit">{card[0]}</tspan>{card.slice(1)}</text>
           </g>
         ))}
         <marker id="aim-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 z" /></marker>
@@ -53,8 +54,8 @@ const etc = rules + "common/common-etc.html";
         <text x="54" y="352">フォグ</text><text x="249" y="352">場</text>
         <image href={base + "kit/mat.png"} x="14" y="172.5" width="372" height="81" />
         {requests.map(({ card, by, kit }, i) => (
-          <g class:list={["card", i === last && "next"]} transform={`translate(${kit} 213) rotate(${by === "B" ? 180 : 0})`}>
-            <rect x="-21" y="-29" width="42" height="58" rx="4" /><text y="6">{card}</text>
+          <g class:list={["card", i === last && "next"]} data-by={by} transform={`translate(${kit} 213)`}>
+            <rect x="-21" y="-29" width="42" height="58" rx="4" /><text y="7"><tspan class="suit">{card[0]}</tspan>{card.slice(1)}</text>
           </g>
         ))}
         {requests.map(({ no, kit }) => <text class="no" x={kit} y="162">{no}</text>)}
@@ -63,7 +64,7 @@ const etc = rules + "common/common-etc.html";
       <figcaption><strong>キットがあるとき</strong>中央のステージマットに、左の「下」から右の「上」へ順に並べる。ターンなどの札は省いています。</figcaption>
     </figure>
   </div>
-  <ul class="scene">{requests.map(({ no, text }) => <li>{no} {text}</li>)}</ul>
+  <ul class="scene">{requests.map(({ no, text }) => <li set:html={no + " " + rich(text)} />)}</ul>
   <p>どちらの置き方でも、全員がパスするたびに、最後に積んだものから1件ずつ解決します。③で②が無効になり、次に全員がパスすると①を解決します。チャージなどの即時アクションは、ステージに積まず、すぐに解決します。</p>
   <h3>キットがないときの注意</h3>
   <ul>
@@ -86,9 +87,12 @@ const etc = rules + "common/common-etc.html";
   svg text { font-size: 15px; font-weight: bold; text-anchor: middle; fill: #23352b; }
   .table { fill: #dce2da; }
   .zone { fill: none; stroke: #5d6f63; stroke-dasharray: 5 4; }
-  .card rect { fill: #fff; stroke: #303630; }
-  .card text { font: bold 19px "BlackPoker Suit", Georgia, serif; fill: #202720; }
-  .card.next rect { stroke: #96601b; stroke-width: 3; }
+  /* 動く図と同じく、Aは緑、Bは紫の枠。次に解決する1件は、橙の枠を足す。 */
+  .card rect { fill: #fff; stroke: #1c6b48; stroke-width: 2.5; }
+  .card[data-by="B"] rect { stroke: #46438c; }
+  .card text { font: bold 21px "Times New Roman", "Yu Mincho", "Hiragino Mincho ProN", serif; fill: #151515; }
+  .card .suit { font-family: "BlackPoker Suit"; font-weight: 400; }
+  .card.next rect { outline: 3.5px solid #d98200; outline-offset: 1px; border-radius: 4px; }
   .aim { fill: none; stroke: #31483c; stroke-width: 2; }
   marker path { fill: #31483c; }
   svg .no { font-size: 20px; }

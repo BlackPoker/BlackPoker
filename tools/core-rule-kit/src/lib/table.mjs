@@ -9,6 +9,16 @@ export const PAPERS = {
   attack: { front: "attack.png", back: "block.png", names: ["アタック", "ブロック", "ダメージ判定"] },
   end: { front: "end.png", back: "draw.png", names: ["エンド", "チャージ", "ドロー"] },
 };
+/** 基礎アクションカードの絵の部分だけを切り出す範囲（印刷用の画像の座標）。
+ * @type {Record<string, { file: string, box: string } | undefined>} */
+export const ICONS = {
+  アタック: { file: "attack.png", box: "122 100 222 222" },
+  ダメージ判定: { file: "attack.png", box: "122 388 222 222" },
+  ブロック: { file: "block.png", box: "85 152 297 297" },
+  エンド: { file: "end.png", box: "85 152 297 297" },
+  チャージ: { file: "draw.png", box: "118 100 222 222" },
+  ドロー: { file: "draw.png", box: "118 389 222 222" },
+};
 export const paperOf = (name) => Object.keys(PAPERS).find((id) => PAPERS[id].names.includes(name));
 
 /** 紙を使う手順を、名前・置き場所・使う人で返す。使わない手順は undefined。 */
@@ -191,7 +201,7 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
   const moved = Object.keys(label).filter((k) => step[k] !== before[k]);
   const piece = (...keys) => {
     const names = keys.map((k) => label[k]).join("と"), who = step[keys[0]];
-    beat(keys[0], who === "ルールシステム" ? "1周した＝2人ともパス"
+    beat(keys[0], who === "ルールシステム" ? "だから、ルールシステムが持つ"
       : keys[0] === "turn" ? `ターンは${who}へ`
       : before.chance === "ルールシステム" ? `${names}は、ターンを持つ${who}へ`
       : step.passBy ? `次は、${who}が動ける`
@@ -199,6 +209,8 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
       : `${names}は${who}へ`, { board: keys.map((k) => "data-" + k) });
   };
   if (moved.includes("turn")) piece("turn");
+  // チャンスが、フォーカスの指す人に戻る所で、ルールシステムに移る。先に、フォーカスを指して理由を見せる。
+  if (moved.includes("chance") && step.chance === "ルールシステム") beat("focus", `次は${step.focus}。フォーカスも${step.focus}＝1周した`, {});
   if (paper && !instant) showPaper();
   if (moved.includes("chance") && moved.includes("focus") && !notes.focus) piece("chance", "focus");
   else for (const k of ["chance", "focus"]) if (moved.includes(k)) piece(k);

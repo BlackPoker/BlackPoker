@@ -13,6 +13,7 @@ const chain = cases.find((c) => c.id === "chain")!;
   </p><details>
     <summary>言葉の意味を見る</summary>
     <Words list={["リクエスト", "ステージ", "キーカード", "ターン", "チャンス", "フォーカス", "パス", "通常／即時", "メイン／クイック", "割り込み", "解決", "対象", "無効", "誘発", "カウンター", "コスト", "ライフ", "フォグ", "墓地", "基礎アクションカード"]} />
+    <p><a href={base + "quick-start/#relation"}>3つの札と、ルールシステムの関係を図で見る →</a></p>
   </details><aside>
     <strong>解決するのは、いつも一番上の1件だけ。</strong>1件解決したら、もう一度2人ともパスするまで、次の1件は解決しません。
   </aside><ol class="retrace numbered">
@@ -69,7 +70,7 @@ const chain = cases.find((c) => c.id === "chain")!;
     </li>
   </ol><section id="example">
     <h2>例：カウンターにカウンターを重ねた</h2>
-    <Player c={chain} captions={chain.steps.map((s) => ({ text: s.heading }))}>
+    <Player c={chain} captions={chain.steps.map((s) => s.heading)} parts={[{ name: chain.title, at: 0, text: chain.goal }]}>
       <p>Aのターンです。Aの兵士召喚に、Bがカウンターを重ね、Aがそのカウンターに、カウンターを重ねます。</p>
       <p>9番目の場面では、兵士召喚が残っていますが、続けて解決しません。チャンスとフォーカスをターンプレイヤーのAに合わせます。Aがパスすると、<strong>Bはもう一度、兵士召喚に割り込めます</strong>。2人ともパスして、はじめて解決します。</p>
     </Player>

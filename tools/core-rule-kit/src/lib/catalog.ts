@@ -49,6 +49,7 @@ export interface Case {
   id: string;
   title: string;
   category: string;
+  /** 何を見る例か。一覧と、再生の前に出す。 */
   goal: string;
   setup: string;
   note: string;
@@ -80,7 +81,8 @@ export interface Frame {
 }
 /** 「使ってみる」の、1本につながった対戦の流れ。盤面の形は教材と同じ。 */
 export interface Story {
-  chapters: string[];
+  /** まとまりの名前と、再生の前に見せる、何をするかの説明 */
+  chapters: { name: string; text: string }[];
   actions: string[];
   table: Case["table"];
   battle?: BattlePair[];

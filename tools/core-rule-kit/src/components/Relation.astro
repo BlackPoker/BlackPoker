@@ -1,0 +1,62 @@
+---
+import { base, core } from "../lib/catalog";
+/** 3つの札と、ルールシステムの関係。公式ルールの「フォーカス」「パス」「コアフロー」に合わせる。 */
+const kit = base + "kit/";
+const roles = [
+  ["ターン", "rally-the-troops.svg", "今、誰の番か。1件を解決した後は、ターンを持つ人から始めます。"],
+  ["チャンス", "catch.svg", "今、動ける人。パスすると、次の人へ移ります。"],
+  ["フォーカス", "", "1周を数え始める人。自分でリクエストした人に向けます。"],
+] as const;
+---
+<section id="relation">
+  <h2>3つの札と、ルールシステムの関係</h2>
+  <p>動くのは、ほとんどがチャンスの札です。チャンスが1周して、フォーカスが指す人に戻るとき、その人の代わりに、ルールシステムが受け取ります。</p>
+  <figure>
+    <svg viewBox="0 0 400 372" role="img" aria-labelledby="relation-title relation-desc">
+      <title id="relation-title">チャンスの札が1周して、ルールシステムに移り、ターンを持つ人に戻る図</title>
+      <desc id="relation-desc">ターンもフォーカスもAのとき。1、Aがパスすると、チャンスはBへ。2、Bもパスすると、次はA。しかし、フォーカスがAなので、1周したことになる。3、Aの代わりに、ルールシステムがチャンスを受け取り、一番上の1件を解決する。4、チャンスとフォーカスを、ターンを持つAに合わせる。</desc>
+      <defs>
+        <marker id="go" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#a8560a" /></marker>
+      </defs>
+      <rect width="400" height="372" rx="8" fill="#dce2da" />
+      <g class="route">
+        <path d="M112 74 H284" marker-end="url(#go)" />
+        <path d="M322 114 V232" marker-end="url(#go)" />
+        <path d="M150 262 H78 V186" marker-end="url(#go)" />
+        <path class="no" d="M292 100 L130 128" />
+      </g>
+      <g class="who"><circle cx="78" cy="74" r="30" fill="#1c6b48" /><text x="78" y="85">A</text><circle cx="322" cy="74" r="30" fill="#46438c" /><text x="322" y="85">B</text></g>
+      <g class="piece"><rect x="14" y="116" width="58" height="62" rx="4" /><image href={kit + "rally-the-troops.svg"} x="26" y="120" width="34" height="34" /><text x="43" y="171">ターン</text></g>
+      <g class="piece"><rect x="78" y="116" width="66" height="62" rx="4" /><path d="M9.371 0 18.742 17.791H13.637V35.278H5.105V17.791H0z" transform="translate(101.6 121)" /><text x="111" y="171">フォーカス</text></g>
+      <g class="piece"><rect x="150" y="232" width="226" height="62" rx="4" /><image href={kit + "catch.svg"} x="160" y="240" width="34" height="34" /><text x="177" y="288">チャンス</text><text class="big" x="288" y="260">ルールシステム</text><text x="288" y="281">一番上の1件を解決</text></g>
+      <g class="say">
+        <text x="198" y="42">① Aがパス</text><text x="198" y="60">チャンスはBへ</text>
+        <text x="308" y="144" class="end">② Bもパス。次はA</text><text x="308" y="162" class="end">でも、フォーカスがA</text><text x="308" y="180" class="end">＝1周した</text>
+        <text x="308" y="212" class="end">③ Aの代わりに受け取る</text>
+        <text x="16" y="324" class="left">④ 解決したら、チャンスとフォーカスを、</text><text x="34" y="344" class="left">ターンを持つ人（ここではA）に合わせる</text>
+      </g>
+      <g class="cross"><path d="M200 106 l18 18 m0 -18 l-18 18" /></g>
+    </svg>
+  </figure>
+  <dl>{roles.map(([name, file, text]) => <><dt>{file ? <img src={kit + file} alt="" /> : <svg viewBox="0 0 18.742 35.278" aria-hidden="true"><path d="M9.371 0 18.742 17.791H13.637V35.278H5.105V17.791H0z" /></svg>}{name}</dt><dd>{text}</dd></>)}
+    <dt><span aria-hidden="true">♣</span>ルールシステム</dt><dd>人ではなく、ルールの番。チャンスが1周したら受け取り、ステージの一番上の1件だけを解決します。</dd></dl>
+  <p>Bが割り込むと、フォーカスはBを指します。すると、BとAがパスしたところで1周です。<strong>割り込むたびに、1周を数え直します。</strong>くわしくは、<a href={core + "#coreflowsec"}>公式ルールのコアフロー</a>にあります。</p>
+</section>
+<style>
+  section { margin-top: 2.5rem; scroll-margin-top: 1rem; }
+  figure { max-width: 520px; margin: 0 0 1rem; }
+  figure svg { display: block; width: 100%; height: auto; }
+  svg text { font-size: 14px; font-weight: bold; text-anchor: middle; fill: #20211e; }
+  .route path { fill: none; stroke: #a8560a; stroke-width: 5; }
+  .route .no { stroke-width: 3; stroke-dasharray: 6 5; opacity: .75; }
+  .cross path { stroke: #a22041; stroke-width: 5; }
+  .who text { font-size: 30px; fill: #fff; }
+  .piece rect { fill: #fff; stroke: #8b9a8e; }
+  .piece text { font-size: 12px; }
+  .piece .big { font-size: 17px; }
+  .say .left { text-anchor: start; } .say .end { text-anchor: end; }
+  dl { grid-template-columns: 9.2em minmax(0, 1fr); gap: .6rem .8rem; max-width: 72ch; line-height: 1.6; }
+  dt { display: flex; align-items: center; gap: .5rem; align-self: start; font-weight: bold; }
+  dt :is(img, svg, span) { flex: none; width: 1.8rem; height: 1.8rem; object-fit: contain; font-size: 1.5rem; line-height: 1.8rem; text-align: center; }
+  @media (max-width: 430px) { dl { grid-template-columns: 1fr; gap: .1rem; } dd { margin-bottom: .6rem; } }
+</style>

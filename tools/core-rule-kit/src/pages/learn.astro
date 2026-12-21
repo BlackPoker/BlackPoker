@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { base, core, casePath } from "../lib/catalog";
+import { rich } from "../lib/rich";
 const lessons = [
   [
     "ターンとチャンス",
@@ -53,12 +54,13 @@ const lessons = [
       <section>
         <>
           <h2>{title}</h2>
-          <p class="flow">{flow}</p>
+          <p class="flow" set:html={rich(flow)} />
           <p>{body}</p>
           <div class="links">
             <>
               <a href={core + "#" + anchor}>公式ルールの該当箇所 ↗</a>
               <a href={casePath(id)}>ケースで確かめる →</a>
+              {title === "ターンとチャンス" && <a href={base + "quick-start/#relation"}>3つの札と、ルールシステムの関係 →</a>}
               {title === "ステージと解決" && <><a href={base + "retrace/"}>混乱したとき →</a><a href={base + "quick-start/#without-kit"}>キットがないときの置き方 →</a></>}
             </>
           </div>

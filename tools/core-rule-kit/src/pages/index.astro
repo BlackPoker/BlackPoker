@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { base, casePath, version } from "../lib/catalog";
+import { rich } from "../lib/rich";
 ---
 
 <Layout title="コアルールキット"
@@ -17,8 +18,8 @@ import { base, casePath, version } from "../lib/catalog";
     </div>
     <figure class="cover">
       <figcaption>ステージの模式図</figcaption><div class="playing back">
-        ♠ 5<small>兵士召喚</small>
-      </div><div class="playing front">♣ 7<small>カウンター</small></div><a
+        <span set:html={rich("♠5")} /><small>兵士召喚</small>
+      </div><div class="playing front"><span set:html={rich("♣7")} /><small>カウンター</small></div><a
         href={casePath("counter")}>この順番を再生する ↗</a>
     </figure>
   </section>

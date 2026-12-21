@@ -1,31 +1,43 @@
 ---
 import KitBoard from "./KitBoard.astro";
 import type { Case, Story } from "../lib/catalog";
-/** 盤面を、開いたら自動で動かす。右（狭い画面では下）には、渡した説明を置く。 */
+import { rich } from "../lib/rich";
+/** 盤面を、再生ボタンで動かす。右（狭い画面では下）には、渡した説明を置く。 */
 interface Props {
   c: Case | Story;
   /** 手順ごとの短い文 */
-  captions: { text: string }[];
-  /** まとまりの名前と、その始めの手順の番号 */
-  chapters?: { name: string; at: number }[];
+  captions: string[];
+  /** 再生の前に、何をするかを見せるまとまり。at は始めの手順の番号。2つ以上なら、まとまりごとに止まる。 */
+  parts: { name: string; at: number; text: string }[];
 }
-const { c, captions, chapters } = Astro.props;
+const { c, captions, parts } = Astro.props;
+const many = parts.length > 1;
+const by = c.steps.map((s) => s.passBy ?? s.say?.by);
 ---
 <case-player>
   <div class="movie">
-    {chapters && <div class="chapters" hidden>
-      {chapters.map(({ name, at }, i) => <button data-at={at} aria-label={`${i + 1} ${name}`}><b>{i + 1}</b><span>{name}</span></button>)}
+    {many && <div class="chapters">
+      {parts.map(({ name, at }, i) => <button data-at={at} aria-label={`${i + 1} ${name}`}><b>{i + 1}</b><span>{name}</span></button>)}
     </div>}
-    <KitBoard c={c} />
-    <div class="captions" aria-atomic="true">
-      {captions.map(({ text }, i) => <p data-caption data-off={i ? "" : undefined}>{!chapters && <small>{i + 1}/{captions.length}</small>}{text}</p>)}
+    <div class="captions" aria-live="polite">
+      {parts.map(({ name }, i) => <p data-title data-off={i ? "" : undefined}>{many ? `${i + 1}．${name}` : "これから見ること"}</p>)}
+      {captions.map((text, i) => <p data-caption data-by={by[i]} data-off><b class="who">{by[i]}</b><span>{!many && <small>{i + 1}/{captions.length}</small>}<span set:html={rich(text)} /></span></p>)}
     </div>
-    <div class="controls" hidden>
-      <button data-prev>← 前へ</button><button data-play>止める</button><button data-next>次へ →</button>
+    <div class="view">
+      <KitBoard c={c} />
+      {parts.map(({ at, text }, i) => <div class="start" data-part={at} hidden={i > 0}><div>
+        <p set:html={rich(text)} />
+        <button data-go>▶ 再生する<small data-time /></button>
+        {many && <button class="plain" data-through>止めずに、最後まで見る</button>}
+      </div></div>)}
+    </div>
+    <div class="controls">
+      <button data-prev>← 前へ</button><button data-play>▶ 再生</button><button data-next>次へ →</button>
     </div>
   </div>
   <div class="side"><slot /></div>
 </case-player>
+<noscript><style is:inline>[data-part], .controls, .chapters { display: none !important; }</style></noscript>
 <script>
   import { act, framesOf, reducedMotion, settle, speak } from "../lib/board";
 
@@ -35,6 +47,8 @@ const { c, captions, chapters } = Astro.props;
     private index = 0;
     /** 動かさずに、手順の最後の状態を見せる。 */
     show!: (i: number) => void;
+    /** 再生の前の説明を出す。 */
+    open!: (part: number) => void;
     disconnectedCallback() {
       window.clearTimeout(this.timer);
       this.observer?.disconnect();
@@ -43,23 +57,38 @@ const { c, captions, chapters } = Astro.props;
       const get = <T extends HTMLElement>(name: string) => this.querySelector<T>(`[data-${name}]`)!;
       const list = <T extends HTMLElement>(selector: string) => [...this.querySelectorAll<T>(selector)];
       const board = this.querySelector<HTMLElement>(".kit-board")!, movie = this.querySelector<HTMLElement>(".movie")!;
-      const captions = list("[data-caption]"), panels = list("[data-panel]"), chapters = list<HTMLButtonElement>("[data-at]");
+      const captions = list("[data-caption]"), titles = list("[data-title]"), panels = list("[data-panel]");
+      const chapters = list<HTMLButtonElement>("[data-at]"), covers = list("[data-part]"), at = covers.map((cover) => Number(cover.dataset.part));
       const texts = list<HTMLDetailsElement>("[data-chapter]"), wide = window.matchMedia("(min-width: 900px)");
       const [prev, play, next] = ["prev", "play", "next"].map((name) => get<HTMLButtonElement>(name));
       const frames = framesOf(board), last = frames.length - 1;
-      let playing = false, moving = false, begun = false, chapter = -1;
+      let playing = false, moving = false, chapter = -1;
+      /** 再生を待っているまとまり。 */
+      let ready: number | undefined;
+      /** まとまりごとに止めずに、最後まで見る。 */
+      let through = false;
       /** 止めている間の、次の動き。再生すると、ここから続ける。 */
       let rest: (() => void) | undefined;
       // 自分で開いた説明は、図に合わせて閉じない。
       let follow = true;
 
+      /** 手順ごとの時間。文を読む時間を動く前と後に取り、吹き出しの時間とは別にする。 */
+      const reading = (i: number) => 50 * captions[i].textContent!.trim().length;
+      const before = (i: number) => (frames[i].board["data-speaker"] ? 900 : 300) + reading(i);
+      const after = (i: number) => 500 + reading(i);
+      const hold = (note?: string) => (note ? 1200 + 80 * note.length : 700);
+      const time = (i: number) => before(i) + after(i) + frames[i].beats.reduce((sum, { note }) => sum + hold(note), 0);
+
       const mark = (i: number) => {
         this.index = i;
-        captions.forEach((caption, n) => caption.toggleAttribute("data-off", n !== i));
-        panels.forEach((panel, n) => (panel.hidden = n !== i));
-        prev.disabled = i === 0;
-        next.disabled = i === last;
-        const now = chapters.findLastIndex((button) => Number(button.dataset.at) <= i);
+        captions.forEach((caption, n) => caption.toggleAttribute("data-off", ready !== undefined || n !== i));
+        titles.forEach((title, n) => title.toggleAttribute("data-off", ready !== n));
+        covers.forEach((cover, n) => (cover.hidden = ready !== n));
+        const step = ready === undefined ? i : at[ready];
+        panels.forEach((panel, n) => (panel.hidden = n !== step));
+        prev.disabled = step === 0;
+        next.disabled = step === last && ready === undefined;
+        const now = at.findLastIndex((first) => first <= step);
         if (now === chapter) return;
         chapter = now;
         chapters.forEach((button, n) => (n === now ? button.setAttribute("aria-current", "step") : button.removeAttribute("aria-current")));
@@ -67,16 +96,24 @@ const { c, captions, chapters } = Astro.props;
         if (wide.matches && follow && texts[now]) texts[now].open = true;
       };
       const label = () => {
-        play.textContent = playing ? "止める" : this.index === last && !moving ? "もう一度" : "再生";
-        // 自動で動いている間は、読み上げを続けて割り込ませない。
+        play.textContent = playing ? "❚❚ 止める" : this.index === last && !moving && ready === undefined ? "↺ もう一度" : "▶ 再生";
+        // 動いている間は、読み上げを続けて割り込ませない。
         captions[0].parentElement!.setAttribute("aria-live", playing ? "off" : "polite");
       };
       const show = (this.show = (i) => {
         window.clearTimeout(this.timer);
-        rest = undefined;
+        rest = ready = undefined;
         moving = false;
         settle(board, frames[i], false);
         mark(i);
+      });
+      const open = (this.open = (part) => {
+        stop();
+        show(Math.max(at[part] - 1, 0));
+        ready = part;
+        mark(this.index);
+        auto = false;
+        label();
       });
       const later = (time: number, next: () => void) => {
         window.clearTimeout(this.timer);
@@ -86,27 +123,32 @@ const { c, captions, chapters } = Astro.props;
           next();
         }, time);
       };
+      /** 1つ先の手順へ。まとまりの始めなら、先に、何をするかを見せる。 */
+      const go = (i: number) => {
+        const part = at.indexOf(i);
+        if (part > 0 && ready !== part && !(playing && through)) open(part);
+        else run(i);
+      };
       /** 前の手順から続けて、1つずつ順番に動かす。 */
       const run = (i: number) => {
-        const frame = frames[i], { beats } = frame, length = captions[i].textContent!.trim().length;
+        const frame = frames[i], { beats } = frame;
         if (moving) show(this.index);
         window.clearTimeout(this.timer);
-        rest = undefined;
-        moving = begun = true;
+        rest = ready = undefined;
+        moving = true;
         mark(i);
         speak(board, frame);
         const beat = (n: number) => {
           if (n < beats.length) {
             act(board, frame, beats[n]);
-            return later(beats[n].note ? 1200 + 80 * beats[n].note!.length : 700, () => beat(n + 1));
+            return later(hold(beats[n].note), () => beat(n + 1));
           }
           settle(board, frame, true);
           moving = false;
           label();
-          if (playing) later(500 + 50 * length, () => (i < last ? run(i + 1) : stop()));
+          if (playing) later(after(i), () => (i < last ? go(i + 1) : stop()));
         };
-        // 短い文を読む時間は、吹き出しの時間とは別に、動く前と後に取る。
-        later((frame.board["data-speaker"] ? 900 : 300) + 50 * length, () => beat(0));
+        later(before(i), () => beat(0));
       };
       /** 札も吹き出しも、その場に残して止める。 */
       const stop = () => {
@@ -120,10 +162,11 @@ const { c, captions, chapters } = Astro.props;
         run(i);
       };
       const start = () => {
+        if (ready === undefined && this.index === last && !moving) return open(0);
         playing = true;
-        if (this.index === last && !moving) jump(0);
+        if (ready !== undefined) run(at[ready]);
         else if (rest) later(400, rest);
-        else run(begun || this.index ? this.index + 1 : 0);
+        else go(this.index + 1);
         label();
       };
       // 図や文が画面から出ているときは、図の上を画面の上に合わせる。
@@ -131,8 +174,8 @@ const { c, captions, chapters } = Astro.props;
         const { top, bottom } = movie.getBoundingClientRect();
         if (top < 0 || bottom > window.innerHeight + 1) movie.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth" });
       };
-      // 自分で止めた後と、1手順ずつ進めた後は、画面に戻っても自動では動かさない。
-      let auto = true;
+      // 再生の途中で画面から外れたら止め、戻ったら続ける。自分で止めた後と、1手順ずつ進めた後は、動かさない。
+      let auto = false;
       const by = (action: () => void) => () => {
         action();
         auto = playing;
@@ -140,21 +183,22 @@ const { c, captions, chapters } = Astro.props;
         reveal();
       };
       play.onclick = by(() => (playing ? stop() : start()));
-      prev.onclick = by(() => { stop(); jump(this.index - 1); });
-      next.onclick = by(() => { stop(); run(this.index + 1); });
-      chapters.forEach((button) => (button.onclick = by(() => {
-        playing = true;
-        jump(Number(button.dataset.at));
-      })));
+      prev.onclick = by(() => { stop(); jump(ready === undefined ? this.index - 1 : this.index); });
+      next.onclick = by(() => { stop(); if (ready === undefined) go(this.index + 1); else run(at[ready]); });
+      chapters.forEach((button, part) => (button.onclick = by(() => open(part))));
+      for (const button of list("[data-go]")) button.onclick = by(() => { through = false; start(); });
+      for (const button of list("[data-through]")) button.onclick = by(() => { through = true; start(); });
+      covers.forEach((cover, part) => {
+        const total = frames.reduce((sum, _, i) => (i >= at[part] && i < (at[part + 1] ?? frames.length) ? sum + time(i) : sum), 0);
+        cover.querySelector("[data-time]")!.textContent = `約${Math.max(5, Math.round(total / 5000) * 5)}秒`;
+      });
       for (const text of texts) text.querySelector("summary")!.addEventListener("click", () => (follow = false));
 
       for (const more of list<HTMLDetailsElement>("[data-more]")) more.open = wide.matches;
-      show(0);
-      label();
-      for (const part of list(".controls, .chapters")) part.hidden = false;
+      open(0);
       this.observer = new IntersectionObserver(([entry]) => {
         const seen = entry.intersectionRatio > .45;
-        if (seen && auto && !playing && (this.index < last || moving)) start();
+        if (seen && auto && !playing) start();
         else if (!seen && playing) stop();
       }, { threshold: 0.5 });
       this.observer.observe(board);
@@ -165,13 +209,30 @@ const { c, captions, chapters } = Astro.props;
 <style>
   case-player { display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 1fr); gap: 1.5rem 2.5rem; align-items: start; }
   /* 低い画面では、図と文とボタンが1画面に入る幅まで縮める。 */
-  .movie { position: sticky; top: .6rem; width: 100%; max-width: max(300px, calc((100svh - 362px) / 1.04)); scroll-margin-top: .3rem; }
-  .movie :global(.kit-frame) { border-radius: .5rem .5rem 0 0; }
-  /* 文の長さが変わっても、下のボタンが動かないように重ねておく。 */
-  .captions { display: grid; border: 1px solid #bdc6bb; border-top: 0; border-radius: 0 0 .5rem .5rem; background: #fff; }
-  .captions p { grid-area: 1 / 1; margin: 0; padding: .5rem .8rem; font-size: 1.05rem; font-weight: bold; line-height: 1.5; }
-  .captions small { margin-right: .6em; color: #55604f; font-size: .85rem; }
+  .movie { position: sticky; top: .6rem; width: 100%; max-width: max(300px, calc((100svh - 372px) / .812)); scroll-margin-top: .3rem; }
+  /* 短い文は、図の上に大きく出す。話す人の色で塗り、変わったときに一瞬光らせて、目を向けやすくする。 */
+  .captions { display: grid; overflow: hidden; border-radius: .5rem .5rem 0 0; background: #2b302b; color: #fff; }
+  /* 文の長さが変わっても、下の図が動かないように重ねておく。 */
+  .captions p { grid-area: 1 / 1; display: flex; align-items: center; gap: .6rem; max-width: none; margin: 0; padding: .45rem .8rem; background: var(--by, #2b302b); font-size: 1.16rem; font-weight: bold; line-height: 1.4; }
+  .captions [data-by="A"] { --by: #1c6b48; }
+  .captions [data-by="B"] { --by: #46438c; }
   .captions [data-off] { visibility: hidden; }
+  .captions p:not([data-off]) { animation: new-line .7s ease-out; }
+  @keyframes new-line { 0%, 25% { background: #ffd968; color: #231c05; } }
+  .captions p > span { text-wrap: balance; word-break: auto-phrase; }
+  .captions small { margin-right: .6em; font-size: .8rem; opacity: .85; }
+  .who { display: grid; flex: none; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; background: #fff; color: var(--by); }
+  .who:empty { display: none; }
+  .captions :global(.pip) { padding: 0 .18em .04em; border-radius: .2em; background: #fff; color: #151515; }
+  .view { position: relative; isolation: isolate; }
+  .view :global(.kit-frame) { isolation: isolate; border-top: 0; border-radius: 0 0 .5rem .5rem; }
+  /* 再生の前の説明。後ろに、前の手順の盤面が見える。 */
+  .start { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: .8rem; border-radius: 0 0 .5rem .5rem; background: #1d2923b0; }
+  .start > div { display: grid; justify-items: center; gap: .7rem; width: min(100%, 23rem); padding: 1rem 1.1rem .8rem; border-radius: .6rem; background: #fff; box-shadow: 0 4px 16px #0006; text-align: center; }
+  .start p { margin: 0; font-size: 1.08rem; font-weight: bold; line-height: 1.55; text-wrap: pretty; text-align: left; }
+  .start button { min-height: 50px; padding: .4rem 1.6rem; border-color: #a8560a; border-radius: 2rem; background: #a8560a; font-size: 1.1rem; }
+  .start button small { margin-left: .7em; font-size: .8rem; font-weight: normal; letter-spacing: 0; }
+  .start .plain { min-height: 36px; padding: .2rem .8rem; border: 0; background: none; color: #31483c; font-size: .88rem; font-weight: normal; text-decoration: underline; text-underline-offset: .25em; }
   .controls { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: .4rem; margin: 0; padding: .45rem 0; background: #faf9f5; }
   .controls button { min-height: 46px; padding: .3rem; }
   .controls button:not([data-play]) { background: #fff; color: #242522; }
@@ -189,18 +250,21 @@ const { c, captions, chapters } = Astro.props;
   @media (max-width: 600px) {
     /* スマートフォンでは、図を画面の端から端まで使う。 */
     .movie { width: 100vw; max-width: none; margin-inline: calc(50% - 50vw); }
-    .movie :global(.kit-frame), .captions { border-inline: 0; border-radius: 0; }
+    .movie :global(.kit-frame), .captions, .start { border-inline: 0; border-radius: 0; }
     .chapters, .controls { padding-inline: .5rem; }
-    .captions p { padding: .4rem .75rem; line-height: 1.4; }
+    .captions p { padding: .4rem .7rem; }
     /* 図のほかに要る高さ（上のメニュー、番号か題名、短い文、ボタン）を引いて、1画面に収める。 */
-    .movie :global(.kit-frame) { width: min(100%, max(270px, calc((100svh - var(--rest, 250px)) / 1.04))); margin-inline: auto; }
+    .movie :global(.kit-frame) { width: min(100%, max(270px, calc((100svh - var(--rest, 254px)) / .812))); margin-inline: auto; }
   }
-  @media (max-width: 600px) and (max-height: 620px) { .movie { --rest: 220px; } }
+  @media (max-width: 600px) and (max-height: 620px) { .movie { --rest: 222px; } }
+  @media (max-width: 360px) { .captions p { font-size: 1.05rem; } .start > div { padding: .7rem .8rem .5rem; gap: .5rem; } .start p { font-size: 1rem; } }
   /* 横向きのスマートフォンでは、図を左、文とボタンを右に並べる。 */
   @media (max-height: 500px) and (min-width: 560px) {
     case-player { grid-template-columns: minmax(0, 1fr); }
     .movie { position: static; display: grid; grid-template: "board chapters" auto "board captions" auto "board controls" 1fr / auto minmax(0, 1fr); column-gap: .8rem; width: 100%; max-width: none; margin: 0; }
-    .movie :global(.kit-frame) { grid-area: board; width: max(240px, calc((100svh - var(--rest, 62px)) / 1.04)); margin: 0; border: 1px solid #bdc6bb; border-radius: .5rem; }
-    .chapters { grid-area: chapters; } .captions { grid-area: captions; border: 1px solid #bdc6bb; border-radius: .5rem; } .controls { grid-area: controls; position: static; align-self: start; }
+    .view { grid-area: board; }
+    .movie :global(.kit-frame) { width: max(240px, calc((100svh - var(--rest, 62px)) / .812)); margin: 0; border: 1px solid #bdc6bb; border-radius: .5rem; }
+    .start { border-radius: .5rem; }
+    .chapters { grid-area: chapters; } .captions { grid-area: captions; border-radius: .5rem; } .controls { grid-area: controls; position: static; align-self: start; }
   }
 </style>
