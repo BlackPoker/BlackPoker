@@ -75,3 +75,5 @@ export const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 export const rules = base.slice(0, -"core-rule-kit/".length);
 export const casePath = (id: string) => base + "reference/" + id + "/";
 export const core = rules + "core/core.html";
+/** 公式の配置図。盤面の置き場所は、これに合わせている。 */
+export const field = rules + "common/common.html#field";

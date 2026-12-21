@@ -14,12 +14,12 @@
   "table": {
     "life": { "A": 8, "B": 5 },
     "cards": {
-      "a-soldier": { "owner": "A", "kind": "兵士", "face": "♠5", "at": "ドライブ", "slot": 1 },
+      "a-soldier": { "owner": "A", "kind": "兵士", "face": "♠5", "at": "ドライブ", "slot": 2 },
       "a-wall": { "owner": "A", "kind": "防壁", "at": "チャージ", "slot": 2 },
       "a-hand-1": { "owner": "A", "face": "♥8", "at": "手札" },
       "a-hand-2": { "owner": "A", "face": "♣4", "at": "手札" },
-      "b-wall": { "owner": "B", "kind": "防壁", "at": "ドライブ", "slot": 1 },
-      "b-soldier": { "owner": "B", "kind": "兵士", "face": "♥3", "at": "ドライブ", "slot": 2 },
+      "b-wall": { "owner": "B", "kind": "防壁", "at": "ドライブ", "slot": 0 },
+      "b-soldier": { "owner": "B", "kind": "兵士", "face": "♥3", "at": "ドライブ", "slot": 0 },
       "b-hand": { "owner": "B", "at": "手札" },
       "draw-1": { "owner": "B", "at": "ライフ" },
       "draw-2": { "owner": "B", "at": "ライフ" }

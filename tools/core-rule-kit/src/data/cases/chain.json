@@ -14,12 +14,12 @@
   "table": {
     "life": { "A": 8, "B": 7 },
     "cards": {
-      "a-wall": { "owner": "A", "kind": "防壁", "at": "チャージ", "slot": 1 },
-      "key-soldier": { "owner": "A", "kind": "兵士", "face": "♠5", "at": "手札", "slot": 0, "request": "兵士召喚" },
+      "a-wall": { "owner": "A", "kind": "防壁", "at": "チャージ", "slot": 2 },
+      "key-soldier": { "owner": "A", "kind": "兵士", "face": "♠5", "at": "手札", "slot": 2, "request": "兵士召喚" },
       "key-counter-a": { "owner": "A", "face": "♣9", "at": "手札", "request": "カウンター" },
       "discard-a": { "owner": "A", "face": "♦4", "at": "手札" },
       "damage": { "owner": "A", "face": "♥8", "at": "ライフ" },
-      "b-wall": { "owner": "B", "kind": "防壁", "at": "チャージ", "slot": 1 },
+      "b-wall": { "owner": "B", "kind": "防壁", "at": "チャージ", "slot": 0 },
       "key-counter-b": { "owner": "B", "face": "♣7", "at": "手札", "request": "カウンター" },
       "discard-b": { "owner": "B", "face": "♦2", "at": "手札" }
     }

@@ -14,9 +14,9 @@
   "table": {
     "life": { "A": 8, "B": 7 },
     "cards": {
-      "a-six": { "owner": "A", "kind": "兵士", "face": "♦6", "at": "チャージ", "slot": 1 },
+      "a-six": { "owner": "A", "kind": "兵士", "face": "♦6", "at": "チャージ", "slot": 0 },
       "a-five": { "owner": "A", "kind": "兵士", "face": "♠5", "at": "チャージ", "slot": 2 },
-      "b-wall": { "owner": "B", "kind": "防壁", "face": "♣6", "at": "チャージ", "slot": 1 },
+      "b-wall": { "owner": "B", "kind": "防壁", "face": "♣6", "at": "チャージ", "slot": 0 },
       "b-three": { "owner": "B", "kind": "兵士", "face": "♥3", "at": "チャージ", "slot": 2 }
     }
   },

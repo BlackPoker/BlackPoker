@@ -129,8 +129,9 @@ const { steps, battle } = c;
   customElements.define("case-player", CasePlayer);
 </script>
 <style>
+  case-player { display: block; }
   /* 低い画面では、盤面と文とボタンが1画面に入る幅まで縮める。 */
-  .scene { max-width: clamp(560px, calc((100svh - 450px) * 1.6), 800px); }
+  .scene { max-width: clamp(560px, calc((100svh - 450px) * 1.42), 800px); }
   .scene :global(.kit-frame) { border-radius: .5rem .5rem 0 0; }
   /* 文の長さが変わっても、下のボタンが動かないように重ねておく。 */
   .captions { display: grid; border: 1px solid #bdc6bb; border-top: 0; border-radius: 0 0 .5rem .5rem; background: #fff; }
@@ -138,7 +139,8 @@ const { steps, battle } = c;
   .caption[data-off] { visibility: hidden; }
   .caption p { margin: .2rem 0 0; max-width: none; }
   @media(max-width:600px) {
-    .controls { gap:.3rem; margin:.4rem 0 .65rem; }
+    /* 盤面の途中を見ているときも、ボタンを画面の下に出しておく。 */
+    .controls { gap:.3rem; margin:0 0 .65rem; padding:.4rem 0; position:sticky; bottom:0; z-index:60; background:#faf9f5; }
     button { padding:.4rem .45rem; font-size:.82rem; min-height:40px; }
     label { font-size:.76rem; }
   }

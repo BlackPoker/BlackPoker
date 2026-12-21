@@ -14,12 +14,12 @@
   "table": {
     "life": { "A": 8, "B": 7 },
     "cards": {
-      "a-soldier": { "owner": "A", "kind": "兵士", "face": "♠5", "at": "チャージ", "slot": 0 },
+      "a-soldier": { "owner": "A", "kind": "兵士", "face": "♠5", "at": "チャージ", "slot": 2 },
       "a-wall": { "owner": "A", "kind": "防壁", "at": "チャージ", "slot": 2 },
       "new-wall": { "owner": "A", "kind": "防壁", "face": "♣9", "at": "手札", "slot": 1 },
       "damage": { "owner": "A", "face": "♥8", "at": "ライフ" },
-      "b-wall": { "owner": "B", "kind": "防壁", "at": "チャージ", "slot": 1 },
-      "b-soldier": { "owner": "B", "kind": "兵士", "face": "♥3", "at": "チャージ", "slot": 2 }
+      "b-wall": { "owner": "B", "kind": "防壁", "at": "チャージ", "slot": 0 },
+      "b-soldier": { "owner": "B", "kind": "兵士", "face": "♥3", "at": "チャージ", "slot": 0 }
     }
   },
   "steps": [

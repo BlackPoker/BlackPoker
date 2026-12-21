@@ -135,6 +135,11 @@ export function tableErrors(c) {
   for (const [id, card] of Object.entries(cards)) {
     if (!["A", "B"].includes(card.owner) || !PLACES.includes(card.at)) bad(id + " の持ち主か場所");
   }
+  // 防壁は、ライフ側から詰めて置く。ライフは、Aでは右、Bでは左にある。
+  for (const owner of ["A", "B"]) {
+    const walls = Object.values(cards).filter((card) => card.owner === owner && card.kind === "防壁").map((card) => owner === "A" ? 2 - card.slot : card.slot);
+    if (walls.some((far) => far >= walls.length)) bad(owner + " の防壁が、ライフ側から詰まっていません");
+  }
   if (c.steps[0].moves) bad("最初の手順では札を動かせません。table の at に書いてください", 0);
   c.steps.forEach((s, n) => {
     for (const [id, to] of Object.entries(s.moves ?? {})) {
@@ -173,7 +178,7 @@ export function tableErrors(c) {
     for (const [id, card] of Object.entries(cards)) {
       const place = at[id];
       if (onField(place)) {
-        const key = card.owner + card.slot;
+        const key = card.owner + card.kind + card.slot;
         if (!["兵士", "防壁"].includes(card.kind) || ![0, 1, 2].includes(card.slot) || slots.has(key)) bad(id + " の場での種類か位置", n);
         slots.add(key);
       }

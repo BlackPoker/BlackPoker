@@ -6,6 +6,7 @@ import {
   base,
   rules,
   core,
+  field,
   casePath,
   kits,
   version,
@@ -19,7 +20,7 @@ const kit = kits.find((k) => k.id === c.kit)!;
 
 <Layout title={c.title}
   ><p class="top"><a href={base + "reference/"}>← ケース一覧</a><small>{c.category} / CASE STUDY</small></p><h1>{c.title}</h1><p class="goal">{c.goal}</p>
-  <details><summary>始める前の場面と条件</summary><p>{c.setup}</p></details><Player c={c} /><aside>{c.note}</aside><h2>適用条件と根拠</h2><p
+  <details><summary>始める前の場面と条件</summary><p>{c.setup}</p><p>図のカードの置き場所は、<a href={field}>公式の配置図</a>と同じです（この例で使わない場所は省いています）。</p></details><Player c={c} /><aside>{c.note}</aside><h2>適用条件と根拠</h2><p
   >
     照合済みルール 第{c.verifiedRule}版 · {c.formats.join("／")} · {c.frame}
   </p>{

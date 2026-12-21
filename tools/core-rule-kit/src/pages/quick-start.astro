@@ -3,7 +3,7 @@ import Layout from "../layouts/Layout.astro";
 import GuideBoard from "../components/GuideBoard.astro";
 import StageCompare from "../components/StageCompare.astro";
 import Words from "../components/Words.astro";
-import { base, casePath } from "../lib/catalog";
+import { base, casePath, field } from "../lib/catalog";
 import type { Word } from "../lib/words";
 // 1手順ごとに、見出し・文・初めて出る言葉・教材のid・場面。場面は、教材の手順の見出し（nullは札を配る前）と短い説明。
 const guide = [
@@ -16,7 +16,7 @@ const guide = [
   },
   {
     name: "ターンとチャンスを合わせる",
-    body: "先に動く人をAとし、3つの札をAに合わせます。手元で試すなら、Aは手札に♠5、場に裏向きの防壁1枚、ライフに8枚ほどを置きます。手順6も試すなら、Bは手札に♣7と、ほかの1枚を持ちます。",
+    body: "先に動く人をAとし、3つの札をAに合わせます。ライフは自分の右に置き、その手前が墓地です。兵士は前（マット側）の列に、防壁は後ろの列に、ライフのある側から詰めて出します。手元で試すなら、Aは手札に♠5、場に裏向きの防壁1枚、ライフに8枚ほどを置きます。手順6も試すなら、Bは手札に♣7と、ほかの1枚を持ちます。",
     words: ["場", "兵士", "防壁", "ライフ", "墓地", "チャージ／ドライブ"],
     id: "soldier",
     scenes: [[null, "3つの札を用意しました。まだ、誰にも合わせていません。"], ["召喚の準備", "3つともAに合わせます。場のカードは、次に試す召喚の例です。"]],
@@ -79,7 +79,7 @@ const guide = [
   ><p class="eyebrow">QUICK START</p><h1>使ってみる</h1><p>
     まず2人で、兵士を1体出す流れを、手元でたどってみましょう。
   </p><aside>
-    図では、手前がA、奥がBです。キットがなくても、<a href="#without-kit">トランプだけの置き方</a>で遊べます。
+    図では、手前がA、奥がBです。カードの置き場所は、<a href={field}>公式の配置図</a>と同じです（この例で使わない場所は省いています）。キットがなくても、<a href="#without-kit">トランプだけの置き方</a>で遊べます。
   </aside><ol class="guide numbered">
     {
       guide.map(({ name, body, id, scenes, words, ...rest }) => (
