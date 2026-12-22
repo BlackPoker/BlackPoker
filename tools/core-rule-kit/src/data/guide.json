@@ -55,7 +55,7 @@
     {"chapter": 5, "caption": "Aはパス。Bにも、動く機会があります。", "turn": "A", "chance": "B", "focus": "A", "stage": ["エンド"], "stagePlayers": ["A"], "passBy": "A"},
     {"chapter": 5, "caption": "Bもパス。エンドを解決します。", "turn": "A", "chance": "ルールシステム", "focus": "A", "stage": ["エンド"], "stagePlayers": ["A"], "passBy": "B"},
     {"chapter": 5, "caption": "エンドを解決し、ターンがBに移りました。", "turn": "B", "chance": "ルールシステム", "focus": "A", "stage": []},
-    {"chapter": 6, "caption": "まず、チャージ。待たずにすぐ解決し、カードを縦に戻します。", "turn": "B", "chance": "ルールシステム", "focus": "B", "stage": [], "instant": "チャージ", "moves": {"b-wall": "チャージ", "b-soldier": "チャージ"}},
+    {"chapter": 6, "caption": "まず、チャージ。待たずにすぐ解決し、カードを縦に戻します。", "turn": "B", "chance": "ルールシステム", "focus": "A", "stage": [], "instant": "チャージ", "moves": {"b-wall": "チャージ", "b-soldier": "チャージ"}, "notes": {"focus": "フォーカスは、まだAのまま"}},
     {"chapter": 6, "caption": "次に、ドロー（カードを引く）。こちらは、ステージで待ちます。", "turn": "B", "chance": "B", "focus": "B", "stage": ["ドロー"], "stagePlayers": ["B"]},
     {"chapter": 6, "caption": "Bはパス。Aにも、動く機会があります。", "turn": "B", "chance": "A", "focus": "B", "stage": ["ドロー"], "stagePlayers": ["B"], "passBy": "B"},
     {"chapter": 6, "caption": "Aもパス。ドローを解決します。", "turn": "B", "chance": "ルールシステム", "focus": "B", "stage": ["ドロー"], "stagePlayers": ["B"], "passBy": "A"},

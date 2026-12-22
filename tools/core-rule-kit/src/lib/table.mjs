@@ -158,13 +158,7 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
     const now = frame.papers[paper], from = last.papers[paper]["data-place"], key = "paper-" + paper;
     beat(key, instant ? "即時：すぐに解決" : now["data-place"] === "stage" && from !== "stage" ? "ステージで待つ" : now["data-name"] === "ダメージ判定" ? "裏返して、数字を比べる面に" : `裏返して「${now["data-name"]}」`, { [key]: [] }, words(key));
   };
-  const label = { turn: "ターン", chance: "チャンス", focus: "フォーカス" };
-  const moved = Object.keys(label).filter((k) => step[k] !== before[k]);
-  if (instant) {
-    showPaper();
-    // フォーカスは、カードを動かす前の、リクエストした所で移す。
-    if (moved.includes("focus")) beat("focus", `${step.focus === step.turn ? "ターンを持つ" : ""}${step.focus}のリクエスト＝${step.focus}へ`, { board: ["data-focus"] });
-  }
+  if (instant) showPaper();
 
   // 使い終わった紙を片付け、数字を見比べてから、札を動かす。防壁は、先に表にする。
   if (step.combatPhase === "result") {
@@ -203,6 +197,8 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
     }
   }
 
+  const label = { turn: "ターン", chance: "チャンス", focus: "フォーカス" };
+  const moved = Object.keys(label).filter((k) => step[k] !== before[k]);
   const piece = (key) => {
     const who = step[key];
     beat(key, who === "ルールシステム" ? "だから、ルールシステムが持つ"
@@ -216,8 +212,7 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
   // チャンスが、フォーカスの指す人に戻る所で、ルールシステムに移る。先に、フォーカスを指して理由を見せる。
   if (moved.includes("chance") && step.chance === "ルールシステム") beat("focus", `次は${step.focus}。フォーカスも${step.focus}＝1周した`, {});
   if (paper && !instant) showPaper();
-  // ターンが替わるときは、チャージのリクエストで、フォーカスが先に移る。
-  for (const k of moved.includes("turn") ? ["focus", "chance"] : ["chance", "focus"]) if (moved.includes(k) && !(k === "focus" && instant)) piece(k);
+  for (const k of ["chance", "focus"]) if (moved.includes(k)) piece(k);
 
   if (resolving) {
     const top = [...rows].find(([, row]) => row === 0)?.[0] ?? "paper-" + paperOf(step.stage[0]);
