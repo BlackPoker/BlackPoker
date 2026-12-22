@@ -2,6 +2,7 @@
 import Layout from "../../layouts/Layout.astro";
 import Player from "../../components/Player.astro";
 import Scene from "../../components/Scene.astro";
+import TurnOrder from "../../components/TurnOrder.astro";
 import { rich } from "../../lib/rich";
 import { frames } from "../../lib/table.mjs";
 import {
@@ -39,7 +40,7 @@ const kit = kits.find((k) => k.id === c.kit)!;
       </article>)}
     </details>
     <details><summary>始める前の場面と条件</summary><p set:html={rich(c.setup)} /><p>図のカードの置き場所は、<a href={field}>公式の配置図</a>と同じです（この例で使わない場所は省いています）。</p></details>
-  </Player><aside set:html={rich(c.note)} /><h2>適用条件と根拠</h2><p
+  </Player>{c.id === "turn" && <><h2>札が動く順番</h2><TurnOrder /></>}<aside set:html={rich(c.note)} /><h2>適用条件と根拠</h2><p
   >
     照合済みルール 第{c.verifiedRule}版 · {c.formats.join("／")} · {c.frame}
   </p>{

@@ -3,6 +3,7 @@ import Layout from "../layouts/Layout.astro";
 import Player from "../components/Player.astro";
 import Relation from "../components/Relation.astro";
 import StageCompare from "../components/StageCompare.astro";
+import TurnOrder from "../components/TurnOrder.astro";
 import Words from "../components/Words.astro";
 import { base, casePath, field, story } from "../lib/catalog";
 import { rich } from "../lib/rich";
@@ -18,7 +19,7 @@ const texts: { body: string[]; words: Word[] }[] = [
   },
   {
     body: [
-      "自分でリクエストすると、フォーカスは、その人に移ります。Bが割り込むと、フォーカスはBを指すので、BとAがパスしたところで1周です。解決した後は、チャンスとフォーカスを、ターンを持つ人に合わせます。ターンが次の人に渡ると、チャンスとフォーカスも、その人に移ります。",
+      "自分でリクエストすると、フォーカスは、その人に移ります。Bが割り込むと、フォーカスはBを指すので、BとAがパスしたところで1周です。解決した後は、チャンスとフォーカスを、ターンを持つ人に合わせます。ターンが替わったときは、新しくターンを持つ人に合わせます。",
       "ここでは、リクエストがステージにあることにして、札だけを動かしています。Bの割り込みを解決した後、残ったAのリクエストを、もう一度2人がパスして解決する所と、ターンを終える「エンド」は省いています。エンドは6つ目のまとまりで、残りを1件ずつ解決する所は、「割り込みが3件重なったとき」の例で見られます。",
     ],
     words: ["割り込み"],
@@ -42,11 +43,11 @@ const texts: { body: string[]; words: Word[] }[] = [
     words: ["無効"],
   },
   {
-    body: ["ステージが空のときに、Aがエンドをリクエストします。全員がパスして解決すると、ターンがBに渡ります。"],
+    body: ["ステージが空のときに、Aがエンドをリクエストします。全員がパスして解決すると、エンドの効果で、ターンがBに渡ります。この時点では、チャンスはルールシステムが持ち、フォーカスはAのままです。"],
     words: ["エンド", "基礎アクションカード", "フォグ"],
   },
   {
-    body: ["ターンが渡ると、チャージとドローが自動で起こります。チャージは即時なので、ステージに置かず、すぐに解決します。ドローは通常なので、ステージに置きます。置き終えたら、チャンスとフォーカスはターンを持つBに移り、もう一度全員のパスを待ちます。"],
+    body: ["ターンが渡ると、チャージとドローが自動で起こります。チャージは即時なので、ステージに置かず、すぐに解決します。ドローは通常なので、ステージに置いて、もう一度全員のパスを待ちます。"],
     words: ["チャージ", "ドロー"],
   },
 ];
@@ -64,6 +65,7 @@ const parts = story.chapters.map(({ name, text }, i) => ({ name, text, at: story
             <details name="guide" data-chapter>
               <summary><h3>{name}</h3></summary>
               {texts[i].body.map((body) => <p set:html={rich(body)} />)}
+              {name === "次の人の番" && <TurnOrder />}
               <Words list={texts[i].words} />
             </details>
           </li>
