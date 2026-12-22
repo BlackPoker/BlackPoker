@@ -1637,11 +1637,45 @@ function resolveSelectionCard(cardRef: any, selections?: Record<string, any>): a
 }
 
 /**
+ * moveCard の移動元ゾーンのカード配列を返します。未対応のゾーンは例外とします (fail-closed)。
+ */
+function getMoveSourceCards(player: any, zone: string): any[] | undefined {
+  if (zone === "pack") return player.pack?.cards;
+  if (zone === "hand") return player.hand;
+  if (zone === "grave") return player.grave;
+  if (zone === "life") return player.life;
+  if (zone === "rare" || zone === "rareCards") return player.rareCards || [];
+  throw new Error(`moveCard: 未対応の移動元ゾーンです (${zone})`);
+}
+
+/**
+ * from に複数のゾーンが指定された moveCard で、対象カードがあるゾーンを1つに決めます。
+ * どのゾーンにもない場合と、2つ以上のゾーンにある場合は例外とします (fail-closed)。
+ */
+function resolveMoveSourceZone(player: any, zones: readonly string[], cardRef: any): string {
+  const cardId = typeof cardRef === "object" && cardRef !== null ? cardRef.id : cardRef;
+  const matched = zones.filter((zone) => {
+    const cards = getMoveSourceCards(player, zone);
+    if (!Array.isArray(cards)) return false;
+    return zone === "grave"
+      ? findPhysicalCardInGrave(cards, cardId) !== undefined
+      : cards.some((c: any) => c?.id === cardId);
+  });
+  if (matched.length === 0) {
+    throw new Error(`moveCard: 移動元ゾーン '${zones.join(", ")}' に対象カードが見つかりません: ${cardId} (fail-closed)`);
+  }
+  if (matched.length > 1) {
+    throw new Error(`moveCard: 対象カードが複数の移動元ゾーン '${matched.join(", ")}' に存在します: ${cardId} (fail-closed)`);
+  }
+  return matched[0];
+}
+
+/**
  * moveCard: カードのゾーン間移動
+ * from に配列を指定すると、選択したカードがあるゾーンから移動します (例: パック開封の [pack, rare])。
  */
 export function moveCardHandler(effectInterpreter?: EffectInterpreter): CommandHandler {
   return (args, context) => {
-    const fromZone = args.from;
     const toZone = args.to;
     const playerKey = args.player === "opponent"
       ? getOpponentPlayerKey(context.playerKey, context.state)
@@ -1649,26 +1683,22 @@ export function moveCardHandler(effectInterpreter?: EffectInterpreter): CommandH
     const player = context.state.players?.[playerKey];
     if (!player) throw new Error(`プレイヤーが見つかりません: ${playerKey}`);
 
-    let sourceCards: any[] | undefined;
-    if (fromZone === "pack") {
-      sourceCards = player.pack?.cards;
-    } else if (fromZone === "hand") {
-      sourceCards = player.hand;
-    } else if (fromZone === "grave") {
-      sourceCards = player.grave;
-    } else if (fromZone === "life") {
-      sourceCards = player.life;
-    } else if (fromZone === "rare" || fromZone === "rareCards") {
-      sourceCards = player.rareCards || [];
-    } else {
-      throw new Error(`moveCard: 未対応の移動元ゾーンです (${fromZone})`);
+    let cardToMove = resolveSelectionCard(args.card ?? args.target, context.selections);
+
+    let fromZone = args.from;
+    if (Array.isArray(fromZone)) {
+      if (args.card === undefined && args.target === undefined) {
+        throw new Error("moveCard: 複数の移動元ゾーンを指定する場合は、カード指定 (card/target) が必須です (fail-closed)");
+      }
+      if (!cardToMove) return;
+      fromZone = resolveMoveSourceZone(player, fromZone, cardToMove);
     }
 
+    const sourceCards = getMoveSourceCards(player, fromZone);
     if (!Array.isArray(sourceCards)) {
       throw new Error(`moveCard: 移動元ゾーン '${fromZone}' にカード配列が存在しません`);
     }
 
-    let cardToMove = resolveSelectionCard(args.card ?? args.target, context.selections);
     if (!cardToMove) {
       if (args.card === undefined && args.target === undefined) {
         if (sourceCards.length === 0) {
@@ -1875,19 +1905,21 @@ export function revealCardHandler(effectInterpreter?: EffectInterpreter): Comman
       actualCard = ZoneCardResolver.resolveCanonicalCardById(player.life, cardId, "life");
     } else if (typeof cardToReveal === "string") {
       if (player) {
-        // Generic zone resolver for known zones (life, pack, hand, grave)
+        // Generic zone resolver for known zones (life, pack, rare, hand, grave)
         const inPack = Array.isArray(player.pack?.cards) ? player.pack.cards.find((c: any) => c?.id === cardToReveal) : undefined;
+        const inRare = Array.isArray(player.rareCards) ? player.rareCards.find((c: any) => c?.id === cardToReveal) : undefined;
         const inHand = Array.isArray(player.hand) ? player.hand.find((c: any) => c?.id === cardToReveal) : undefined;
         const inLife = Array.isArray(player.life) ? player.life.find((c: any) => c?.id === cardToReveal) : undefined;
         let inGraveLoc: any = undefined;
-        if (!inPack && !inHand && !inLife && Array.isArray(player.grave) && typeof cardId === "string" && cardId) {
+        if (!inPack && !inRare && !inHand && !inLife && Array.isArray(player.grave) && typeof cardId === "string" && cardId) {
           inGraveLoc = findPhysicalCardInGrave(player.grave, cardId);
         }
 
-        actualCard = inPack || inHand || inLife || inGraveLoc?.card || { id: cardToReveal };
+        actualCard = inPack || inRare || inHand || inLife || inGraveLoc?.card || { id: cardToReveal };
         if (!detectedSourceZone) {
           if (inLife) detectedSourceZone = "life";
           else if (inPack) detectedSourceZone = "pack";
+          else if (inRare) detectedSourceZone = "rare";
           else if (inHand) detectedSourceZone = "hand";
           else if (inGraveLoc) detectedSourceZone = "grave";
         }
@@ -1898,6 +1930,8 @@ export function revealCardHandler(effectInterpreter?: EffectInterpreter): Comman
           detectedSourceZone = "life";
         } else if (Array.isArray(player.pack?.cards) && player.pack.cards.some((c: any) => c?.id === cardToReveal.id)) {
           detectedSourceZone = "pack";
+        } else if (Array.isArray(player.rareCards) && player.rareCards.some((c: any) => c?.id === cardToReveal.id)) {
+          detectedSourceZone = "rare";
         } else if (Array.isArray(player.hand) && player.hand.some((c: any) => c?.id === cardToReveal.id)) {
           detectedSourceZone = "hand";
         } else if (Array.isArray(player.grave) && typeof cardId === "string" && cardId) {

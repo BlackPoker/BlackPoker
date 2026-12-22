@@ -598,6 +598,7 @@ export class ViewerAwareGameEventFormatter {
           hand: "手札",
           grave: "墓地",
           life: "ライフ",
+          rare: "レアカード置き場",
         };
         const zoneDisplay = zoneNames[rev.fromZone] || rev.fromZone;
 

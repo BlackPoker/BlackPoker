@@ -3,6 +3,7 @@ import { fileURLToPath } from "url";
 import { loadRegulationCatalog } from "../engine/regulation/RegulationLoader";
 import { loadRulePackageFromDirectory } from "../engine/rules/RuleLoader";
 import { OfficialRegulationMatchSetup } from "../engine/regulation/OfficialRegulationMatchSetup";
+import { RegulationRulePackageSelector } from "../engine/regulation/RegulationRulePackageSelector";
 import { GameSession } from "../engine/session/GameSession";
 import { GenomeSensitivityEvaluator } from "../engine/ai/GenomeSensitivityEvaluator";
 import { GenomeSensitivityDNAFactory } from "../engine/ai/GenomeSensitivityDNAFactory";
@@ -75,10 +76,16 @@ async function main() {
   if (!frame) {
     throw new Error(`Frame '${reg.frameId}' が見つかりません。`);
   }
+  const format = catalog.formats.get(reg.formatId);
+  if (!format) {
+    throw new Error(`Format '${reg.formatId}' が見つかりません。`);
+  }
+  // プリセットの兵士になれるキャラクターはフォーマットで決まるため、初期配置には絞り込んだ定義を使う
+  const setupRulePackage = RegulationRulePackageSelector.selectRulePackage(rulePackage, format, reg, frame);
 
   // 2. セッションファクトリ (各試合固有の context.matchSeed を伝搬)
   const sessionFactory = (context: BatchMatchContext) => {
-    const outcome = OfficialRegulationMatchSetup.setupMatch(reg, frame, rulePackage, context.matchSeed, {
+    const outcome = OfficialRegulationMatchSetup.setupMatch(reg, frame, setupRulePackage, context.matchSeed, {
       playerNames: { p1: "Active Biased AI", p2: "Pass Biased AI" },
     });
     if (outcome.type !== "READY") {
@@ -91,7 +98,7 @@ async function main() {
   // サンプル意思決定リクエストの抽出 (Decision-level 比較用: baseSeed を使用)
   let sampleRequest: DecisionRequest | undefined;
   {
-    const sampleOutcome = OfficialRegulationMatchSetup.setupMatch(reg, frame, rulePackage, cliArgs.baseSeed, {
+    const sampleOutcome = OfficialRegulationMatchSetup.setupMatch(reg, frame, setupRulePackage, cliArgs.baseSeed, {
       playerNames: { p1: "Active Biased AI", p2: "Pass Biased AI" },
     });
     if (sampleOutcome.type === "READY") {
