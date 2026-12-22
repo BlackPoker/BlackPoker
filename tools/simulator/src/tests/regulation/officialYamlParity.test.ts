@@ -1,0 +1,150 @@
+/**
+ * 公式の act.yaml / act-frame.yaml / frame.yaml と、Simulator の定義が一致することの検査。
+ */
+import * as os from "os";
+import * as path from "path";
+import * as fs from "fs";
+import { describe, it, expect, beforeAll } from "vitest";
+import {
+  compareWithOfficial,
+  loadOfficialDefinitions,
+  loadSimulatorDefinitions,
+  OfficialDefinitions,
+  SimulatorDefinitions,
+  PARITY_EXCEPTIONS,
+  PARITY_UNSUPPORTED,
+} from "../../cli/support/officialYamlParity";
+
+describe("公式の YAML との一致", () => {
+  let official: OfficialDefinitions;
+  let simulator: SimulatorDefinitions;
+
+  beforeAll(async () => {
+    official = loadOfficialDefinitions();
+    simulator = await loadSimulatorDefinitions();
+  });
+
+  /** 公式側の写しを書き換えて比べる */
+  const compareChanged = (change: (o: any) => void) => {
+    const copy = structuredClone(official) as any;
+    change(copy);
+    return compareWithOfficial(copy, simulator);
+  };
+
+  const find = (doc: any, list: string, items: string, idKey: string, id: string) =>
+    doc[list].flatMap((g: any) => g[items]).find((e: any) => e[idKey] === id);
+  const act = (doc: any, id: string) => find(doc, "actList", "acts", "actId", id);
+
+  it("公式と Simulator に違いがない", () => {
+    expect(compareWithOfficial(official, simulator)).toEqual([]);
+  });
+
+  it("タイプ・きっかけ・スピード・タイミング・コストの違いを、1件1行で出す", () => {
+    const lines = compareChanged((o) => {
+      Object.assign(act(o.act, "up"), { actType: "召喚", actTrigger: "誘発", actSpeed: "即時", actTime: "メイン", actCost: "DD" });
+    });
+    expect(lines).toEqual([
+      "action.up の タイプ: 公式=召喚 / シミュレーター=magic",
+      "action.up の きっかけ: 公式=誘発 / シミュレーター=direct",
+      "action.up の スピード: 公式=即時 / シミュレーター=normal",
+      "action.up の タイミング: 公式=メイン / シミュレーター=quick",
+      "action.up の コスト: 公式=DD / シミュレーター=D",
+    ]);
+  });
+
+  it("id の名前が違うアクションも比べる", () => {
+    expect(compareChanged((o) => { act(o.actFrame, "summonsRare").actCost = "L"; })).toEqual([
+      "action.rareSummon の コスト: 公式=L / シミュレーター=S",
+    ]);
+  });
+
+  it("フォーマットのアクションの顔ぶれの違いを出す", () => {
+    expect(compareChanged((o) => { act(o.act, "kill").format = "std,pro,mast"; })).toEqual([
+      "フォーマット standard の アクション action.kill: 公式=あり / シミュレーター=なし",
+    ]);
+  });
+
+  it("フレームのアクションの顔ぶれの違いを出す", () => {
+    expect(compareChanged((o) => { act(o.actFrame, "raredraw").frame = "・ストラテジー\n・エクストラ"; })).toEqual([
+      "フレーム rarePack の アクション action.rareDraw: 公式=なし / シミュレーター=あり",
+    ]);
+  });
+
+  it("元のフレーム（inherits）で使えるものは、書いていなくても使えるものとして比べる", () => {
+    expect(compareChanged((o) => { act(o.actFrame, "raredraw").frame = "・レアパック"; })).toEqual([]);
+
+    // シミュレーターが、続きのフレームに足し忘れている
+    const frames = simulator.frames.map((f: any) =>
+      f.id === "strategy" ? { ...f, actions: f.actions.filter((id: string) => id !== "action.rareDraw") } : f
+    );
+    const copy = structuredClone(official) as any;
+    act(copy.actFrame, "raredraw").frame = "・レアパック";
+    expect(compareWithOfficial(copy, { ...simulator, frames })).toEqual([
+      "フレーム strategy の アクション action.rareDraw: 公式=あり / シミュレーター=なし",
+    ]);
+  });
+
+  it("キャラクターとフォグの顔ぶれの違いを出す", () => {
+    const lines = compareChanged((o) => {
+      find(o.act, "charList", "chars", "charId", "magician").format = "lite,std,pro,mast";
+      find(o.act, "fogList", "fogs", "fogId", "forceFog").format = "pro,mast";
+    });
+    expect(lines).toEqual([
+      "フォーマット light の キャラクター character.magician: 公式=あり / シミュレーター=なし",
+      "フォーマット pro の フォグ fog.force: 公式=あり / シミュレーター=なし",
+    ]);
+  });
+
+  it("切札が対応フレームに入ったら出す", () => {
+    const lines = compareChanged((o) => {
+      find(o.actFrame, "trumpList", "trumps", "trumpId", "c9").frame = "・ストラテジー\n・エクストラ";
+    });
+    expect(lines).toContain("フレーム strategy の 切札 trump.fortress: 公式=あり / シミュレーター=なし");
+    expect(lines.some((l) => l.startsWith("古い未対応: 切札 c9"))).toBe(true);
+  });
+
+  it("フレームで使えるフォーマットの違いを出す", () => {
+    const lines = compareChanged((o) => {
+      o.frame.frames.find((f: any) => f.frameId === "pack").format = "lite";
+    });
+    expect(lines).toEqual([
+      "フレーム pack の 使えるフォーマット standard: 公式=なし / シミュレーター=あり",
+      "全体 の レギュレーション standard+pack: 公式=なし / シミュレーター=あり",
+    ]);
+  });
+
+  it("公式に増えた未対応のアクションと、公式から消えた未対応を出す", () => {
+    const lines = compareChanged((o) => {
+      act(o.actFrame, "slash").actId = "slash2";
+    });
+    expect(lines).toEqual([
+      "action.slash2 の アクション（スラッシュ、未対応の一覧にない）: 公式=あり / シミュレーター=なし",
+      "古い未対応: アクション slash は、公式にないか、もう対応フォーマット・フレームに入っています",
+    ]);
+  });
+
+  it("定義だけがある未対応のアクションも、項目を比べる", () => {
+    expect(compareChanged((o) => { act(o.actFrame, "counterattack").actSpeed = "通常"; })).toEqual([
+      "action.counterattack の スピード: 公式=通常 / シミュレーター=immediate",
+    ]);
+  });
+
+  it("今は違わない例外が残っていると失敗する", () => {
+    const lines = compareWithOfficial(official, simulator, [
+      ...PARITY_EXCEPTIONS,
+      { target: "action.up", item: "コスト", official: "DD", simulator: "D", reason: "試験用" },
+    ], PARITY_UNSUPPORTED);
+    expect(lines).toEqual([
+      "古い例外（今は違わないか、値が変わった）: action.up の コスト: 公式=DD / シミュレーター=D",
+    ]);
+  });
+
+  it("公式の YAML が見つからなければ失敗する（空のフォルダは選ばない）", () => {
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), "bp-parity-"));
+    try {
+      expect(() => loadOfficialDefinitions([empty])).toThrow(/見つかりません/);
+    } finally {
+      fs.rmdirSync(empty);
+    }
+  });
+});

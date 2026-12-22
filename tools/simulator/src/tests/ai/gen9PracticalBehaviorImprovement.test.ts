@@ -264,7 +264,7 @@ describe("Work: Gen 9 実戦品質改善 ― ブロック判断と兵士温存�
   afterAll(() => {
     const evidencePath = path.resolve(
       __dirname,
-      "../../../evidence/gen9_practical_behavior_improvement.json"
+      "../../../.artifacts/test-evidence/gen9_practical_behavior_improvement.json"
     );
     fs.mkdirSync(path.dirname(evidencePath), { recursive: true });
     fs.writeFileSync(evidencePath, JSON.stringify(evidence, null, 2), "utf-8");

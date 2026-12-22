@@ -8,8 +8,9 @@ on:
       - '[0-9]*th'
     paths:
       - 'tools/simulator/**'
-      - '!tools/simulator/dist/**'
       - 'tools/actionlist/original/act.yaml'
+      - 'tools/actionlist/original/act-frame.yaml'
+      - 'tools/actionlist/original/frame.yaml'
       - 'tools/dev/docs-target.py'
       - 'tools/dev/check-docs-source.sh'
       - 'tools/dev/publish-playtest.sh'
@@ -24,8 +25,9 @@ on:
       - master
     paths:
       - 'tools/simulator/**'
-      - '!tools/simulator/dist/**'
       - 'tools/actionlist/original/act.yaml'
+      - 'tools/actionlist/original/act-frame.yaml'
+      - 'tools/actionlist/original/frame.yaml'
       - 'tools/dev/docs-target.py'
       - 'tools/dev/check-docs-source.sh'
       - 'tools/dev/publish-playtest.sh'
@@ -184,9 +186,6 @@ jobs:
         working-directory: ./tools/simulator
         timeout-minutes: 5
         run: npm run scenario:rules-vnext
-
-      - name: Restore runtime side-effect files before build
-        run: git checkout -- tools/simulator/docs/rules-vnext-compare.md tools/simulator/evidence/
 
       - name: Build Simulator bundle
         working-directory: ./tools/simulator

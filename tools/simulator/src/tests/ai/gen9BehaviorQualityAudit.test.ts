@@ -75,7 +75,7 @@ describe("Gen 9 スタンダード＋パックAI 行動品質診断 (Work 5-7A)"
 
   afterAll(() => {
     // 診断結果を JSON ファイルとして保存（Evidence用）
-    const evidenceDir = path.resolve(__dirname, "../../../evidence");
+    const evidenceDir = path.resolve(__dirname, "../../../.artifacts/test-evidence");
     if (!fs.existsSync(evidenceDir)) {
       fs.mkdirSync(evidenceDir, { recursive: true });
     }

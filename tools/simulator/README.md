@@ -23,7 +23,7 @@ docker compose run --rm app npm test
 # 本番ビルドおよび型チェック
 docker compose run --rm app npm run build
 
-# 新旧アクション定義の比較レポート再生成
+# 公式の act.yaml / act-frame.yaml / frame.yaml と定義を比べる（違いがあれば失敗）
 docker compose run --rm app npm run compare:rules-vnext
 
 # 新YAML DSL挙動確認CLIシナリオ実行

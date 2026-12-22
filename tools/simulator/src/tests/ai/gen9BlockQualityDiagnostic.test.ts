@@ -247,8 +247,9 @@ describe("Gen 9 ブロック判断品質の診断テスト", () => {
   afterAll(() => {
     const evidencePath = path.resolve(
       __dirname,
-      "../../../evidence/gen9_block_quality_diagnostic.json"
+      "../../../.artifacts/test-evidence/gen9_block_quality_diagnostic.json"
     );
+    fs.mkdirSync(path.dirname(evidencePath), { recursive: true });
     fs.writeFileSync(evidencePath, JSON.stringify(diagnosticEvidence, null, 2), "utf-8");
   });
 

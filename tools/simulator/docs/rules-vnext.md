@@ -630,6 +630,8 @@ npm run scenario:rules-vnext
 
 ## 16. Phase 6.8 検証結果: 旧 act.yaml との新DSL 比較レポート試作
 
+> **現在の動き（#717）**: 以下は当時の記録です。今の `npm run compare:rules-vnext` は比較レポートを書き出しません。公式の `act.yaml`・`act-frame.yaml`・`frame.yaml` と顔ぶれ・きっかけ・スピード・タイミング・コストを比べ、違いがあれば1行ずつ出して失敗します。わざと違えている所と未対応の一覧は `src/cli/support/officialYamlParity.ts` にあります（試験: `src/tests/regulation/officialYamlParity.test.ts`）。当時の `docs/rules-vnext-compare.md` は削除しました。
+
 本セクションでは、新旧のアクション定義（旧 `act.yaml` と 新YAML DSL）の整合性を実際に比較検証する試作システム `compareRunner.ts` を構築し、比較レポートを自動生成した結果を記述します。
 
 ### 比較ツールの実装と実行手順
