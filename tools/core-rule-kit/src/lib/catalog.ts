@@ -6,7 +6,7 @@ import guide from "../data/guide.json";
 
 type Player = "A" | "B";
 /** 札の置き場所。チャージとドライブは、場での状態。 */
-export type Place = "ライフ" | "手札" | "ステージ" | "チャージ" | "ドライブ" | "墓地";
+export type Place = "ライフ" | "手札" | "ステージ" | "チャージ" | "ドライブ" | "墓地" | "これから" | "実行済み";
 export interface TableCard {
   owner: Player;
   /** 最初の手順での場所 */
@@ -18,6 +18,8 @@ export interface TableCard {
   face?: string;
   /** キーカードになる札だけ。ステージでのアクション名 */
   request?: string;
+  /** カードを配る前の場面で、リクエストを表す、仮想の札 */
+  virtual?: boolean;
 }
 export interface BattlePair {
   attacker: string;
@@ -36,8 +38,8 @@ export interface Step {
   say?: { by: Player; text: string };
   instant?: string;
   moves?: Record<string, Place>;
-  /** 動く物に付ける吹き出しを、自動の文から変えるとき。動かない物を書くと、最後に指して説明する。 */
-  notes?: Record<string, string>;
+  /** 動く物に付ける吹き出しを、自動の文から変えるとき。動かない物を書くと、最後に指して説明する。2つ以上は、配列で書く。 */
+  notes?: Record<string, string | string[]>;
   /** 札を配る前の場面 */
   empty?: boolean;
   cards: string;

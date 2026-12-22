@@ -35,9 +35,9 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
       </div></div></div>
       <span class="tag" data-text={"paper-" + id}>{now.text["paper-" + id]}</span>
     </div>)}
-    {cards.map(([id, card]) => <div class="card" data-key={id} data-owner={card.owner} data-kind={card.kind} data-slot={card.slot} {...now.cards[id]}>
+    {cards.map(([id, card]) => <div class="card" data-key={id} data-owner={card.owner} data-kind={card.kind} data-slot={card.slot} data-virtual={card.virtual && ""} {...now.cards[id]}>
       <div class="body"><div class="faces">
-        <div class="front">{card.face && <b set:html={rich(card.face)} />}</div>
+        <div class="front">{card.virtual && <small>仮想</small>}{card.face && <b set:html={rich(card.face)} />}</div>
         <div class="back" />
       </div></div>
       <span class="tag" data-text={"tag-" + id}>{now.text["tag-" + id]}</span>
@@ -92,7 +92,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   /* AとBのカードは、別の持ち物だと分かるように、裏の模様と表の枠の色を変える。 */
   .pile, .back { background: var(--back-side); }
   .pile { box-shadow: .3cqw .3cqw 0 #8b9a8e, .6cqw .6cqw 0 #6f8074; }
-  [data-empty="1"] :is(.card, .pile, .spot, .zone, .paper) { opacity: 0; }
+  [data-empty="1"] :is(.card:not([data-virtual]), .pile, .spot, .zone, .paper), .card[data-virtual]:not([data-place="ステージ"]) { opacity: 0; }
 
   /* AとB。今動ける人（チャンスを持つ人）を光らせる。 */
   .person { left: var(--a-person); top: var(--y); width: 10cqw; height: 10cqw; transform: translate(-50%, -50%); display: grid; place-items: center;
@@ -106,7 +106,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
     transition: top .9s ease-in-out, left .9s ease-in-out, transform .6s; }
   /* ターンとチャンスは、マットの「ルールシステム」と同じ向きに置く。 */
   :is(.turn, .chance) { transform: translate(-50%, -50%) rotate(90deg); }
-  /* 3つの札だけの場面では、札を大きく見せる。 */
+  /* カードを配る前の場面では、札を大きく見せる。 */
   [data-empty="1"] :is(.turn, .chance) { transform: translate(-50%, -50%) rotate(90deg) scale(1.22); }
   .piece :is(img, svg) { display: block; height: 7.6cqw; margin: 0 auto .2cqw; }
   .piece svg { height: 9.4cqw; transition: transform .7s ease-in-out; }
@@ -133,7 +133,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .card[data-place="墓地"][data-owner="B"] { --x: calc(var(--b-life) - var(--i) * 1.3cqw); }
   .card:is([data-place="チャージ"], [data-place="ドライブ"]) { --x: var(--slot); }
   /* 1件目は「メイン or クイック」の区間、2件目以降は「クイックのみ」の区間に、印字を避けて置く。 */
-  .card[data-place="ステージ"], .paper { --x: calc(var(--stage-0) + min(var(--i), 2) * var(--stage-gap)); --to-y: var(--stage-y); }
+  .card:is([data-place="ステージ"], [data-place="実行済み"]), .paper { --x: calc(var(--stage-0) + min(var(--i), 2) * var(--stage-gap)); --to-y: var(--stage-y); }
   .body, .card .faces { height: 100%; transform-style: preserve-3d; transition: transform .7s ease-in-out; }
   .card[data-owner="B"] .body { transform: rotate(180deg); }
   .card[data-owner="A"][data-place="ドライブ"] .body { transform: rotate(90deg); }
@@ -146,16 +146,23 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   /* 縦向きのカードの数字とマークは、Bのものも正面から読める向きにする。横向きにすると、カードと一緒に倒れる。 */
   .card .front b { transform: rotate(var(--upright, 0deg)) translateY(-1.9cqw); transition: transform .7s ease-in-out; }
   .card[data-owner="B"] { --upright: -180deg; }
+  /* 仮想の札。まだ実行していないリクエストの印なので、向こうが透ける点線にする。言った人の所から、ステージへ動く。 */
+  .card[data-place="これから"] { --x: var(--a-person); --to-y: var(--back); }
+  .card[data-place="これから"][data-owner="B"] { --x: var(--b-person); }
+  /* 吹き出しを出してから、その場で消す。 */
+  .card[data-place="実行済み"] { transition: opacity .8s .6s; }
+  .card[data-virtual] .front { border-style: dashed; background: #ffffffb0; color: var(--color); }
+  .card .front small { transform: rotate(var(--upright, 0deg)) translateY(-1.6cqw); font-size: clamp(11px, 3.9cqw, 20px); }
   .tag { position: absolute; left: 50%; top: calc(100% - .5cqw); width: max-content; text-align: center; white-space: pre-line; transition: top .7s ease-in-out; }
   .tag:empty { display: none; }
   /* 横向きでは、倒れた数字と重ならないように、数字を上へ、名前を下へ少しずらす。 */
   .card[data-place="ドライブ"] .front b { transform: rotate(var(--upright, 0deg)) translateX(-1.15cqw); }
   .card[data-place="ドライブ"] .tag { top: calc(100% + .4cqw); }
   /* ステージのカードには、誰の何かを書く。攻撃の間は、アタッカーとブロッカーも同じ形の帯にする。 */
-  :is(.card[data-place="ステージ"], .card[data-role="1"], .paper) .tag { background: var(--color); color: #fff; line-height: 1.12; }
+  :is(.card[data-place="ステージ"], .card[data-virtual], .card[data-role="1"], .paper) .tag { background: var(--color); color: #fff; line-height: 1.12; }
   /* 小さい画面で、「アタッカー」の端が「ライフ」の帯に隠れないように、帯を短くする。 */
   @container (max-width: 345px) { .card[data-role="1"] .tag { padding: 0 .15em; letter-spacing: -.1em; } }
-  .card[data-place="ステージ"] .tag { top: calc(100% + 2.1cqw); }
+  .card:is([data-place="ステージ"], [data-virtual]) .tag { top: calc(100% + 2.1cqw); }
   .card[data-place="ステージ"] .front b { transform: rotate(var(--upright, 0deg)) translateY(-2.9cqw); }
   /* 基礎アクションカードは、印刷された名前と絵が見えるように、右の空いた所に書く。 */
   .paper .tag { left: calc(100% + 1.2cqw); top: 50%; transform: translateY(-50%); padding: .15em .4em; font-size: clamp(12px, 3.5cqw, 18px); text-align: left; }

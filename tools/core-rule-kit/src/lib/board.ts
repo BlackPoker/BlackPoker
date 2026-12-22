@@ -127,7 +127,7 @@ export function act(board: HTMLElement, frame: Frame, { set, text, at, note }: B
       .map((element) => ({ box: box(element), weight: element.closest("[data-live]") ? Math.max(weight, 9) : weight }));
     const things = [
       ...weigh('.card[data-up="1"]:not([data-place=ライフ]) .front .pip, .card > .tag:not(:empty), .paper > .tag:not(:empty)', 40),
-      ...weigh(".paper:not([data-place=away]) .faces, .zone, .piece, .pair b", 10),
+      ...weigh(".paper:not([data-place=away]) .faces, .card[data-virtual] small, .zone, .piece, .pair b", 10),
       ...weigh(".person", 4),
       ...weigh(".speech", 3),
       ...weigh(".card:not([data-place=ライフ]) .faces", 1),

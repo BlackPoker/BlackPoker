@@ -144,9 +144,16 @@ test("使ってみる：盤面に食い違いがなく、1本の対戦として�
   assert.deepEqual(all.slice(13, 18), flow(find("soldier").steps));
   assert.deepEqual(all.slice(17, 24), flow(find("counter").steps));
   assert.deepEqual(all.slice(23), flow(find("turn").steps));
-  // 最初の2つのまとまりは、カードを出さずに、3つの札だけを動かす。
+  // 最初の2つのまとまりは、カードを出さずに、3つの札と、仮想のリクエストだけを動かす。
   assert.deepEqual(story.steps.map((s) => Boolean(s.empty)), story.steps.map((s) => s.chapter < 2));
-  assert.deepEqual(all.slice(1, 13), ["A A A", "A A A", "A B A", "A ルールシステム A", "A A A", "A B A", "A B B", "A A B", "A ルールシステム B", "A A A", "B B B", "A A A"]);
+  assert.deepEqual(all.slice(1, 13), ["A A A", "A A A リクエスト", "A B A リクエスト", "A ルールシステム A リクエスト", "A A A", "A B A リクエスト", "A B B リクエスト リクエスト", "A A B リクエスト リクエスト", "A ルールシステム B リクエスト リクエスト", "A A A リクエスト", "B B B", "A A A"]);
+  const asks = frames(story).map((f) => ["ask-1", "ask-2", "ask-3"].map((id) => f.cards[id]["data-place"] === "ステージ" ? f.cards[id].style.slice(-1) + (f.cards[id]["data-resolving"] && "解決") : "-").join(" "));
+  assert.deepEqual(asks.slice(1, 14), ["- - -", "0 - -", "0 - -", "0解決 - -", "- - -", "- 0 -", "- 0 1", "- 0 1", "- 0 1解決", "- 0 -", "- - -", "- - -", "- - -"]);
+  // 仮想の札は、配った後の場面に残らない。カードは、配る前のステージに置けない。
+  const stays = structuredClone(story), early = structuredClone(story);
+  delete stays.steps[11].moves;
+  early.steps[14].empty = true;
+  for (const [wrong, id] of [[stays, "ask-2"], [early, "five"]]) assert.ok(tableErrors(wrong).some((text) => text.includes(id + " は、カードを配る前だけ")), id);
   const last = frames(story).at(-1);
   assert.deepEqual([last.text["ライフA"], last.text["ライフB"], last.text["手札B"], places(last).five, places(last).four], ["ライフ 6", "ライフ 5", "手札 2", "チャージ", "墓地"]);
 });
