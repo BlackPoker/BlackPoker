@@ -296,6 +296,13 @@ export class CommandRegistry {
   }
 
   /**
+   * 登録されている命令の名前（BP言語の仕様書とのずれを調べる試験で使う）
+   */
+  getCommandNames(): string[] {
+    return [...this.handlers.keys()];
+  }
+
+  /**
    * 命令を実行する
    */
   execute(name: string, args: Record<string, any>, context: CommandContext): void | EffectInterruption {
@@ -1269,6 +1276,8 @@ export class CommandRegistry {
           matchId: context.state.matchId,
         }
       );
+    } else if (execResult.selectionType !== undefined && execResult.selectionType !== "unit") {
+      throw new Error(`未対応の選択の種類です: ${execResult.selectionType} (fail-closed)`);
     } else {
       return LegalPatternGenerator.generateEffectSelectionDecision(
         context.state,

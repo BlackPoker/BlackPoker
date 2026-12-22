@@ -122,7 +122,6 @@ export function evaluateRequestTargetCondition(
   condition: Record<string, any> | undefined,
   context: {
     currentRequestId?: string;
-    actionId?: string;
     actions?: readonly any[];
   } = {}
 ): TargetConditionEvaluationResult {
@@ -135,9 +134,8 @@ export function evaluateRequestTargetCondition(
     return { isValid: false, reason: "TARGET_INVALID", detail: "自分自身のリクエストを対象にすることはできません。" };
   }
 
-  // カウンターアクション（action.counter）または counterableOnly 指定時:
-  // 対象リクエストが uncounterable (カウンター不可) の場合は対象外
-  if (context.actionId === "action.counter" || condition?.counterableOnly === true) {
+  // counterableOnly 指定時: 対象リクエストが uncounterable (カウンター不可) の場合は対象外
+  if (condition?.counterableOnly === true) {
     const targetActionDef =
       targetRequest.action ||
       (context.actions && context.actions.find((a: any) => a.id === targetRequest.actionId));

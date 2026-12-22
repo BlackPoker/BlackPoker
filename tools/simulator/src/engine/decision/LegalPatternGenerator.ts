@@ -6,7 +6,7 @@ import { RulePackage, ActionDefinition, ComponentDefinition, ActionRequest } fro
 import { ObservationFactory } from "./ObservationFactory";
 import { CostPaymentEnumerator } from "./CostPaymentEnumerator";
 import { TargetSelectionEnumerator } from "./TargetSelectionEnumerator";
-import { ActionRequestValidator } from "../rules/ActionRequestValidator";
+import { ActionRequestValidator, ValidationError } from "../rules/ActionRequestValidator";
 import { ActionActivationConditionEvaluator } from "../rules/ActionActivationConditionEvaluator";
 import { ActionCostEvaluator, InvalidActionCostError } from "../rules/ActionCostEvaluator";
 import { CommandContext } from "../rules/CommandRegistry";
@@ -153,8 +153,9 @@ export class LegalPatternGenerator {
                 costPayment,
                 targetSelection: targetSel,
               });
-            } catch {
-              // バリデーション不合格の組み合わせは安全に除外
+            } catch (e) {
+              // バリデーション不合格の組み合わせだけを除外する。ルールの書き間違いなどのエラーは、隠さずに止める
+              if (!(e instanceof ValidationError)) throw e;
             }
           }
         }

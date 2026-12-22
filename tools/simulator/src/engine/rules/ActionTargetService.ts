@@ -67,7 +67,6 @@ export class ActionTargetService {
         requesterPlayerKey,
         components,
         {
-          actionId: action.id,
           actions: options?.actions,
         }
       );
@@ -156,7 +155,6 @@ export class ActionTargetService {
         {
           keyCards: targetRequest.keyCards,
           currentRequestId: targetRequest.id, // 変更対象リクエスト自身へのセルフターゲット禁止
-          actionId: action.id,
           actions: options?.actions,
         }
       );
@@ -241,7 +239,6 @@ export class ActionTargetService {
     contextOptions?: {
       keyCards?: readonly any[];
       currentRequestId?: string;
-      actionId?: string;
       actions?: readonly any[];
     }
   ): TargetSelection[] {
@@ -287,7 +284,6 @@ export class ActionTargetService {
 
         const evalResult = evaluateRequestTargetCondition(req, cond, {
           currentRequestId: contextOptions?.currentRequestId,
-          actionId: contextOptions?.actionId,
           actions: contextOptions?.actions,
         });
         if (!evalResult.isValid) continue;
@@ -395,7 +391,8 @@ export class ActionTargetService {
     selection: TargetSelection,
     state: any,
     targetRequest: ActionRequest,
-    components: ComponentDefinition[] = []
+    components: ComponentDefinition[] = [],
+    actions?: readonly ActionDefinition[]
   ): { canonicalTarget: ActionRequestTarget; matchedEntity: any } {
     const defId = targetDef.id;
     const cond = targetDef.condition;
@@ -502,6 +499,7 @@ export class ActionTargetService {
       // 元リクエストの条件で再評価
       const evalResult = evaluateRequestTargetCondition(matchedReq, cond, {
         currentRequestId: targetRequest.id,
+        actions,
       });
 
       if (!evalResult.isValid) {
@@ -645,7 +643,8 @@ export class ActionTargetService {
       selection,
       state,
       targetRequest,
-      components
+      components,
+      actions
     );
 
     // 5. 同一ターゲット判定 (正規化・再検証後に実施)

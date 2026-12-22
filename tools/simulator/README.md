@@ -28,7 +28,15 @@ docker compose run --rm app npm run compare:rules-vnext
 
 # 新YAML DSL挙動確認CLIシナリオ実行
 docker compose run --rm app npm run scenario:rules-vnext
+
+# ルールの YAML の書き間違いと、仕様書が最新かを調べる
+docker compose run --rm app npm run rules:check
+
+# 仕様書（docs/bp-language.md）の表を作り直す
+docker compose run --rm app npm run rules:docs
 ```
+
+ルールの YAML（`src/data/rules-vnext/`）の書き方は、[BP言語の仕様書](docs/bp-language.md)にあります。
 
 Open:
 

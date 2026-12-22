@@ -162,7 +162,8 @@ export function matchesRank(cardRank: string, cardValue: number, expectedRank: a
     }
   }
 
-  return true;
+  // YAML で引用符を忘れた数字（rank: 5）などを、「どのカードでもよい」と読まない
+  throw new Error(`rank の条件が文字ではありません: ${JSON.stringify(expectedRank)} (fail-closed)`);
 }
 
 /**

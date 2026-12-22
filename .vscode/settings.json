@@ -1,7 +1,8 @@
 {
     "restructuredtext.confPath": "${workspaceFolder}/source",
     "yaml.schemas": {
-        "tools/actionlist/original/act.schema.json": "*act.yaml"
+        "tools/actionlist/original/act.schema.json": "*act.yaml",
+        "tools/simulator/src/data/rules-vnext-spec/bp-language.schema.json": "tools/simulator/src/data/rules-vnext/**/*.yaml"
     },
     "search.useIgnoreFiles": false,
     "explorer.excludeGitIgnore": false

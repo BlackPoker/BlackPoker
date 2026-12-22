@@ -656,7 +656,10 @@ export function removeFogHandler(): CommandHandler {
 export function moveToGraveyardHandler(effectInterpreter: EffectInterpreter): CommandHandler {
   return (args, context) => {
     const { target, resultId } = args;
-    const targetUnit = target === "target" ? context.targetComponent : null;
+    if (target !== "target") {
+      throw new Error(`moveToGraveyard: 未対応の target です: ${JSON.stringify(target)} (fail-closed)`);
+    }
+    const targetUnit = context.targetComponent;
     if (!targetUnit) {
       if (resultId && typeof resultId === "string") {
         if (!context.results) context.results = {};
@@ -1014,21 +1017,12 @@ export function dealDamageHandler(
     const player = context.state.players[context.playerKey];
     if (!player) throw new Error(`プレイヤーが見つかりません: ${context.playerKey}`);
 
-    // 対象プレイヤーのキーを解決
-    let targetPlayerKey = "";
-    if (target) {
-      const resolvedTarget = expressionEvaluator.resolveBindingValue(target, context);
-      if (typeof resolvedTarget === "string") {
-        if (resolvedTarget === "targetPlayer" && context.targetPlayerKey) {
-          targetPlayerKey = context.targetPlayerKey;
-        } else if (context.state.players?.[resolvedTarget]) {
-          targetPlayerKey = resolvedTarget;
-        }
-      }
+    // 対象プレイヤーのキーを解決（知らない言葉や書き忘れを、対戦相手と読まない）
+    const resolvedTarget = expressionEvaluator.resolveBindingValue(target, context);
+    if (typeof resolvedTarget !== "string" || resolvedTarget === "") {
+      throw new Error(`dealDamage: target のプレイヤーが決まりません: ${JSON.stringify(target)} (fail-closed)`);
     }
-    if (!targetPlayerKey) {
-      targetPlayerKey = context.targetPlayerKey || (context.playerKey === "p1" ? "p2" : "p1");
-    }
+    const targetPlayerKey = resolveEffectPlayerKey(resolvedTarget, context);
 
     const damageContext = { ...context, targetPlayerKey };
 
@@ -1038,7 +1032,10 @@ export function dealDamageHandler(
     }
 
     const resolvedAmount = expressionEvaluator.resolveBindingValue(amount, damageContext);
-    if (typeof resolvedAmount !== "number" || resolvedAmount <= 0) {
+    if (typeof resolvedAmount !== "number" || Number.isNaN(resolvedAmount)) {
+      throw new Error(`dealDamage: amount が数ではありません: ${JSON.stringify(amount)} (fail-closed)`);
+    }
+    if (resolvedAmount <= 0) {
       return;
     }
 

@@ -141,7 +141,8 @@ export class ExpressionEvaluator {
       return card.value !== undefined ? card.value : rankToValue(card.rank);
     }
 
-    return 0;
+    // 書き間違えた言葉を 0 と読むと、条件が黙って違う結果になる
+    throw new Error(`式の中の '${token}' を数にできません (fail-closed)`);
   }
 
   /**

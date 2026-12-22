@@ -278,6 +278,7 @@ export class ActionRequestValidator {
           }
           const res = evaluateRequestTargetCondition(targetReq, cond, {
             currentRequestId: context.currentRequest?.id,
+            actions: context.actions,
           });
           if (!res.isValid) {
             throw new ValidationError(res.detail || "ターゲットリクエストの条件が不適合です。");

@@ -1,0 +1,406 @@
+import { rankToValue } from "../../engine/rules/cardUtils";
+import { getConditionTokens, languageSchema, resolveSchema, SchemaNode } from "./schema";
+
+/**
+ * BP言語の検査。
+ *
+ * 1. 形：スキーマに書いてある項目と値だけを使っているか
+ * 2. つながり：指している名前（コンポーネント、アクション、前に選んだもの、対象など）があるか
+ */
+export type RulePath = (string | number)[];
+
+export interface LanguageIssue {
+  readonly path: RulePath;
+  readonly message: string;
+}
+
+interface Visit {
+  readonly path: RulePath;
+  readonly schema: SchemaNode;
+  readonly value: any;
+}
+
+interface CheckResult {
+  readonly issues: LanguageIssue[];
+  readonly visits: Visit[];
+}
+
+const quote = (value: any) => `「${typeof value === "string" ? value : JSON.stringify(value)}」`;
+
+const TYPE_NAMES: Record<string, string> = {
+  string: "文字",
+  number: "数",
+  integer: "整数",
+  boolean: "true か false",
+  array: "並び（- で並べたもの）",
+  object: "項目の集まり",
+};
+
+function matchesType(type: string, value: any): boolean {
+  switch (type) {
+    case "string":
+      return typeof value === "string";
+    case "number":
+      return typeof value === "number" && Number.isFinite(value);
+    case "integer":
+      return Number.isInteger(value);
+    case "boolean":
+      return typeof value === "boolean";
+    case "array":
+      return Array.isArray(value);
+    case "object":
+      return value !== null && typeof value === "object" && !Array.isArray(value);
+    default:
+      throw new Error(`検査が知らない type: ${type}`);
+  }
+}
+
+/** 2つの言葉が、何文字違うか */
+function editDistance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+function listCandidates(value: any, candidates: readonly any[]): string {
+  const near =
+    typeof value === "string"
+      ? candidates.find((c) => typeof c === "string" && editDistance(value.toLowerCase(), c.toLowerCase()) <= 2)
+      : undefined;
+  if (near !== undefined) return `${quote(near)}の間違い？`;
+  return `書けるのは ${candidates.map((c) => String(c)).join("、")}`;
+}
+
+/** oneOf の書き方を見分ける項目（例：triggerCondition の event）。どの書き方でも、その項目は const で決まっている */
+function findDiscriminator(branches: SchemaNode[]): string | undefined {
+  return Object.keys(branches[0].properties ?? {}).find((key) => branches.every((b) => b.properties?.[key]?.const !== undefined));
+}
+
+/** 形を調べる。visits には、値と、その値に当てはまったスキーマを、書いてある順に入れる */
+export function checkShape(node: SchemaNode, value: any, path: RulePath = []): CheckResult {
+  const schema = resolveSchema(node);
+  const issues: LanguageIssue[] = [];
+  const visits: Visit[] = [{ path, schema, value }];
+  const add = (message: string, at: RulePath = path) => issues.push({ path: at, message });
+
+  if (schema.oneOf) {
+    const forms: SchemaNode[] = schema.oneOf.map((branch: SchemaNode) => resolveSchema(branch));
+    const key = findDiscriminator(forms);
+    if (!key) throw new Error("スキーマの oneOf には、書き方を見分ける項目（const）が要る");
+    const form = forms.find((f) => f.properties[key].const === value?.[key]);
+    if (!form) {
+      const words = forms.map((f) => f.properties[key].const);
+      if (value?.[key] === undefined) add(`「${key}」がない（必ず書く）`);
+      else add(`${quote(value[key])}は書けない。${listCandidates(value[key], words)}`, [...path, key]);
+      return { issues, visits };
+    }
+    const chosen = checkShape(form, value, path);
+    return { issues: chosen.issues, visits: [...visits, ...chosen.visits] };
+  }
+
+  const branches: SchemaNode[] | undefined = schema.anyOf;
+  if (branches) {
+    const results = branches.map((branch) => checkShape(branch, value, path));
+    const passed = results.filter((r) => r.issues.length === 0);
+    if (passed.length > 0) {
+      visits.push(...passed[0].visits);
+    } else {
+      // 値の種類（文字・並び）は合っていて、中身だけが違う書き方が1つなら、その説明を出す
+      const closest = results.filter((r) => r.issues.every((issue) => issue.path.length > path.length));
+      if (closest.length === 1) {
+        issues.push(...closest[0].issues);
+      } else {
+        const values = branches.flatMap((b) => resolveSchema(b).enum ?? []);
+        const hint = values.length > 0 ? `。${listCandidates(value, values)}` : `。${results[0].issues[0].message}`;
+        const quoted = typeof value === "number" && branches.some((b) => resolveSchema(b).enum?.includes(String(value)));
+        add(quoted ? `数ではなく、引用符を付けて "${value}" と書く` : `${quote(value)}は書けない${hint}`);
+      }
+    }
+    return { issues, visits };
+  }
+
+  if (schema.const !== undefined && value !== schema.const) {
+    add(`${quote(value)}は書けない。「${schema.const}」と書く`);
+    return { issues, visits };
+  }
+  if (schema.enum && !schema.enum.includes(value)) {
+    add(
+      typeof value === "number" && schema.enum.includes(String(value))
+        ? `数ではなく、引用符を付けて "${value}" と書く`
+        : `${quote(value)}は書けない。${listCandidates(value, schema.enum)}`
+    );
+    return { issues, visits };
+  }
+  if (schema.type && !matchesType(schema.type, value)) {
+    add(`${quote(value)}は書けない。${TYPE_NAMES[schema.type]}を書く`);
+    return { issues, visits };
+  }
+  if (schema.pattern && !new RegExp(schema.pattern).test(value)) {
+    add(`${quote(value)}は、決まった書き方（${schema.pattern}）に合わない`);
+  }
+  if (schema.minimum !== undefined && value < schema.minimum) add(`${schema.minimum} 以上の数を書く`);
+
+  if (Array.isArray(value)) {
+    if (value.length < (schema.minItems ?? 0)) add(`${schema.minItems} つ以上並べる`);
+    if (schema.items) {
+      value.forEach((item, i) => {
+        const child = checkShape(schema.items, item, [...path, i]);
+        issues.push(...child.issues);
+        visits.push(...child.visits);
+      });
+    }
+  } else if (value !== null && typeof value === "object") {
+    const properties: Record<string, SchemaNode> = schema.properties ?? {};
+    const names = Object.keys(value);
+    for (const name of schema.required ?? []) {
+      if (value[name] === undefined || value[name] === null) add(`「${name}」がない（必ず書く）`);
+    }
+    const needed: string[] = schema["x-needsOne"] ?? [];
+    if (needed.length > 0 && !needed.some((name) => value[name] !== undefined && value[name] !== null)) {
+      add(`${needed.map(quote).join("")}のどれかを書く`);
+    }
+    if (names.length < (schema.minProperties ?? 0)) add(`項目を ${schema.minProperties} つ以上書く`);
+    if (names.length > (schema.maxProperties ?? Infinity)) {
+      add(`1つの項目に、${schema.maxProperties} つだけ書く（${names.join("、")} が一緒になっている）`);
+    }
+    for (const name of names) {
+      const at = [...path, name];
+      if (!Object.prototype.hasOwnProperty.call(properties, name)) {
+        if (schema.additionalProperties === false) {
+          add(`「${name}」という項目はない。${listCandidates(name, Object.keys(properties))}`, at);
+        }
+        continue;
+      }
+      if (value[name] === null && schema.required?.includes(name)) continue;
+      const child = checkShape(properties[name], value[name], at);
+      issues.push(...child.issues);
+      visits.push(...child.visits);
+    }
+  }
+  return { issues, visits };
+}
+
+/** 条件の式を調べる。分け方は ExpressionEvaluator.evaluateCondition と同じ */
+export function checkCondition(expression: string): string[] {
+  const tokens = getConditionTokens();
+  const problems: string[] = [];
+  if (/%\s*0+(?!\d)/.test(expression)) problems.push("「%」の右に 0 は書けない");
+  for (const part of expression.split("||").flatMap((s) => s.split("&&"))) {
+    const sides = part.split(/>=|<=|==|!=|>|</);
+    if (sides.length !== 2) {
+      problems.push(`${quote(part.trim())}は、2つの数を比べる式になっていない`);
+      continue;
+    }
+    for (const side of sides) {
+      for (const token of side.split(/[+\-%]/).map((s) => s.trim())) {
+        if (token === "") {
+          problems.push(`${quote(part.trim())}に、数か言葉が足りない所がある`);
+        } else if (!/^\d+$/.test(token) && !tokens.includes(token)) {
+          problems.push(`${quote(token)}という言葉はない。${listCandidates(token, tokens)}`);
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+/** ほかのファイルにある名前 */
+export interface KnownNames {
+  readonly actionIds: ReadonlySet<string>;
+  readonly componentIds: ReadonlySet<string>;
+}
+
+export function collectNames(docs: readonly any[]): KnownNames {
+  const idsOf = (key: string) =>
+    new Set<string>(docs.flatMap((doc) => (Array.isArray(doc?.[key]) ? doc[key] : [])).map((item: any) => item?.id));
+  return { actionIds: idsOf("actions"), componentIds: idsOf("components") };
+}
+
+/**
+ * 2つの場所の、両方が行われることはないか。
+ * 同じ if の then と else か、同じ答えを違う値と比べた ifSelection の then どうし。
+ */
+function areExclusive(action: any, a: RulePath, b: RulePath): boolean {
+  const i = a.findIndex((part, index) => part !== b[index]);
+  if (i < 0) return false;
+  if ([a[i], b[i]].sort().join() === "else,then") return true;
+
+  const list = a.slice(0, i).reduce((node, part) => node?.[part], action);
+  const [x, y] = [a, b].map((path) => (path[i + 1] === "ifSelection" && path[i + 2] === "then" ? list?.[path[i]]?.ifSelection : undefined));
+  return x !== undefined && y !== undefined && x.selection === y.selection && x.equals !== y.equals;
+}
+
+/** 途中でプレイヤーに選ばせる命令か */
+const asksPlayer = (path: RulePath, schema: SchemaNode) =>
+  schema["x-group"] === "select" || ["playBlackjack", "recruitUnitsFromLife"].includes(String(path[path.length - 1]));
+
+/** 対象の種類（ActionTargetService と同じ決め方） */
+function targetTypeOf(target: any): string | undefined {
+  if (target?.type) return target.type;
+  if (target?.condition?.type) return target.condition.type;
+  return target?.condition?.component || target?.condition?.componentType ? "unit" : undefined;
+}
+
+/** アクション1つの中のつながりを調べる */
+function checkActionLinks(action: any, visits: readonly Visit[]): LanguageIssue[] {
+  const issues: LanguageIssue[] = [];
+  const base = visits[0].path;
+  const add = (path: RulePath, message: string) => issues.push({ path, message });
+
+  const targets: any[] = Array.isArray(action.targets) ? action.targets : [];
+  const targetTypes = targets.map(targetTypeOf);
+  const targetIds = new Set(targets.map((t) => t?.id));
+  const isTriggered = action.type === "triggered" || action.request?.trigger === "triggered";
+
+  targetTypes.forEach((type, i) => {
+    const at = [...base, "targets", i];
+    if (!type) add(at, "対象の種類（type）が決まらない");
+  });
+  if (targets.length > 1) add([...base, "targets"], "対象は1つだけ書ける。2つ書いても、選べるのは1つ");
+  if (isTriggered && !action.triggerCondition) add(base, "誘発するアクションに triggerCondition がない");
+  if (!isTriggered && action.triggerCondition) {
+    add([...base, "triggerCondition"], "直接のアクションには書けない。request.trigger を triggered にする");
+  }
+  if (isTriggered) {
+    for (const name of ["key", "targets", "activationCondition"]) {
+      if (action[name]) add([...base, name], `誘発するアクションに「${name}」は書けない`);
+    }
+  }
+
+  const key = action.key;
+  if (key?.conditions) {
+    if (key.condition) add([...base, "key"], "condition と conditions の両方は書けない");
+    if (key.conditions.length !== (key.count ?? 1)) add([...base, "key", "conditions"], "count と数が違う");
+    const zones = new Set(key.conditions.map((c: any) => c?.card?.zone ?? "hand"));
+    if (zones.size > 1) add([...base, "key", "conditions"], "zone は、全部同じにする");
+  }
+
+  // 書いてある順に見て、「前の命令で決めた名前」を増やしながら調べる
+  const selections = new Map<string, RulePath[]>();
+  const declareSelection = (id: string, path: RulePath) => {
+    const before = selections.get(id) ?? [];
+    const inAction = (p: RulePath) => p.slice(base.length);
+    if (before.some((other) => !areExclusive(action, inAction(other), inAction(path)))) {
+      add(path, `「${id}」は、前の命令でもう選んでいる。別の id を付ける（同じ id だと、聞かずに前の答えを使う）`);
+    }
+    selections.set(id, [...before, path]);
+  };
+  const optionValues = new Map<string, Set<string>>();
+  const results = new Set<string>();
+
+  const checkWord = (path: RulePath, word: string) => {
+    const has = (...types: string[]) => targetTypes.some((t) => types.includes(t as string));
+    if (/^-?key\./.test(word) && (key?.count ?? 1) > 1) {
+      add(path, `キーカードが2枚以上のときは、「${word}」ではなく keyCards. で始まる言葉を使う`);
+      return;
+    }
+    if (word.startsWith("sourceEvent.")) {
+      if (!isTriggered) add(path, "sourceEvent は、誘発するアクションでだけ使える");
+      return;
+    }
+    const head = word.split(".")[0];
+    const problem =
+      (head === "target" && !has("unit") && "ユニット") ||
+      (head === "targetRequest" && !has("request") && "リクエスト") ||
+      ((head === "targetPlayer" || head === "targetOwner") && !has("unit", "player") && "ユニットかプレイヤー") ||
+      ((head === "key" || head === "-key" || head === "keyCards") && !key && "キーカード");
+    if (!problem) return;
+    add(path, problem === "キーカード" ? `「${word}」があるのに、key がない` : `「${word}」があるのに、${problem}の対象（targets）がない`);
+  };
+
+  for (const { path, schema, value } of visits) {
+    if (isTriggered && action.request?.speed === "immediate" && asksPlayer(path, schema)) {
+      add(path, "誘発する即時のアクションでは、途中で選ぶ命令は使えない");
+    }
+    // id を省略すると、決まった名前になる命令
+    if (value && typeof value === "object" && !Array.isArray(value) && value.id === undefined) {
+      const id = schema.properties?.id;
+      if (id?.["x-ref"] === "selectionDecl" && id.default) declareSelection(id.default, path);
+    }
+    if (schema["x-expression"] === "condition" && typeof value === "string") {
+      for (const problem of checkCondition(value)) add(path, problem);
+      for (const token of value.split(/\|\||&&|>=|<=|==|!=|[<>+\-%]/).map((s) => s.trim())) {
+        if (getConditionTokens().includes(token)) checkWord(path, token);
+      }
+    }
+    if (typeof value !== "string") continue;
+
+    switch (schema["x-ref"]) {
+      case "selectionDecl":
+        declareSelection(value, path);
+        break;
+      case "optionDecl": {
+        // …, "selectOption", "options", 番号, "value"。いちばん外側のものだけを、実行側が見つける
+        const isOutermost = path.length === base.length + 6;
+        const step = visits.find((v) => v.path.length === path.length - 3 && v.path.every((p, i) => p === path[i]));
+        if (isOutermost && step?.value?.id) {
+          const values = optionValues.get(step.value.id) ?? new Set<string>();
+          optionValues.set(step.value.id, values.add(value));
+        }
+        break;
+      }
+      case "resultDecl":
+        results.add(value);
+        break;
+      case "selection":
+      case "selectionOrTarget": {
+        const id = value.replace(/^selection\./, "");
+        const isTarget = schema["x-ref"] === "selectionOrTarget" && targetIds.has(id);
+        if (!selections.has(id) && !isTarget) add(path, `「${id}」を選ぶ命令が、前にない`);
+        break;
+      }
+      case "selectionId":
+        if (!selections.has(value)) add(path, `「${value}」を選ぶ命令が、前にない`);
+        break;
+      case "result":
+        if (!results.has(value)) add(path, `「${value}」を resultId に書いた命令が、前にない`);
+        break;
+      case "optionValue": {
+        const parent = visits.find((v) => v.path.length === path.length - 1 && v.path.every((p, i) => p === path[i]));
+        const allowed = parent?.value?.validValues ?? [...(optionValues.get(parent?.value?.selection) ?? [])];
+        if (allowed.length === 0) add(path, "選択肢（selectOption の options）が、effect のいちばん外側にない");
+        else if (!allowed.includes(value)) add(path, `「${value}」という選択肢はない。${listCandidates(value, allowed)}`);
+        break;
+      }
+      case "word":
+        checkWord(path, value);
+        break;
+    }
+  }
+  return issues;
+}
+
+/** YAML 1ファイル分を調べる */
+export function validateRuleDocument(doc: any, names: KnownNames): LanguageIssue[] {
+  const { issues, visits } = checkShape(languageSchema, doc ?? {});
+
+  for (const { path, schema, value } of visits) {
+    if (typeof value !== "string") continue;
+    if (schema["x-ref"] === "rankRange") {
+      const [low, high] = value.split("..").map(rankToValue);
+      if (low > high) issues.push({ path, message: `「${value}」に当てはまるカードはない。小さいほうを先に書く` });
+    }
+    const known: Record<string, Iterable<string>> = {
+      component: names.componentIds,
+      action: names.actionIds,
+    };
+    const candidates = known[schema["x-ref"]];
+    if (candidates && ![...candidates].includes(value)) {
+      issues.push({ path, message: `「${value}」がない。${listCandidates(value, [...candidates])}` });
+    }
+  }
+
+  // 形が違うアクションは、つながりを調べても意味がないので、先に形を直してもらう
+  (Array.isArray(doc?.actions) ? doc.actions : []).forEach((action: any, i: number) => {
+    const isInside = (path: RulePath) => path[0] === "actions" && path[1] === i;
+    if (issues.some((issue) => isInside(issue.path))) return;
+    issues.push(...checkActionLinks(action, visits.filter((v) => isInside(v.path))));
+  });
+  return issues;
+}

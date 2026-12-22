@@ -78,7 +78,6 @@ export function validateTargetsAtResolution(
       // DSL Target Condition の評価
       const conditionResult = evaluateRequestTargetCondition(req, tDef?.condition, {
         currentRequestId: request.id,
-        actionId: action.id,
         actions: context.actions,
       });
       if (!conditionResult.isValid) {
