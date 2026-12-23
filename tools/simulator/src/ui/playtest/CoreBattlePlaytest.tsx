@@ -113,6 +113,7 @@ import {
 } from "../../engine/replay/ReplayReconstructionService";
 import { verifyDiagnosticReplayBundleV1 } from "./ReplayVerificationService";
 import { PlaytestPerspectiveResolver } from "./PlaytestPerspectiveResolver";
+import { judgeKeptAutoPass, type KeptAutoPass } from "./keepAutoPass";
 import {
   ScenarioBuilderModal,
   ScenarioStartOptions,
@@ -268,6 +269,9 @@ export const CoreBattlePlaytest: React.FC = () => {
   // Decision Transcript 管理 (単調増加 seq と受理された意思決定ログ)
   const decisionSeqRef = useRef<number>(1);
   const decisionTranscriptRef = useRef<PlaytestDecisionTranscriptEntryV1[]>([]);
+
+  // 「リクエスト＆PASS」の PASS のうち、選ぶ画面がはさまって、まだしていないもの
+  const keptAutoPassRef = useRef<KeptAutoPass | null>(null);
 
   // 墓地TOP自動選択の実行制御用 ref
   const autoGraveTopSubmittingRef = useRef<boolean>(false);
@@ -442,6 +446,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     activeChallengeRef.current = null;
     decisionSeqRef.current = 1;
     decisionTranscriptRef.current = [];
+    keptAutoPassRef.current = null;
     autoGraveTopSubmittingRef.current = false;
     autoGraveTopConsecutiveCountRef.current = 0;
     lastAutoGraveTopDecisionIdRef.current = null;
@@ -1161,6 +1166,8 @@ export const CoreBattlePlaytest: React.FC = () => {
       setSheetMode("collapsed");
 
       const actorType = options?.actor ?? "human";
+      const keptAutoPass = keptAutoPassRef.current;
+      keptAutoPassRef.current = null;
 
       // 1. Human / AutoGraveTop の判断を提出
       let prevState = JSON.parse(JSON.stringify(session.state));
@@ -1256,9 +1263,21 @@ export const CoreBattlePlaytest: React.FC = () => {
         return;
       }
 
+      // コストや誘発で選ぶ画面がはさまったら、選び終わるまで PASS を残しておく。相手が何かをリクエストしたら、残さない
+      let isAutoPassDue = options?.autoPass ?? false;
+      const kept =
+        options?.autoPass && currentStep?.type === "WAITING_FOR_DECISION"
+          ? { playerId: currentStep.request.playerId, eventsFrom: prevLogEventCount }
+          : keptAutoPass;
+      if (kept) {
+        const verdict = judgeKeptAutoPass(kept, nextStep, matchEvents);
+        if (verdict === "keep") keptAutoPassRef.current = kept;
+        if (verdict === "pass") isAutoPassDue = true;
+      }
+
       // 「リクエスト＆PASS」が指定されており、次のステップが同一プレイヤーの判断要求（PASS可能）なら自動PASS (Human操作補助)
       if (
-        options?.autoPass &&
+        isAutoPassDue &&
         nextStep.type === "WAITING_FOR_DECISION" &&
         currentStep?.type === "WAITING_FOR_DECISION" &&
         nextStep.request.playerId === currentStep.request.playerId &&
@@ -1575,6 +1594,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     setSelectedUnitIds([]);
     setUnitSelectionMarkers(new Map());
     setHighlightedRequestId(null);
+    keptAutoPassRef.current = null;
     autoGraveTopSubmittingRef.current = false;
     autoGraveTopConsecutiveCountRef.current = 0;
     lastAutoGraveTopDecisionIdRef.current = null;

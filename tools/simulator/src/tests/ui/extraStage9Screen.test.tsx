@@ -14,6 +14,7 @@ import { GameSession } from "../../engine/session/GameSession";
 import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
 import { GameLog } from "../../ui/game/GameLog";
+import { judgeKeptAutoPass } from "../../ui/playtest/keepAutoPass";
 import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
 import { PlayerBoard } from "../../ui/game/PlayerBoard";
 import { PlayerObservationPresenter } from "../../ui/game/PlayerObservationPresenter";
@@ -370,5 +371,73 @@ describe("手札から2枚以上を選ぶときは、1枚ずつ選ぶ", () => {
     expect(s.request.playerId).toBe(b.foeKey);
     expect(s.cards()).toEqual(["♥2", "♥3", "♥4"]);
     expect(s.text()).not.toMatch(/♠9|♣9/);
+  });
+});
+
+describe("リクエスト＆PASS の、自動の PASS", () => {
+  useStoppedClock();
+  const lord = { trumps: [{ card: card("SK"), face: "up" as const }], field: ["H2", "D3", "H4", "D4"].map(soldier), hand: [card("CK")] };
+  type Scene = Awaited<ReturnType<typeof openScene>>;
+  const autoPasses = (s: Scene) => s.root.findAllByType(GameLog)[0].props.logs.map((l: any) => l.message).filter((m: string) => m.startsWith("[AUTO_PASS]"));
+  const MINE = "[AUTO_PASS] Player A が自動 PASS しました (リクエスト＆PASS)";
+
+  it("コスト SS の後に、墓地の一番上を選んでも、選び終わったら PASS する", async () => {
+    const s = await openScene(lord);
+    await s.play("action.summonDarkLord", { autoPass: true });
+    expect(s.request().source.type).toBe("ZONE_TOP_SELECTION");
+    expect(autoPasses(s)).toEqual([]);
+    await s.send(0);
+    await s.handOver();
+    expect(autoPasses(s)).toEqual([MINE]);
+    expect(s.request().playerId).toBe("p2");
+  });
+
+  it("墓地の一番上を自動で選ぶときも、同じ", async () => {
+    const s = await openScene(lord, {}, "auto");
+    await s.play("action.summonDarkLord", { autoPass: true });
+    await s.handOver();
+    expect(autoPasses(s)).toEqual([MINE]);
+    expect(s.request().playerId).toBe("p2");
+  });
+
+  it("自分の誘発（幻影）で選んでも、選び終わったら PASS する", async () => {
+    const s = await openScene({ trumps: [{ card: card("H7"), face: "up" }], field: [soldier("S5")], hand: [card("C2")] });
+    await s.play("action.end", { autoPass: true });
+    expect(s.request().source.type).toBe("EFFECT_RESOLUTION");
+    await s.send(0);
+    await s.handOver();
+    expect(autoPasses(s)).toEqual([MINE]);
+  });
+
+  it("「リクエストのみ」なら、選び終わっても PASS しない", async () => {
+    const s = await openScene(lord);
+    await s.play("action.summonDarkLord");
+    await s.send(0);
+    expect(autoPasses(s)).toEqual([]);
+    expect([s.request().playerId, s.request().source.type]).toEqual(["p1", "ACTION_REQUEST"]);
+  });
+
+  it("出したリクエストがまだ解決を待っているときだけ、PASS する", () => {
+    const at = (playerId: string, type: string) => ({ type: "WAITING_FOR_DECISION", request: { playerId, source: { type } } }) as any;
+    const mine = { type: "request.created", requestId: "r1", requester: "p1" };
+    const judge = (step: any, ...events: any[]) => judgeKeptAutoPass({ playerId: "p1", eventsFrom: 1 }, step, [{ type: "request.created", requestId: "r0", requester: "p2" }, ...events] as any);
+    const myTurn = at("p1", "ACTION_REQUEST");
+    expect(judge(myTurn, mine)).toBe("pass"); // リクエストの前に相手が出したものは、見たうえで出している
+    expect(judge(at("p1", "ZONE_TOP_SELECTION"), mine)).toBe("keep");
+    expect(judge(myTurn, mine, { type: "request.resolve.started", requestId: "r1" })).toBe("drop");
+    expect(judge(myTurn, mine, { type: "request.cancelled", requestId: "r1" })).toBe("drop");
+    expect(judge(at("p2", "EFFECT_RESOLUTION"), mine)).toBe("drop");
+    for (const step of [myTurn, at("p1", "ZONE_TOP_SELECTION")]) expect(judge(step, mine, { type: "request.created", requestId: "r2", requester: "p2" })).toBe("drop");
+    expect(judge(myTurn)).toBe("drop");
+    expect(judge({ type: "FINISHED" }, mine)).toBe("drop");
+  });
+
+  it("間に相手のアクション（暴動）が出たら、PASS しない。その後の選択でも、しない", async () => {
+    const s = await openScene({ field: [soldier("S5")], hand: [card("H3"), card("C3")] }, { trumps: [{ card: card("C5"), face: "up" }] });
+    await s.play("action.up", { autoPass: true });
+    expect(s.request().source.type).toBe("ZONE_TOP_SELECTION"); // 暴動の2点
+    await s.send(0);
+    expect(autoPasses(s)).toEqual([]);
+    expect([s.request().playerId, s.request().source.type]).toEqual(["p1", "ACTION_REQUEST"]);
   });
 });
