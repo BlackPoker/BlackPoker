@@ -30,21 +30,15 @@ import {
   validateUnitAgainstComponentDefinition,
   validatePlaytestPreset,
 } from "../session/playtest/validatePlaytestPreset";
-import {
-  RareCardSelectionService,
-  CardOccurrenceSelection,
-} from "../regulation/RareCardSelectionService";
+import { PreGameSelections } from "../regulation/PreGameCardKinds";
+import { resolveScenarioSelections, validateKind } from "../regulation/PreGameMatchSelections";
 
-export interface ScenarioCompilerOptions {
+export interface ScenarioCompilerOptions extends PreGameSelections {
   readonly playerNames?: {
     readonly p1?: string;
     readonly p2?: string;
   };
   readonly matchId?: string;
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
   readonly allowUnimplemented?: boolean;
 }
 
@@ -334,34 +328,27 @@ export class ScenarioCompiler {
       // STEP 1: すべての明示指定カードの物理予約 (2-Step Allocation)
       // ========================================================
 
-      // 0. Rare Card 事前物理予約 (rareCardCount > 0 の場合)
-      const rareCardCount = frame.setup.rareCardCount ?? 0;
-      const playerRareCards: InGameCard[] = [];
-      if (rareCardCount > 0) {
-        const playerRareSelections =
-          options?.rareCardSelections?.[playerKey] ??
-          deckProfile.defaultRareCardSelections ??
-          RareCardSelectionService.resolveDefaultRareCardSelections(deckProfile, rareCardCount);
-
-        const val = RareCardSelectionService.validateSelections(deckProfile, rareCardCount, playerRareSelections);
+      // 0. 対戦の前に選んだ札の予約
+      const rules = { setup: frame.setup, deckProfile, components: officialRulePackage.components };
+      const reservedZones: Record<string, unknown[]> = { rareCards: [] };
+      for (const { kind, selections } of resolveScenarioSelections(frame.setup, deckProfile, options, playerKey)) {
+        const path = `players.${playerKey}.${kind.zone}`;
+        const val = validateKind(kind, rules, selections);
         if (!val.valid) {
           errors.push({
             code: "VALIDATION_ERROR",
-            path: `players.${playerKey}.rareCards`,
-            message: `レアカード選択エラー: ${val.errors.join(", ")}`,
+            path,
+            message: `${kind.label}選択エラー: ${val.errors.join(", ")}`,
           });
-        } else {
-          for (let rIdx = 0; rIdx < playerRareSelections.length; rIdx++) {
-            const sel = playerRareSelections[rIdx];
-            const resolved = resolveCardRef(
-              { suit: sel.suit, rank: sel.rank, occurrence: sel.occurrence },
-              `players.${playerKey}.rareCards[${rIdx}]`
-            );
-            if (resolved) {
-              playerRareCards.push(resolved);
-            }
-          }
+          continue;
         }
+        reservedZones[kind.zone] = selections.flatMap((sel, index) => {
+          const resolved = resolveCardRef(
+            { suit: sel.suit, rank: sel.rank, occurrence: sel.occurrence },
+            `${path}[${index}]`
+          );
+          return resolved ? [kind.toZoneEntry?.(resolved, playerKey) ?? resolved] : [];
+        });
       }
 
       // 1. フィールドユニット配置
@@ -660,7 +647,7 @@ export class ScenarioCompiler {
         fog: [],
         trumps: [],
         pack: packObj,
-        rareCards: playerRareCards,
+        ...reservedZones,
       };
 
       // カード保存則検証

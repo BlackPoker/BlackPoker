@@ -21,6 +21,7 @@ import {
   ReplayVerificationOutcome,
 } from "../playtest/ReplayVerificationService";
 import { createReplayPlanFromDiagnosticBundleV1 } from "../playtest/DiagnosticReplayAdapter";
+import { pickPreGameSelections } from "../../engine/regulation/PreGameCardKinds";
 
 /**
  * Diagnostic Bundle から ReplayPlanV1 と ReplayVerificationOutcome を構築する Pure Helper。
@@ -83,7 +84,7 @@ export function resolveReplayViewerTrailingNormalization(
 
 /**
  * Replay Viewer 用の再構築パラメータを ReplayPlanV1 から構築する Pure Helper。
- * Setup Context（rareCardSelections, scenarioHandSelections）を含む全要素を一元的に伝播します。
+ * 対戦の前に選んだ札（PreGameSelections）を含む全要素を一元的に伝播します。
  */
 export function buildReplayViewerReconstructParams(args: {
   readonly plan: ReplayPlanV1;
@@ -98,8 +99,7 @@ export function buildReplayViewerReconstructParams(args: {
   return {
     environmentId: args.plan.environmentId,
     seed: args.plan.seed,
-    rareCardSelections: args.plan.rareCardSelections,
-    scenarioHandSelections: args.plan.scenarioHandSelections,
+    ...pickPreGameSelections(args.plan),
     transcript: args.plan.decisions,
     decisionCount: args.decisionCount,
     trailingNormalization,

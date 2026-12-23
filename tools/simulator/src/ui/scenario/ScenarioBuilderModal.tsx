@@ -36,32 +36,22 @@ import {
 } from "../../engine/playtest/PlaytestSeatController";
 import { ChallengeDefinitionV1 } from "../../domain/challenge/ChallengeDefinition";
 import { RareCardSetupPanel } from "../playtest/RareCardSetupPanel";
-import {
-  RareCardSelectionService,
-  CardOccurrenceSelection,
-} from "../../engine/regulation/RareCardSelectionService";
+import { RareCardSelectionService } from "../../engine/regulation/RareCardSelectionService";
+import { PreGameSelections, SelectionsBySeat } from "../../engine/regulation/PreGameCardKinds";
 
-export interface ScenarioStartOptions {
+export interface ScenarioStartOptions extends PreGameSelections {
   readonly mode: PlaytestMatchMode;
   readonly humanSeat: "p1" | "p2";
   readonly policyId: PlaytestPolicyId;
   readonly challengeDefinition?: ChallengeDefinitionV1;
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
 }
 
-export interface ScenarioShareOptions {
+export interface ScenarioShareOptions extends PreGameSelections {
   readonly definition: ScenarioDefinitionV1;
   readonly mode: PlaytestMatchMode;
   readonly humanSeat: "p1" | "p2";
   readonly policyId: PlaytestPolicyId;
   readonly challengeDefinition?: ChallengeDefinitionV1;
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
 }
 
 export interface ScenarioBuilderModalProps {
@@ -77,10 +67,7 @@ export interface ScenarioBuilderModalProps {
   readonly initialMode?: PlaytestMatchMode;
   readonly initialPolicyId?: PlaytestPolicyId;
   readonly initialChallengeDefinition?: ChallengeDefinitionV1;
-  readonly initialRareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
+  readonly initialRareCardSelections?: SelectionsBySeat;
 }
 
 /**
@@ -196,6 +183,23 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
     [catalog]
   );
 
+  // その環境で使えるレアカードの選択。使えない席は、既定の札にする
+  const resolveRareCardSelections = useCallback(
+    (envId: string, chosen: SelectionsBySeat | undefined): SelectionsBySeat => {
+      const resolved = resolveDeckProfileForEnv(envId);
+      const rareCount = resolved?.frame.setup.rareCardCount ?? 0;
+      if (!resolved?.deckProfile || rareCount === 0) return {};
+      const { deckProfile } = resolved;
+      const usableOrDefault = (seat: "p1" | "p2") =>
+        RareCardSelectionService.validateSelections(deckProfile, rareCount, chosen?.[seat]).valid
+          ? chosen![seat]
+          : deckProfile.defaultRareCardSelections ??
+            RareCardSelectionService.resolveDefaultRareCardSelections(deckProfile, rareCount);
+      return { p1: usableOrDefault("p1"), p2: usableOrDefault("p2") };
+    },
+    [resolveDeckProfileForEnv]
+  );
+
   const resolveTargetEnvironmentId = useCallback(
     (targetId: string | undefined): string | undefined => {
       if (!targetId || targetId === "official:core-battle") return undefined;
@@ -221,31 +225,9 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
   const [description, setDescription] = useState<string>(initialDefinition?.description ?? "");
 
   // レアカード選択 Draft (初回マウント時の安全な検証初期化)
-  const [rareCardSelections, setRareCardSelections] = useState<{
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  }>(() => {
-    const resolved = resolveDeckProfileForEnv(initialResolvedEnvId);
-    const rareCount = resolved?.frame.setup.rareCardCount ?? 0;
-    if (resolved?.deckProfile && rareCount > 0) {
-      const defaults =
-        resolved.deckProfile.defaultRareCardSelections ??
-        RareCardSelectionService.resolveDefaultRareCardSelections(resolved.deckProfile, rareCount);
-      const p1Valid =
-        Boolean(initialRareCardSelections?.p1) &&
-        initialRareCardSelections!.p1!.length === rareCount &&
-        RareCardSelectionService.validateSelections(resolved.deckProfile, rareCount, initialRareCardSelections!.p1).valid;
-      const p2Valid =
-        Boolean(initialRareCardSelections?.p2) &&
-        initialRareCardSelections!.p2!.length === rareCount &&
-        RareCardSelectionService.validateSelections(resolved.deckProfile, rareCount, initialRareCardSelections!.p2).valid;
-      return {
-        p1: p1Valid ? initialRareCardSelections!.p1 : defaults,
-        p2: p2Valid ? initialRareCardSelections!.p2 : defaults,
-      };
-    }
-    return {};
-  });
+  const [rareCardSelections, setRareCardSelections] = useState<SelectionsBySeat>(() =>
+    resolveRareCardSelections(initialResolvedEnvId, initialRareCardSelections)
+  );
 
   // 対戦設定 & チャレンジ設定
   const [matchMode, setMatchMode] = useState<PlaytestMatchMode>(initialMode ?? "humanVsHuman");
@@ -352,30 +334,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
     setEnvironmentId(targetEnvId);
 
     // closed -> open の遷移時のみ、最新の initialRareCardSelections を対象環境に対して検証して同期
-    if (!wasOpen) {
-      const resolved = resolveDeckProfileForEnv(targetEnvId);
-      const rareCount = resolved?.frame.setup.rareCardCount ?? 0;
-      if (resolved?.deckProfile && rareCount > 0) {
-        const defaults =
-          resolved.deckProfile.defaultRareCardSelections ??
-          RareCardSelectionService.resolveDefaultRareCardSelections(resolved.deckProfile, rareCount);
-        const p1Valid =
-          Boolean(initialRareCardSelections?.p1) &&
-          initialRareCardSelections!.p1!.length === rareCount &&
-          RareCardSelectionService.validateSelections(resolved.deckProfile, rareCount, initialRareCardSelections!.p1).valid;
-        const p2Valid =
-          Boolean(initialRareCardSelections?.p2) &&
-          initialRareCardSelections!.p2!.length === rareCount &&
-          RareCardSelectionService.validateSelections(resolved.deckProfile, rareCount, initialRareCardSelections!.p2).valid;
-
-        setRareCardSelections({
-          p1: p1Valid ? initialRareCardSelections!.p1 : defaults,
-          p2: p2Valid ? initialRareCardSelections!.p2 : defaults,
-        });
-      } else {
-        setRareCardSelections({});
-      }
-    }
+    if (!wasOpen) setRareCardSelections(resolveRareCardSelections(targetEnvId, initialRareCardSelections));
 
     if (!initialDefinition) {
       setP1PackOpened(false);
@@ -415,39 +374,16 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
     initialRareCardSelections,
     defaultEnvId,
     resolveTargetEnvironmentId,
-    resolveDeckProfileForEnv,
+    resolveRareCardSelections,
   ]);
 
   // ユーザーによる対戦環境（レギュレーション）変更ハンドラ
   const handleEnvironmentChange = useCallback(
     (newEnvId: string) => {
       setEnvironmentId(newEnvId);
-      const resolved = resolveDeckProfileForEnv(newEnvId);
-      const rareCount = resolved?.frame.setup.rareCardCount ?? 0;
-      if (resolved?.deckProfile && rareCount > 0) {
-        const defaults =
-          resolved.deckProfile.defaultRareCardSelections ??
-          RareCardSelectionService.resolveDefaultRareCardSelections(resolved.deckProfile, rareCount);
-        setRareCardSelections((prev) => {
-          const isP1Valid =
-            Boolean(prev.p1) &&
-            prev.p1!.length === rareCount &&
-            RareCardSelectionService.validateSelections(resolved.deckProfile, rareCount, prev.p1).valid;
-          const isP2Valid =
-            Boolean(prev.p2) &&
-            prev.p2!.length === rareCount &&
-            RareCardSelectionService.validateSelections(resolved.deckProfile, rareCount, prev.p2).valid;
-          if (isP1Valid && isP2Valid) return prev;
-          return {
-            p1: isP1Valid ? prev.p1 : defaults,
-            p2: isP2Valid ? prev.p2 : defaults,
-          };
-        });
-      } else {
-        setRareCardSelections({});
-      }
+      setRareCardSelections((prev) => resolveRareCardSelections(newEnvId, prev));
     },
-    [resolveDeckProfileForEnv]
+    [resolveRareCardSelections]
   );
 
   // 共有通知用ステート

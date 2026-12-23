@@ -16,13 +16,9 @@ import { SeededRandom, RandomSource } from "../random/RandomSource";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import { getOpponentPlayerKey } from "../rules/playerUtils";
 import { rankToValue, matchesRank } from "../rules/cardUtils";
-import {
-  SimulatorDeckProfileResolver,
-  SimulatorDeckProfile,
-  CardOccurrenceSelection,
-} from "./SimulatorDeckProfileResolver";
-import { RareCardSelectionService } from "./RareCardSelectionService";
-import { PhysicalCardReservation } from "./PhysicalCardReservation";
+import { SimulatorDeckProfileResolver, SimulatorDeckProfile } from "./SimulatorDeckProfileResolver";
+import { PRE_GAME_SEATS, PreGameSeat, PreGameSelections } from "./PreGameCardKinds";
+import { reservePreGameCards, ReservedPreGameCards } from "./PreGameMatchSelections";
 
 export interface InGameCard {
   readonly id: string;
@@ -31,19 +27,11 @@ export interface InGameCard {
   readonly value: number;
 }
 
-export interface OfficialRegulationSetupOptions {
+export interface OfficialRegulationSetupOptions extends PreGameSelections {
   readonly matchId?: string;
   readonly playerNames?: {
     readonly p1?: string;
     readonly p2?: string;
-  };
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
-  readonly scenarioHandSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
   };
   readonly deckProfile?: SimulatorDeckProfile;
 }
@@ -150,7 +138,8 @@ export class OfficialRegulationMatchSetup {
     regulation: RegulationDefinition,
     frame: FrameDefinition,
     matchSeed: number,
-    options?: OfficialRegulationSetupOptions
+    options?: OfficialRegulationSetupOptions,
+    components: readonly ComponentDefinition[] = []
   ): any {
     const matchId = options?.matchId || `match-official-${matchSeed}`;
     const p1Name = options?.playerNames?.p1 || "Player A";
@@ -176,109 +165,22 @@ export class OfficialRegulationMatchSetup {
       });
     };
 
-    const p1RawDeck = buildDeck("p1");
-    const p2RawDeck = buildDeck("p2");
-
-    // 2. シャッフル前予約 (Pre-shuffle Reservation) の検証と抽出
-    const scenarioHandCount = frame.setup.scenarioHandCount ?? 0;
-    if (!Number.isInteger(scenarioHandCount) || scenarioHandCount < 0) {
-      throw new Error(`不正な scenarioHandCount です: ${scenarioHandCount}`);
-    }
-
-    const rareCardCount = frame.setup.rareCardCount ?? 0;
-    if (!Number.isInteger(rareCardCount) || rareCardCount < 0) {
-      throw new Error(`不正な rareCardCount です: ${rareCardCount}`);
-    }
-
-    // シナリオ手札のバリデーション (Fail-closed: 要求枚数に対して未指定または枚数不一致なら即座にエラー)
-    if (scenarioHandCount > 0) {
-      const p1ScenarioVal = PhysicalCardReservation.validateScenarioHandSelections(
-        deckProfile,
-        scenarioHandCount,
-        options?.scenarioHandSelections?.p1
-      );
-      if (!p1ScenarioVal.valid) {
-        throw new Error(`Player A のシナリオ手札選択エラー: ${p1ScenarioVal.errors.join(", ")}`);
-      }
-      const p2ScenarioVal = PhysicalCardReservation.validateScenarioHandSelections(
-        deckProfile,
-        scenarioHandCount,
-        options?.scenarioHandSelections?.p2
-      );
-      if (!p2ScenarioVal.valid) {
-        throw new Error(`Player B のシナリオ手札選択エラー: ${p2ScenarioVal.errors.join(", ")}`);
-      }
-    }
-
-    // レアカードのバリデーション
-    const p1RareSelections = options?.rareCardSelections?.p1 ?? deckProfile.defaultRareCardSelections;
-    const p2RareSelections = options?.rareCardSelections?.p2 ?? deckProfile.defaultRareCardSelections;
-
-    const p1RareVal = RareCardSelectionService.validateSelections(deckProfile, rareCardCount, p1RareSelections);
-    if (!p1RareVal.valid) {
-      throw new Error(`Player A の Rare Card 選択エラー: ${p1RareVal.errors.join(", ")}`);
-    }
-    const p2RareVal = RareCardSelectionService.validateSelections(deckProfile, rareCardCount, p2RareSelections);
-    if (!p2RareVal.valid) {
-      throw new Error(`Player B の Rare Card 選択エラー: ${p2RareVal.errors.join(", ")}`);
-    }
-
-    // シナリオ手札とレアカードの相互重複排他チェック (同一 Occurrence の重複禁止)
-    if (scenarioHandCount > 0 && rareCardCount > 0) {
-      const p1MutualVal = PhysicalCardReservation.validateMutualExclusion(
-        options?.scenarioHandSelections?.p1,
-        p1RareSelections
-      );
-      if (!p1MutualVal.valid) {
-        throw new Error(`Player A の物理カード重複エラー: ${p1MutualVal.errors.join(", ")}`);
-      }
-      const p2MutualVal = PhysicalCardReservation.validateMutualExclusion(
-        options?.scenarioHandSelections?.p2,
-        p2RareSelections
-      );
-      if (!p2MutualVal.valid) {
-        throw new Error(`Player B の物理カード重複エラー: ${p2MutualVal.errors.join(", ")}`);
-      }
-    }
-
-    // 予約カードの抽出 (Pre-shuffle Reservation)
-    let p1RareCards: InGameCard[] = [];
-    let p2RareCards: InGameCard[] = [];
-    let p1ScenarioCards: InGameCard[] = [];
-    let p2ScenarioCards: InGameCard[] = [];
-    let p1RemainingDeck: InGameCard[];
-    let p2RemainingDeck: InGameCard[];
-
-    if (scenarioHandCount > 0) {
-      const p1Outcome = PhysicalCardReservation.extractReservations(p1RawDeck, {
-        scenarioHand: options?.scenarioHandSelections?.p1,
-        rareCards: p1RareSelections,
+    // 2. 対戦の前に選んだ札を、シャッフルの前にデッキから取り分ける
+    const reserve = (seat: PreGameSeat): ReservedPreGameCards =>
+      reservePreGameCards({
+        rules: { setup: frame.setup, deckProfile, components },
+        selections: options ?? {},
+        seat,
+        rawDeck: buildDeck(seat),
       });
-      const p2Outcome = PhysicalCardReservation.extractReservations(p2RawDeck, {
-        scenarioHand: options?.scenarioHandSelections?.p2,
-        rareCards: p2RareSelections,
-      });
-      p1ScenarioCards = p1Outcome.reservedScenarioHandCards;
-      p2ScenarioCards = p2Outcome.reservedScenarioHandCards;
-      p1RareCards = p1Outcome.reservedRareCards;
-      p2RareCards = p2Outcome.reservedRareCards;
-      p1RemainingDeck = p1Outcome.remainingDeck;
-      p2RemainingDeck = p2Outcome.remainingDeck;
-    } else {
-      const p1RareResult = RareCardSelectionService.extractRareCards(p1RawDeck, p1RareSelections ?? []);
-      const p2RareResult = RareCardSelectionService.extractRareCards(p2RawDeck, p2RareSelections ?? []);
-      p1RareCards = p1RareResult.rareCards;
-      p2RareCards = p2RareResult.rareCards;
-      p1RemainingDeck = p1RareResult.remainingDeck;
-      p2RemainingDeck = p2RareResult.remainingDeck;
-    }
+    const reservedCards = { p1: reserve("p1"), p2: reserve("p2") };
 
     // 3. 独立した乱数ストリームで Seeded Shuffle (P1, P2 それぞれ独立)
     const p1Rng = new SeededRandom(deriveSeed(matchSeed, "p1-deck"));
     const p2Rng = new SeededRandom(deriveSeed(matchSeed, "p2-deck"));
 
-    const p1Shuffled = shuffleCards(p1RemainingDeck, p1Rng);
-    const p2Shuffled = shuffleCards(p2RemainingDeck, p2Rng);
+    const p1Shuffled = shuffleCards(reservedCards.p1.remainingDeck, p1Rng);
+    const p2Shuffled = shuffleCards(reservedCards.p2.remainingDeck, p2Rng);
 
     // 4. 初期配置 (Pack & Life)
     let p1Pack: any = undefined;
@@ -324,7 +226,7 @@ export class OfficialRegulationMatchSetup {
           fog: [],
           trumps: [],
           pack: p1Pack,
-          rareCards: p1RareCards,
+          rareCards: [],
         },
         p2: {
           name: p2Name,
@@ -335,29 +237,25 @@ export class OfficialRegulationMatchSetup {
           fog: [],
           trumps: [],
           pack: p2Pack,
-          rareCards: p2RareCards,
+          rareCards: [],
         },
       },
     };
 
-    const p1 = state.players.p1;
-    const p2 = state.players.p2;
-
-    // 5. 初期手札配分
-    // Strategy では randomInitialHandCount (initialHandCount - scenarioHandCount = 7 - 3 = 4枚) を Life から引き、
-    // 予約した Scenario Hand 3枚を追加して合計 7枚とする。
-    // scenarioHandCount が未定義または 0 の場合は initialHandCount (7枚) すべてを Life から引く（完全後方互換）。
-    const randomInitialHandCount = frame.setup.initialHandCount - scenarioHandCount;
-    for (let i = 0; i < randomInitialHandCount; i++) {
-      p1.hand.push(p1.life.shift());
-      p2.hand.push(p2.life.shift());
-    }
-
-    if (p1ScenarioCards.length > 0) {
-      p1.hand.push(...p1ScenarioCards);
-    }
-    if (p2ScenarioCards.length > 0) {
-      p2.hand.push(...p2ScenarioCards);
+    // 5. 最初の手札と、選んだ札を置く
+    // 選んだ札のうち手札に入る分だけ、ライフから引く枚数を減らす（ストラテジーなら、7枚のうち3枚）
+    for (const seat of PRE_GAME_SEATS) {
+      const player = state.players[seat];
+      const { reserved } = reservedCards[seat];
+      const chosenHandCount = reserved
+        .filter(({ kind }) => kind.zone === "hand")
+        .reduce((count, { cards }) => count + cards.length, 0);
+      for (let i = chosenHandCount; i < frame.setup.initialHandCount; i++) {
+        player.hand.push(player.life.shift());
+      }
+      for (const { kind, cards } of reserved) {
+        player[kind.zone].push(...cards.map((card) => kind.toZoneEntry?.(card, seat) ?? card));
+      }
     }
 
     return state;
@@ -376,7 +274,13 @@ export class OfficialRegulationMatchSetup {
     const deckProfile = options?.deckProfile ?? SimulatorDeckProfileResolver.resolveDeckProfile(frame, regulation.id);
     const expectedDeck = deckProfile.cards;
 
-    const state = OfficialRegulationMatchSetup.setupDraftZones(regulation, frame, matchSeed, options);
+    const state = OfficialRegulationMatchSetup.setupDraftZones(
+      regulation,
+      frame,
+      matchSeed,
+      options,
+      rulePackage.components
+    );
     const p1 = state.players.p1;
     const p2 = state.players.p2;
 

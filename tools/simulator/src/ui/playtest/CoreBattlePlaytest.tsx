@@ -15,10 +15,10 @@ import {
   startMatchAttempt,
   extractRegulationId,
 } from "../../engine/playtest/PlaytestEnvironmentController";
-import {
-  SimulatorDeckProfileResolver,
-  CardOccurrenceSelection,
-} from "../../engine/regulation/SimulatorDeckProfileResolver";
+import { SimulatorDeckProfileResolver } from "../../engine/regulation/SimulatorDeckProfileResolver";
+import { RegulationRulePackageSelector } from "../../engine/regulation/RegulationRulePackageSelector";
+import { pickPreGameSelections, PreGameSelections } from "../../engine/regulation/PreGameCardKinds";
+import { toPreGameSelectionProps } from "./preGameCardPanels";
 import {
   PlaytestMatchMode,
   PlaytestPolicyId,
@@ -126,7 +126,7 @@ export type { PreparedMatch };
 
 /**
  * In-Game Undo 用の ReconstructMatchParams を構築します。
- * 成立済み ActiveMatch の SSOT (environmentId, seed, rareCardSelections, rulePackage) を確実に引き継ぎます。
+ * 成立済み ActiveMatch の SSOT (environmentId, seed, 対戦の前に選んだ札, rulePackage) を確実に引き継ぎます。
  */
 export interface BuildUndoReconstructParamsArgs {
   readonly activeMatch: ActiveMatchContext;
@@ -142,8 +142,7 @@ export function buildUndoReconstructParams(
   return {
     environmentId: args.activeMatch.environmentId,
     seed: args.activeMatch.seed,
-    rareCardSelections: args.activeMatch.rareCardSelections,
-    scenarioHandSelections: args.activeMatch.scenarioHandSelections,
+    ...pickPreGameSelections(args.activeMatch),
     transcript: args.targetTranscript,
     decisionCount: args.targetTranscript.length,
     catalog: args.catalog,
@@ -186,24 +185,19 @@ export const CoreBattlePlaytest: React.FC = () => {
   const [pendingMatchMode, setPendingMatchMode] = useState<PlaytestMatchMode>("humanVsHuman");
   const [pendingHumanSeat, setPendingHumanSeat] = useState<"p1" | "p2">("p1");
   const [pendingPolicyId, setPendingPolicyId] = useState<PlaytestPolicyId>("playtestConservative");
-  const [pendingRareCardSelections, setPendingRareCardSelections] = useState<{
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  }>({});
-  const [pendingScenarioHandSelections, setPendingScenarioHandSelections] = useState<{
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  }>({});
+  const [pendingSelections, setPendingSelections] = useState<PreGameSelections>({});
 
-  const currentDeckProfile = useMemo(() => {
-    const regId = extractRegulationId(selectedEnvironmentId);
-    if (!regId) return undefined;
-    const reg = catalog.regulations.get(regId);
-    if (!reg) return undefined;
-    const frame = catalog.frames.get(reg.frameId);
-    if (!frame) return undefined;
-    return SimulatorDeckProfileResolver.resolveDeckProfile(frame, reg.id);
-  }, [catalog, selectedEnvironmentId]);
+  // 選択中の環境のデッキと、コンポーネント定義（対戦の前に札を選ぶ欄で使う）
+  const { currentDeckProfile, currentComponents } = useMemo(() => {
+    const reg = catalog.regulations.get(extractRegulationId(selectedEnvironmentId) ?? "");
+    const frame = reg && catalog.frames.get(reg.frameId);
+    const format = reg && catalog.formats.get(reg.formatId);
+    if (!reg || !frame || !format) return {};
+    return {
+      currentDeckProfile: SimulatorDeckProfileResolver.resolveDeckProfile(frame, reg.id),
+      currentComponents: RegulationRulePackageSelector.selectRulePackage(fullRulePackage, format, reg, frame).components,
+    };
+  }, [catalog, fullRulePackage, selectedEnvironmentId]);
 
   // Active 設定（現在進行中の対戦セッションの設定。未成立時は null）
   const [activeMatch, setActiveMatch] = useState<ActiveMatchContext | null>(null);
@@ -363,19 +357,17 @@ export const CoreBattlePlaytest: React.FC = () => {
     setLogs((prev) => [...prev, entry]);
   }, []);
 
-  // 対戦環境選択ハンドラ (環境変更時は未確定のレアカード・シナリオ手札選択をリセット)
+  // 対戦環境選択ハンドラ (環境変更時は、対戦の前に選んだ札をリセット)
   const handleSelectEnvironment = useCallback((envId: string) => {
     setSelectedEnvironmentId(envId);
-    setPendingRareCardSelections({});
-    setPendingScenarioHandSelections({});
+    setPendingSelections({});
   }, []);
 
-  // 対戦モード選択ハンドラ (humanVsAi への変更時は常に pendingHumanSeat を "p1" に正規化、レアカード・シナリオ手札選択リセット)
+  // 対戦モード選択ハンドラ (humanVsAi への変更時は常に pendingHumanSeat を "p1" に正規化、対戦の前に選んだ札をリセット)
   const handleSelectMatchMode = useCallback((mode: PlaytestMatchMode) => {
     setPendingMatchMode(mode);
     setPendingHumanSeat((current) => normalizeHumanSeatForMode(mode, current));
-    setPendingRareCardSelections({});
-    setPendingScenarioHandSelections({});
+    setPendingSelections({});
   }, []);
 
   // 失敗時・開始時に直前のセッション状態を安全にリセット
@@ -437,8 +429,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       setPendingHumanSeat(activePlaytestSettings.humanSeat);
       setPendingPolicyId(activePlaytestSettings.policyId);
     }
-    setPendingRareCardSelections({});
-    setPendingScenarioHandSelections({});
+    setPendingSelections({});
     resetMatchState();
   }, [activeMatch, activePlaytestSettings, resetMatchState]);
 
@@ -500,8 +491,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         matchMode: mode,
         humanSeat,
         policyId,
-        rareCardSelections: newActiveMatch.rareCardSelections,
-        scenarioHandSelections: newActiveMatch.scenarioHandSelections,
+        ...pickPreGameSelections(newActiveMatch),
       });
 
       // Challenge の初期化 & 初期ステップ観測 (GameSession とは完全に分離)
@@ -734,8 +724,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         catalog,
         fullRulePackage,
         matchMode: mode,
-        rareCardSelections: pendingRareCardSelections,
-        scenarioHandSelections: pendingScenarioHandSelections,
+        ...pendingSelections,
         allowUnimplemented: isPreviewMode,
       });
 
@@ -795,9 +784,10 @@ export const CoreBattlePlaytest: React.FC = () => {
       pendingMatchMode,
       pendingHumanSeat,
       pendingPolicyId,
-      pendingRareCardSelections,
+      pendingSelections,
       catalog,
       fullRulePackage,
+      isPreviewMode,
       commitReadyMatch,
       addLog,
     ]
@@ -810,16 +800,14 @@ export const CoreBattlePlaytest: React.FC = () => {
       const effectiveHumanSeat = options?.humanSeat ?? pendingHumanSeat;
       const effectivePolicyId = options?.policyId ?? pendingPolicyId;
       const effectiveChallengeDef = options?.challengeDefinition ?? pendingChallengeDefinition;
-      const effectiveRareSelections = options?.rareCardSelections ?? pendingRareCardSelections;
+      const effectiveSelections = { ...pendingSelections, ...pickPreGameSelections(options) };
 
       setRestoredScenarioDefinition(definition);
       setPendingMatchMode(effectiveMode);
       setPendingHumanSeat(effectiveHumanSeat);
       setPendingPolicyId(effectivePolicyId);
       setPendingChallengeDefinition(effectiveChallengeDef);
-      if (options?.rareCardSelections) {
-        setPendingRareCardSelections(options.rareCardSelections);
-      }
+      setPendingSelections(effectiveSelections);
 
       const result = prepareScenarioMatchAttempt({
         definition,
@@ -828,7 +816,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         mode: effectiveMode,
         humanSeat: effectiveHumanSeat,
         policyId: effectivePolicyId,
-        rareCardSelections: effectiveRareSelections,
+        ...effectiveSelections,
         allowUnimplemented: isPreviewMode,
       });
 
@@ -855,8 +843,9 @@ export const CoreBattlePlaytest: React.FC = () => {
       pendingMatchMode,
       pendingHumanSeat,
       pendingPolicyId,
-      pendingRareCardSelections,
+      pendingSelections,
       pendingChallengeDefinition,
+      isPreviewMode,
       commitReadyMatch,
       addLog,
     ]
@@ -865,15 +854,13 @@ export const CoreBattlePlaytest: React.FC = () => {
   // ScenarioBuilderModal からの共有デリゲートハンドラ (mode/human/policy/challenge/rare を保持した共有URL生成)
   const handleShareScenarioFromModal = useCallback(
     async (options: ScenarioShareOptions) => {
-      const effectiveRareSelections = options.rareCardSelections ?? pendingRareCardSelections;
+      const effectiveSelections = { ...pendingSelections, ...pickPreGameSelections(options) };
       setRestoredScenarioDefinition(options.definition);
       setPendingMatchMode(options.mode);
       setPendingHumanSeat(options.humanSeat);
       setPendingPolicyId(options.policyId);
       setPendingChallengeDefinition(options.challengeDefinition);
-      if (options.rareCardSelections) {
-        setPendingRareCardSelections(options.rareCardSelections);
-      }
+      setPendingSelections(effectiveSelections);
 
       const config: PlaytestShareConfigV1 = {
         version: 1,
@@ -882,7 +869,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         humanSeat: options.humanSeat,
         policyId: options.policyId,
         seedInput: String(options.definition.seed),
-        rareCardSelections: effectiveRareSelections,
+        ...effectiveSelections,
         scenarioDefinition: options.definition,
         challengeDefinition: options.challengeDefinition,
       };
@@ -900,7 +887,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       }
       return success;
     },
-    [catalog]
+    [catalog, pendingSelections]
   );
 
   // Share URL 解析および初回マウント処理 (ライフサイクル中1回のみ実行)
@@ -922,6 +909,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         setSeedMode("manual");
         setRestoredScenarioDefinition(bootstrap.definition);
         setPendingChallengeDefinition(bootstrap.config.challengeDefinition);
+        setPendingSelections(pickPreGameSelections(bootstrap.config));
         setIsScenarioBuilderOpen(true);
 
         if (bootstrap.warnings.length > 0) {
@@ -946,11 +934,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         setPendingPolicyId(bootstrap.config.policyId);
         setSeedInput(bootstrap.config.seedInput);
         setSeedMode("manual");
-        if (bootstrap.config.rareCardSelections) {
-          setPendingRareCardSelections(bootstrap.config.rareCardSelections);
-        } else {
-          setPendingRareCardSelections({});
-        }
+        setPendingSelections(pickPreGameSelections(bootstrap.config));
 
         if (bootstrap.warnings.length > 0) {
           setShareNotice({
@@ -1012,7 +996,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         humanSeat: normalizeHumanSeatForMode(activePlaytestSettings.matchMode, activePlaytestSettings.humanSeat),
         policyId: activePlaytestSettings.policyId,
         seedInput: activeSeedStr,
-        rareCardSelections: activePlaytestSettings.rareCardSelections,
+        ...pickPreGameSelections(activePlaytestSettings),
         scenarioDefinition: activeMatch.isScenario ? activeMatch.scenarioDefinition : undefined,
         challengeDefinition: activeMatch.isScenario ? activeChallenge?.definition : undefined,
       };
@@ -1035,7 +1019,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         humanSeat: normalizeHumanSeatForMode(pendingMatchMode, pendingHumanSeat),
         policyId: pendingPolicyId,
         seedInput: seedForUrl,
-        rareCardSelections: pendingRareCardSelections,
+        ...pendingSelections,
         scenarioDefinition: scenarioDefToShare,
         challengeDefinition: scenarioDefToShare ? pendingChallengeDefinition : undefined,
       };
@@ -1071,7 +1055,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     pendingMatchMode,
     pendingHumanSeat,
     pendingPolicyId,
-    pendingRareCardSelections,
+    pendingSelections,
     pendingChallengeDefinition,
     seedMode,
     pendingAutoSeed,
@@ -2224,12 +2208,8 @@ export const CoreBattlePlaytest: React.FC = () => {
             shareNotice={shareNotice}
             presetValidationErrors={presetValidationErrors}
             deckProfile={currentDeckProfile}
-            confirmedScenarioHandSelections={pendingScenarioHandSelections}
-            onConfirmScenarioHandSelections={setPendingScenarioHandSelections}
-            onResetScenarioHandSelections={() => setPendingScenarioHandSelections({})}
-            confirmedRareCardSelections={pendingRareCardSelections}
-            onConfirmRareCardSelections={setPendingRareCardSelections}
-            onResetRareCardSelections={() => setPendingRareCardSelections({})}
+            components={currentComponents}
+            {...toPreGameSelectionProps(pendingSelections, setPendingSelections)}
             onStartMatch={() => startNewGame()}
             onOpenReplayVerify={() => setIsReplayVerifyModalOpen(true)}
             onOpenScenarioBuilder={() => setIsScenarioBuilderOpen(true)}
@@ -2802,7 +2782,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         initialMode={pendingMatchMode}
         initialPolicyId={pendingPolicyId}
         initialChallengeDefinition={pendingChallengeDefinition}
-        initialRareCardSelections={pendingRareCardSelections}
+        initialRareCardSelections={pendingSelections.rareCardSelections}
       />
     </div>
 

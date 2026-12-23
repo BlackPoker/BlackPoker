@@ -10,16 +10,23 @@ import {
   PlaytestPolicyId,
   PLAYTEST_POLICY_OPTIONS,
 } from "../../engine/playtest/PlaytestSeatController";
+import { SimulatorDeckProfile } from "../../engine/regulation/SimulatorDeckProfileResolver";
+import { getRequiredCount } from "../../engine/regulation/PreGameCardKinds";
+import { ComponentDefinition } from "../../domain/rules/RulePackage";
+import { PreGameCardSetupPanel } from "./PreGameCardSetupPanel";
 import {
-  SimulatorDeckProfile,
-  CardOccurrenceSelection,
-} from "../../engine/regulation/SimulatorDeckProfileResolver";
-import { RareCardSetupPanel } from "./RareCardSetupPanel";
-import { ScenarioHandSetupPanel } from "./ScenarioHandSetupPanel";
+  getPanelKinds,
+  PRE_GAME_CARD_PANELS,
+  PreGameSelectionProps,
+  readPreGameSelectionProps,
+} from "./preGameCardPanels";
 
 import { PlaytestSeedMode } from "./PlaytestSeed";
 
-export interface MatchSetupScreenProps {
+/** 対戦の前に選ぶ札の props（`confirmedRareCardSelections` など）は、種類の表から決まる */
+export type MatchSetupScreenProps = MatchSetupScreenBaseProps & PreGameSelectionProps;
+
+interface MatchSetupScreenBaseProps {
   /** 利用可能な環境オプション一覧 */
   readonly environmentOptions: readonly EnvironmentOption[];
   /** 選択中の Pending 環境 ID */
@@ -62,31 +69,8 @@ export interface MatchSetupScreenProps {
   /** デッキプロファイル要件 */
   readonly deckProfile?: SimulatorDeckProfile;
 
-  /** 確定済みのシナリオ手札選択 */
-  readonly confirmedScenarioHandSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
-  /** シナリオ手札確定コールバック */
-  readonly onConfirmScenarioHandSelections?: (selections: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  }) => void;
-  /** シナリオ手札リセットコールバック */
-  readonly onResetScenarioHandSelections?: () => void;
-
-  /** 確定済みのレアカード選択 */
-  readonly confirmedRareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
-  /** レアカード確定コールバック */
-  readonly onConfirmRareCardSelections?: (selections: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  }) => void;
-  /** レアカードリセットコールバック */
-  readonly onResetRareCardSelections?: () => void;
+  /** 選択中の環境のコンポーネント定義（使ってよい札が決まっている種類で見る） */
+  readonly components?: readonly ComponentDefinition[];
 
   /** 対戦開始ボタン押下時のハンドラ */
   readonly onStartMatch: () => void;
@@ -115,46 +99,42 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
   shareNotice,
   presetValidationErrors = [],
   deckProfile,
-  confirmedScenarioHandSelections,
-  onConfirmScenarioHandSelections,
-  onResetScenarioHandSelections,
-  confirmedRareCardSelections,
-  onConfirmRareCardSelections,
-  onResetRareCardSelections,
+  components = [],
   onStartMatch,
   onOpenReplayVerify,
   onOpenScenarioBuilder,
   onCopyShareUrl,
+  ...selectionProps
 }) => {
   const isOfficial = isOfficialEnvironment(selectedEnvironmentId);
   const currentRegulationId = extractRegulationId(selectedEnvironmentId);
   const selectedEnvOpt = environmentOptions.find((opt) => opt.id === selectedEnvironmentId);
   const selectedPolicyOpt = PLAYTEST_POLICY_OPTIONS.find((opt) => opt.id === policyId);
 
-  const scenarioHandCount = selectedEnvOpt?.setupRequirements?.scenarioHandCount ?? 0;
-  const rareCardCount = selectedEnvOpt?.setupRequirements?.rareCardCount ?? 0;
-
-  const isP1ScenarioReady =
-    scenarioHandCount === 0 || (confirmedScenarioHandSelections?.p1?.length ?? 0) === scenarioHandCount;
-  const isP2ScenarioReady =
-    scenarioHandCount === 0 ||
-    matchMode === "humanVsAi" ||
-    (confirmedScenarioHandSelections?.p2?.length ?? 0) === scenarioHandCount;
-  const isScenarioReady = isP1ScenarioReady && isP2ScenarioReady;
-
-  const isP1RareReady = rareCardCount === 0 || (confirmedRareCardSelections?.p1?.length ?? 0) === rareCardCount;
-  const isP2RareReady =
-    rareCardCount === 0 ||
-    matchMode === "humanVsAi" ||
-    (confirmedRareCardSelections?.p2?.length ?? 0) === rareCardCount;
-  const isRareReady = isP1RareReady && isP2RareReady;
+  // 対戦の前に選ぶ札（画面に並べる順）
+  const preGameCards = getPanelKinds()
+    .map((kind) => {
+      const count = getRequiredCount(kind, selectedEnvOpt?.setupRequirements);
+      const { confirmed, onConfirm, onReset } = readPreGameSelectionProps(selectionProps, kind.field);
+      const isReady =
+        (confirmed?.p1?.length ?? 0) === count &&
+        (matchMode === "humanVsAi" || (confirmed?.p2?.length ?? 0) === count);
+      return { kind, count, confirmed, onConfirm, onReset, isReady };
+    })
+    .filter(({ count }) => count > 0);
+  const firstUnready = preGameCards.find(({ isReady }) => !isReady);
 
   const isPolicySupported =
     matchMode !== "humanVsAi" ||
     !selectedPolicyOpt?.supportedRegulationIds ||
     (currentRegulationId !== null && selectedPolicyOpt.supportedRegulationIds.includes(currentRegulationId));
 
-  const canStartMatch = isScenarioReady && isRareReady && isPolicySupported;
+  const canStartMatch = !firstUnready && isPolicySupported;
+  const blockedReason = firstUnready
+    ? `${firstUnready.kind.label}の選択を完了してください`
+    : !isPolicySupported
+    ? "選択されたAIポリシーはこの対戦環境に対応していません"
+    : undefined;
 
   return (
     <div className="w-full max-w-2xl mx-auto p-4 sm:p-6 my-2 bg-white rounded-xl border border-zinc-200 shadow-md font-sans">
@@ -383,63 +363,51 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
           </div>
         )}
 
-        {/* D-1. シナリオ手札設定 (scenarioHandCount > 0 の場合のみ表示) */}
-        {scenarioHandCount > 0 && deckProfile && (
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold font-mono text-zinc-700">
-              シナリオ手札設定 (Scenario Hand Selection):
-            </label>
-            <ScenarioHandSetupPanel
-              key={`scenario-setup-${selectedEnvironmentId}-${matchMode}-${deckProfile.id}-${scenarioHandCount}`}
-              deckProfile={deckProfile}
-              scenarioHandCount={scenarioHandCount}
-              matchMode={matchMode}
-              confirmedSelections={confirmedScenarioHandSelections ?? {}}
-              onConfirmSelections={(sels) => onConfirmScenarioHandSelections?.(sels)}
-              onResetSelections={() => {
-                onResetScenarioHandSelections?.();
-                // シナリオ手札リセット時は整合性のためにレアカードも自動リセット
-                onResetRareCardSelections?.();
-              }}
-            />
-          </div>
-        )}
-
-        {/* D-2. レアカード設定 (rareCardCount > 0 の場合のみ表示) */}
-        {rareCardCount > 0 && deckProfile && (
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold font-mono text-zinc-700">
-              レアカード設定 (Rare Card Selection):
-            </label>
-            {scenarioHandCount > 0 && !isScenarioReady ? (
-              <div
-                data-testid="rare-setup-locked"
-                className="p-4 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-zinc-500 font-mono text-xs"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-zinc-400 text-sm">🔒</span>
-                  <span className="font-bold text-zinc-700">
-                    レアカード設定はロックされています
-                  </span>
-                </div>
-                <span className="text-[11px] text-zinc-500">
-                  ※先にシナリオ手札の選択を完了してください
-                </span>
+        {/* 対戦の前に選ぶ札（その環境で選ぶものだけ表示） */}
+        {deckProfile &&
+          preGameCards.map(({ kind, count, confirmed, onConfirm, onReset }, index) => {
+            const earlier = preGameCards.slice(0, index);
+            const blocker = earlier.find(({ isReady }) => !isReady);
+            const { testId } = PRE_GAME_CARD_PANELS[kind.field];
+            return (
+              <div key={kind.field} className="flex flex-col gap-1.5">
+                <label className="text-xs font-bold font-mono text-zinc-700">
+                  {`${kind.label}設定 (${kind.englishLabel} Selection):`}
+                </label>
+                {blocker ? (
+                  <div
+                    data-testid={`${testId}-setup-locked`}
+                    className="p-4 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-zinc-500 font-mono text-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-zinc-400 text-sm">🔒</span>
+                      <span className="font-bold text-zinc-700">{`${kind.label}設定はロックされています`}</span>
+                    </div>
+                    <span className="text-[11px] text-zinc-500">
+                      {`※先に${blocker.kind.label}の選択を完了してください`}
+                    </span>
+                  </div>
+                ) : (
+                  <PreGameCardSetupPanel
+                    key={`${testId}-setup-${selectedEnvironmentId}-${matchMode}-${deckProfile.id}-${count}`}
+                    field={kind.field}
+                    count={count}
+                    deckProfile={deckProfile}
+                    matchMode={matchMode}
+                    confirmedSelections={confirmed ?? {}}
+                    excluded={earlier.map((other) => ({ label: other.kind.label, selections: other.confirmed }))}
+                    isSelectable={kind.isSelectable && ((candidate) => kind.isSelectable!(candidate, components))}
+                    onConfirmSelections={(selections) => onConfirm?.(selections)}
+                    onResetSelections={() => {
+                      // 後の種類は、この選択を見て選んでいるので、一緒に選び直す
+                      onReset?.();
+                      preGameCards.slice(index + 1).forEach((later) => later.onReset?.());
+                    }}
+                  />
+                )}
               </div>
-            ) : (
-              <RareCardSetupPanel
-                key={`rare-setup-${selectedEnvironmentId}-${matchMode}-${deckProfile.id}-${rareCardCount}`}
-                deckProfile={deckProfile}
-                rareCardCount={rareCardCount}
-                matchMode={matchMode}
-                confirmedSelections={confirmedRareCardSelections ?? {}}
-                excludedSelections={confirmedScenarioHandSelections}
-                onConfirmSelections={(sels) => onConfirmRareCardSelections?.(sels)}
-                onResetSelections={() => onResetRareCardSelections?.()}
-              />
-            )}
-          </div>
-        )}
+            );
+          })}
 
         {/* D. 対戦SEED設定 */}
         <div className="flex flex-col gap-1.5">
@@ -555,11 +523,7 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
             data-testid="setup-warning-text"
             className="text-[11px] font-mono text-amber-700 font-bold"
           >
-            {!isScenarioReady
-              ? "※シナリオ手札の選択を完了してください"
-              : !isRareReady
-              ? "※レアカードの選択を完了してください"
-              : "※選択されたAIポリシーはこの対戦環境に対応していません"}
+            {`※${blockedReason}`}
           </span>
         )}
         {onOpenScenarioBuilder && (
@@ -576,13 +540,7 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
           data-testid="start-match-button"
           disabled={!canStartMatch}
           onClick={onStartMatch}
-          title={
-            !canStartMatch
-              ? !isScenarioReady
-                ? "シナリオ手札の選択を完了してください"
-                : "レアカードの選択を完了してください"
-              : undefined
-          }
+          title={blockedReason}
           className={`w-full sm:w-auto px-8 py-3 font-black text-sm rounded-xl shadow-md transition flex items-center justify-center min-h-[48px] tracking-wide font-mono ${
             canStartMatch
               ? "bg-zinc-950 hover:bg-zinc-800 active:scale-98 text-white cursor-pointer"

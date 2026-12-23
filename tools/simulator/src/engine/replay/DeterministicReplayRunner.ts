@@ -16,6 +16,7 @@ import type {
   ReplayDifference,
 } from "./ReplayTypes";
 import { reconstructMatch } from "./ReplayReconstructionService";
+import { pickPreGameSelections } from "../regulation/PreGameCardKinds";
 import { upgradeDiagnosticData } from "./legacyDiagnosticData";
 
 
@@ -137,8 +138,7 @@ export function runDeterministicReplay(
     const recon = reconstructMatch({
       environmentId: plan.environmentId,
       seed: plan.seed,
-      rareCardSelections: plan.rareCardSelections,
-      scenarioHandSelections: plan.scenarioHandSelections,
+      ...pickPreGameSelections(plan),
       transcript: plan.decisions,
       decisionCount: plan.decisions.length,
       trailingNormalization,

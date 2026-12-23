@@ -263,15 +263,15 @@ abilities:
 
 | 所 | すること | 段 |
 |---|---|---|
-| 対戦の前の画面（`MatchSetupScreen.tsx`） | 切札を選ぶ欄を足す（`RareCardSetupPanel.tsx`・`ScenarioHandSetupPanel.tsx` が見本）。先に選んだ札は、後の欄で選べない。人どうしのときは、相手に画面を渡す前に隠す | 2 |
-| 選んだ札の受け渡し | 切札・手札3枚・レアカードを、1つの値にまとめて運ぶ（[#719](https://github.com/BlackPoker/BlackPoker/issues/719) の3）。今は `scenarioHandSelections` と `rareCardSelections` を、別々に10か所以上へ渡している。共有の URL と診断データの形は変えない | 2 |
+| 対戦の前の画面（`MatchSetupScreen.tsx`） | 切札を選ぶ欄を足す（欄は `PreGameCardSetupPanel.tsx` が共通。文と色の表 `preGameCardPanels.ts` に1行足す）。先に選んだ札は、後の欄で選べない。人どうしのときは、相手に画面を渡す前に隠す | 2 |
+| 選んだ札の受け渡し | 切札・手札3枚・レアカードを、1つの値にまとめて運ぶ（[#719](https://github.com/BlackPoker/BlackPoker/issues/719) の3）。手札3枚とレアカードは、まとめ終わった。種類の表 `engine/regulation/PreGameCardKinds.ts` に、切札の行を足す（足し方は、そのファイルの先頭）。共有の URL と診断データの形は変えない | 2 |
 | 盤面（`PlayerBoard.tsx`、`PlayerZoneStrip.tsx`） | 切札の置き場。名前、表裏、能力、付いたクローズ | 2 |
 | 選ぶ画面（`DecisionPanel.tsx`） | 切札を選ぶ（2）、キーユニットと C（4）、何体か選ぶ（5）、並べる（5、6）、S（8） | 2〜8 |
 | 記録 | 切札の表裏は、今ある `unit.transformed` と `card.revealed` で書く。切札だけの種類は作らない | 2 |
 | シナリオビルダー（`ScenarioBuilderModal.tsx`） | 切札を置けるようにする。前に作った共有 URL は、そのまま読めるようにする | 2 |
 | 再生、1つ戻す | 対戦の前に選んだ札を、再生の材料に足す。始め方の9・10は、ふつうの選択として残るので、足すものはない | 2 |
 | シナリオ | 途中の盤面から始まるので、始め方の9・10（兵士と切札を表にする選択）は出さない | 2 |
-| 大量の対戦（`OfficialRegulationMatchFactory.ts`） | 今は試合の番号と名前しか渡さない。選んだ札を渡せるようにする。**選ばずに始めたら、勝手に選ばず止める**（[#721](https://github.com/BlackPoker/BlackPoker/issues/721) の4） | 2 |
+| 大量の対戦（`OfficialRegulationMatchFactory.ts`） | 選んだ札は、`preGameSelections` で渡せる。**選ばずに始めたら、勝手に選ばず止める**（レアカードだけは、前からの既定の札）。自動で選ぶときは、`selectPreGameCardsAutomatically` を渡す（[#721](https://github.com/BlackPoker/BlackPoker/issues/721) の4） | 2 |
 | AI | 学習した AI（gen8、gen9）は `standard-pack` だけ。エクストラでは、今ある簡単な方針（`playtestConservative`、`firstLegal`、`seededRandom`）を使う。学習はしない。**AI の入力の形（特徴量）は変えない** | 2 |
 
 アクションの一覧をプレイヤーごとに持つこと（[#722](https://github.com/BlackPoker/BlackPoker/issues/722) の2）も段2です。切札で、2人の使えるアクションが違うようになるためです。

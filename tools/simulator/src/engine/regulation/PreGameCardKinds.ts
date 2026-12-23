@@ -1,0 +1,128 @@
+/**
+ * 対戦の前に、デッキから選んで取り分ける札の種類の一覧。
+ *
+ * 【種類を1つ足すとき（例：切札2枚）】
+ * 1. フレームの定義（`RegulationDefinition.ts` の `FrameSetupDefinition` と、フレームの YAML の `setup`）に、枚数の項目を足す。
+ * 2. 下の表 `PRE_GAME_CARD_KINDS` に、1行足す。
+ *    - 並び順は、自動で選ぶ順。後の種類は、前の種類で選んだ札を使わない。使ってよい札が少ない種類ほど、上に置く。
+ *    - 使ってよい札が決まっていれば `isSelectable`、カードのままでない形（ユニットなど）で置くなら `toZoneEntry` を書く。
+ * 3. 画面の文と色の表（`src/ui/playtest/preGameCardPanels.ts`）に、1行足す。書き忘れると型エラーになる。
+ *
+ * 調べ方、同じ札を2回選べない決まり、取り分け、対戦の始まり、再生、1つ戻す、診断データ、共有 URL、
+ * 大量対戦の入口は、この表を見て動くので、直さなくてよい。
+ * シナリオビルダーで選べるようにするときだけ、`usedInScenario` と `ScenarioBuilderModal.tsx` の欄を足す。
+ */
+import type { FrameSetupDefinition } from "../../domain/regulation/RegulationDefinition";
+import type { ComponentDefinition } from "../../domain/rules/RulePackage";
+import type { InGameCard } from "./OfficialRegulationMatchSetup";
+import { SCENARIO_HAND_ERROR_TEXTS } from "./PhysicalCardReservation";
+import type { AutomaticPickArgs, PreGameCardCandidate, SelectionErrorTexts } from "./PreGameCardSelection";
+import { RareCardSelectionService } from "./RareCardSelectionService";
+import { ScenarioHandSelectionService } from "./ScenarioHandSelectionService";
+import type { CardOccurrenceSelection, SimulatorDeckProfile } from "./SimulatorDeckProfileResolver";
+
+export interface PreGameCardKind {
+  /** 選んだ札を運ぶ値と、保存した形（再生の材料、診断データ）での項目名。後から変えない */
+  readonly field: string;
+  /** 画面とエラーの文に出す名前 */
+  readonly label: string;
+  readonly englishLabel: string;
+  /** 枚数：フレームの定義（`setup`）の項目名。0 か、項目がなければ、そのフレームでは選ばない */
+  readonly countField: keyof FrameSetupDefinition;
+  /** 置き場 */
+  readonly zone: "hand" | "rareCards" | "trumps";
+  /** 置き場に並べる形。書かなければ、カードのまま */
+  readonly toZoneEntry?: (card: InGameCard, seat: PreGameSeat) => unknown;
+  /** 使ってよい札。書かなければ、デッキのどの札でもよい */
+  readonly isSelectable?: (candidate: PreGameCardCandidate, components: readonly ComponentDefinition[]) => boolean;
+  /** 選ばずに始めたときに使う札。書かなければ、選ばずに始めると止まる */
+  readonly defaultSelections?: (deckProfile: SimulatorDeckProfile) => readonly CardOccurrenceSelection[] | undefined;
+  /** AI の席や、自動で選ぶ対戦での選び方。いつも同じ札になるようにする（`pickBySeed` が使える） */
+  readonly pickAutomatically: (args: AutomaticPickArgs) => readonly CardOccurrenceSelection[];
+  /** 途中の盤面から始めるシナリオでも選ぶか */
+  readonly usedInScenario: boolean;
+  /** 共有 URL での名前。書かなければ URL に入れない。後から変えない */
+  readonly shareUrlKeys?: Readonly<Record<PreGameSeat, string>>;
+  /** 選んだ札が正しくないときの文。書かなければ、共通の文 */
+  readonly errorTexts?: SelectionErrorTexts;
+}
+
+export const PRE_GAME_CARD_KINDS = [
+  {
+    field: "rareCardSelections",
+    label: "レアカード",
+    englishLabel: "Rare Card",
+    countField: "rareCardCount",
+    zone: "rareCards",
+    defaultSelections: (deckProfile) => deckProfile.defaultRareCardSelections,
+    pickAutomatically: ({ deckProfile, count, excluded }) =>
+      RareCardSelectionService.resolveDefaultRareCardSelections(deckProfile, count, excluded),
+    usedInScenario: true,
+    shareUrlKeys: { p1: "rc1", p2: "rc2" },
+  },
+  {
+    field: "scenarioHandSelections",
+    label: "シナリオ手札",
+    englishLabel: "Scenario Hand",
+    countField: "scenarioHandCount",
+    zone: "hand",
+    pickAutomatically: ({ deckProfile, count, excluded, matchSeed, seat }) =>
+      ScenarioHandSelectionService.resolveAutoSelections({
+        deckProfile,
+        scenarioHandCount: count,
+        excludedSelections: excluded,
+        matchSeed,
+        playerKey: seat,
+      }),
+    usedInScenario: false,
+    errorTexts: SCENARIO_HAND_ERROR_TEXTS,
+  },
+] as const satisfies readonly PreGameCardKind[];
+
+export type PreGameSeat = "p1" | "p2";
+export const PRE_GAME_SEATS: readonly PreGameSeat[] = ["p1", "p2"];
+
+/** 1つの種類について、それぞれの席が選んだ札 */
+export type SelectionsBySeat = { readonly [S in PreGameSeat]?: readonly CardOccurrenceSelection[] };
+
+export type PreGameSelectionField = (typeof PRE_GAME_CARD_KINDS)[number]["field"];
+
+/**
+ * 対戦の前に選んだ札の全部。画面、対戦の始まり、再生、共有 URL、診断データ、大量対戦の入口まで、この1つの値で運ぶ。
+ * ほかの値から写すときは、種類の名前を書かずに `pickPreGameSelections` を使う。
+ */
+export type PreGameSelections = { readonly [F in PreGameSelectionField]?: SelectionsBySeat };
+
+/** 種類を1つずつ見るときに使う。表の行を、どの種類にも共通の形で返す */
+export function getPreGameCardKinds(): readonly (PreGameCardKind & { readonly field: PreGameSelectionField })[] {
+  return PRE_GAME_CARD_KINDS;
+}
+
+/** 選んだ札だけを写す。選んでいない種類の項目は作らない */
+export function pickPreGameSelections(
+  source: PreGameSelections | null | undefined,
+  isPicked: (kind: PreGameCardKind) => boolean = () => true
+): PreGameSelections {
+  return Object.fromEntries(
+    getPreGameCardKinds()
+      .filter((kind) => isPicked(kind) && source?.[kind.field])
+      .map(({ field }) => [field, source![field]])
+  );
+}
+
+/** シナリオに渡す札だけを写す（最初の手札のように、シナリオの盤面が決めるものは入れない） */
+export function pickScenarioSelections(source: PreGameSelections | null | undefined): PreGameSelections {
+  return pickPreGameSelections(source, (kind) => kind.usedInScenario);
+}
+
+export type PreGameCardCounts = { readonly [C in (typeof PRE_GAME_CARD_KINDS)[number]["countField"]]?: number };
+
+/** フレームが決める、種類ごとの枚数 */
+export function getPreGameCardCounts(setup: FrameSetupDefinition | undefined): PreGameCardCounts {
+  return Object.fromEntries(getPreGameCardKinds().map(({ countField }) => [countField, setup?.[countField] ?? 0]));
+}
+
+/** その種類を何枚選ぶか */
+export function getRequiredCount(kind: PreGameCardKind, setup: PreGameCardCounts | undefined): number {
+  return (setup as Record<string, number> | undefined)?.[kind.countField] ?? 0;
+}

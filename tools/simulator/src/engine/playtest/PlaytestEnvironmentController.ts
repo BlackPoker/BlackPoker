@@ -5,10 +5,9 @@ import { validatePlaytestPreset } from "../session/playtest/validatePlaytestPres
 import { RegulationValidator } from "../regulation/RegulationValidator";
 import { RegulationRulePackageSelector } from "../regulation/RegulationRulePackageSelector";
 import { OfficialRegulationMatchSetup } from "../regulation/OfficialRegulationMatchSetup";
-import { SimulatorDeckProfileResolver, CardOccurrenceSelection } from "../regulation/SimulatorDeckProfileResolver";
-import { RareCardSelectionService } from "../regulation/RareCardSelectionService";
-import { ScenarioHandSelectionService } from "../regulation/ScenarioHandSelectionService";
-import { PhysicalCardReservation } from "../regulation/PhysicalCardReservation";
+import { SimulatorDeckProfileResolver } from "../regulation/SimulatorDeckProfileResolver";
+import { getPreGameCardCounts, PreGameCardCounts, PreGameSelections } from "../regulation/PreGameCardKinds";
+import { resolvePreGameSelections } from "./PreGameSelectionResolver";
 import { PlaytestMatchMode } from "./PlaytestSeatController";
 import { createCoreBattlePresetState, CORE_BATTLE_PRESET_ID } from "../session/playtest/createCoreBattlePlaytest";
 import { MatchSetupCoordinator } from "../session/setup/MatchSetupCoordinator";
@@ -20,7 +19,7 @@ import { ScenarioDefinitionV1 } from "../../domain/scenario/ScenarioTypes";
  * 現在成立して進行中の対戦コンテキスト。
  * GameSession が成立した対戦のみを表し、未成立時は null となる。
  */
-export interface ActiveMatchContext {
+export interface ActiveMatchContext extends PreGameSelections {
   readonly environmentId: string;
   readonly environmentName: string;
   readonly regulationId?: string;
@@ -28,14 +27,6 @@ export interface ActiveMatchContext {
   readonly rulePackage: RulePackage;
   readonly isScenario?: boolean;
   readonly scenarioDefinition?: ScenarioDefinitionV1;
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
-  readonly scenarioHandSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
 }
 
 /**
@@ -86,10 +77,8 @@ export interface EnvironmentOption {
   readonly isOfficial: boolean;
   readonly regulationId?: string;
   readonly deckProfileNotice?: string;
-  readonly setupRequirements?: {
-    readonly rareCardCount: number;
-    readonly scenarioHandCount?: number;
-  };
+  /** 対戦の前に選ぶ札の枚数 */
+  readonly setupRequirements?: PreGameCardCounts;
 }
 
 /**
@@ -192,10 +181,7 @@ export function getAvailableEnvironments(
       id: CORE_BATTLE_ENV_ID,
       name: "Core Battle（開発・検証）",
       isOfficial: false,
-      setupRequirements: {
-        rareCardCount: 0,
-        scenarioHandCount: 0,
-      },
+      setupRequirements: getPreGameCardCounts(undefined),
     },
   ];
 
@@ -215,8 +201,6 @@ export function getAvailableEnvironments(
         reg.id,
         validation.frame?.id
       );
-      const rareCardCount = validation.frame?.setup.rareCardCount ?? 0;
-      const scenarioHandCount = validation.frame?.setup.scenarioHandCount ?? 0;
       const formatOrder = FORMAT_PRESENTATION_ORDER[reg.formatId] ?? 999;
 
       officialCandidates.push({
@@ -226,10 +210,7 @@ export function getAvailableEnvironments(
           isOfficial: true,
           regulationId: reg.id,
           deckProfileNotice,
-          setupRequirements: {
-            rareCardCount,
-            scenarioHandCount,
-          },
+          setupRequirements: getPreGameCardCounts(validation.frame?.setup),
         },
         formatOrder,
         regId: reg.id,
@@ -300,21 +281,13 @@ export function setPendingSeedInput(state: PlaytestUIState, seedInput: string): 
   };
 }
 
-export interface MatchStartRequest {
+export interface MatchStartRequest extends PreGameSelections {
   readonly environmentId: string;
   readonly seedInput: string;
   readonly catalog: RegulationCatalog;
   readonly fullRulePackage: RulePackage;
   readonly playerNames?: { readonly p1: string; readonly p2: string };
   readonly matchMode?: PlaytestMatchMode;
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
-  readonly scenarioHandSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
   readonly allowUnimplemented?: boolean;
 }
 
@@ -516,689 +489,28 @@ export function startMatchAttempt(request: MatchStartRequest): MatchStartOutcome
         validation.frame!
       );
 
-      const rareCardCount = validation.frame?.setup.rareCardCount ?? 0;
-      const deckProfile = SimulatorDeckProfileResolver.resolveDeckProfile(
-        validation.frame!,
-        regulation.id
+      // 対戦の前に選んだ札を調べ、使う札を決める
+      const resolved = resolvePreGameSelections(
+        request,
+        {
+          setup: validation.frame!.setup,
+          deckProfile: SimulatorDeckProfileResolver.resolveDeckProfile(validation.frame!, regulation.id),
+          components: officialRulePackage.components,
+          matchSeed: seed,
+        },
+        request.matchMode
       );
-
-      let effectiveRareSelections:
-        | {
-            p1?: readonly CardOccurrenceSelection[];
-            p2?: readonly CardOccurrenceSelection[];
-          }
-        | undefined = undefined;
-
-      if (rareCardCount === 0) {
-        if (
-          (request.rareCardSelections?.p1 && request.rareCardSelections.p1.length > 0) ||
-          (request.rareCardSelections?.p2 && request.rareCardSelections.p2.length > 0)
-        ) {
-          const notice: SetupNotice = {
-            type: "VALIDATION_ERROR",
-            title: "レアカード設定エラー",
-            message: "レアカードが不要な環境ですが、選択が指定されています。",
-          };
-          logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-          return {
-            type: "VALIDATION_ERROR",
-            activeMatch: null,
-            setupNotice: notice,
-            presetValidationErrors: [],
-            logs,
-            traces,
-          };
-        }
-      }
-
-      if (rareCardCount > 0) {
-        if (request.matchMode === "humanVsHuman") {
-          const p1Sel = request.rareCardSelections?.p1;
-          const p2Sel = request.rareCardSelections?.p2;
-
-          if (!p1Sel || p1Sel.length !== rareCardCount) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "レアカード選択エラー (Rare Card Selection Error)",
-              message: "Player A のレアカードが選択されていません。",
-              details: `必要枚数: ${rareCardCount}枚`,
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          const p1Validation = RareCardSelectionService.validateSelections(
-            deckProfile,
-            rareCardCount,
-            p1Sel
-          );
-          if (!p1Validation.valid) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "レアカード選択エラー (Rare Card Selection Error)",
-              message: `Player A のレアカード選択が不正です: ${p1Validation.errors.join(", ")}`,
-              details: p1Validation.errors.join(", "),
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          if (!p2Sel || p2Sel.length !== rareCardCount) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "レアカード選択エラー (Rare Card Selection Error)",
-              message: "Player B のレアカードが選択されていません。",
-              details: `必要枚数: ${rareCardCount}枚`,
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          const p2Validation = RareCardSelectionService.validateSelections(
-            deckProfile,
-            rareCardCount,
-            p2Sel
-          );
-          if (!p2Validation.valid) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "レアカード選択エラー (Rare Card Selection Error)",
-              message: `Player B のレアカード選択が不正です: ${p2Validation.errors.join(", ")}`,
-              details: p2Validation.errors.join(", "),
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          effectiveRareSelections = { p1: p1Sel, p2: p2Sel };
-        } else if (request.matchMode === "humanVsAi") {
-          const p1Sel = request.rareCardSelections?.p1;
-          if (!p1Sel || p1Sel.length !== rareCardCount) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "レアカード選択エラー (Rare Card Selection Error)",
-              message: "プレイヤーのレアカードが選択されていません。",
-              details: `必要枚数: ${rareCardCount}枚`,
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          const p1Validation = RareCardSelectionService.validateSelections(
-            deckProfile,
-            rareCardCount,
-            p1Sel
-          );
-          if (!p1Validation.valid) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "レアカード選択エラー (Rare Card Selection Error)",
-              message: `プレイヤーのレアカード選択が不正です: ${p1Validation.errors.join(", ")}`,
-              details: p1Validation.errors.join(", "),
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          const aiSel = request.rareCardSelections?.p2 ?? RareCardSelectionService.resolveDefaultRareCardSelections(deckProfile, rareCardCount);
-          if (aiSel) {
-            const aiValidation = RareCardSelectionService.validateSelections(
-              deckProfile,
-              rareCardCount,
-              aiSel
-            );
-            if (!aiValidation.valid) {
-              const notice: SetupNotice = {
-                type: "VALIDATION_ERROR",
-                title: "AIレアカード設定エラー",
-                message: `AIのレアカード設定が不正です: ${aiValidation.errors.join(", ")}`,
-              };
-              logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-              return {
-                type: "VALIDATION_ERROR",
-                activeMatch: null,
-                setupNotice: notice,
-                presetValidationErrors: [],
-                logs,
-                traces,
-              };
-            }
-          }
-
-          effectiveRareSelections = { p1: p1Sel, p2: aiSel };
-        } else {
-          // matchMode undefined (automated test / headless callers)
-          if (request.rareCardSelections?.p1 || request.rareCardSelections?.p2) {
-            if (request.rareCardSelections.p1) {
-              const val = RareCardSelectionService.validateSelections(
-                deckProfile,
-                rareCardCount,
-                request.rareCardSelections.p1
-              );
-              if (!val.valid) {
-                const notice: SetupNotice = {
-                  type: "VALIDATION_ERROR",
-                  title: "レアカード選択エラー",
-                  message: val.errors.join(", "),
-                };
-                return {
-                  type: "VALIDATION_ERROR",
-                  activeMatch: null,
-                  setupNotice: notice,
-                  presetValidationErrors: [],
-                  logs,
-                  traces,
-                };
-              }
-            }
-            if (request.rareCardSelections.p2) {
-              const val = RareCardSelectionService.validateSelections(
-                deckProfile,
-                rareCardCount,
-                request.rareCardSelections.p2
-              );
-              if (!val.valid) {
-                const notice: SetupNotice = {
-                  type: "VALIDATION_ERROR",
-                  title: "レアカード選択エラー",
-                  message: val.errors.join(", "),
-                };
-                return {
-                  type: "VALIDATION_ERROR",
-                  activeMatch: null,
-                  setupNotice: notice,
-                  presetValidationErrors: [],
-                  logs,
-                  traces,
-                };
-              }
-            }
-            effectiveRareSelections = request.rareCardSelections;
-          } else {
-            const defaults = RareCardSelectionService.resolveDefaultRareCardSelections(deckProfile, rareCardCount);
-            effectiveRareSelections = {
-              p1: defaults,
-              p2: defaults,
-            };
-          }
-        }
-      }
-
-      // 4. Scenario Hand 選択の解決と検証
-      const scenarioHandCount = validation.frame?.setup.scenarioHandCount ?? 0;
-      let effectiveScenarioSelections:
-        | {
-            p1?: readonly CardOccurrenceSelection[];
-            p2?: readonly CardOccurrenceSelection[];
-          }
-        | undefined = undefined;
-
-      if (scenarioHandCount === 0) {
-        if (
-          (request.scenarioHandSelections?.p1 && request.scenarioHandSelections.p1.length > 0) ||
-          (request.scenarioHandSelections?.p2 && request.scenarioHandSelections.p2.length > 0)
-        ) {
-          const notice: SetupNotice = {
-            type: "VALIDATION_ERROR",
-            title: "シナリオ手札設定エラー",
-            message: "シナリオ手札が不要な環境ですが、選択が指定されています。",
-          };
-          logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-          return {
-            type: "VALIDATION_ERROR",
-            activeMatch: null,
-            setupNotice: notice,
-            presetValidationErrors: [],
-            logs,
-            traces,
-          };
-        }
-      }
-
-      if (scenarioHandCount > 0) {
-        if (request.matchMode === "humanVsHuman") {
-          const p1Sel = request.scenarioHandSelections?.p1;
-          const p2Sel = request.scenarioHandSelections?.p2;
-
-          if (!p1Sel || p1Sel.length !== scenarioHandCount) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "シナリオ手札選択エラー (Scenario Hand Selection Error)",
-              message: "Player A のシナリオ手札が選択されていません。",
-              details: `必要枚数: ${scenarioHandCount}枚`,
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          const p1Validation = ScenarioHandSelectionService.validateSelections(
-            deckProfile,
-            scenarioHandCount,
-            p1Sel
-          );
-          if (!p1Validation.valid) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "シナリオ手札選択エラー (Scenario Hand Selection Error)",
-              message: `Player A のシナリオ手札選択が不正です: ${p1Validation.errors.join(", ")}`,
-              details: p1Validation.errors.join(", "),
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          if (!p2Sel || p2Sel.length !== scenarioHandCount) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "シナリオ手札選択エラー (Scenario Hand Selection Error)",
-              message: "Player B のシナリオ手札が選択されていません。",
-              details: `必要枚数: ${scenarioHandCount}枚`,
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          const p2Validation = ScenarioHandSelectionService.validateSelections(
-            deckProfile,
-            scenarioHandCount,
-            p2Sel
-          );
-          if (!p2Validation.valid) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "シナリオ手札選択エラー (Scenario Hand Selection Error)",
-              message: `Player B のシナリオ手札選択が不正です: ${p2Validation.errors.join(", ")}`,
-              details: p2Validation.errors.join(", "),
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          // Rare Card との排他チェック
-          if (effectiveRareSelections?.p1) {
-            const p1Mutual = PhysicalCardReservation.validateMutualExclusion(p1Sel, effectiveRareSelections.p1);
-            if (!p1Mutual.valid) {
-              const notice: SetupNotice = {
-                type: "VALIDATION_ERROR",
-                title: "物理カード重複エラー (Mutual Exclusion Error)",
-                message: `Player A のシナリオ手札とレアカードで重複があります: ${p1Mutual.errors.join(", ")}`,
-                details: p1Mutual.errors.join(", "),
-              };
-              logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-              return {
-                type: "VALIDATION_ERROR",
-                activeMatch: null,
-                setupNotice: notice,
-                presetValidationErrors: [],
-                logs,
-                traces,
-              };
-            }
-          }
-
-          if (effectiveRareSelections?.p2) {
-            const p2Mutual = PhysicalCardReservation.validateMutualExclusion(p2Sel, effectiveRareSelections.p2);
-            if (!p2Mutual.valid) {
-              const notice: SetupNotice = {
-                type: "VALIDATION_ERROR",
-                title: "物理カード重複エラー (Mutual Exclusion Error)",
-                message: `Player B のシナリオ手札とレアカードで重複があります: ${p2Mutual.errors.join(", ")}`,
-                details: p2Mutual.errors.join(", "),
-              };
-              logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-              return {
-                type: "VALIDATION_ERROR",
-                activeMatch: null,
-                setupNotice: notice,
-                presetValidationErrors: [],
-                logs,
-                traces,
-              };
-            }
-          }
-
-          effectiveScenarioSelections = { p1: p1Sel, p2: p2Sel };
-        } else if (request.matchMode === "humanVsAi") {
-          const p1Sel = request.scenarioHandSelections?.p1;
-          if (!p1Sel || p1Sel.length !== scenarioHandCount) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "シナリオ手札選択エラー (Scenario Hand Selection Error)",
-              message: "プレイヤーのシナリオ手札が選択されていません。",
-              details: `必要枚数: ${scenarioHandCount}枚`,
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          const p1Validation = ScenarioHandSelectionService.validateSelections(
-            deckProfile,
-            scenarioHandCount,
-            p1Sel
-          );
-          if (!p1Validation.valid) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "シナリオ手札選択エラー (Scenario Hand Selection Error)",
-              message: `プレイヤーのシナリオ手札選択が不正です: ${p1Validation.errors.join(", ")}`,
-              details: p1Validation.errors.join(", "),
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          if (effectiveRareSelections?.p1) {
-            const p1Mutual = PhysicalCardReservation.validateMutualExclusion(p1Sel, effectiveRareSelections.p1);
-            if (!p1Mutual.valid) {
-              const notice: SetupNotice = {
-                type: "VALIDATION_ERROR",
-                title: "物理カード重複エラー (Mutual Exclusion Error)",
-                message: `プレイヤーのシナリオ手札とレアカードで重複があります: ${p1Mutual.errors.join(", ")}`,
-                details: p1Mutual.errors.join(", "),
-              };
-              logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-              return {
-                type: "VALIDATION_ERROR",
-                activeMatch: null,
-                setupNotice: notice,
-                presetValidationErrors: [],
-                logs,
-                traces,
-              };
-            }
-          }
-
-          // AI (P2) 自動選択
-          const aiScenarioSel = request.scenarioHandSelections?.p2 ?? ScenarioHandSelectionService.resolveAutoSelections({
-            deckProfile,
-            scenarioHandCount,
-            excludedSelections: effectiveRareSelections?.p2,
-            matchSeed: seed,
-            playerKey: "p2",
-          });
-
-          const aiValidation = ScenarioHandSelectionService.validateSelections(
-            deckProfile,
-            scenarioHandCount,
-            aiScenarioSel
-          );
-          if (!aiValidation.valid) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "AIシナリオ手札設定エラー",
-              message: `AIのシナリオ手札設定が不正です: ${aiValidation.errors.join(", ")}`,
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          if (effectiveRareSelections?.p2) {
-            const aiMutual = PhysicalCardReservation.validateMutualExclusion(aiScenarioSel, effectiveRareSelections.p2);
-            if (!aiMutual.valid) {
-              const notice: SetupNotice = {
-                type: "VALIDATION_ERROR",
-                title: "AI物理カード重複エラー",
-                message: `AIのシナリオ手札とレアカードで重複があります: ${aiMutual.errors.join(", ")}`,
-              };
-              logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-              return {
-                type: "VALIDATION_ERROR",
-                activeMatch: null,
-                setupNotice: notice,
-                presetValidationErrors: [],
-                logs,
-                traces,
-              };
-            }
-          }
-
-          effectiveScenarioSelections = { p1: p1Sel, p2: aiScenarioSel };
-        } else {
-          // matchMode undefined (automated test / headless callers)
-          // Headless 環境では P1 と P2 両方の Scenario Hand が明示的に必須
-          const p1Sel = request.scenarioHandSelections?.p1;
-          const p2Sel = request.scenarioHandSelections?.p2;
-
-          if (!p1Sel && !p2Sel) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "シナリオ手札選択エラー (Scenario Hand Selection Error)",
-              message: "シナリオ手札の選択が必要です (Player A, Player B 共に未指定)。",
-              details: `必要枚数: 各${scenarioHandCount}枚`,
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          if (!p1Sel || p1Sel.length !== scenarioHandCount) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "シナリオ手札選択エラー (Scenario Hand Selection Error)",
-              message: !p1Sel
-                ? "Player A のシナリオ手札が選択されていません。"
-                : `Player A のシナリオ手札の枚数が不正です (指定: ${p1Sel.length}枚, 必要: ${scenarioHandCount}枚)。`,
-              details: `必要枚数: ${scenarioHandCount}枚`,
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          const p1Validation = ScenarioHandSelectionService.validateSelections(
-            deckProfile,
-            scenarioHandCount,
-            p1Sel
-          );
-          if (!p1Validation.valid) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "シナリオ手札選択エラー (Scenario Hand Selection Error)",
-              message: `Player A のシナリオ手札選択が不正です: ${p1Validation.errors.join(", ")}`,
-              details: p1Validation.errors.join(", "),
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          if (!p2Sel || p2Sel.length !== scenarioHandCount) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "シナリオ手札選択エラー (Scenario Hand Selection Error)",
-              message: !p2Sel
-                ? "Player B のシナリオ手札が選択されていません。"
-                : `Player B のシナリオ手札の枚数が不正です (指定: ${p2Sel.length}枚, 必要: ${scenarioHandCount}枚)。`,
-              details: `必要枚数: ${scenarioHandCount}枚`,
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          const p2Validation = ScenarioHandSelectionService.validateSelections(
-            deckProfile,
-            scenarioHandCount,
-            p2Sel
-          );
-          if (!p2Validation.valid) {
-            const notice: SetupNotice = {
-              type: "VALIDATION_ERROR",
-              title: "シナリオ手札選択エラー (Scenario Hand Selection Error)",
-              message: `Player B のシナリオ手札選択が不正です: ${p2Validation.errors.join(", ")}`,
-              details: p2Validation.errors.join(", "),
-            };
-            logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-            return {
-              type: "VALIDATION_ERROR",
-              activeMatch: null,
-              setupNotice: notice,
-              presetValidationErrors: [],
-              logs,
-              traces,
-            };
-          }
-
-          // Headless でも Rare Card との相互排他チェックを Setup input validation として実施
-          if (effectiveRareSelections?.p1) {
-            const p1Mutual = PhysicalCardReservation.validateMutualExclusion(p1Sel, effectiveRareSelections.p1);
-            if (!p1Mutual.valid) {
-              const notice: SetupNotice = {
-                type: "VALIDATION_ERROR",
-                title: "物理カード重複エラー (Mutual Exclusion Error)",
-                message: `Player A のシナリオ手札とレアカードで重複があります: ${p1Mutual.errors.join(", ")}`,
-                details: p1Mutual.errors.join(", "),
-              };
-              logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-              return {
-                type: "VALIDATION_ERROR",
-                activeMatch: null,
-                setupNotice: notice,
-                presetValidationErrors: [],
-                logs,
-                traces,
-              };
-            }
-          }
-
-          if (effectiveRareSelections?.p2) {
-            const p2Mutual = PhysicalCardReservation.validateMutualExclusion(p2Sel, effectiveRareSelections.p2);
-            if (!p2Mutual.valid) {
-              const notice: SetupNotice = {
-                type: "VALIDATION_ERROR",
-                title: "物理カード重複エラー (Mutual Exclusion Error)",
-                message: `Player B のシナリオ手札とレアカードで重複があります: ${p2Mutual.errors.join(", ")}`,
-                details: p2Mutual.errors.join(", "),
-              };
-              logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
-              return {
-                type: "VALIDATION_ERROR",
-                activeMatch: null,
-                setupNotice: notice,
-                presetValidationErrors: [],
-                logs,
-                traces,
-              };
-            }
-          }
-
-          effectiveScenarioSelections = { p1: p1Sel, p2: p2Sel };
-        }
+      if (resolved.ok === false) {
+        const { logged, ...notice } = resolved.rejection;
+        if (logged) logs.push({ message: `[VALIDATION_ERROR] ${notice.message}`, level: "system" });
+        return {
+          type: "VALIDATION_ERROR",
+          activeMatch: null,
+          setupNotice: { type: "VALIDATION_ERROR", ...notice },
+          presetValidationErrors: [],
+          logs,
+          traces,
+        };
       }
 
       const outcome = OfficialRegulationMatchSetup.setupMatch(
@@ -1209,8 +521,7 @@ export function startMatchAttempt(request: MatchStartRequest): MatchStartOutcome
         {
           matchId: `match-official-${seed}`,
           playerNames: request.playerNames ?? { p1: "Player A", p2: "Player B" },
-          rareCardSelections: effectiveRareSelections,
-          scenarioHandSelections: effectiveScenarioSelections,
+          ...resolved.selections,
         }
       );
 
@@ -1283,8 +594,7 @@ export function startMatchAttempt(request: MatchStartRequest): MatchStartOutcome
           regulationId: regulation.id,
           seed,
           rulePackage: officialRulePackage,
-          rareCardSelections: effectiveRareSelections,
-          scenarioHandSelections: effectiveScenarioSelections,
+          ...resolved.selections,
         },
         initialStep,
         setupNotice: null,

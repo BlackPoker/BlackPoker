@@ -6,6 +6,7 @@
  */
 
 import type { ReplayPlanV1, ReplayDecisionEntryV1 } from "../../engine/replay/ReplayTypes";
+import { pickPreGameSelections } from "../../engine/regulation/PreGameCardKinds";
 
 export type CreateReplayPlanResult =
   | {
@@ -222,8 +223,7 @@ export function createReplayPlanFromDiagnosticBundleV1(
             version: b.match.rulePackageVersion,
           }
         : undefined,
-    rareCardSelections: b.match.rareCardSelections,
-    scenarioHandSelections: b.match.scenarioHandSelections,
+    ...pickPreGameSelections(b.match),
     decisions,
     expected: {
       status: b.match.status,

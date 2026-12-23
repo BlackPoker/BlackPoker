@@ -6,7 +6,7 @@ import {
   ScenarioDefinitionV1,
   ScenarioValidationError,
 } from "./ScenarioTypes";
-import { CardOccurrenceSelection } from "../../engine/regulation/RareCardSelectionService";
+import type { PreGameSelections } from "../../engine/regulation/PreGameCardKinds";
 
 /**
  * 手札ドラフト設定
@@ -64,7 +64,7 @@ export interface ScenarioAuthoringPlayerDraftV1 {
  * シナリオ作成用ドラフト V1
  * Canonical な ScenarioDefinitionV1 を構築するための部分指定用ドラフト。
  */
-export interface ScenarioAuthoringDraftV1 {
+export interface ScenarioAuthoringDraftV1 extends PreGameSelections {
   readonly environmentId: string;
   readonly seed: number;
   readonly turnPlayer: "p1" | "p2";
@@ -75,10 +75,6 @@ export interface ScenarioAuthoringDraftV1 {
   readonly players: {
     readonly p1: ScenarioAuthoringPlayerDraftV1;
     readonly p2: ScenarioAuthoringPlayerDraftV1;
-  };
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
   };
 }
 

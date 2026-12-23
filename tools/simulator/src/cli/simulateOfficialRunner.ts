@@ -1,6 +1,7 @@
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { OfficialRegulationMatchFactory } from "../engine/regulation/OfficialRegulationMatchFactory";
+import { selectPreGameCardsAutomatically } from "../engine/regulation/PreGameMatchSelections";
 import { loadRegulationCatalog } from "../engine/regulation/RegulationLoader";
 import { RegulationValidator } from "../engine/regulation/RegulationValidator";
 import { loadRulePackageFromDirectory } from "../engine/rules/RuleLoader";
@@ -76,6 +77,7 @@ async function main() {
     catalog,
     fullRulePackage,
     matchId: `match-official-${seed}`,
+    preGameSelections: selectPreGameCardsAutomatically,
   });
 
   const state = session.state;

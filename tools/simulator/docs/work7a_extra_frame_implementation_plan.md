@@ -28,7 +28,7 @@
 - 段は、1つずつ順番に進めます。PR は1段に1つ（段0と段1は合わせて1つ）です。
 - 切札とアクションの割り当ては、[一覧](./work7a_extra_frame_inventory.md)にあります。
 - 文面を待つ部品は、段ごと止めずに、その部品だけ後に回します（[表](./work7a_extra_frame_rule_questions.md#2-文面を待つもの)）。後から入れるときは、文面が入った後の、いちばん近い段の PR に足します。
-- [#716](https://github.com/BlackPoker/BlackPoker/issues/716) の1（シナリオの共有 URL がレアカードを運ばない）は、段2より前に直します。切札でも同じ所を通るためです。
+- [#716](https://github.com/BlackPoker/BlackPoker/issues/716) の1（シナリオの共有 URL がレアカードを運ばない）は、段2の、選んだ札の受け渡し（4章の順3）と一緒に直しました。切札でも同じ所を通るためです。
 
 ### SIM ごとのアクションの数
 
@@ -250,7 +250,7 @@ flowchart TD
 |---|---|---|
 | 段1の #718、#719、#722 | `CommandRegistry.ts`、`TriggerProcessingCoordinator.ts`、`LegalPatternGenerator.ts`、`RulePackage.ts`、`bp-language.schema.json`、`bp-language.md` | 3つを合わせてから段2を始める。`bp-language.md` の表は、手で合わせず `npm run rules:docs` で作り直す |
 | コアフローを1歩ずつ見る機能 [#692](https://github.com/BlackPoker/BlackPoker/issues/692) | `GameSession.ts`、`TriggerProcessingCoordinator.ts`、`CoreBattlePlaytest.tsx` | #692 は、エクストラの前提ではない。段1の後か、段と段の間に入れる |
-| 小さな不具合 [#716](https://github.com/BlackPoker/BlackPoker/issues/716) | `PlaytestShareUrl.ts`、`CoreBattlePlaytest.tsx`、`ReplayReconstructionService.ts` | 1 は段2の前。ほかは、段2の画面の作業と同時に動かさない |
+| 小さな不具合 [#716](https://github.com/BlackPoker/BlackPoker/issues/716) | `PlaytestShareUrl.ts`、`CoreBattlePlaytest.tsx`、`ReplayReconstructionService.ts` | 1 は段2の順3で直した。ほかは、段2の画面の作業と同時に動かさない |
 | 公式の文の修正（#672、#673、#674） | `tools/actionlist/original/act-frame.yaml` | 公式の文が変わると、突き合わせの試験が教える。[一覧](./work7a_extra_frame_inventory.md)の行番号は、作るときの版で見直す |
 
 ## 9. 気をつけること

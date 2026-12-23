@@ -33,6 +33,7 @@ import { createGen8ChampionCandidatePolicy } from "../engine/ai/Gen8DNALoader.js
 import { DecisionFeatureEncoder } from "../engine/ai/DecisionFeatureEncoder.js";
 import { GenomeScorer } from "../engine/ai/GenomeScorer.js";
 import { GenomePolicy } from "../engine/ai/GenomePolicy.js";
+import { pickPreGameSelections } from "../engine/regulation/PreGameCardKinds.js";
 import type { PlaytestDiagnosticBundleV1 } from "../ui/playtest/PlaytestDiagnosticBundle.js";
 import type { ReplayDifference, ReplayDivergenceCode } from "../engine/replay/ReplayTypes.js";
 
@@ -257,8 +258,7 @@ export async function runDiagnosticReplayCli(argv = process.argv.slice(2)): Prom
   const recon = reconstructMatch({
     environmentId: plan.environmentId,
     seed: plan.seed,
-    rareCardSelections: plan.rareCardSelections,
-    scenarioHandSelections: plan.scenarioHandSelections,
+    ...pickPreGameSelections(plan),
     transcript: plan.decisions,
     decisionCount: plan.decisions.length,
     trailingNormalization,

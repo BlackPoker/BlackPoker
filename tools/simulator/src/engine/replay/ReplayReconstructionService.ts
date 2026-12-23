@@ -17,7 +17,7 @@ import type {
   ReplayDifference,
 } from "./ReplayTypes";
 
-import type { CardOccurrenceSelection } from "../regulation/SimulatorDeckProfileResolver";
+import { pickPreGameSelections, type PreGameSelections } from "../regulation/PreGameCardKinds";
 
 export const MAX_AUTO_PROGRESS_STEPS = 10000;
 
@@ -26,17 +26,9 @@ export interface ReplayExecutedDecision {
   readonly request: DecisionRequest;
 }
 
-export interface ReconstructMatchParams {
+export interface ReconstructMatchParams extends PreGameSelections {
   readonly environmentId: string;
   readonly seed?: number;
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
-  readonly scenarioHandSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
   readonly transcript: readonly ReplayDecisionEntryV1[];
   readonly decisionCount?: number;
   readonly trailingNormalization?: "EXTERNAL_DECISION_BOUNDARY" | "EXACT_AFTER_TRANSCRIPT";
@@ -109,8 +101,7 @@ export function reconstructMatch(
     const outcome = startMatchAttempt({
       environmentId: params.environmentId,
       seedInput: params.seed !== undefined ? String(params.seed) : "",
-      rareCardSelections: params.rareCardSelections,
-      scenarioHandSelections: params.scenarioHandSelections,
+      ...pickPreGameSelections(params),
       catalog: params.catalog,
       fullRulePackage: params.fullRulePackage,
       allowUnimplemented: params.allowUnimplemented,

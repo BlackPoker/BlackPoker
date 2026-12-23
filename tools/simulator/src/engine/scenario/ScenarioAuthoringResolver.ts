@@ -18,7 +18,7 @@ import {
 import { RegulationCatalog } from "../../domain/regulation/RegulationDefinition";
 import { RegulationValidator } from "../regulation/RegulationValidator";
 import { SimulatorDeckProfileResolver } from "../regulation/SimulatorDeckProfileResolver";
-import { RareCardSelectionService } from "../regulation/RareCardSelectionService";
+import { resolveScenarioSelections } from "../regulation/PreGameMatchSelections";
 import {
   extractRegulationId,
   isAllowedPreviewRegulation,
@@ -271,21 +271,14 @@ export class ScenarioAuthoringResolver {
       // STEP 1: すべての固定・明示指定カードの事前物理予約
       // ========================================================
 
-      // 0. Rare Card 事前物理予約 (rareCardCount > 0 の場合)
-      const rareCardCount = frame.setup.rareCardCount ?? 0;
-      if (rareCardCount > 0) {
-        const playerRareSelections =
-          draft.rareCardSelections?.[playerKey] ??
-          deckProfile.defaultRareCardSelections ??
-          RareCardSelectionService.resolveDefaultRareCardSelections(deckProfile, rareCardCount);
-
-        for (let rIdx = 0; rIdx < playerRareSelections.length; rIdx++) {
-          const sel = playerRareSelections[rIdx];
+      // 0. 対戦の前に選んだ札の予約
+      for (const { kind, selections } of resolveScenarioSelections(frame.setup, deckProfile, draft, playerKey)) {
+        (selections ?? []).forEach((sel, index) => {
           resolveCardRef(
             { suit: sel.suit, rank: sel.rank, occurrence: sel.occurrence },
-            `players.${playerKey}.rareCardSelections[${rIdx}]`
+            `players.${playerKey}.${kind.field}[${index}]`
           );
-        }
+        });
       }
 
       // 1. フィールドユニット予約
