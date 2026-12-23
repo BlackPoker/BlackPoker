@@ -50,7 +50,7 @@ export interface DecisionPanelProps {
 }
 
 /** 一覧で分類を書くアクションの種類。ここにない種類（今までの7形式のもの）は、分類を書かない */
-const ACTION_TYPE_LABELS: Readonly<Record<string, string>> = { trumpOperation: "切札操作" };
+const ACTION_TYPE_LABELS: Readonly<Record<string, string>> = { trumpOperation: "切札操作", soldierOrigin: "兵士起因" };
 
 function actionTypeLabel(actionId: string): string | undefined {
   const type = getPresentationRules().actions.find((a) => a.id === actionId)?.type;
@@ -68,6 +68,7 @@ export function formatCostPaymentDisplay(
     readonly drivenBulwarkUnitIds?: readonly string[];
     readonly sacrificedUnitIds?: readonly string[];
     readonly lifeCount?: number;
+    readonly drivenKeyUnitId?: string;
     readonly summary?: string;
   },
   request: DecisionRequest,
@@ -75,6 +76,12 @@ export function formatCostPaymentDisplay(
 ): string {
   const parts: string[] = [];
   const decisionPlayer = request.observation?.players?.find((p) => p.playerId === request.playerId);
+
+  // 0. キーユニットのドライブ
+  if (costSel.drivenKeyUnitId) {
+    const unit = request.catalog.unitSelections.find((u) => u.unitIds[0] === costSel.drivenKeyUnitId);
+    parts.push(`キーユニット ${unit?.displayNames?.[0] ?? ""} をドライブ`);
+  }
 
   // 1. 手札破棄
   if (costSel.discardedCardIds && costSel.discardedCardIds.length > 0) {
@@ -290,6 +297,9 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     }
     return Array.from(refs);
   }, [patternsFilteredByKey, catalog.costPayments]);
+
+  // キーユニットは、コスト C でドライブするユニット。どれで払うかを選ぶと、キーユニットも決まる
+  const hasKeyUnit = patternsFilteredByKey.some((p) => p.keyUnitSelectionRef !== undefined);
 
   // 4. 選択中アクション + キーカード + コストで絞り込まれたパターン
   const patternsFilteredByCost = useMemo(() => {
@@ -1028,7 +1038,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       return "キーカードを選択してください";
     }
     if (needsCostSelection) {
-      return "コストの支払い方法を選択してください";
+      return hasKeyUnit ? "キーユニットを選択してください" : "コストの支払い方法を選択してください";
     }
     if (needsTargetSelection) {
       return "対象（ターゲット）を選択してください";
@@ -1037,7 +1047,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       return "設定完了：決定ボタンまたはEnterで送信できます";
     }
     return "";
-  }, [selectedActionRef, needsKeySelection, needsCostSelection, needsTargetSelection, finalMatchedPatternIndex]);
+  }, [selectedActionRef, needsKeySelection, needsCostSelection, hasKeyUnit, needsTargetSelection, finalMatchedPatternIndex]);
 
   const handleActionSubmit = (autoPass: boolean = false) => {
     if (finalMatchedPatternIndex === null || finalMatchedPatternIndex === -1) return;
@@ -1731,7 +1741,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         {selectedActionRef !== null && availableCostRefs.length > 0 && (
           <div>
             <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500 mb-1">
-              3. コスト支払い
+              3. {hasKeyUnit ? "キーユニット（ドライブしてコストを払う）" : "コスト支払い"}
               {needsCostSelection && (
                 <span className="text-amber-700 font-bold ml-1.5">[要選択]</span>
               )}

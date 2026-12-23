@@ -115,6 +115,16 @@ export const UnitDetailModal: React.FC<UnitDetailModalProps> = ({
           </div>
         </div>
 
+        {/* 切札で持っている能力 */}
+        {unit?.grantedLabels?.length > 0 && (
+          <div className="flex flex-col gap-1.5" data-testid="unit-detail-granted-labels">
+            <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500">切札で持っている能力</div>
+            <div className="p-2 bg-zinc-50 rounded border border-zinc-200 text-xs font-bold">
+              {unit.grantedLabels.map((label: string) => `<${label}>`).join(" ")}
+            </div>
+          </div>
+        )}
+
         {/* 構成カード一覧 */}
         <div className="flex flex-col gap-1.5">
           <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500 flex items-center justify-between">

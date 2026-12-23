@@ -164,7 +164,8 @@ export class ViewerAwareGameEventFormatter {
     // 即時のアクションは、ステージに積まれない。払ったコストは、対戦の記録から書く
     for (const created of canonicalEvents ?? []) {
       if (created.type !== "request.created" || created.speed !== "immediate") continue;
-      if (!getPresentationRules().actions.find((a) => a.id === created.actionRef)?.cost) continue;
+      const cost = getPresentationRules().actions.find((a) => a.id === created.actionRef)?.cost;
+      if (!cost) continue;
       const payer = created.controller;
       at = paidAt(created.requestId);
       const paid = (zone: string) => (canonicalEvents ?? []).flatMap((e) =>
@@ -172,11 +173,15 @@ export class ViewerAwareGameEventFormatter {
       );
       const discards = paid("hand");
       const lifeCount = paid("life").length;
-      const driven = (nextState.players?.[payer]?.field || []).filter((u: any) =>
-        u.state === "drive" && (prevState.players?.[payer]?.field || []).some((p: any) => p.unitId === u.unitId && p.state === "charge")
+      const prevField = prevState.players?.[payer]?.field || [];
+      // 効果でドライブしたユニット（交渉）を、コストと数えない
+      const driven = !cost.includes("B") ? [] : (nextState.players?.[payer]?.field || []).filter((u: any) =>
+        u.state === "drive" && prevField.some((p: any) => p.unitId === u.unitId && p.state === "charge")
       );
-      for (const u of driven) drivenAt.set(u.unitId, at);
+      const keyUnit = created.keyUnitId && prevField.find((u: any) => u.unitId === created.keyUnitId);
+      for (const u of keyUnit ? [...driven, keyUnit] : driven) drivenAt.set(u.unitId, at);
       const parts = [
+        keyUnit && `キーユニット ${unitName(keyUnit, prevField)} をdrive`,
         discards.length > 0 && describeDiscards(payer, discards, lifeCount),
         driven.length > 0 && `防壁 ${driven.length}枚をdrive`,
         lifeCount > 0 && `${lifeCount}点ダメージ`,

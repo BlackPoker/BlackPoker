@@ -86,6 +86,16 @@ export const UnitCard: React.FC<UnitCardProps> = ({
     primaryCardRank = isJoker ? "J" : (primaryCard.rank !== undefined ? String(primaryCard.rank) : "");
     isPrimaryCardRed = !isJoker && isRedSuit(primaryCard.suit);
   }
+  // 表切札などから与えられているラベル（<スラッシュ> など）
+  const grantedLabels = unit.grantedLabels?.length > 0 && (
+    <div data-testid="unit-granted-labels" className="w-full my-0.5 flex flex-wrap items-center justify-center gap-0.5">
+      {unit.grantedLabels.map((label: string) => (
+        <span key={label} className="text-[8.5px] lg:text-[9.5px] font-bold leading-tight px-1 rounded border border-zinc-500 bg-white text-zinc-950 whitespace-nowrap">
+          {`<${label}>`}
+        </span>
+      ))}
+    </div>
+  );
   const extraCardCount = Array.isArray(unit.cards) && unit.cards.length > 1 ? unit.cards.length - 1 : 0;
 
   return (
@@ -201,6 +211,8 @@ export const UnitCard: React.FC<UnitCardProps> = ({
             onOpenDetail={() => setShowDetailModal(true)}
           />
         </div>
+
+        {grantedLabels}
 
         {/* Fog 表示 */}
         {!isBulwark && fogs && fogs.length > 0 && (
@@ -341,6 +353,8 @@ export const UnitCard: React.FC<UnitCardProps> = ({
             )}
           </div>
         )}
+
+        {grantedLabels}
 
         {/* Fog サマリー (モバイル) */}
         {!isBulwark && fogs && fogs.length > 0 && (
