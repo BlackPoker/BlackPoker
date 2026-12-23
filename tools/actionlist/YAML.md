@@ -10,7 +10,7 @@
 | `version.json` | 版の番号と日付。使い方は [README](README.md) の「変更箇所の赤字表示」 |
 | `extra.yaml` | 第7版の古いもの。**今は使っていない** |
 
-Simulator の YAML は別のもので、書き方も違います（[BP言語の仕様書](../simulator/docs/bp-language.md)）。アクションを足したり、タイプ・きっかけ・スピード・タイミング・コスト・使えるフォーマットやフレームを変えたりすると、Simulator の定義とずれるので、`npm test`（`tools/simulator`）が失敗します。Simulator がまだ対応していないもの（エクストラとドラフトだけで使うもの）は、足したときだけ失敗します。
+Simulator の YAML は別のもので、書き方も違います（[BP言語の仕様書](../simulator/docs/bp-language.md)）。アクションを足したり、タイプ・きっかけ・スピード・タイミング・コスト・使えるフォーマットやフレーム・誘発条件の「ターンプレイヤーであり」を変えたりすると、Simulator の定義とずれるので、`npm test`（`tools/simulator`）が失敗します。Simulator がまだ対応していないもの（エクストラとドラフトだけで使うもの）は、足したときだけ失敗します。
 
 ## アクション（`actList` の `acts`）
 

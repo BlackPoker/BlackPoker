@@ -5,9 +5,9 @@
  * 比べるもの:
  * - フォーマットとフレームごとの、アクション・キャラクター・フォグ・切札の顔ぶれ
  * - フレームで使えるフォーマット（frame.yaml の format と、recommendedFormatIds・regulations/）
- * - アクションごとの、きっかけ・スピード・タイミング・コスト
+ * - アクションごとの、きっかけ・スピード・タイミング・コストと、誘発条件の「ターンプレイヤーであり」
  *
- * 効果の文の違いは比べない。
+ * 効果と、誘発条件のほかの部分の、文の違いは比べない。
  * 試験（officialYamlParity.test.ts）と `npm run compare:rules-vnext` の両方がこのモジュールを使う。
  */
 import * as fs from "fs";
@@ -130,6 +130,7 @@ const TYPE_LABEL: Record<string, string> = {
 const TRIGGER_LABEL: Record<string, string> = { direct: "直接", triggered: "誘発" };
 const SPEED_LABEL: Record<string, string> = { normal: "通常", immediate: "即時" };
 const TIMING_LABEL: Record<string, string> = { main: "メイン", quick: "クイック" };
+const TURN_LABEL: Record<string, string> = { turnPlayer: "ターンプレイヤーであり", nonTurnPlayer: "非ターンプレイヤーであり" };
 
 const KINDS: readonly {
   kind: Kind;
@@ -380,6 +381,12 @@ function findDifferences(official: OfficialDefinitions, simulator: SimulatorDefi
       ["スピード", item.entry.actSpeed, request.speed, SPEED_LABEL],
       ["タイミング", item.entry.actTime, request.timing, TIMING_LABEL],
       ["コスト", item.entry.actCost, action.cost, {}],
+      [
+        "誘発条件（だれのターンか）",
+        /^非?ターンプレイヤーであり/.exec(item.entry.actTriggerCond ?? "")?.[0],
+        action.triggerCondition?.condition?.turnRelation?.relation,
+        TURN_LABEL,
+      ],
     ];
     for (const [name, officialValue, simValue, labels] of fields) {
       const o = String(officialValue ?? "");

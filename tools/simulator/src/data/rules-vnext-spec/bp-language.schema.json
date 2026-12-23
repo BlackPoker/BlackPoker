@@ -76,20 +76,7 @@
             "いつでも。誘発の世代交代が使う"
           ],
           "description": "タイミング。",
-          "x-notes": ["誘発では、`main`・`block`・`damageJudge` をメインとして扱う。1つの出来事でメインが2つ以上誘発すると、2つ目からは捨てる。"]
-        },
-        "controller": {
-          "enum": ["turnPlayer", "nonTurnPlayer", "eventPlayer", "self"],
-          "enumDescriptions": ["ターンプレイヤー", "非ターンプレイヤー", "きっかけの出来事のプレイヤー。アクションの解決なら、そのコントローラー。カードの移動なら、そのカードが動いた側のプレイヤー", "`eventPlayer` と同じ"],
-          "x-omit": "きっかけの出来事のプレイヤー",
-          "description": "誘発したアクションのコントローラー。",
-          "x-notes": ["直接のアクションでは読まない。コントローラーは、リクエストしたプレイヤーになる。"]
-        },
-        "definitionOwner": {
-          "enum": ["turnPlayer", "nonTurnPlayer", "eventPlayer", "self"],
-          "enumDescriptions": ["ターンプレイヤー", "非ターンプレイヤー", "きっかけの出来事のプレイヤー", "`controller` と同じ"],
-          "x-omit": "`controller` と同じ",
-          "description": "誘発したアクションの持ち主。記録に残す。"
+          "x-notes": ["誘発では、`main`・`block`・`damageJudge` をメインとして扱う。誘発した通常のメインは、ステージが空でなければ捨てる（メインが2つ誘発すると、後のものは捨てる）。"]
         },
         "usageLimit": { "$ref": "#/definitions/usageLimit", "x-omit": "何回でも", "description": "使える回数。" }
       }
@@ -293,7 +280,7 @@
     },
     "triggerCondition": {
       "title": "誘発条件（`triggerCondition`）",
-      "description": "きっかけの出来事（`event`）と、その条件（`condition`）。書いた条件を全部満たすと誘発する。使える条件は、出来事ごとに違う。",
+      "description": "きっかけの出来事（`event`）と、その条件（`condition`）。書いた条件を全部満たすと誘発する。使える条件は、出来事ごとに違う。\n\n**ターンプレイヤーから順に、1人ずつ条件を見る。** 満たしたプレイヤーが、誘発したアクションのコントローラーになる。だれのものかを条件に書かないと、1つの出来事で2人とも誘発する。",
       "oneOf": [
         {
           "title": "`event: actionResolved`（アクションが解決した）",
@@ -308,6 +295,7 @@
               "x-omit": "どのアクションでも",
               "description": "条件。",
               "properties": {
+                "turnRelation": { "$ref": "#/definitions/triggerTurnRelation" },
                 "actionId": { "type": "string", "x-ref": "action", "description": "解決したアクション。" },
                 "sourceController": {
                   "enum": ["self", "opponent", "turnPlayer", "nonTurnPlayer"],
@@ -335,6 +323,7 @@
               "x-omit": "カードが動くたびに",
               "description": "条件。",
               "properties": {
+                "turnRelation": { "$ref": "#/definitions/triggerTurnRelation" },
                 "fromZone": { "$ref": "#/definitions/eventZone", "description": "動く前の場所。" },
                 "toZone": { "$ref": "#/definitions/eventZone", "description": "動いた後の場所。" },
                 "characterType": { "enum": ["soldier", "bulwark"], "enumDescriptions": ["兵士", "防壁"], "description": "動いたカードが、何のユニットだったか。", "x-notes": ["`moveMatchingUnitsToGraveyard`（剣の雨）で動いたユニットには、合わない。"] },
@@ -357,11 +346,11 @@
                 "card": {
                   "type": "object",
                   "additionalProperties": false,
-                  "description": "動いたカード。`rank` に数字か、その並びを書く。`owner: self` を付けると、コントローラーのカードに限る。",
+                  "description": "動いたカード。`rank` に数字か、その並びを書く。`owner` に、だれのカードかを書く。",
                   "x-notes": ["`rank` に範囲（`J..K`）は書けない。1つずつ並べる。"],
                   "properties": {
                     "rank": { "description": "数字。並べて書くと、どれかでよい。", "anyOf": [{ "$ref": "#/definitions/singleRank" }, { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/singleRank" } }] },
-                    "owner": { "enum": ["self"], "enumDescriptions": ["コントローラーのカード"], "description": "持ち主。" }
+                    "owner": { "enum": ["self", "opponent"], "enumDescriptions": ["誘発するアクションのコントローラー", "その対戦相手"], "description": "だれのカードか。「自分の場から」「自分の防壁が」は `self`、「対戦相手が手札を捨てた」は `opponent` と書く。" }
                   }
                 },
                 "activeComponent": { "$ref": "#/definitions/activeComponent" },
@@ -376,6 +365,15 @@
       "enum": ["life", "hand", "field", "grave", "fog", "request", "pack", "rare"],
       "enumDescriptions": ["ライフ", "手札", "場", "墓地", "フォグ", "リクエスト（キーカード）", "パック", "レアカード置き場"],
       "description": "カードの場所。"
+    },
+    "triggerTurnRelation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["relation"],
+      "description": "だれのターンか。`relation: turnPlayer` か `relation: nonTurnPlayer` と書く。",
+      "properties": {
+        "relation": { "enum": ["turnPlayer", "nonTurnPlayer"], "enumDescriptions": ["誘発するアクションのコントローラーが、ターンプレイヤーである", "ターンプレイヤーではない"], "description": "条件。" }
+      }
     },
     "activeComponent": {
       "title": "表向きの切札などの条件（`activeComponent`）",
@@ -403,7 +401,7 @@
           "type": "object",
           "x-omit": "全部",
           "description": "条件。書いた項目が、全部同じものに限る。",
-          "x-notes": ["ここの `self` は、**きっかけのアクションのコントローラー**。`activeComponent` の `self`（誘発するアクションのコントローラー）とは違う。"]
+          "x-notes": ["`self` は、誘発するアクションのコントローラー。"]
         }
       }
     },

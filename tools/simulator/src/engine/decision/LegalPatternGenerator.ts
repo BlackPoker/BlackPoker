@@ -10,6 +10,7 @@ import { ActionRequestValidator, ValidationError } from "../rules/ActionRequestV
 import { ActionActivationConditionEvaluator } from "../rules/ActionActivationConditionEvaluator";
 import { ActionCostEvaluator, InvalidActionCostError } from "../rules/ActionCostEvaluator";
 import { CommandContext } from "../rules/CommandRegistry";
+import { getPlayerActions } from "../rules/playerActions";
 import { isSoldierType } from "../rules/characterUtils";
 import { formatSuitSymbol, matchesSuit, matchesRank, rankToValue, formatCardCodeShort, formatCardDisplay, normalizeSuit } from "../rules/cardUtils";
 import { validateOptionSelectionDefinition } from "../rules/OptionSelectionValidator";
@@ -52,7 +53,11 @@ export class LegalPatternGenerator {
 
     // 1. タイミングとチャンスに基づく候補アクションの抽出
     const player = state.players?.[playerId];
-    const candidateActions = this.filterCandidateActions(rulePackage.actions, state, playerId);
+    const candidateActions = this.filterCandidateActions(
+      getPlayerActions(playerId, { state, actions: rulePackage.actions }),
+      state,
+      playerId
+    );
 
     let totalKeyCards = 0;
     let totalCosts = 0;
@@ -323,7 +328,7 @@ export class LegalPatternGenerator {
   /**
    * 現在のタイミングとチャンスから候補となり得るアクションを抽出
    */
-  private static filterCandidateActions(actions: ActionDefinition[], state: any, playerId: PlayerKey): ActionDefinition[] {
+  private static filterCandidateActions(actions: readonly ActionDefinition[], state: any, playerId: PlayerKey): ActionDefinition[] {
     if (!playerId || playerId === RULE_SYSTEM_CHANCE || state.chancePlayer === RULE_SYSTEM_CHANCE) {
       return [];
     }

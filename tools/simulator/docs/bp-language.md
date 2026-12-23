@@ -102,7 +102,16 @@ actions:
 
 ### 誘発したアクション
 
-出来事が `triggerCondition` に合うと、アクションが誘発してたまります。たまったものは、通常のアクションがステージに乗った後と、アクションが解決した後に、次の順で1つずつ取り出します。
+出来事が起きるたびに、ターンプレイヤーから順に、その人が持つアクションの `triggerCondition` を見ます。合えば誘発して、**そのアクションを持っているプレイヤーがコントローラーになります**（だれのターンでも、チャンスがなくてもよい）。2人とも同じアクションを持っているので、「自分の」「対戦相手が」「ターンプレイヤーであり」は、必ず `triggerCondition` に書きます。
+
+| 公式の文 | 書き方 |
+|---|---|
+| ターンプレイヤーであり / 非ターンプレイヤーであり | `turnRelation: { relation: turnPlayer }` / `{ relation: nonTurnPlayer }` |
+| 自分の表切札に「○○」があり | `activeComponent: { relation: self, … }` |
+| 自分の場から墓地に移った | `fromZone: field`、`toZone: grave`、`card: { owner: self }` |
+| 対戦相手が手札を捨てた | `fromZone: hand`、`toZone: grave`、`card: { owner: opponent }` |
+
+誘発したものは、たまります。たまったものは、通常のアクションがステージに乗った後と、アクションが解決した後に、次の順で1つずつ取り出します。
 
 1. 即時（`immediate`）が、通常（`normal`）より先
 2. ターンプレイヤーのものが先
@@ -111,7 +120,8 @@ actions:
 
 - 即時のものは、取り出したらすぐに解決します。
 - コストやキーカードで誘発した即時のものは、元のアクションが通常なら、それより先に解決します。元のアクションが即時なら、元のアクションが解決した後です。
-- 通常のものは、取り出した順に**ステージに乗せる**だけです。解決するのは、**最後に乗せたものから**です。
+- 通常のメインは、ステージが空でなければ捨てます。1つの出来事で2人のメインが誘発したら、ターンプレイヤーのものだけが乗ります。
+- そのほかの通常のものは、取り出した順に**ステージに乗せる**だけです。解決するのは、**最後に乗せたものから**です。
 
 ## 4. アクションの項目
 
@@ -151,9 +161,7 @@ actions:
 |---|---|---|---|
 | `trigger` | `direct`：直接。プレイヤーが選ぶ<br>`triggered`：誘発。`triggerCondition` を満たすと自動で起きる | **必ず書く** | きっかけ。 |
 | `speed` | `normal`：通常。ステージに乗る<br>`immediate`：即時。ステージに乗らず、すぐに解決する | **必ず書く** | スピード。<br>誘発する即時のアクションでは、途中で選ぶ命令（`select` で始まるもの、`playBlackjack`、`recruitUnitsFromLife`）が使えない。エラーになる。2枚以上のカードがまとまって墓地に行き、一番上を選ぶときも、それが最後の命令でなければエラーになる。`then` や `else` の中では、エラーは出ずに、**残りの命令が行われない**。 |
-| `timing` | `main`：メイン。自分のターンで、チャンスを持ち、ステージが空のとき<br>`quick`：クイック。チャンスを持っているとき<br>`block`：チャンスを持ち、ステージが空のとき。今は使っていない<br>`damageJudge`：`main` と同じ条件。今は使っていない<br>`always`：いつでも。誘発の世代交代が使う | **必ず書く** | タイミング。<br>誘発では、`main`・`block`・`damageJudge` をメインとして扱う。1つの出来事でメインが2つ以上誘発すると、2つ目からは捨てる。 |
-| `controller` | `turnPlayer`：ターンプレイヤー<br>`nonTurnPlayer`：非ターンプレイヤー<br>`eventPlayer`：きっかけの出来事のプレイヤー。アクションの解決なら、そのコントローラー。カードの移動なら、そのカードが動いた側のプレイヤー<br>`self`：`eventPlayer` と同じ | きっかけの出来事のプレイヤー | 誘発したアクションのコントローラー。<br>直接のアクションでは読まない。コントローラーは、リクエストしたプレイヤーになる。 |
-| `definitionOwner` | `turnPlayer`：ターンプレイヤー<br>`nonTurnPlayer`：非ターンプレイヤー<br>`eventPlayer`：きっかけの出来事のプレイヤー<br>`self`：`controller` と同じ | `controller` と同じ | 誘発したアクションの持ち主。記録に残す。 |
+| `timing` | `main`：メイン。自分のターンで、チャンスを持ち、ステージが空のとき<br>`quick`：クイック。チャンスを持っているとき<br>`block`：チャンスを持ち、ステージが空のとき。今は使っていない<br>`damageJudge`：`main` と同じ条件。今は使っていない<br>`always`：いつでも。誘発の世代交代が使う | **必ず書く** | タイミング。<br>誘発では、`main`・`block`・`damageJudge` をメインとして扱う。誘発した通常のメインは、ステージが空でなければ捨てる（メインが2つ誘発すると、後のものは捨てる）。 |
 | `usageLimit` | [使える回数（`usageLimit`）](#usageLimit) | 何回でも | 使える回数。 |
 
 <a id="usageLimit"></a>
@@ -290,12 +298,16 @@ actions:
 
 きっかけの出来事（`event`）と、その条件（`condition`）。書いた条件を全部満たすと誘発する。使える条件は、出来事ごとに違う。
 
+**ターンプレイヤーから順に、1人ずつ条件を見る。** 満たしたプレイヤーが、誘発したアクションのコントローラーになる。だれのものかを条件に書かないと、1つの出来事で2人とも誘発する。
+
 **`event: actionResolved`（アクションが解決した）**
 
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
 | `event` | `actionResolved` | **必ず書く** | アクションが解決した。 |
 | `condition` | 項目の集まり | どのアクションでも | 条件。 |
+| `condition.turnRelation` | 項目の集まり |  | だれのターンか。`relation: turnPlayer` か `relation: nonTurnPlayer` と書く。 |
+| `condition.turnRelation.relation` | `turnPlayer`：誘発するアクションのコントローラーが、ターンプレイヤーである<br>`nonTurnPlayer`：ターンプレイヤーではない | **必ず書く** | 条件。 |
 | `condition.actionId` | 文字 |  | 解決したアクション。 |
 | `condition.sourceController` | `self`：誘発するアクションのコントローラー<br>`opponent`：その対戦相手<br>`turnPlayer`：ターンプレイヤー<br>`nonTurnPlayer`：非ターンプレイヤー |  | 解決したアクションのコントローラー。 |
 | `condition.hasAttacker` | `true`・`false` |  | `true` なら、場にアタッカーがいるときに限る。 |
@@ -309,6 +321,8 @@ actions:
 |---|---|---|---|
 | `event` | `cardMoved` | **必ず書く** | カードが動いた。カード1枚ごとに起きる。`takeUntilLegacyCard`（世代交代）で動いたカードでは起きない。 |
 | `condition` | 項目の集まり | カードが動くたびに | 条件。 |
+| `condition.turnRelation` | 項目の集まり |  | だれのターンか。`relation: turnPlayer` か `relation: nonTurnPlayer` と書く。 |
+| `condition.turnRelation.relation` | `turnPlayer`：誘発するアクションのコントローラーが、ターンプレイヤーである<br>`nonTurnPlayer`：ターンプレイヤーではない | **必ず書く** | 条件。 |
 | `condition.fromZone` | `life`：ライフ<br>`hand`：手札<br>`field`：場<br>`grave`：墓地<br>`fog`：フォグ<br>`request`：リクエスト（キーカード）<br>`pack`：パック<br>`rare`：レアカード置き場 |  | 動く前の場所。 |
 | `condition.toZone` | `life`：ライフ<br>`hand`：手札<br>`field`：場<br>`grave`：墓地<br>`fog`：フォグ<br>`request`：リクエスト（キーカード）<br>`pack`：パック<br>`rare`：レアカード置き場 |  | 動いた後の場所。 |
 | `condition.characterType` | `soldier`：兵士<br>`bulwark`：防壁 |  | 動いたカードが、何のユニットだったか。<br>`moveMatchingUnitsToGraveyard`（剣の雨）で動いたユニットには、合わない。 |
@@ -317,9 +331,9 @@ actions:
 | `condition.cause.command` | `judgeDamage`・`summonUnit`・`deployTopCardsAsUnits`・`deploySelectedCardsAsUnits`・`mountUnit`・`recruitUnitsFromLife`・`playBlackjack` |  | 原因の命令。記録があるのは、この7つだけ。 |
 | `condition.combat` | 項目の集まり |  | 戦闘での役割。`role: attacker` か `role: blocker` と書く。 |
 | `condition.combat.role` | `attacker`：アタッカー<br>`blocker`：ブロッカー |  | 役割。 |
-| `condition.card` | 項目の集まり |  | 動いたカード。`rank` に数字か、その並びを書く。`owner: self` を付けると、コントローラーのカードに限る。<br>`rank` に範囲（`J..K`）は書けない。1つずつ並べる。 |
+| `condition.card` | 項目の集まり |  | 動いたカード。`rank` に数字か、その並びを書く。`owner` に、だれのカードかを書く。<br>`rank` に範囲（`J..K`）は書けない。1つずつ並べる。 |
 | `condition.card.rank` | `A`・`2`・`3`・`4`・`5`・`6`・`7`・`8`・`9`・`10`・`J`・`Q`・`K`・`Joker`<br>または、その並び |  | 数字。並べて書くと、どれかでよい。 |
-| `condition.card.owner` | `self`：コントローラーのカード |  | 持ち主。 |
+| `condition.card.owner` | `self`：誘発するアクションのコントローラー<br>`opponent`：その対戦相手 |  | だれのカードか。「自分の場から」「自分の防壁が」は `self`、「対戦相手が手札を捨てた」は `opponent` と書く。 |
 | `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。 |
 | `condition.forEach` | [当てはまる数だけ誘発する（`forEach`）](#triggerForEach) |  | 出来事の中の一覧を1つずつ見て、`where` に合うものの数だけ誘発する。 |
 
@@ -346,7 +360,7 @@ actions:
 |---|---|---|---|
 | `path` | 文字 | **必ず書く** | 一覧の場所。使っているのは `payload.result.damageJudge.combats`（戦闘の一覧）だけ。 |
 | `as` | 文字 | `item` | 見つけたものに付ける名前。記録に残す。 |
-| `where` | 項目の集まり | 全部 | 条件。書いた項目が、全部同じものに限る。<br>ここの `self` は、**きっかけのアクションのコントローラー**。`activeComponent` の `self`（誘発するアクションのコントローラー）とは違う。 |
+| `where` | 項目の集まり | 全部 | 条件。書いた項目が、全部同じものに限る。<br>`self` は、誘発するアクションのコントローラー。 |
 
 <a id="actionText"></a>
 
@@ -1393,7 +1407,9 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | このターンに場に出たキャラクターは、速攻がなければアタッカーに選べない（`selectUnits` の `id` が `attackers` のとき） | `rules/EffectInterpreter.ts` の `findSelectableUnits` |
 | B・J の進め方と点数の数え方 | `rules/commandHandlers.ts` の `playBlackjackHandler` |
 | ブロッカーの組み合わせ。1体のアタッカーに、どれか1体か、兵士だけで2体以上。防壁は、ほかのブロッカーと組めない | `decision/LegalPatternGenerator.ts` の `iterateBlockAssignments` |
-| 1つの出来事でメインのアクションが2つ以上誘発したとき、2つ目からは捨てる | `rules/TriggerResolver.ts` |
+| 出来事が起きたとき、ターンプレイヤーから順に、その人のアクションを見る | `rules/TriggerResolver.ts` の `resolveTriggers` |
+| だれが、どのアクションを持っているか。今は、2人とも同じ | `rules/playerActions.ts` の `getPlayerActions` |
+| 誘発した通常のメインは、ステージが空でなければ捨てる | `rules/requestBufferUtils.ts` の `discardIfStageIsOccupied` |
 | 誘発したアクションを処理する順番 | `rules/TriggerProcessingCoordinator.ts` の `compareRequests` |
 | 解決した後に、キーカードを墓地に移す | `rules/CommandRegistry.ts` の `finalizeRequestKeyCards` |
 | 墓地の一番上のカードを選ぶ | `rules/GraveTopCoordinator.ts` |
@@ -1451,6 +1467,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 - **説明の意味が正しいか。** 命令を足したり変えたりしたら、コードを動かして確かめる。
 - **`text` の文と `effect` の動きが、同じ意味か。** 公式ルールの文と比べて、人が確かめる。
 - 命令の順番が正しいか。
+- 誘発条件に、「自分の」「対戦相手が」を書き忘れていないか。書き忘れると、2人とも誘発する。「ターンプレイヤーであり」だけは、公式の YAML と比べて調べる（`officialYamlParity.test.ts`）。
 - 選んだものの使い方が合っているか。調べるのは、同じ名前を選ぶ命令が前にあるかだけ。`then` の中で選んだものを外で使う、手札から選んだものを墓地から動かす、などは通る。
 - 誘発する即時のアクションの `then`・`else` の中で、2枚以上が墓地に行く命令の後に、命令が残っていないか（残りは行われない）。
 - 出来事の中の場所（`forEach` の `path`、`sourceEvent.` の後）が、本当にあるか。

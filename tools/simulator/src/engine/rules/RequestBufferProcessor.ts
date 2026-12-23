@@ -2,6 +2,7 @@ import { CommandContext } from "./CommandRegistry";
 import { ActionRequest, RequestBuffer, TriggeredActionRequest } from "../../domain/rules/RulePackage";
 import { ActionRequestValidator } from "./ActionRequestValidator";
 import { TriggerProcessingCoordinator } from "./TriggerProcessingCoordinator";
+import { discardIfStageIsOccupied } from "./requestBufferUtils";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 
 export class RequestBufferProcessor {
@@ -29,6 +30,7 @@ export class RequestBufferProcessor {
 
     const triggeredReq = sorted[0];
     if (!triggeredReq) return undefined;
+    if (discardIfStageIsOccupied(state, triggeredReq, context.logRecorder)) return this.moveNextToStage(context);
 
     // 2. 移送先の検証用 context の構築とバリデーション（非破壊で検証）
     const validateContext: CommandContext = {

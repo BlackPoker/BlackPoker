@@ -3,6 +3,7 @@ import { ActionRequest, RequestBuffer, RulePackage, TriggeredActionRequest } fro
 import { ActionRequestValidator } from "./ActionRequestValidator";
 import { EffectInterpreter, NonInterruptibleEffectExecutionError } from "./EffectInterpreter";
 import { CostResolver } from "./CostResolver";
+import { discardIfStageIsOccupied } from "./requestBufferUtils";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 
 export interface InterruptedImmediateResolution {
@@ -141,6 +142,7 @@ export class TriggerProcessingCoordinator {
       // 1. 最優先候補を peek（バッファはまだ破壊しない）
       const triggeredReq = this.peekNextRequest(state);
       if (!triggeredReq) break;
+      if (discardIfStageIsOccupied(state, triggeredReq, registry.logRecorder)) continue;
 
       const isImmediate = triggeredReq.action.request?.speed === "immediate";
 

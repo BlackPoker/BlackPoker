@@ -38,6 +38,8 @@ actions:
         fromZone: field
         toZone: grave
         characterType: bulwark
+        card:
+          owner: self
         cause:
           actionId: action.damageJudge
         combat:

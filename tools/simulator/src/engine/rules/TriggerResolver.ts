@@ -1,6 +1,9 @@
 import { CommandContext } from "./CommandRegistry";
+import { PlayerKey } from "../../domain/decision/DecisionSource";
 import { ActionDefinition, RequestBuffer, TriggeredActionRequest, TriggerMatch } from "../../domain/rules/RulePackage";
-import { getOpponentPlayerKey } from "./playerUtils";
+import { ActionActivationConditionEvaluator } from "./ActionActivationConditionEvaluator";
+import { getPlayerActions } from "./playerActions";
+import { getOpponentPlayerKey, getPlayerKeysInTurnOrder } from "./playerUtils";
 
 function isEventLike(event: unknown): event is { type: string; payload?: any } {
   return (
@@ -25,179 +28,103 @@ export class TriggerResolver {
   }
 
   /**
-   * メイン系アクションかどうかを判定します。
-   * block / damageJudge はフェーズではなく、メインアクションの起動条件を表す内部タイミング種別です。
-   */
-  isMainTriggeredRequest(action: ActionDefinition): boolean {
-    const timing = action.request?.timing;
-    return timing === "main" || timing === "block" || timing === "damageJudge";
-  }
-
-  /**
-   * プレイヤー参照文字列（DSL）を実際のプレイヤーキーに解決します。
-   */
-  resolvePlayerRef(ref: string | undefined, defaultPlayer: string, state: any, event?: any): string {
-    if (!ref) return defaultPlayer;
-    if (ref === "turnPlayer") return state.turnPlayer || defaultPlayer;
-    if (ref === "nonTurnPlayer") return state.nonTurnPlayer || (state.turnPlayer ? getOpponentPlayerKey(state.turnPlayer, state) : defaultPlayer);
-    if (ref === "opponent") return getOpponentPlayerKey(state.turnPlayer || defaultPlayer, state);
-    if (ref === "eventPlayer") return event?.payload?.playerKey ?? defaultPlayer;
-    if (ref === "self") return defaultPlayer;
-    return ref;
-  }
-
-  /**
-   * イベント（またはアクション解決）を検知し、誘発条件に合うアクションを評価してリクエストバッファに積みます。
+   * イベント（またはアクション解決）を検知し、誘発条件に合うアクションをリクエストバッファに積みます。
+   *
+   * 公式ルール（source/core/core.rst「誘発チェック」）:
+   * 「誘発条件に該当した場合、そのアクションのオーナーをコントローラーとして、リクエストが誘発されます。」
+   * ターンプレイヤーから順に、その人のアクションの一覧を見る。条件に合えば、その人がコントローラーになる。
    */
   resolveTriggers(event: unknown, context: CommandContext): void {
     const state = context.state;
     this.initializeBuffer(state);
 
-    if (!context.actions) return;
     if (!isEventLike(event)) return;
 
-    // 今回の同一誘発処理（resolveTriggers 呼び出し内）で誘発したアクション候補（1アクションにつき0〜N件の一致）
-    const newlyTriggered: TriggerMatch[] = [];
-
-    for (const action of context.actions) {
-      const cond = action.triggerCondition;
-      if (!cond || cond.event !== event.type) continue;
-
-      // 1. candidateController / definitionOwner を先行解決
-      const candidateController = this.resolvePlayerRef(
-        action.request?.controller,
-        event.payload?.playerKey ?? context.playerKey,
-        state,
-        event
-      );
-      const candidateOwner = this.resolvePlayerRef(
-        action.request?.definitionOwner,
-        candidateController,
-        state,
-        event
-      );
-
-      // 2. triggerCondition 評価 (sourceController 含む)
-      const matches = this.findTriggerMatches(action, event, context, candidateController);
-      for (const m of matches) {
-        newlyTriggered.push({
-          ...m,
-          resolvedController: candidateController,
-          resolvedDefinitionOwner: candidateOwner,
-        } as any);
-      }
-    }
-
-    if (newlyTriggered.length === 0) return;
-
-    // 6-D-9 ルール（同一誘発処理内でのメイン系アクション複数誘発時の排他）の適用
-    let hasMainTriggered = false;
-    const requestBuffer = state.requestBuffer as RequestBuffer;
-
-    for (const match of newlyTriggered) {
-      const action = match.action;
-      const isMain = this.isMainTriggeredRequest(action);
-
-      const logRecorder = context.logRecorder;
-      if (isMain && hasMainTriggered) {
-        // 6-D-9 に基づき後発メイン系アクションを破棄
-        const discardReason = `6-D-9: later triggered main action discarded (actionId: ${action.id})`;
-        requestBuffer.history.push({
-          actionId: action.id,
-          status: "discarded",
-          reason: discardReason,
-          sourceEvent: event
-        });
-        if (logRecorder) {
-          logRecorder.record({
-            type: "requestBuffer.discarded",
-            stateVersion: state.stateVersion ?? state.version ?? 1,
-            actionRef: action.id,
-            controller: (match as any).resolvedController ?? context.playerKey,
-            reason: discardReason,
-          });
-        }
-        console.log(`[TRIGGER-DISCARD] 後発メインアクションのため破棄: ${action.id} (理由: ${discardReason})`);
-      } else {
-        // リクエストバッファへ積む
-        state.nextRequestSeq = (state.nextRequestSeq || 0) + 1;
-        const seq = state.nextRequestSeq;
-        const controller = (match as any).resolvedController ?? context.playerKey;
-        const definitionOwner = (match as any).resolvedDefinitionOwner ?? context.playerKey;
-
-        if (logRecorder) {
-          logRecorder.record({
-            type: "trigger.detected",
-            stateVersion: state.stateVersion ?? state.version ?? 1,
-            actionRef: action.id,
-            controller,
-            definitionOwner,
-            causedByEvent: event,
-          });
-        }
-
-        const req: TriggeredActionRequest = {
-          id: `req-trg-${seq}`,
-          actionId: action.id,
-          controller,
-          keyCards: event.payload?.card ? [event.payload.card] : [],
-          status: "pending",
-          sequence: seq,
-          action,
-          sourceEvent: event,
-          definitionOwner,
-          triggerBindings: match.bindings,
-        };
-
-        requestBuffer.requests.push(req);
-        requestBuffer.history.push({
-          actionId: action.id,
-          status: "triggered",
-          sourceEvent: event
-        });
-
-        if (logRecorder) {
-          logRecorder.record({
-            type: "requestBuffer.enqueued",
-            stateVersion: state.stateVersion ?? state.version ?? 1,
-            actionRef: action.id,
-            controller,
-            definitionOwner,
-          });
-        }
-
-        console.log(`[TRIGGER] ${action.name || action.id} が誘発しました (ID: ${req.id}, コントローラー: ${controller}, 所有者: ${definitionOwner})`);
-
-        if (isMain) {
-          hasMainTriggered = true;
+    for (const controller of getPlayerKeysInTurnOrder(state)) {
+      for (const action of getPlayerActions(controller, context)) {
+        for (const match of this.findTriggerMatches(action, event, context, controller)) {
+          this.enqueue(match, event, context, controller);
         }
       }
     }
   }
 
+  /**
+   * 誘発したリクエストを1件、リクエストバッファへ積みます。
+   * definitionOwner（どのプレイヤーの一覧から誘発したか）は、誘発したときは、いつも controller と同じです。
+   */
+  private enqueue(
+    match: TriggerMatch,
+    event: { type: string; payload?: any },
+    context: CommandContext,
+    controller: string
+  ): void {
+    const state = context.state;
+    const requestBuffer = state.requestBuffer as RequestBuffer;
+    const logRecorder = context.logRecorder;
+    const action = match.action;
+
+    state.nextRequestSeq = (state.nextRequestSeq || 0) + 1;
+    const seq = state.nextRequestSeq;
+
+    if (logRecorder) {
+      logRecorder.record({
+        type: "trigger.detected",
+        stateVersion: state.stateVersion ?? state.version ?? 1,
+        actionRef: action.id,
+        controller,
+        definitionOwner: controller,
+        causedByEvent: event,
+      });
+    }
+
+    const req: TriggeredActionRequest = {
+      id: `req-trg-${seq}`,
+      actionId: action.id,
+      controller,
+      keyCards: event.payload?.card ? [event.payload.card] : [],
+      status: "pending",
+      sequence: seq,
+      action,
+      sourceEvent: event,
+      definitionOwner: controller,
+      triggerBindings: match.bindings,
+    };
+
+    requestBuffer.requests.push(req);
+    requestBuffer.history.push({
+      actionId: action.id,
+      status: "triggered",
+      sourceEvent: event
+    });
+
+    if (logRecorder) {
+      logRecorder.record({
+        type: "requestBuffer.enqueued",
+        stateVersion: state.stateVersion ?? state.version ?? 1,
+        actionRef: action.id,
+        controller,
+        definitionOwner: controller,
+      });
+    }
+
+    console.log(`[TRIGGER] ${action.name || action.id} が誘発しました (ID: ${req.id}, コントローラー: ${controller})`);
+  }
 
   /**
-   * 単一アクション定義に対するイベント一致結果を検索します（0〜N件）。
+   * controller が持つアクション1つに対する、イベントの一致結果を検索します（0〜N件）。
    * forEach が設定されている場合は、配列要素ごとに条件一致した match を生成します。
    */
   findTriggerMatches(
     action: ActionDefinition,
     event: { type: string; payload?: any },
     context: CommandContext,
-    candidateController?: string
+    controller: string
   ): TriggerMatch[] {
     const cond = action.triggerCondition;
-    if (!cond) return [];
-    const payload = event.payload || {};
+    if (!cond || cond.event !== event.type) return [];
 
-    const ctrl = candidateController ?? this.resolvePlayerRef(
-      action.request?.controller,
-      payload.playerKey ?? context.playerKey,
-      context.state,
-      event
-    );
-
-    if (!this.evaluateBaseCondition(cond, event, context, ctrl)) {
+    if (!this.evaluateBaseCondition(cond, event, context, controller)) {
       return [];
     }
 
@@ -212,14 +139,13 @@ export class TriggerResolver {
         return [];
       }
 
-      const selfPlayerKey = payload.playerKey ?? context.playerKey;
       const matches: TriggerMatch[] = [];
 
       for (const item of items) {
         let isMatch = true;
         for (const [key, expectedVal] of Object.entries(whereCond)) {
           const actualVal = item[key];
-          const resolvedExpected = expectedVal === "self" ? selfPlayerKey : expectedVal;
+          const resolvedExpected = expectedVal === "self" ? controller : expectedVal;
           if (actualVal !== resolvedExpected) {
             isMatch = false;
             break;
@@ -261,11 +187,21 @@ export class TriggerResolver {
     cond: { event: string; condition?: any },
     event: { type: string; payload?: any },
     context: CommandContext,
-    candidateController: string
+    controller: string
   ): boolean {
     const payload = event.payload || {};
     const state = context.state;
-    const selfPlayerKey = candidateController;
+
+    // 「ターンプレイヤーであり」「非ターンプレイヤーであり」
+    if (
+      cond.condition?.turnRelation &&
+      !ActionActivationConditionEvaluator.evaluate(
+        { turnRelation: cond.condition.turnRelation },
+        { state, playerKey: controller as PlayerKey }
+      ).isLegal
+    ) {
+      return false;
+    }
 
     if (event.type === "cardMoved") {
       if (cond.condition) {
@@ -291,15 +227,16 @@ export class TriggerResolver {
             const ranks = Array.isArray(cardCond.rank) ? cardCond.rank : [cardCond.rank];
             if (!ranks.includes(payload.card.rank)) return false;
           }
-          if (cardCond.owner === "self") {
+          if (cardCond.owner) {
             const cardOwner = payload.card?.owner || payload.playerKey;
-            if (cardOwner !== selfPlayerKey) return false;
+            const expectedOwner = cardCond.owner === "opponent" ? getOpponentPlayerKey(controller, state) : controller;
+            if (cardOwner !== expectedOwner) return false;
           }
         }
 
         // activeComponent 条件の評価
         if (cond.condition.activeComponent) {
-          if (!this.evaluateActiveComponent(cond.condition.activeComponent, selfPlayerKey, context)) {
+          if (!this.evaluateActiveComponent(cond.condition.activeComponent, controller, context)) {
             return false;
           }
         }
@@ -320,9 +257,9 @@ export class TriggerResolver {
           let isSourceMatch = false;
 
           if (expectedRelation === "opponent") {
-            isSourceMatch = sourcePlayerKey === getOpponentPlayerKey(candidateController, state);
+            isSourceMatch = sourcePlayerKey === getOpponentPlayerKey(controller, state);
           } else if (expectedRelation === "self") {
-            isSourceMatch = sourcePlayerKey === candidateController;
+            isSourceMatch = sourcePlayerKey === controller;
           } else if (expectedRelation === "turnPlayer") {
             isSourceMatch = sourcePlayerKey === state.turnPlayer;
           } else if (expectedRelation === "nonTurnPlayer") {
@@ -337,7 +274,7 @@ export class TriggerResolver {
 
         // activeComponent 条件の評価
         if (cond.condition.activeComponent) {
-          if (!this.evaluateActiveComponent(cond.condition.activeComponent, selfPlayerKey, context)) {
+          if (!this.evaluateActiveComponent(cond.condition.activeComponent, controller, context)) {
             return false;
           }
         }

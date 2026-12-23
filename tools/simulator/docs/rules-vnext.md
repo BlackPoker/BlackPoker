@@ -1385,7 +1385,7 @@ npm run scenario:rules-vnext
 - **型安全性の徹底と any の排除**:
   - `RulePackage.ts` に `TriggerCondition`, `TriggeredActionRequest`, `TriggerHistory`, `RequestBuffer` の各型定義を型安全に追加し、`any` を排除して `unknown[]` や `unknown` を適用しました。
   - `sourceEvent` などの `unknown` 型を参照する際には、`typeof event === "object" && event !== null` などの安全な型ガードを徹底してランタイムエラーを防止しています。
-- **6-D-9 排他判定の同一評価内制限と関数化**:
+- **6-D-9 排他判定の同一評価内制限と関数化**（#722 で変えた。今は公式ルールの [5-D-6]〜[5-D-9] のとおり、誘発したときではなく、ステージに乗せるときに、ステージが空でなければ捨てる。`requestBufferUtils.ts` の `discardIfStageIsOccupied`）:
   - 6-D-9 による後発メイン系アクションの破棄は、**同一の誘発処理（同一 `resolveTriggers` 呼び出し内）**に厳密に限定して適用します。
   - 排他判定は `isMainTriggeredRequest(action: ActionDefinition): boolean` 関数として切り出し、タイミングが `main` / `block` / `damageJudge` のものをメイン系として判定します。
   - **`block` / `damageJudge` の位置づけ**: これらはフェーズではなく、メインアクションの起動可能条件を表す内部タイミング種別であることを docs に改めて明記します。
@@ -1403,7 +1403,7 @@ npm run scenario:rules-vnext
     - **ケースC**: `action.attack` 解決時にアタッカーがいれば `action.block` がバッファに積まれ、コントローラーが防御側（`p2`）に自動特定されること。
     - **ケースD**: アタッカー不在時は `action.block` がバッファに積まれないこと。
     - **ケースE**: `action.block` 解決時に対応関係があれば `action.damageJudge` がバッファに積まれ、コントローラーが手番ターンプレイヤー（`p1`）に自動特定されること。
-    - **ケースF, G, H**: 同一評価内でメイン系アクションが複数誘発した場合、最初の1件のみバッファに積まれ、後続は 6-D-9 により破棄され、破棄理由付きで `discarded` として history に残ること。
+    - **ケースF, G, H**: メイン系アクションが複数誘発した場合、最初の1件のみステージに乗り、後続は破棄され、破棄理由付きで `discarded` として history に残ること。
     - **ケースI**: `cancelled` の `action.attack` では `action.block` がバッファに積まれないこと。
     - **ケースJ**: `cancelled` の `action.block` では `action.damageJudge` がバッファに積まれないこと。
 - **自動テストの実行結果 (`npm test`)**:
@@ -1427,13 +1427,13 @@ npm run scenario:rules-vnext
 - **リクエストバッファの自動解決は行わない方針の維持**:
   - 本フェーズでは、バッファからステージへ1件移送する（`moveNextToStage`）処理に専念し、移送後の自動解決は行いません。
   - 実際の解決は既存の `resolveTopRequest` にデリゲートすることで、誘発条件 → リクエストバッファ → ステージ → 解決という一連の流れの橋渡しを安全に構築しました。
-- **`definitionOwner`（定義所有者）と `controller`（操作者）の分離と引き継ぎ**:
-  - TCGモデルとしての拡張性を考慮し、アクション定義の所有プレイヤーと、実際の解決操作プレイヤーを識別する属性を導入しました。
-    - `action.block`: `definitionOwner` はターンプレイヤー、`controller` は防御側プレイヤー
-    - `action.damageJudge`: `definitionOwner` はターンプレイヤー、`controller` もターンプレイヤー
+- **`definitionOwner`（一覧の持ち主）と `controller`（操作者）の引き継ぎ**:
+  - どのプレイヤーのアクションの一覧から誘発したかを `definitionOwner` に残します。公式ルールでは、誘発したアクションのオーナーがコントローラーになるので、誘発したときは、いつも `controller` と同じです（#625、#722）。
+    - `action.block`: どちらも非ターンプレイヤー（防御側）
+    - `action.damageJudge`: どちらもターンプレイヤー
   - 移送変換時にこれらの属性が `ActionRequest` へと確実に引き継がれることを保証しました。
 - **将来的なプレイヤー別 actionList / componentList への分離設計**:
-  - 現在は共通 of `actions` 定義リストを参照していますが、TCGではカード効果などによるアクションやコンポーネントの参照可能リストの変化は本来プレイヤー側に閉じるべきです。
+  - 現在は共通の `actions` 定義リストを、入口の `getPlayerActions`（`playerActions.ts`）から参照していますが、TCGではカード効果などによるアクションやコンポーネントの参照可能リストの変化は本来プレイヤー側に閉じるべきです。
   - そのため、将来的には各プレイヤーが個別にアクション/コンポーネント定義リストを保持するモデル（`state.players[p1].actionList` / `state.players[p1].componentList` 等）へ分離する設計方針とします。
 - **起動タイミング・対象バリデーションのバイパスと将来の対象選択設計**:
   - `context.triggered === true` の場合、`ActionRequestValidator` における「起動タイミング検証（手番、チャンス、ステージ空）」およびリクエスト時点では未確定の「対象検証（targets）」をバイパスします。
@@ -1448,7 +1448,7 @@ npm run scenario:rules-vnext
 
 - **網羅的な統合テストの追加 (`requestBufferProcessor.test.ts`)**:
   - [requestBufferProcessor.test.ts](file:///c:/Users/black/git/github/BlackPoker/tools/simulator/src/tests/rules-vnext/requestBufferProcessor.test.ts) を新規追加し、ケース A〜K（アサーションを含む）を実装しました。
-    - **ケースA/B**: `action.block` / `action.damageJudge` が正常にバッファからステージへ移送され、`definitionOwner` / `controller` の分離（p1/p2）および同一（p1/p1）が正しくステージ上の `ActionRequest` に引き継がれていること。
+    - **ケースA/B**: `action.block` / `action.damageJudge` が正常にバッファからステージへ移送され、`definitionOwner` / `controller`（ブロックは p2/p2、ダメージ判定は p1/p1）が正しくステージ上の `ActionRequest` に引き継がれていること。
     - **ケースC/D**: バッファ空時の安全処理（`undefined` 返却）、および移送完了時に `requestBuffer.history` にステータス `"movedToStage"` が記録されること。
     - **ケースE**: ステージ移送時点ではコストや効果の解決（自動解決）が実行されないこと。
     - **ケースF/G**: 既存の世代交代二重解決防止、およびキャンセルされたアタックからの誤誘発防止が維持されていること。

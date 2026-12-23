@@ -52,6 +52,21 @@ describe("公式の YAML との一致", () => {
     ]);
   });
 
+  it("誘発条件の「ターンプレイヤーであり」の違いを出す", () => {
+    // 書き忘れると、Simulator では2人とも誘発する（#722）
+    const actions = simulator.actions.map((a) => {
+      if (a.id !== "action.charge") return a;
+      const { turnRelation, ...condition } = a.triggerCondition!.condition!;
+      return { ...a, triggerCondition: { ...a.triggerCondition!, condition } };
+    });
+    expect(compareWithOfficial(official, { ...simulator, actions })).toEqual([
+      "action.charge の 誘発条件（だれのターンか）: 公式=ターンプレイヤーであり / シミュレーター=(なし)",
+    ]);
+    expect(compareChanged((o) => { act(o.act, "block").actTriggerCond = "ターンプレイヤーであり、かつ、…"; })).toEqual([
+      "action.block の 誘発条件（だれのターンか）: 公式=ターンプレイヤーであり / シミュレーター=nonTurnPlayer",
+    ]);
+  });
+
   it("id の名前が違うアクションも比べる", () => {
     expect(compareChanged((o) => { act(o.actFrame, "summonsRare").actCost = "L"; })).toEqual([
       "action.rareSummon の コスト: 公式=L / シミュレーター=S",

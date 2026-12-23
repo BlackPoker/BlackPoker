@@ -53,8 +53,6 @@ export type ActionDefinition = {
     trigger: "direct" | "triggered" | string;
     speed: "normal" | "immediate" | string;
     timing: "main" | "quick" | "block" | "damageJudge" | string;
-    controller?: "turnPlayer" | "nonTurnPlayer" | "eventPlayer" | "self" | string;
-    definitionOwner?: "turnPlayer" | "nonTurnPlayer" | "eventPlayer" | "self" | string;
     usageLimit?: {
       scope?: "turn" | "match" | string;
       max?: number;
@@ -170,6 +168,10 @@ export type Stage = {
 export type TriggerCondition = {
   event: string;
   condition?: {
+    /** コントローラーが、ターンプレイヤーか */
+    turnRelation?: {
+      relation: "turnPlayer" | "nonTurnPlayer";
+    };
     fromZone?: string;
     toZone?: string;
     actionId?: string;
@@ -194,7 +196,7 @@ export type TriggerCondition = {
     };
     card?: {
       rank?: string | string[];
-      owner?: "self" | string;
+      owner?: "self" | "opponent";
     };
     forEach?: {
       path: string;

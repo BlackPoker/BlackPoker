@@ -28,6 +28,15 @@ export function getNextPlayerKey(current: PlayerKey, state: any): PlayerKey {
 }
 
 /**
+ * ターンプレイヤーから、ターンが回る順に、全員のプレイヤーキーを返します。
+ */
+export function getPlayerKeysInTurnOrder(state: any): PlayerKey[] {
+  const playerKeys = Object.keys(state?.players || {}) as PlayerKey[];
+  const first = Math.max(playerKeys.indexOf(state?.turnPlayer), 0);
+  return [...playerKeys.slice(first), ...playerKeys.slice(0, first)];
+}
+
+/**
  * 盤面（field）からユニットの所有プレイヤー（Owner）を特定・検証します。
  * 現行Simulatorでは、ユニットが格納されている players[pX].field がOwnerのSSOTです。
  * - ちょうど1人のフィールドに存在: そのプレイヤーキーを返却

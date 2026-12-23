@@ -8,14 +8,13 @@ actions:
       trigger: triggered
       speed: normal
       timing: main
-      controller: nonTurnPlayer
-      definitionOwner: nonTurnPlayer
 
     triggerCondition:
       event: actionResolved
       condition:
+        turnRelation:
+          relation: nonTurnPlayer
         actionId: action.attack
-        sourceController: opponent
         hasAttacker: true
 
     text:

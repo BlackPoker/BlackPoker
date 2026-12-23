@@ -88,6 +88,8 @@ describe("BP言語の検査", () => {
       ["ない選択肢", "examples/quick-summon.yaml", "equals: ace", "equals: hero", "「hero」という選択肢はない"],
       ["前にない結果", "examples/trap-counter.yaml", "id: trapMatch", "id: match", "「match」を resultId に書いた命令が、前にない"],
       ["対象がないのに使う", "examples/sword-rain.yaml", "maxSize: keyCards.totalRankValue", "maxSize: 3\n      - moveToGraveyard:\n          target: target", "ユニットの対象（targets）がない"],
+      ["コントローラーを request に書く（#722 でなくした）", "examples/block.yaml", "      timing: main\n", "      timing: main\n      controller: nonTurnPlayer\n", "controller"],
+      ["だれのターンか", "examples/block.yaml", "relation: nonTurnPlayer", "relation: opponent", "「opponent」は書けない"],
       ["誘発の条件の書き忘れ", "examples/revolution.yaml", "event: actionResolved", "event: actionResolve", "「actionResolve」は書けない"],
       ["キーカードの枚数", "examples/rsf.yaml", "count: 5", "count: 4", "count と数が違う"],
       ["キーカードが2枚のときの key", "examples/sword-rain.yaml", "maxSize: keyCards.totalRankValue", "maxSize: key.rankValue", "キーカードが2枚以上のとき"],
