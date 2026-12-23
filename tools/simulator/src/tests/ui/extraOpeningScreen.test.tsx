@@ -2,6 +2,7 @@
  * マスター＋エクストラを、画面から始めて1ターン目に入るまで（#734 段2の順4・7・9）。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DecisionPanel } from "../../ui/decision/DecisionPanel";
 import { GameLog } from "../../ui/game/GameLog";
 import { GameStatusBar } from "../../ui/game/GameStatusBar";
 import { PlayerBoard } from "../../ui/game/PlayerBoard";
@@ -207,6 +208,32 @@ describe("画面から始めて、1ターン目に入る", () => {
       });
     }
   }
+
+  it("「リクエスト＆PASS」の後の選択で1つ戻すと、残した PASS は消える。次に「リクエストのみ」で出したアクションは、PASS しない", async () => {
+    const s = await startFromScreen(1);
+    await s.call(() => s.root.findByType(MobileHeaderMenu).props.onSelectGraveTopSelectionMode("manual"));
+    for (let i = 0; i < 2; i++) {
+      await s.handOver();
+      await s.openTrump(textOf(s.options()[0]));
+    }
+    await s.handOver();
+    const panel = () => s.root.findAllByType(DecisionPanel)[0].props as any;
+    const send = (selectedPatternRef: number, options?: { autoPass: boolean }) => {
+      const { request: { decisionId, stateVersion }, onSubmit } = panel();
+      return s.call(() => onSubmit({ decisionId, stateVersion, selectedPatternRef }, options));
+    };
+    const find = (actionId: string) => panel().request.patterns.findIndex((p: any) => p.kind === "ACTION" && panel().request.catalog.actions[p.actionSelectionRef].actionId === actionId);
+    const { playerId } = panel().request;
+    await send(find("action.quickOpen"), { autoPass: true });
+    expect(panel().request.source.type).toBe("ZONE_TOP_SELECTION"); // コスト DD の2枚。PASS を残している
+    await s.undo();
+    await s.handOver();
+    expect(panel().request.source.type).toBe("ACTION_REQUEST");
+    await send(find("action.attack")); // ステージで解決を待つ。相手が何かする前に、自分で PASS するかを決められる
+    expect(s.root.findAllByType(PassAndPlayOverlay).length).toBe(0); // 相手の番になっていない
+    expect([panel().request.playerId, panel().request.source.type]).toEqual([playerId, "ACTION_REQUEST"]);
+    expect(s.root.findAllByType(GameLog)[0].props.logs.filter((l: any) => l.message.startsWith("[AUTO_PASS]"))).toEqual([]);
+  });
 
   it("AI との対戦：AI は自動で選び、AI の伏せた切札は画面に出ない（AI が先攻でも後攻でも）", async () => {
     const order = new Set<string>();

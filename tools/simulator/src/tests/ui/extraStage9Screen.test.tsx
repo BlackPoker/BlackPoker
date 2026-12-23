@@ -251,6 +251,14 @@ describe("探して見つからなかった領域の中身は、見た本人の�
     expect(detailsOf(s)).toEqual([]);
     expect(s.screen()).not.toContain("見た札");
     expect(s.screen()).toContain("♣K はありませんでした");
+
+    // 見た本人に返すときも、渡し終わるまでは、まだ相手が画面を見ている
+    while (!s.isWaiting()) await (s.request().source.type === "ACTION_REQUEST" ? s.pass() : s.send(0));
+    expect(detailsOf(s).length).toBe(0);
+    expect(s.screen()).not.toContain("見た札");
+    await s.handOver();
+    expect(s.request().playerId).toBe("p1");
+    expect(detailsOf(s).length).toBeGreaterThan(0);
   });
 });
 
