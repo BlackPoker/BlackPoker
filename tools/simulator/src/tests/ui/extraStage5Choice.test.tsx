@@ -49,7 +49,7 @@ describe("瞬殺の、兵士を選ぶ画面", () => {
   it("だれの何の効果か、公式の文、選んだ数とサイズの合計、対象のサイズが出る", () => {
     const { screen, me } = start();
     expect(screen.part("decision-panel-header")).toContain(`${me.name} のユニットを選択`);
-    expect(screen.part("effect-choice-note")).toBe(`${me.name} の「瞬殺」の効果公式の文${officialActs.find((a) => a.actId === "instantKill").actEffect}`);
+    expect(screen.part("effect-choice-note")).toBe(`${me.name} の「瞬殺」の効果対象：相手の ♣9（一般兵）公式の文${officialActs.find((a) => a.actId === "instantKill").actEffect}`);
     expect(screen.part("unit-choice-total")).toBe("選んだ 0体のサイズの合計: 0対象のサイズ: 9");
     screen.click("♠5");
     expect(screen.part("unit-choice-total")).toContain("選んだ 1体のサイズの合計: 5対象");
@@ -163,12 +163,12 @@ describe("手札を捨てる画面（内乱、リセット、エンド）", () =
     expect(open(session).part("effect-choice-what")).toBe("自分の手札から、カードを1枚選びます。");
   });
 
-  it("リセット：選ばなくてもよいことが分かる", () => {
+  it("リセット：捨てなくてもよいことが、公式の文と同じ言葉（捨ててもよい）で分かる", () => {
     const { session } = board({ trumps: ["C8", "-S4"] }, { hand: ["H2", "H3"] });
     act(session, { action: "action.reset" });
     skipGraveTop(session);
     const screen = open(session);
-    expect(screen.part("effect-choice-what")).toBe("自分の手札を2枚捨てます。選ばなくてもかまいません。");
+    expect(screen.part("effect-choice-what")).toBe("自分の手札を2枚捨ててもよい。");
     expect(screen.names().slice(0, 2)).toEqual(["✓選ばない", expect.stringContaining("2枚")]);
   });
 });

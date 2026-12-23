@@ -1,5 +1,6 @@
-import { rankToValue } from "../../engine/rules/cardUtils";
-import { isRequestableFromEffect } from "../../engine/rules/effectRequestHandlers";
+import { findKeyConditionProblem } from "../../engine/rules/ActionRequestValidator";
+import { formatCardDisplay, rankToValue } from "../../engine/rules/cardUtils";
+import { isRequestableFromEffect, PRINTED_CARDS } from "../../engine/rules/effectRequestHandlers";
 import { getConditionTokens, languageSchema, resolveSchema, SchemaNode } from "./schema";
 
 /**
@@ -215,7 +216,7 @@ export function checkCondition(expression: string): string[] {
 export interface KnownNames {
   readonly actionIds: ReadonlySet<string>;
   /** 効果の中でリクエストできるアクション */
-  readonly requestableActionIds: ReadonlySet<string>;
+  readonly requestableActions: ReadonlyMap<string, any>;
   readonly componentIds: ReadonlySet<string>;
   /** 能力 grantLabel が与えるラベル */
   readonly grantedLabels: ReadonlySet<string>;
@@ -226,8 +227,8 @@ export function collectNames(docs: readonly any[]): KnownNames {
   const idsOf = (key: string) => new Set<string>(listOf(key).map((item) => item?.id));
   const abilities = listOf("components").flatMap((c) => (Array.isArray(c?.abilities) ? c.abilities : []));
   const grantedLabels = new Set<string>(abilities.flatMap((a) => a?.grantLabel?.label ?? []));
-  const requestableActionIds = new Set<string>(listOf("actions").filter(isRequestableFromEffect).map((action) => action.id));
-  return { actionIds: idsOf("actions"), requestableActionIds, componentIds: idsOf("components"), grantedLabels };
+  const requestableActions = new Map<string, any>(listOf("actions").filter(isRequestableFromEffect).map((action) => [action.id, action]));
+  return { actionIds: idsOf("actions"), requestableActions, componentIds: idsOf("components"), grantedLabels };
 }
 
 /**
@@ -251,8 +252,36 @@ function targetTypeOf(target: any): string | undefined {
   return target?.condition?.component || target?.condition?.componentType ? "unit" : undefined;
 }
 
+/** 2つの対象の条件の、両方に当てはまるユニットがないか。効果の途中で変わらないもの（場か切札か、だれのものか）だけを比べる */
+function areDisjointTargets(a: any = {}, b: any = {}): boolean {
+  const [ownerA, ownerB] = [a, b].map((condition) => condition.relation ?? condition.owner);
+  return (a.componentType === "trump") !== (b.componentType === "trump") || Boolean(ownerA && ownerB && ownerA !== ownerB);
+}
+
+/**
+ * requestAction の key を選んだ命令の引数 args が、キーカードにできるカードを1枚だけ選ぶようになっているか。
+ * 違っていると、選んだカードによって、対戦がエラーで止まる。zone: grave と書けるのは、カードを選ぶ命令（selectCards）だけ。
+ */
+function findKeySelectionProblem(args: any, requested: any): string | undefined {
+  const owner = args?.candidatePlayer ?? args?.sourcePlayer ?? args?.player ?? args?.chooser ?? "self";
+  const isOwnGrave = [args?.zone].flat().join() === "grave" && ["self", "controller"].includes(owner);
+  if (!isOwnGrave) return "キーカードにできるのは、selectCards（zone: grave）で、自分の墓地から選んだカードだけ";
+  if ((args.count ?? 1) !== 1) return "キーカードは1枚だけ。selectCards の count を 1 にする";
+
+  const condition = args.condition ?? {};
+  if (requested.targets[0].condition?.matchSuitWithKey && !condition.sameSuitAsTarget) {
+    return `「${requested.id}」は、対象とキーカードのスートが等しいことがいる。selectCards の condition に「sameSuitAsTarget: true」がいる`;
+  }
+  // component はほかのファイルを見ないと分からないので、ここでは調べない（合わなければ、対戦のときに止まる）
+  if (condition.component) return undefined;
+  const isSelectable = (card: any) => [condition.card, condition].every((c) => !findKeyConditionProblem({ condition: { card: c } }, [card]));
+  // 同じスートに限るときは、スートのない魔術士は数えない（対象が魔術士のときだけ選べる。checkActionTarget で分ける）
+  const wrong = PRINTED_CARDS.find((card) => isSelectable(card) && !(condition.sameSuitAsTarget && card.suit === "J") && findKeyConditionProblem(requested.key, [card]));
+  return wrong && `「${requested.id}」のキーカードにできないカード（${formatCardDisplay(wrong)} など）も選べる。selectCards の condition を、キーカードの条件に合わせる`;
+}
+
 /** アクション1つの中のつながりを調べる */
-function checkActionLinks(action: any, visits: readonly Visit[]): LanguageIssue[] {
+function checkActionLinks(action: any, visits: readonly Visit[], { requestableActions }: KnownNames): LanguageIssue[] {
   const issues: LanguageIssue[] = [];
   const base = visits[0].path;
   const add = (path: RulePath, message: string) => issues.push({ path, message });
@@ -344,9 +373,22 @@ function checkActionLinks(action: any, visits: readonly Visit[]): LanguageIssue[
         if (getConditionTokens().includes(token)) checkWord(path, token);
       }
     }
+    if (path[path.length - 1] === "requestAction") {
+      for (const at of selections.get(value.key.replace(/^selection\./, "")) ?? []) {
+        const step = at[at.length - 1] === "id" ? at.slice(0, -1) : at;
+        const args = step.slice(base.length).reduce((node, part) => node?.[part], action);
+        const problem = findKeySelectionProblem(args, requestableActions.get(value.action));
+        if (problem) add([...path, "key"], problem);
+      }
+    }
     if (typeof value !== "string") continue;
 
     switch (schema["x-ref"]) {
+      case "requestableAction":
+        if (areDisjointTargets(targets[0]?.condition, requestableActions.get(value).targets[0].condition)) {
+          add(path, `このアクションの対象の条件と、「${value}」の対象の条件の、両方に当てはまるユニットがない`);
+        }
+        break;
       case "selectionDecl":
         declareSelection(value, path);
         break;
@@ -410,8 +452,8 @@ export function validateRuleDocument(doc: any, names: KnownNames): LanguageIssue
     const candidates = known[schema["x-ref"]];
     if (candidates && ![...candidates].includes(value)) {
       issues.push({ path, message: `「${value}」がない。${listCandidates(value, [...candidates])}` });
-    } else if (schema["x-ref"] === "requestableAction" && !names.requestableActionIds.has(value)) {
-      issues.push({ path, message: `「${value}」は、効果の中でリクエストできない。できるのは、直接・通常で、キーカードが1枚の、キーユニットも回数の制限もないアクションだけ` });
+    } else if (schema["x-ref"] === "requestableAction" && !names.requestableActions.has(value)) {
+      issues.push({ path, message: `「${value}」は、効果の中でリクエストできない。できるのは、直接・通常で、ユニットを対象に取り、キーカードが1枚の、キーユニットも回数の制限もないアクションだけ` });
     }
   }
 
@@ -425,7 +467,7 @@ export function validateRuleDocument(doc: any, names: KnownNames): LanguageIssue
   (Array.isArray(doc?.actions) ? doc.actions : []).forEach((action: any, i: number) => {
     const isInside = (path: RulePath) => path[0] === "actions" && path[1] === i;
     if (issues.some((issue) => isInside(issue.path))) return;
-    issues.push(...checkActionLinks(action, visits.filter((v) => isInside(v.path))));
+    issues.push(...checkActionLinks(action, visits.filter((v) => isInside(v.path)), names));
   });
   return issues;
 }

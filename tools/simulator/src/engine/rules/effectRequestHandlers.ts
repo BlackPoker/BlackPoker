@@ -4,22 +4,23 @@ import { rankToValue } from "./cardUtils";
 import type { CommandContext, CommandHandler, CommandRegistry } from "./CommandRegistry";
 import type { ExpressionEvaluator } from "./ExpressionEvaluator";
 import { findPhysicalCardInGrave } from "./graveCardUtils";
-import { evaluateUnitTargetCondition, resolveTargetType } from "./targetConditionUtils";
+import { evaluateUnitTargetCondition, findTargetType } from "./targetConditionUtils";
 import { findPlacedUnit } from "./unitLookup";
 
 /** 印刷されているカード1種類ずつ。どれかのカードをキーカードにできるかを調べるために使う */
-const PRINTED_CARDS: readonly any[] = [
+export const PRINTED_CARDS: readonly any[] = [
   ...["S", "H", "D", "C"].flatMap((suit) => ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"].map((rank) => ({ suit, rank, value: rankToValue(rank) }))),
   { suit: "J", rank: "Joker", value: 0 },
 ];
 
 /**
- * 効果の中でリクエストできるアクションか。今は、直接・通常で、キーカードが1枚の、キーユニットも回数の制限もないものだけ。
+ * 効果の中でリクエストできるアクションか。今は、直接・通常で、ユニットを対象に取り、キーカードが1枚の、キーユニットも回数の制限もないものだけ。
  * 回数の制限があるもの（追撃のアタック）は、直接のリクエストだけを数えるかが、公式の文に入ってから足す（#671）。
  */
 export function isRequestableFromEffect(action: any): boolean {
   const { trigger, speed, usageLimit } = action?.request ?? {};
-  return trigger === "direct" && speed === "normal" && !usageLimit && !action.keyUnit && action.key !== undefined && (action.key.count ?? 1) === 1;
+  const hasOneKeyCard = action?.key !== undefined && (action.key.count ?? 1) === 1;
+  return trigger === "direct" && speed === "normal" && findTargetType(action.targets?.[0]) === "unit" && hasOneKeyCard && !usageLimit && !action.keyUnit;
 }
 
 function findRequestableAction(actionId: string, { actions }: CommandContext): ActionDefinition {
@@ -33,7 +34,7 @@ function findRequestableAction(actionId: string, { actions }: CommandContext): A
 function canTargetUnit(action: ActionDefinition, unitId: string | undefined, keyCard: any, { state, components, playerKey }: CommandContext): boolean {
   const [target] = action.targets ?? [];
   const placed = findPlacedUnit(state, unitId);
-  if (!target || resolveTargetType(target) !== "unit" || !placed) return false;
+  if (!target || !placed) return false;
   return evaluateUnitTargetCondition(placed.unit, target.condition, { components, keyCard, playerKey, unitOwnerKey: placed.ownerKey, unitZone: placed.zone }).isValid;
 }
 

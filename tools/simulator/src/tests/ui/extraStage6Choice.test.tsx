@@ -4,7 +4,7 @@ import React from "react";
 import TestRenderer from "react-test-renderer";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
-import { act, arm, board, extraRules, fieldOf, pass, passAll, play, refresh, setGrave, submit, waiting } from "../rules-vnext/extraGame";
+import { act, arm, Board, board, extraRules, fieldOf, pass, passAll, play, refresh, setGrave, submit, unitOf, waiting } from "../rules-vnext/extraGame";
 import { GameSession } from "../../engine/session/GameSession";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
 import { StagePanel } from "../../ui/game/StagePanel";
@@ -139,6 +139,45 @@ describe("修繕の画面", () => {
     expect(shown).toMatch(/Key:♠/);
     passAll(session);
     expect(me.field[0].cards).toHaveLength(2);
+  });
+});
+
+describe("対象のユニットがある効果の、選ぶ画面", () => {
+  const targetOf = (b: Board, request: { action: string; target: string }) => {
+    act(b.session, request);
+    while (waiting(b.session).source.type !== "EFFECT_RESOLUTION") waiting(b.session).source.type === "ACTION_REQUEST" ? pass(b.session) : submit(b.session, 0);
+    return open(b.session).part("effect-choice-target");
+  };
+
+  it.each([["S5", /^対象：♠5（一般兵）$/], ["S9", /^対象：♠9（一般兵）$/]])("修繕：同じスートの兵士が2体いても、どちらに装備するか（%s）が分かる", (card, expected) => {
+    const b = board({ trumps: ["D8"], field: ["S5", "S9"] });
+    setGrave(b.me, "C4", "S3", "S2", "H3");
+    refresh(b.session);
+    expect(targetOf(b, { action: "action.repair", target: unitOf(b.me, card).unitId })).toMatch(expected);
+  });
+
+  it("修繕：装備兵は、札を全部書く", () => {
+    const b = board({ trumps: ["D8"], field: ["S5"] });
+    arm(b.me, "S5", "S9");
+    setGrave(b.me, "C4", "S3", "S2", "H3");
+    refresh(b.session);
+    expect(targetOf(b, { action: "action.repair", target: b.me.field[0].unitId })).toBe("対象：♠5+♠9（装備兵）");
+  });
+
+  it("ツイスト：自分の防壁は札の名前も出し、相手のものは「相手の」を付ける。相手の伏せた防壁の札は書かない", () => {
+    const start = () => board({ trumps: ["D8"], hand: ["D5", "D6"], field: ["-HK"] }, { field: ["C9", "-SQ"] });
+    const shown = (pick: (b: Board) => string) => { const b = start(); return targetOf(b, { action: "action.twist", target: pick(b) }); };
+    expect(shown((b) => b.me.field[0].unitId)).toMatch(/^対象：[♥♡]K（防壁①）$/);
+    expect(shown((b) => b.foe.field[0].unitId)).toBe("対象：相手の ♣9（一般兵）");
+    expect(shown((b) => `hidden-${b.foeKey}-field-1`)).toBe("対象：相手の 防壁①"); // 相手の伏せたユニットは、ID も隠れている
+  });
+
+  it("ユニットの対象がなければ、書かない（ドレインの対象は、対戦相手）", () => {
+    const b = board({ trumps: ["S3"], field: ["S5", "S9"] });
+    act(b.session, { action: "action.drain" });
+    toEffect(b.session);
+    const screen = open(b.session);
+    expect([screen.part("effect-choice-what"), screen.part("effect-choice-target")]).toEqual([expect.stringContaining("1体を選びます"), undefined]);
   });
 });
 

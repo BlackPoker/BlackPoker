@@ -36,15 +36,15 @@ const linesOf = (g: { log: any }, start: string) => {
 
 describe("死の槍と要塞：防いだときだけ「防ぎました」と書く", () => {
   it.each([
-    ["割り切れない（何も起きない）", ["S5", "D3"], "C4", 0, false],
-    ["割り切れる（兵士がライフへ戻り、5点を防ぐ）", ["S5", "D2"], "C4", 1, true],
-    ["割り切れる装備兵（2枚とも戻る）", ["S5", "D2"], "C6+H4", 2, true],
-  ] as const)("%s", (_, keys, body, life, isPrevented) => {
+    ["割り切れない（何も起きない）", ["S5", "D3"], "C4", 0, false, "一般兵 ♣4"],
+    ["割り切れる（兵士がライフへ戻り、5点を防ぐ）", ["S5", "D2"], "C4", 1, true, "一般兵 ♣4"],
+    ["割り切れる装備兵（2枚とも戻る）", ["S5", "D2"], "C6+H4", 2, true, "装備兵 ♣6+♡4"],
+  ] as const)("%s", (_, keys, body, life, isPrevented, target) => {
     const g = deathLance(FORTRESS, [...keys], body);
     expect(g.life).toBe(life);
     expect(linesOf(g, "[切札]")).toEqual(isPrevented ? [`[切札] ${g.name[g.foe]} の 要塞 が、「死の槍」のダメージを防ぎました`] : []);
     expect(linesOf(g, "[RESOLVE]")).toEqual([
-      `[RESOLVE] 「死の槍」${isPrevented ? "が解決されました" : "は条件に合わず、効果を発揮せずに解決されました"} (発動者: ${g.name[g.me]})`,
+      `[RESOLVE] 「死の槍」${isPrevented ? "が解決されました" : "は条件に合わず、効果を発揮せずに解決されました"} (発動者: ${g.name[g.me]}、対象: ${g.name[g.foe]} の ${target})`,
     ]);
     expect(linesOf(g, "[DAMAGE]")).toEqual([]);
   });
@@ -57,8 +57,8 @@ describe("効果を発揮しなかった理由は、解決が終わったとき�
       act(session, { action: "action.down", target: target.unitId }); // 先に解決して、対象の兵士が墓地へ行く
     });
     expect(linesOf(g, "[RESOLVE]")).toEqual([
-      `[RESOLVE] 「ダウン」が解決されました (発動者: ${g.name[g.foe]})`,
-      `[RESOLVE] 「死の槍」は対象を失い、効果を発揮せずに解決されました (発動者: ${g.name[g.me]})`,
+      `[RESOLVE] 「ダウン」が解決されました (発動者: ${g.name[g.foe]}、対象: ${g.name[g.foe]} の 一般兵 ♣4)`,
+      `[RESOLVE] 「死の槍」は対象を失い、効果を発揮せずに解決されました (発動者: ${g.name[g.me]}、対象: ${g.name[g.foe]} の 一般兵 ♣4)`,
     ]);
     expect(linesOf(g, "[切札]")).toEqual([]);
   });
@@ -76,6 +76,80 @@ describe("効果を発揮しなかった理由は、解決が終わったとき�
         `[RESOLVE] 「${name}」${isOpened ? "が解決されました" : "は選べるものがなく、効果を発揮せずに解決されました"} (発動者: ${g.name[g.me]})`,
       ]);
     }
+  });
+});
+
+describe("解決の行に、対象を書く（#743）。3通りの見る人で、同じ文", () => {
+  /** me が action を使って解決した後の、[RESOLVE] の行の「対象: 」から後ろ。対象がなければ undefined */
+  const targetAfter = (g: ReturnType<typeof game>, action: string, target?: string, choose?: Parameters<typeof passAll>[1]) => {
+    refresh(g.session);
+    act(g.session, { action, target });
+    passAll(g.session, choose);
+    const lines = linesOf(g, "[RESOLVE]");
+    expect(lines).toHaveLength(1);
+    return lines[0].match(/、対象: (.*)\)$/)?.[1];
+  };
+  const start = (hand: string[], mine: string[], theirs: string[], trumps: Trumps = NONE) => {
+    const g = game(trumps);
+    for (const [player, field] of [[g.mine, mine], [g.theirs, theirs]] as const) {
+      clearField(player);
+      field.forEach((spec) => putUnit(player, spec));
+    }
+    setHand(g.mine, hand);
+    setHand(g.theirs, []);
+    return g;
+  };
+
+  it("伏せた防壁は、番号だけ。だれが見ても、札の名前は出ない", () => {
+    const g = start(["D5", "D6"], [], ["-CQ", "-S4"]);
+    expect(targetAfter(g, "action.twist", `hidden-${g.foe}-field-1`)).toBe(`${g.name[g.foe]} の 防壁②`);
+    for (const lines of [g.log.both, g.log.p1, g.log.p2]) expect(lines.join()).not.toMatch(/♠4|♣Q/);
+    const own = start(["D5", "D6"], ["-CQ", "-S4"], []);
+    expect(targetAfter(own, "action.twist", own.mine.field[1].unitId)).toBe(`${own.name[own.me]} の 防壁②`);
+  });
+
+  it("防壁破壊：キーカード2枚の墓地の一番上を選んでから解決が終わっても、防壁の番号を書く", () => {
+    const g = start(["H5", "D6"], [], ["-CQ", "-S4"]);
+    expect(targetAfter(g, "action.destroyBulwark", `hidden-${g.foe}-field-1`)).toBe(`${g.name[g.foe]} の 防壁②`);
+    expect(g.theirs.field).toHaveLength(1);
+  });
+
+  it("効果で変わる前の名前を書く（装備の前は一般兵）", () => {
+    const g = start(["S9", "H2"], ["S5", "-CQ"], []);
+    expect(targetAfter(g, "action.mountSoldier", g.mine.field[0].unitId)).toBe(`${g.name[g.me]} の 一般兵 ♠5`);
+    expect(g.mine.field[0].cards).toHaveLength(2);
+  });
+
+  it("墓地や手札へ移った後でも、だれのどのユニットだったかを書く", () => {
+    const down = start(["S9", "H2"], [], ["C4"]);
+    expect(targetAfter(down, "action.down", down.theirs.field[0].unitId)).toBe(`${down.name[down.foe]} の 一般兵 ♣4`);
+    const back = start(["S9", "S2"], ["C4", "-H7"], []);
+    expect(targetAfter(back, "action.unsummons", back.mine.field[0].unitId)).toBe(`${back.name[back.me]} の 一般兵 ♣4`);
+  });
+
+  it("ライフに置く順を選ぶ死の槍は、選んだ順が違っても、同じ文になる", () => {
+    const shown = [0, 1].map((order) => {
+      const g = start(["S5", "D2"], [], ["H4"]);
+      const [target] = g.theirs.field;
+      target.cards.push(takeCard(g.theirs, "C6"));
+      Object.assign(target, { componentId: "character.armedSoldier", kind: "装備兵" });
+      const name = targetAfter(g, "action.deathLance", target.unitId, (q) => (q.source.type === "EFFECT_RESOLUTION" ? order : 0));
+      const returned = g.session.logRecorder.getMatchLog().events.flatMap((e) => (e.type === "card.moved" && e.from.kind === "zone" && e.from.zone === "field" ? [e.cardId.slice(-2)] : []));
+      return { name: name?.replace(g.name[g.foe], "相手"), returned };
+    });
+    expect(shown.map((s) => s.returned)).toEqual([["H4", "C6"], ["C6", "H4"]]);
+    expect(shown.map((s) => s.name)).toEqual(["相手 の 装備兵 ♡4+♣6", "相手 の 装備兵 ♡4+♣6"]);
+  });
+
+  it("切札は、切札の名前と札を書く", () => {
+    const g = start(["S9"], ["-S5"], [], FORTRESS);
+    expect(targetAfter(g, "action.trumpDestroy", g.theirs.trumps[0].unitId)).toBe(`${g.name[g.foe]} の 要塞 ♣9`);
+  });
+
+  it("プレイヤーが対象なら書かない（ダメージの行に、だれに何点かが出る）", () => {
+    const g = start(["S5", "S9", "C5", "C9", "H2"], [], []);
+    expect(targetAfter(g, "action.throwing")).toBeUndefined();
+    expect(g.log.both.filter((l) => l.startsWith("[DAMAGE]"))).toEqual([expect.stringContaining(`${g.name[g.foe]} に 5 ダメージ`)]);
   });
 });
 

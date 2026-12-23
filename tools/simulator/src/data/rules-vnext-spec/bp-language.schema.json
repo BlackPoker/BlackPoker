@@ -1497,7 +1497,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["action", "target", "resultId"],
-          "x-notes": ["見るのは、対象の条件だけ。コストや、キーカードを持っているかは見ない。", "対象の条件がキーカードで変わるとき（装備の「スートが等しい」）は、キーカードにできるカードのどれか1枚で対象にできればよい。スートのない魔術士は、装備の対象にできない。"],
+          "x-notes": ["`action` に書けるのは、`requestAction` と同じアクションだけ。このアクションの対象と、`action` の対象が、場と切札、自分と相手で食い違うものは、検査で止める。", "見るのは、対象の条件だけ。コストや、キーカードを持っているかは見ない。", "対象の条件がキーカードで変わるとき（装備の「スートが等しい」）は、キーカードにできるカードのどれか1枚で対象にできればよい。スートのない魔術士は、装備の対象にできない。"],
           "properties": {
             "action": { "type": "string", "x-ref": "requestableAction", "description": "調べるアクション。" },
             "target": { "$ref": "#/definitions/unitWord", "description": "調べるユニット。" },
@@ -1511,7 +1511,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["action", "target", "key"],
-          "x-notes": ["リクエストできるのは、直接・通常で、キーカードが1枚の、キーユニットも回数の制限もないアクションだけ。ほかは検査で止める。", "手番、チャンス、起動条件は見ない。対象とキーカードが `action` の条件に合わなければ、エラーになる。先に `checkActionTarget` で調べる。", "カードを選んでいなければ、リクエストしない。"],
+          "x-notes": ["リクエストできるのは、直接・通常で、ユニットを対象に取り、キーカードが1枚の、キーユニットも回数の制限もないアクションだけ。ほかは検査で止める。", "`key` は、`selectCards`（`zone: grave`、`count` は 1）で、自分の墓地から選んだものだけ。`condition` は、`action` のキーカードの条件に合わせる（装備なら `sameSuitAsTarget: true`）。合わないカードも選べる書き方は、検査で止める（`condition.component` は調べない）。", "手番、チャンス、起動条件は見ない。対象とキーカードが `action` の条件に合わなければ、エラーになる。先に `checkActionTarget` で調べる。", "カードを選んでいなければ、リクエストしない。"],
           "properties": {
             "action": { "type": "string", "x-ref": "requestableAction", "description": "リクエストするアクション。" },
             "target": { "$ref": "#/definitions/unitWord", "description": "対象にするユニット。" },

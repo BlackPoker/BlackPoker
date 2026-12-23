@@ -67,6 +67,14 @@ describe("BP言語の検査", () => {
     expect(broken).toEqual([]);
   });
 
+  it("効果の中のリクエストは、キーカードにできるカードだけを選ぶなら、装備のほかのアクションでも書ける", () => {
+    const before = "sameSuitAsTarget: true\n            - requestAction:\n                action: action.mountSoldier";
+    const up = (card: string) => problemsAfter("examples/repair.yaml", before, `${card}\n            - requestAction:\n                action: action.up`);
+    expect(up('suit: heart\n                  rank: "A..10"')).toEqual([]);
+    expect(up('card:\n                    suit: heart\n                    rank: "2..9"')).toEqual([]);
+    expect(up("suit: heart").join("\n")).toContain("キーカードにできないカード（♡J など）も選べる");
+  });
+
   it("どちらか片方しか行われない所では、同じ id で選べる", () => {
     const before = "      - ifSelection:\n          selection: summonMode\n";
     const pick = (equals: string) =>
@@ -132,6 +140,19 @@ describe("BP言語の検査", () => {
       ["キーユニットのないアクションの keyUnit.size", "examples/down.yaml", "target.size - key.rankValue", "keyUnit.size - key.rankValue", "「keyUnit.size」があるのに、keyUnit がない"],
       ["誘発するアクションのキーユニット", "examples/revolution.yaml", "    triggerCondition:", "    keyUnit:\n      characterType: soldier\n    triggerCondition:", "誘発するアクションに「keyUnit」は書けない"],
       ["効果の中でリクエストできないアクション", "examples/repair.yaml", "- requestAction:\n                action: action.mountSoldier", "- requestAction:\n                action: action.attack", "効果の中でリクエストできない"],
+      ["効果の中でリクエストするのが、対象のないアクション", "examples/repair.yaml", "- requestAction:\n                action: action.mountSoldier", "- requestAction:\n                action: action.summonSoldier", "「action.summonSoldier」は、効果の中でリクエストできない"],
+      ["効果の中でリクエストするのが、リクエストを対象に取るアクション", "examples/repair.yaml", "- requestAction:\n                action: action.mountSoldier", "- requestAction:\n                action: action.counter", "「action.counter」は、効果の中でリクエストできない"],
+      ["対象にできるかを調べるのが、対象のないアクション", "examples/repair.yaml", "- checkActionTarget:\n          action: action.mountSoldier", "- checkActionTarget:\n          action: action.summonSoldier", "「action.summonSoldier」は、効果の中でリクエストできない"],
+      ["場のユニットを、切札を対象に取るアクションの対象にする", "examples/repair.yaml", "- checkActionTarget:\n          action: action.mountSoldier", "- checkActionTarget:\n          action: action.close", "両方に当てはまるユニットがない"],
+      ["相手のユニットを、自分のユニットを対象に取るアクションの対象にする", "examples/repair.yaml", "          relation: self\n          characterType", "          relation: opponent\n          characterType", "両方に当てはまるユニットがない"],
+      ["キーカードを、手札から選ぶ", "examples/repair.yaml", "                zone: grave\n", "                zone: hand\n", "自分の墓地から選んだカードだけ"],
+      ["キーカードを選ぶ場所の書き忘れ（手札になる）", "examples/repair.yaml", "                zone: grave\n", "", "自分の墓地から選んだカードだけ"],
+      ["キーカードを、墓地か手札から選ぶ", "examples/repair.yaml", "                zone: grave\n", "                zone: [grave, hand]\n", "自分の墓地から選んだカードだけ"],
+      ["キーカードを、相手の墓地から選ぶ", "examples/repair.yaml", "                zone: grave\n", "                zone: grave\n                player: opponent\n                decisionPlayer: self\n", "自分の墓地から選んだカードだけ"],
+      ["キーカードを、カードを選ぶ命令で選んでいない", "examples/repair.yaml", "            - selectCards:\n                id: card\n                zone: grave\n                condition:\n                  sameSuitAsTarget: true\n", "            - selectUnits:\n                id: card\n                relation: self\n", "自分の墓地から選んだカードだけ"],
+      ["キーカードを、2枚選ぶ", "examples/repair.yaml", "                zone: grave\n", "                zone: grave\n                count: 2\n", "キーカードは1枚だけ"],
+      ["スートが等しいことがいるのに、選ぶカードの条件にない", "examples/repair.yaml", "                condition:\n                  sameSuitAsTarget: true\n", "", "「sameSuitAsTarget: true」がいる"],
+      ["キーカードにできないカードも選べる", "examples/repair.yaml", "- requestAction:\n                action: action.mountSoldier", "- requestAction:\n                action: action.up", "キーカードにできないカード（♠A など）も選べる"],
       ["対象にできるかを調べるアクションの名前", "examples/repair.yaml", "- checkActionTarget:\n          action: action.mountSoldier", "- checkActionTarget:\n          action: action.mountSoldeir", "「action.mountSoldier」の間違い？"],
       ["対象のユニットがないのに、同じスート", "examples/resurrection.yaml", "            card:\n              suit: spade", "            sameSuitAsTarget: true", "ユニットの対象（targets）がない"],
       ["選ぶ数の、少ないほうが多い", "examples/drain.yaml", "          min: 1\n", "          min: 2\n", "max は、min 以上の数を書く"],

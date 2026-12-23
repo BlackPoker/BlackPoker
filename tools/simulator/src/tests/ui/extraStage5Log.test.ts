@@ -27,15 +27,29 @@ describe("瞬殺", () => {
       `[DEFEATED] ${names.me} の 一般兵 ♠5 が墓地へ送られました`,
       `[DEFEATED] ${names.me} の 一般兵 ♡4 が墓地へ送られました`,
       `[DEFEATED] ${names.foe} の 一般兵 ♣9 が墓地へ送られました`,
-      `[RESOLVE] 「瞬殺」が解決されました (発動者: ${names.me})`,
+      `[RESOLVE] 「瞬殺」が解決されました (発動者: ${names.me}、対象: ${names.foe} の 一般兵 ♣9)`,
     ]);
+  });
+
+  it("サイズの合計が足りなければ、対象を墓地へ移せなかったことを書く。自分の兵士は墓地へ行ったので「効果を発揮せず」とは書かない", () => {
+    const { session, log, names, foe } = start({ trumps: ["S7"], field: ["S5", "H3"] }, { field: ["C9"] });
+    act(session, { action: "action.instantKill", target: foe.field[0].unitId });
+    chooseMost(session);
+    settle(session);
+    expect(foe.field).toHaveLength(1);
+    for (const l of [log.both, log.p1, log.p2]) expect(lines(l, "DEFEATED", "RESOLVE")).toEqual([
+      `[DEFEATED] ${names.me} の 一般兵 ♠5 が墓地へ送られました`,
+      `[DEFEATED] ${names.me} の 一般兵 ♡3 が墓地へ送られました`,
+      `[RESOLVE] 「瞬殺」は条件に合わず、対象を墓地へ移せずに解決されました (発動者: ${names.me}、対象: ${names.foe} の 一般兵 ♣9)`,
+    ]);
+    expect(log.flashes.map((f) => [f.detailBadge, f.mainText, f.subText])).toContainEqual(["不発", `${names.me}「瞬殺」`, "条件に合わず、対象を墓地へ移せずに解決されました"]);
   });
 
   it("自分の場に兵士がいなければ、理由を書く", () => {
     const { session, log, names, foe } = start({ trumps: ["S7"] }, { field: ["C9"] });
     act(session, { action: "action.instantKill", target: foe.field[0].unitId });
     settle(session);
-    expect(lines(log.both, "RESOLVE")).toEqual([`[RESOLVE] 「瞬殺」は選べるものがなく、効果を発揮せずに解決されました (発動者: ${names.me})`]);
+    expect(lines(log.both, "RESOLVE")).toEqual([`[RESOLVE] 「瞬殺」は選べるものがなく、効果を発揮せずに解決されました (発動者: ${names.me}、対象: ${names.foe} の 一般兵 ♣9)`]);
   });
 });
 

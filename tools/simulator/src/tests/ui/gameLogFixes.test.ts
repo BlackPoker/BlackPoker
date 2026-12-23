@@ -65,8 +65,8 @@ describe("対戦の記録の不具合（#734、実装計画の順7）", () => {
       passAll(g.session);
       for (const lines of [g.log.both, g.log.p1, g.log.p2]) {
         expect(lines.filter((l) => l.startsWith("[RESOLVE]"))).toEqual([
-          `[RESOLVE] 「ダウン」が解決されました (発動者: ${g.name[g.foe]})`,
-          `[RESOLVE] 「アップ」は対象を失い、効果を発揮せずに解決されました (発動者: ${g.name[g.me]})`,
+          `[RESOLVE] 「ダウン」が解決されました (発動者: ${g.name[g.foe]}、対象: ${g.name[g.me]} の 一般兵 ♠6)`,
+          `[RESOLVE] 「アップ」は対象を失い、効果を発揮せずに解決されました (発動者: ${g.name[g.me]}、対象: ${g.name[g.me]} の 一般兵 ♠6)`,
         ]);
       }
       expect(flashes(g)).toContain(`不発 ${g.name[g.me]}「アップ」 対象を失い、効果を発揮せずに解決されました`);
@@ -82,7 +82,7 @@ describe("対戦の記録の不具合（#734、実装計画の順7）", () => {
       passAll(g.session);
       // キーカードが2枚なので、効果の後で墓地の一番上を選び、それから解決が終わる。理由は、解決が終わったときに書く
       expect(g.log.both.filter((l) => l.startsWith("[RESOLVE]"))).toEqual([
-        `[RESOLVE] 「死の槍」${isSkipped ? "は条件に合わず、効果を発揮せずに解決されました" : "が解決されました"} (発動者: ${g.name[g.me]})`,
+        `[RESOLVE] 「死の槍」${isSkipped ? "は条件に合わず、効果を発揮せずに解決されました" : "が解決されました"} (発動者: ${g.name[g.me]}、対象: ${g.name[g.foe]} の 一般兵 ♣${body[1]})`,
       ]);
       expect(flashes(g).includes("条件に合わず")).toBe(isSkipped);
     });
@@ -98,7 +98,7 @@ describe("対戦の記録の不具合（#734、実装計画の順7）", () => {
       pass(g.session);
       act(g.session, { action: "action.counter" });
       passAll(g.session);
-      expect(g.log.both.includes(`[RESOLVE] 「カウンター」は条件に合わず、効果を発揮せずに解決されました (発動者: ${g.name[g.foe]})`)).toBe(isSkipped);
+      expect(g.log.both.includes(`[RESOLVE] 「カウンター」は条件に合わず、効果を発揮せずに解決されました (発動者: ${g.name[g.foe]}、対象: ${g.name[g.me]} の「ダウン」)`)).toBe(isSkipped);
       expect(g.log.both.includes(`[CANCELLED] ${g.name[g.me]} の「ダウン」が無効化されました`)).toBe(!isSkipped);
     });
   });

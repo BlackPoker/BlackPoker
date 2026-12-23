@@ -18,7 +18,7 @@ function sourceRequestOf(request: Request) {
   return [observation?.effectSourceRequest, ...(observation?.stageRequests ?? [])].find((r) => r?.requestId === source.sourceRequestRef);
 }
 
-/** 効果を行っているリクエストが対象にしているユニット（瞬殺の、対象の兵士） */
+/** 効果を行っているリクエストが対象にしているユニット（瞬殺の、対象の兵士）。切札や、もう場にないものは undefined */
 export function targetUnitOf(request: Request): UnitView | undefined {
   const targetUnitId = sourceRequestOf(request)?.target?.targetUnitId;
   return targetUnitId ? fieldsOf(request).find((u) => u.unitId === targetUnitId) : undefined;
@@ -26,6 +26,14 @@ export function targetUnitOf(request: Request): UnitView | undefined {
 
 /** 選ぶ画面に出す、自分のユニットの名前（例: 防壁① ♠5） */
 export const nameOwnUnit = (unit: UnitView, field: readonly UnitView[]): string => `${getUnitDisplayName(unit, field)} ${unit.cards.map(formatCardDisplay).join("+")}`.trim();
+
+/** 効果の対象のユニット（例: ♠9（一般兵））。相手のものには「相手の」を付け、相手の伏せた防壁の札は書かない */
+function nameTargetUnit(unit: UnitView, request: Request): string {
+  const owner = request.observation?.players.find((p) => p.field.includes(unit));
+  const name = getUnitDisplayName(unit, owner?.field);
+  const cards = unit.cards.filter((c) => c.visibility === "KNOWN").map(formatCardDisplay).join("+");
+  return `${owner?.playerId === request.playerId ? "" : "相手の "}${cards ? `${cards}（${name}）` : name}`;
+}
 
 /** 場のユニットを並べる順を選んでいるか（幻影） */
 export const isUnitOrderRequest = ({ source }: Request): boolean => source?.type === "EFFECT_RESOLUTION" && source.effectStepId === "selectUnitOrder";
@@ -66,14 +74,14 @@ function describeWhatToChoose(request: Request): string | undefined {
     return cards.every((e) => (e.selectedValues ?? []).every((id) => ids.has(id)));
   };
   const count = Math.max(...counts);
+  const isOptional = counts.includes(0);
   const isFromHand = isAllFrom(me?.handCards);
-  const what = isFromHand && isDiscarding(request)
-    ? `自分の手札を${count}枚捨てます`
-    : `${isFromHand ? "自分の手札から、" : isAllFrom(me?.grave) ? "自分の墓地から、" : ""}カードを${count}枚選びます`;
-  return `${what}${counts.includes(0) ? "。選ばなくてもかまいません" : ""}。`;
+  if (isFromHand && isDiscarding(request)) return `自分の手札を${count}枚${isOptional ? "捨ててもよい" : "捨てます"}。`;
+  const from = isFromHand ? "自分の手札から、" : isAllFrom(me?.grave) ? "自分の墓地から、" : "";
+  return `${from}カードを${count}枚選びます${isOptional ? "。選ばなくてもかまいません" : ""}。`;
 }
 
-/** 効果の途中で選ぶ画面の上に出す、どのアクションの効果で、何をいくつ選ぶのか。文は公式の効果の文 */
+/** 効果の途中で選ぶ画面の上に出す、どのアクションの効果で、対象はどのユニットで、何をいくつ選ぶのか。文は公式の効果の文 */
 export const EffectChoiceNote: React.FC<{ request: Request }> = ({ request }) => {
   // 狭い画面では、公式の文を畳んでおく（開いたままだと、選択肢が画面の下に隠れる）
   const isNarrow = useMediaQuery("(max-width: 639px)");
@@ -82,6 +90,7 @@ export const EffectChoiceNote: React.FC<{ request: Request }> = ({ request }) =>
   if (!source || !action) return null;
   const { controller } = source;
   const user = request.observation?.players.find((p) => p.playerId === controller)?.name ?? (controller === "p1" ? "Player A" : "Player B");
+  const target = targetUnitOf(request);
   const what = describeWhatToChoose(request);
   return (
     <div data-testid="effect-choice-note" className="mb-2 rounded border border-zinc-200 bg-zinc-50 p-2 text-[11px] text-zinc-800 space-y-1">
@@ -89,6 +98,7 @@ export const EffectChoiceNote: React.FC<{ request: Request }> = ({ request }) =>
         {user} の「{action.name}」の効果
         {controller !== request.playerId && <span className="ml-1.5 rounded bg-zinc-950 text-white px-1.5 py-0.5 text-[10px]">相手のアクション</span>}
       </div>
+      {target && <div data-testid="effect-choice-target">対象：<RichCardText text={nameTargetUnit(target, request)} /></div>}
       {what && <div data-testid="effect-choice-what" className="font-bold text-zinc-950">{what}</div>}
       {action.text?.effect && (
         <details open={!isNarrow}>

@@ -127,6 +127,11 @@ export interface RequestResolveStartedEvent extends CanonicalGameEventBase {
   readonly requestId: string;
   readonly actionRef: string;
   readonly controller: string;
+  /**
+   * 解決が始まったときに場にいた、対象のユニット。効果で場を離れた後でも、記録に名前を書くために残す。
+   * name は「一般兵」「防壁②」など。cardCode（例: "S5+S9"）は、表の兵士だけ。伏せた札は書かない
+   */
+  readonly targetUnit?: { readonly playerId: string; readonly name: string; readonly cardCode?: string };
 }
 
 export interface RequestResolvedEvent extends CanonicalGameEventBase {

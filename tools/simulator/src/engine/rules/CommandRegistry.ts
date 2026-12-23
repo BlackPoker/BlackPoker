@@ -51,6 +51,8 @@ import { moveMatchingUnitsToLifeHandler, moveSelectedUnitsToLifeHandler } from "
 import { moveSelectedUnitsToGraveyardHandler, reorderUnitsHandler, transformSelectedUnitsHandler } from "./unitSelectionHandlers";
 import { describeTargetUnit } from "./trumpUtils";
 import { findPlacedUnit } from "./unitLookup";
+import { getCharacterType, getUnitDisplayName } from "./characterUtils";
+import type { RequestResolveStartedEvent } from "../../domain/log/CanonicalMatchLog";
 import { pushRequestToStage } from "./requestBufferUtils";
 import { resolveTargetType } from "./targetConditionUtils";
 import { ComponentDefinition, ActionDefinition, EffectCommand, ActionRequest, ActionRequestTarget } from "../../domain/rules/RulePackage";
@@ -80,6 +82,19 @@ import {
   resolveCanonicalKeyCardsInSource,
   KeyCardSourceZone,
 } from "./keyCardUtils";
+
+/** 「解決の始まり」の記録に残す、対象のユニット。場にいなければ（切札が対象のとき、対象を失ったとき）undefined */
+function describeTargetForLog(request: any, state: any): RequestResolveStartedEvent["targetUnit"] {
+  const placed = findPlacedUnit(state, request.targets?.[0]?.unitId);
+  if (placed?.zone !== "field") return undefined;
+  const { unit, ownerKey } = placed;
+  const isOpenSoldier = getCharacterType(unit) === "soldier" && unit.face !== "down";
+  return {
+    playerId: ownerKey,
+    name: getUnitDisplayName(unit, state.players[ownerKey].field),
+    ...(isOpenSoldier && { cardCode: unit.cards.map((c: any) => `${c.suit}${c.rank}`).join("+") }),
+  };
+}
 
 /**
  * 払ったコストの、ステージの欄に出す文。相手にも見えるので、手札を2枚以上捨てたときと、続けてライフも払ったときは、捨てた札の名前を書かない
@@ -885,6 +900,7 @@ export class CommandRegistry {
         requestId: request.id,
         actionRef: request.actionId,
         controller: request.controller,
+        targetUnit: describeTargetForLog(request, context.state),
       });
     }
 

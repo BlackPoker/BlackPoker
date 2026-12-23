@@ -2,11 +2,13 @@ import { CombatResult } from "../../../domain/rules/DamageJudgeResult";
 import { findPlayerZone } from "../../../domain/rules/PlayerZones";
 import { getCharacterType, getUnitDisplayName } from "../../rules/characterUtils";
 import { formatSuitSymbol } from "../../rules/cardUtils";
+import { findPlacedUnit } from "../../rules/unitLookup";
 import { PlayerKey } from "../../../domain/decision/DecisionSource";
 import {
   CanonicalGameEvent,
   CardRevealedEvent,
   RequestResolvedEvent,
+  RequestResolveStartedEvent,
   ZoneShuffledEvent,
 } from "../../../domain/log/CanonicalMatchLog";
 import {
@@ -16,8 +18,8 @@ import {
 } from "./PlaytestPresentationEvent";
 import { getPresentationRules } from "./PresentationRules";
 import { findLifeLosses, LifeLoss } from "./LifeLog";
-import { actionNameOf, describeTargetChange, effectEvents, noEffectReason } from "./ResolutionLog";
-import { describeJudgeRule, describePreventedDamage, describePreventedStateChange, findTrumpChanges, trumpActionName } from "./TrumpLog";
+import { actionNameOf, describeTargetChange, effectEvents, isTargetSpared, noEffectReason } from "./ResolutionLog";
+import { describeJudgeRule, describePreventedDamage, describePreventedStateChange, findTrumpChanges, trumpActionName, trumpLabel } from "./TrumpLog";
 
 function formatCardCodeDisplay(code?: string): string {
   if (!code) return "";
@@ -61,6 +63,33 @@ function sacrificedName(unitId: string, playerKey: string, prevState: any, nextS
   const [before, after] = [prevState, nextState].map((state) => state.players?.[playerKey]);
   const unit = [...(before?.field ?? []), ...(before?.grave ?? []), ...(after?.grave ?? [])].find((u: any) => u?.unitId === unitId);
   return unitName(unit, before?.field);
+}
+
+/**
+ * 解決が終わったリクエストの、対象の名前（例: Player B の 一般兵 ♢3）。効果が起きる前の名前を書く。
+ * 対象がプレイヤーのときは書かない（だれに何が起きたかは、ダメージや手札の行に出る）。どのユニットだったか分からなければ undefined。
+ */
+function targetName(request: any, states: readonly any[], matchEvents: readonly CanonicalGameEvent[], viewer: string | undefined, playerName: (key: string) => string): string | undefined {
+  const [target] = request.targets ?? [];
+  if (target?.type === "request") {
+    const found = states.flatMap((s) => [...(s.stage?.requests ?? []), ...(s.stage?.history ?? [])]).find((r) => r.id === target.requestId);
+    return found && `${playerName(found.controller)} の「${actionNameOf(found.actionId)}」`;
+  }
+  if (target?.type !== "unit") return undefined;
+
+  const started = matchEvents.find((e): e is RequestResolveStartedEvent => e.type === "request.resolve.started" && e.requestId === request.id);
+  if (started?.targetUnit) {
+    const { playerId, name, cardCode } = started.targetUnit;
+    return `${playerName(playerId)} の ${name}${cardCode ? ` ${formatCardCodeDisplay(cardCode)}` : ""}`;
+  }
+  const trump = states.map((s) => findPlacedUnit(s, target.unitId)).find((placed) => placed?.zone === "trump");
+  if (trump) return trumpLabel(trump.unit, trump.ownerKey, viewer, playerName);
+  // 解決する前に墓地へ行って、対象を失った。手札やライフへ戻ったものは、ユニットではなくなるので分からない
+  for (const [ownerKey, player] of states.flatMap((s) => Object.entries<any>(s.players ?? {}))) {
+    const unit = (player.grave ?? []).find((u: any) => u?.unitId === target.unitId);
+    if (unit) return `${playerName(ownerKey)} の ${unitName(unit)}`;
+  }
+  return undefined;
 }
 
 /** ライフの札が、引いたのでもダメージでもなく動いたときの文 */
@@ -322,14 +351,16 @@ export class ViewerAwareGameEventFormatter {
 
         const resolvedEvent = canonicalEvents?.find((e): e is RequestResolvedEvent => e.type === "request.resolved" && e.requestId === (res.id || res.requestId));
         const noEffect = resolvedEvent && noEffectReason(resolvedEvent, matchEvents, res, nextState);
-        const resolvedText = noEffect ? `${noEffect}、効果を発揮せずに解決されました` : "解決されました";
+        const failure = noEffect ? `${noEffect}、効果を発揮せずに` : isTargetSpared(res, nextState) ? "条件に合わず、対象を墓地へ移せずに" : "";
+        const resolvedText = `${failure}解決されました`;
+        const target = targetName(res, [prevState, nextState], matchEvents, viewerPlayerId, getPlayerName);
         events.push(
           createEvent(
             "ACTION_RESOLVED",
-            `[RESOLVE] 「${actName}」${noEffect ? "は" : "が"}${resolvedText} (発動者: ${cName})`,
+            `[RESOLVE] 「${actName}」${failure ? "は" : "が"}${resolvedText} (発動者: ${cName}${target ? `、対象: ${target}` : ""})`,
             "event",
             {
-              ...(noEffect && { flash: { badge: "不発", text: resolvedText } }),
+              ...(failure && { flash: { badge: "不発", text: resolvedText } }),
               actorPlayerId: res.controller,
               actorName: cName,
               actionId: res.actionId,

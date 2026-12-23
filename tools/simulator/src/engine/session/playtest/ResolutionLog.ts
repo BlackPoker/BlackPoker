@@ -3,6 +3,7 @@ import type { TargetSelection } from "../../../domain/decision/DecisionCatalog";
 import type { PlayerKey } from "../../../domain/decision/DecisionSource";
 import { PlaytestTargetPresenter } from "../../decision/PlaytestTargetPresenter";
 import { ExpressionEvaluator } from "../../rules/ExpressionEvaluator";
+import { findPlacedUnit } from "../../rules/unitLookup";
 import { getPresentationRules } from "./PresentationRules";
 
 /** 記録を2人で1つ見るときの、見る人。どちらの持ち主でもないので、伏せた札はどれも見えない扱いになる */
@@ -76,6 +77,17 @@ export function noEffectReason(resolved: RequestResolvedEvent, matchEvents: read
   // 選べるものはあって、選ばなかった（幻影で0体を選んだ）
   if (effect.some((e) => e.type === "decision.requested" && e.source === "EFFECT_RESOLUTION")) return undefined;
   return nothingFoundReason(resolved.actionRef);
+}
+
+/**
+ * 効果の最後の「〜の場合、対象の兵士を墓地に移す」に合わず、対象が場に残ったか（瞬殺）。
+ * その前の効果（自分の兵士を墓地に移す）は起きているので、「効果を発揮せずに」とは書けない。state は解決した後の盤面。
+ */
+export function isTargetSpared(request: any, state: any): boolean {
+  const effect: any[] = getPresentationRules().actions.find((a) => a.id === request.actionId)?.effect ?? [];
+  const last = effect.at(-1)?.if;
+  const isLastMove = Boolean(last) && !last.else && last.then.some((step: any) => step.moveToGraveyard?.target === "target");
+  return isLastMove && findPlacedUnit(state, request.targets?.[0]?.unitId) !== undefined;
 }
 
 export const actionNameOf = (actionId: string) => getPresentationRules().actions.find((a) => a.id === actionId)?.name ?? actionId;

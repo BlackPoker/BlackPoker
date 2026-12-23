@@ -145,26 +145,26 @@ describe("修繕", () => {
     const { session, log, names, me } = repair("S5", ["S9", "H3"], "S9");
     for (const l of [log.both, log.p1, log.p2]) expect(lines(l, "STATE", "RESOLVE")).toEqual([
       `[STATE] 「修繕」で ${names.me} が「装備」をリクエストしました (キーカード: ♠9)`,
-      `[RESOLVE] 「修繕」が解決されました (発動者: ${names.me})`,
+      `[RESOLVE] 「修繕」が解決されました (発動者: ${names.me}、対象: ${names.me} の 一般兵 ♠5)`,
     ]);
     expect(log.flashes.map((f) => [f.detailBadge, f.mainText])).toContainEqual(["リクエスト", `「修繕」で ${names.me} が「装備」をリクエストしました (キーカード: ♠9)`]);
     const seen = log.both.length;
     passAll(session);
     expect(name(me.field[0])).toBe("S5+S9");
-    expect(lines(log.both.slice(seen), ...SHOWN)).toEqual([expect.stringContaining("「装備」が解決されました")]);
+    expect(lines(log.both.slice(seen), ...SHOWN)).toEqual([`[RESOLVE] 「装備」が解決されました (発動者: ${names.me}、対象: ${names.me} の 一般兵 ♠5)`]);
   });
 
   it("同じスートがなければ、兵士が墓地へ送られたことを書く", () => {
     const { log, names } = repair("SK", ["H3", "C4"]);
     expect(lines(log.both, "DEFEATED", "RESOLVE").slice(0, 2)).toEqual([
       `[DEFEATED] ${names.me} の 英雄 ♠K が墓地へ送られました`,
-      `[RESOLVE] 「修繕」が解決されました (発動者: ${names.me})`,
+      `[RESOLVE] 「修繕」が解決されました (発動者: ${names.me}、対象: ${names.me} の 英雄 ♠K)`,
     ]);
   });
 
   it("魔術士は装備できないので、条件に合わなかったことを書く", () => {
     const { log, names, me } = repair("JJoker", ["H3", "C4"]);
-    expect(lines(log.both, "STATE", "DEFEATED", "RESOLVE")).toEqual([`[RESOLVE] 「修繕」は条件に合わず、効果を発揮せずに解決されました (発動者: ${names.me})`]);
+    expect(lines(log.both, "STATE", "DEFEATED", "RESOLVE")).toEqual([`[RESOLVE] 「修繕」は条件に合わず、効果を発揮せずに解決されました (発動者: ${names.me}、対象: ${names.me} の 魔術士 ★Joker)`]);
     expect(unitOf(me, "JJoker")).toBeDefined();
   });
 });

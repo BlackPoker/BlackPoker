@@ -98,6 +98,6 @@ it("虚脱：伏せた防壁を選んでも、解決するまで、相手の札�
   expect(foe.field).toEqual([]);
   expect(lines(log.both, "DEFEATED", "RESOLVE")).toEqual([
     `[DEFEATED] ${names.foe} の 防壁① が墓地へ送られました`,
-    `[RESOLVE] 「虚脱」が解決されました (発動者: ${names.me})`,
+    `[RESOLVE] 「虚脱」が解決されました (発動者: ${names.me}、対象: ${names.foe} の 防壁①)`,
   ]);
 });

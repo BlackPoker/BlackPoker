@@ -10,18 +10,23 @@ export type TargetConditionEvaluationResult = {
   readonly detail?: string;
 };
 
-/**
- * 対象の定義（targets の中の1つ）が、ユニット・リクエスト・プレイヤーのどれを選ばせるかを返します。
- * 知らない種類は、確かめずに通してしまわないように、エラーで止めます (fail-closed)。
- */
-export function resolveTargetType(targetDef: any): "unit" | "request" | "player" {
+type TargetType = "unit" | "request" | "player";
+
+/** 対象の定義（targets の中の1つ）が、ユニット・リクエスト・プレイヤーのどれを選ばせるか。決まらなければ undefined */
+export function findTargetType(targetDef: any): TargetType | undefined {
   const cond = targetDef?.condition;
   const type = targetDef?.type || targetDef?.targetType || cond?.type;
   if (type === "unit" || type === "request" || type === "player") return type;
   const looksLikeUnit =
     cond?.component || cond?.componentType || cond?.characterType || targetDef?.id === "target" || targetDef?.id === "targetUnit";
-  if (!type && looksLikeUnit) return "unit";
-  throw new Error(`対象の種類が決まりません: ${JSON.stringify(targetDef)} (fail-closed)`);
+  return !type && looksLikeUnit ? "unit" : undefined;
+}
+
+/** findTargetType と同じ。知らない種類は、確かめずに通してしまわないように、エラーで止めます (fail-closed)。 */
+export function resolveTargetType(targetDef: any): TargetType {
+  const type = findTargetType(targetDef);
+  if (!type) throw new Error(`対象の種類が決まりません: ${JSON.stringify(targetDef)} (fail-closed)`);
+  return type;
 }
 
 /**
