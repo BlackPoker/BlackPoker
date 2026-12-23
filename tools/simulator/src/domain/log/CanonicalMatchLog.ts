@@ -101,8 +101,12 @@ export interface DecisionRespondedEvent extends CanonicalGameEventBase {
   readonly playerId: string;
   readonly source: DecisionSource["type"];
   readonly selectedPatternRef: number;
+  /**
+   * 答える直前の盤面での、解決を待つリクエストの対象のユニット（キーはリクエストの ID）。もう場にないものは書かない。
+   * 途中で表になる、番号が詰まるなどで名前が変わるので、対象を失う直前の名前は、これの最後のものになる
+   */
+  readonly targetUnits?: Readonly<Record<string, LoggedTargetUnit>>;
 }
-
 
 /**
  * リクエストの対象のユニット。場を離れた後でも、記録に名前を書くために残す。
@@ -128,6 +132,7 @@ export interface RequestCreatedEvent extends CanonicalGameEventBase {
   readonly keyCardIds?: readonly string[];
   readonly keyUnitId?: string;
   readonly targetRefs?: readonly any[];
+  /** リクエストしたときの、対象のユニット */
   readonly targetUnit?: LoggedTargetUnit;
   /** ほかのアクションの効果の中でリクエストされたときの、そのアクションとリクエスト。コストは払っていない */
   readonly requestedBy?: { readonly actionId: string; readonly requestId: string };
@@ -138,8 +143,6 @@ export interface RequestResolveStartedEvent extends CanonicalGameEventBase {
   readonly requestId: string;
   readonly actionRef: string;
   readonly controller: string;
-  /** 解決が始まったときの、対象のユニット。もう場になければ（対象を失えば）undefined */
-  readonly targetUnit?: LoggedTargetUnit;
 }
 
 export interface RequestResolvedEvent extends CanonicalGameEventBase {
@@ -169,8 +172,6 @@ export interface RequestTargetChangedEvent extends CanonicalGameEventBase {
   readonly targetDefinitionId?: string;
   readonly previousTarget?: any;
   readonly newTarget?: any;
-  /** 変わった後の、対象のユニット */
-  readonly targetUnit?: LoggedTargetUnit;
   readonly cause?: {
     readonly actionId?: string;
     readonly requestId?: string;

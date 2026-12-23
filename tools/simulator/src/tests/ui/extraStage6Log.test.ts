@@ -1,7 +1,7 @@
 /** 切札 ドレイン・救済・修繕のアクションの記録が、本当に起きたことと合うか（#743） */
 import { describe, expect, it } from "vitest";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
-import { act, arm, Board, board, extraRules, name, pass, passAll, play, refresh, setGrave, settle, Side, submit, unitOf, waiting } from "../rules-vnext/extraGame";
+import { act, arm, Board, board, extraRules, name, pass, passAll, play, putUnit, refresh, setGrave, settle, Side, submit, unitOf, waiting } from "../rules-vnext/extraGame";
 import { record } from "./gameLogSupport";
 
 const start = (mine: Side, theirs: Side = {}, prepare: (b: Board) => void = () => {}) => {
@@ -127,7 +127,7 @@ describe("救済", () => {
   });
 });
 
-describe("対象を失ったリクエストにも、リクエストしたときの対象の名前を書く。だれが見ても同じ文", () => {
+describe("対象を失ったリクエストには、失う直前の対象の名前を書く。だれが見ても同じ文", () => {
   /** 「対象を失い」の行の、対象の名前 */
   const lostTarget = (log: ReturnType<typeof start>["log"]) => {
     const [both, p1, p2] = [log.both, log.p1, log.p2].map((l) => lines(l, "RESOLVE"));
@@ -187,6 +187,84 @@ describe("対象を失ったリクエストにも、リクエストしたとき�
     passAll(session);
     expect(lostTarget(log)).toBe(`${names.me} の 防壁②`);
     for (const l of [log.both, log[foeKey]]) expect(l.join()).not.toMatch(/♣Q|♠5/);
+  });
+
+  /** ステージの一番上を解決して、次の行動まで進める。効果の選択は、始めの選択肢 */
+  const resolveTop = (session: Board["session"]) => {
+    const rest = session.state.stage.requests.length - 1;
+    while (session.state.stage.requests.length > rest) { settle(session); if (session.state.stage.requests.length > rest) pass(session); }
+    settle(session);
+  };
+  /** 場の2体目をツイストの対象にしてから、上に積んだリバースで裏返し、leave でそのユニットが場を離れる。1体目は、帰還のコスト */
+  const reverseAndLeave = (field: string[], leave: "action.unsummons" | "action.down") => {
+    const b = start({ field, hand: ["D5", "D6", "C8", "H8", "S9", "S10"] });
+    const [d5, d6, c8, h8, s9, s10] = b.me.hand.map((c: any) => c.id), { unitId } = b.me.field[1];
+    act(b.session, { action: "action.twist", key: d5, discard: d6, target: unitId });
+    act(b.session, { action: "action.reverse", key: `${c8}+${h8}`, target: unitId });
+    resolveTop(b.session);
+    act(b.session, leave === "action.down" ? { action: leave, key: s9, discard: s10, target: unitId } : { action: leave, key: `${s9}+${s10}`, target: unitId });
+    passAll(b.session);
+    return b;
+  };
+
+  it("防壁が表になってから手札へ：表の兵士の名前と札を書く。すぐ上の行と同じ名前", () => {
+    const { log, names } = reverseAndLeave(["-H7", "-C5"], "action.unsummons");
+    expect(lostTarget(log)).toBe(`${names.me} の 一般兵 ♣5`);
+    expect(log.both).toContain(`[STATE] ${names.me} の 一般兵 ♣5 が手札へ戻りました`);
+  });
+
+  it("防壁が表になってから墓地へ：表の兵士の名前と札を書く。すぐ上の行と同じ名前", () => {
+    const { log, names } = reverseAndLeave(["-H7", "-H6"], "action.down");
+    expect(lostTarget(log)).toBe(`${names.me} の 一般兵 ♡6`);
+    expect(log.both).toContain(`[DEFEATED] ${names.me} の 一般兵 ♡6 が墓地へ送られました`);
+  });
+
+  it("兵士が裏の防壁になってから手札へ：番号だけを書く", () => {
+    const { log, names } = reverseAndLeave(["-H7", "C5"], "action.unsummons");
+    expect(lostTarget(log)).toBe(`${names.me} の 防壁②`);
+    expect(log.both).toContain(`[STATE] ${names.me} の 防壁② が手札へ戻りました`);
+  });
+
+  it("先に別の防壁が場を離れて、番号が詰まってから失う：詰まった後の番号を書く", () => {
+    const { session, log, names, me } = start({ field: ["-H7", "-H9", "-S5", "-CQ"], hand: ["D5", "D6", "S8", "S9", "C8", "C9"] });
+    const [d5, d6, s8, s9, c8, c9] = me.hand.map((c: any) => c.id), [, , first, target] = me.field.map((u: any) => u.unitId);
+    act(session, { action: "action.twist", key: d5, discard: d6, target });
+    act(session, { action: "action.unsummons", key: `${s8}+${s9}`, target: first });
+    resolveTop(session);
+    act(session, { action: "action.unsummons", key: `${c8}+${c9}`, target });
+    passAll(session);
+    expect(lostTarget(log)).toBe(`${names.me} の 防壁③`);
+    expect(lines(log.both, "STATE").filter((l) => l.includes("手札へ"))).toEqual(Array(2).fill(`[STATE] ${names.me} の 防壁③ が手札へ戻りました`));
+  });
+
+  it("裏切札になってから、また表になって墓地へ：表の切札の名前と札を書く", () => {
+    const { session, log, names, me, foe } = start({ trumps: ["C8"], field: ["-S5"], hand: ["S9", "C9"] }, { trumps: ["C9"], hand: ["H4", "H5"] });
+    const [s9, c9] = me.hand.map((c: any) => c.id), [{ unitId }] = foe.trumps;
+    act(session, { action: "action.trumpDestroy", key: s9, target: unitId });
+    act(session, { action: "action.reset" });
+    settle(session); // 相手は手札を捨てない
+    expect(foe.trumps[0].face).toBe("down");
+    pass(session);
+    act(session, { action: "action.quickOpen" });
+    settle(session);
+    expect(foe.trumps[0].face).toBe("up");
+    putUnit(me, "-S6"); // 2回目の切札破壊のコスト（初めの防壁は、リセットで墓地へ行った）
+    pass(session);
+    act(session, { action: "action.trumpDestroy", key: c9, target: unitId });
+    passAll(session);
+    expect(foe.trumps).toEqual([]);
+    expect(lostTarget(log)).toBe(`${names.foe} の 要塞 ♣9`);
+  });
+
+  it("コストで誘発した暴動を先に解決していて、まだステージに積まれていないリクエストの対象も、答えるたびに名前を残す", () => {
+    const { session, me } = start({ field: ["S5"], hand: ["H3", "C6"] }, { trumps: ["C5"] });
+    play(session, me, "action.up", ["H3"], me.field[0].unitId);
+    expect([waiting(session).source.type, session.state.stage.requests.length]).toEqual(["ZONE_TOP_SELECTION", 0]);
+    submit(session, 0);
+    const events = session.logRecorder.getMatchLog().events;
+    const up = events.find((e) => e.type === "request.created" && e.actionRef === "action.up") as any;
+    const answered = events.filter((e) => e.type === "decision.responded").at(-1) as any;
+    expect(answered.targetUnits).toEqual({ [up.requestId]: { playerId: up.controller, name: "一般兵", cardCode: "S5" } });
   });
 
   it("対象変更の後に失ったら、変わった後の対象を書く", () => {

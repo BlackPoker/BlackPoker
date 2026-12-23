@@ -92,8 +92,6 @@ export function isTargetSpared(request: any, state: any): boolean {
 
 export const actionNameOf = (actionId: string) => getPresentationRules().actions.find((a) => a.id === actionId)?.name ?? actionId;
 
-export const componentNameOf = (componentId: string) => getPresentationRules().components.find((c) => c.id === componentId)?.name ?? componentId;
-
 /** 対象が変わったリクエストの文。例: "「ダウン」の対象: Player A の 英雄 ♥Q → Player A の 一般兵 ♠5" */
 export function describeTargetChange(event: RequestTargetChangedEvent, state: any, viewer: PlayerKey | undefined): { actionName: string; change: string } {
   const { components } = getPresentationRules();

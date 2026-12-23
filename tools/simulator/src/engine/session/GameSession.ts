@@ -11,6 +11,7 @@ import { CoreFlowCoordinator, CoreFlowEvent } from "./CoreFlowCoordinator";
 import { PassTracker } from "./PassTracker";
 import { TriggerProcessingCoordinator } from "../rules/TriggerProcessingCoordinator";
 import { MatchLogRecorder, MatchLogRecorderOptions } from "../log/MatchLogRecorder";
+import { describePendingTargets } from "../log/targetUnitLog";
 import { CanonicalMatchLog } from "../../domain/log/CanonicalMatchLog";
 import {
   GameSessionSnapshot,
@@ -799,6 +800,7 @@ export class GameSession {
       }
     }
 
+    const pendingRequests = [...(this.state.stage?.requests ?? []), ...(this.heldRequest ? [this.heldRequest] : [])];
     // 事前検証通過後に初めて受理ログを記録し、StateVersion をインクリメント (Fail-Closed 保証)
     this.logRecorder.record({
       type: "decision.responded",
@@ -807,6 +809,7 @@ export class GameSession {
       playerId: this.pendingDecision.playerId,
       source: this.pendingDecision.source.type,
       selectedPatternRef: response.selectedPatternRef,
+      targetUnits: describePendingTargets(pendingRequests, this.state, this.rulePackage.components),
     });
 
     // 判断回答が受理されたため、盤面バージョンを進める

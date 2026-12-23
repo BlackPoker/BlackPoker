@@ -17,7 +17,7 @@ import {
 } from "./PlaytestPresentationEvent";
 import { getPresentationRules } from "./PresentationRules";
 import { findLifeLosses, LifeLoss } from "./LifeLog";
-import { actionNameOf, componentNameOf, describeTargetChange, effectEvents, isTargetSpared, noEffectReason } from "./ResolutionLog";
+import { actionNameOf, describeTargetChange, effectEvents, isTargetSpared, noEffectReason } from "./ResolutionLog";
 import { describeJudgeRule, describePreventedDamage, describePreventedStateChange, findTrumpChanges, trumpActionName } from "./TrumpLog";
 
 function formatCardCodeDisplay(code?: string): string {
@@ -65,7 +65,7 @@ function sacrificedName(unitId: string, playerKey: string, prevState: any, nextS
 }
 
 /**
- * 解決が終わったリクエストの、対象の名前（例: Player B の 一般兵 ♢3）。解決が始まったときの名前か、もう対象を失っていれば、リクエストしたとき（対象が変わったとき）の名前。
+ * 解決が終わったリクエストの、対象の名前（例: Player B の 一般兵 ♢3）。効果が起きる前の名前か、もう対象を失っていれば、失う直前の名前（すぐ上の、場を離れた行と同じ）。
  * 対象がプレイヤーのときは書かない（だれに何が起きたかは、ダメージや手札の行に出る）。
  */
 function targetName(request: any, states: readonly any[], matchEvents: readonly CanonicalGameEvent[], playerName: (key: string) => string): string | undefined {
@@ -76,21 +76,11 @@ function targetName(request: any, states: readonly any[], matchEvents: readonly 
   }
 
   let named: LoggedTargetUnit | undefined;
-  let faceDownName: string | undefined; // 対象にした表切札が、裏切札になった。墓地へ行っても、その札は相手に見えない
   for (const e of matchEvents) {
-    if ((e.type === "request.created" || e.type === "request.target.changed" || e.type === "request.resolve.started") && e.requestId === request.id && e.targetUnit) {
-      named = e.targetUnit;
-      faceDownName = undefined;
-      if (e.type === "request.resolve.started") break; // この後の変化は、このリクエストの効果
-    }
-    if (named && e.type === "unit.transformed" && e.sourceUnitId === target?.unitId) {
-      const turned = e.results.find((r) => r.unitId === e.sourceUnitId);
-      faceDownName = turned?.face === "down" ? componentNameOf(turned.componentId) : undefined;
-    }
+    if (e.type === "request.created" && e.requestId === request.id) named = e.targetUnit;
+    if (e.type === "decision.responded") named = e.targetUnits?.[request.id] ?? named;
   }
-  if (!named) return undefined;
-  const cards = named.cardCode && !faceDownName ? ` ${formatCardCodeDisplay(named.cardCode)}` : "";
-  return `${playerName(named.playerId)} の ${faceDownName ?? named.name}${cards}`;
+  return named && `${playerName(named.playerId)} の ${named.name}${named.cardCode ? ` ${formatCardCodeDisplay(named.cardCode)}` : ""}`;
 }
 
 /** ライフの札が、引いたのでもダメージでもなく動いたときの文 */

@@ -13,3 +13,12 @@ export function describeTargetForLog(targets: readonly any[] | undefined, state:
   const isPublic = unit.face !== "down" && (zone === "trump" || getCharacterType(unit) === "soldier");
   return { playerId: ownerKey, name, ...(isPublic && { cardCode: unit.cards.map((c: any) => `${c.suit}${c.rank}`).join("+") }) };
 }
+
+/** 解決を待つリクエストそれぞれの、対象のユニットの今の名前。1つもなければ undefined */
+export function describePendingTargets(requests: readonly any[], state: any, components: readonly ComponentDefinition[]): Record<string, LoggedTargetUnit> | undefined {
+  const named = requests.flatMap(({ id, targets }) => {
+    const unit = describeTargetForLog(targets, state, components);
+    return unit ? [[id, unit] as const] : [];
+  });
+  return named.length > 0 ? Object.fromEntries(named) : undefined;
+}

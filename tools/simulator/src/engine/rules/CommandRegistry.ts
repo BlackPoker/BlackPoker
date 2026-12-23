@@ -887,7 +887,6 @@ export class CommandRegistry {
         requestId: request.id,
         actionRef: request.actionId,
         controller: request.controller,
-        targetUnit: describeTargetForLog(request.targets, context.state, context.components),
       });
     }
 
