@@ -278,8 +278,9 @@ export class ActionFeedbackComposer {
         continue;
       }
 
-      // 4.5. アクションと結び付かない、知らせる文のあること
+      // 4.5. アクションと結び付かない、知らせる文のあること。後ろにそのアクションの解決があれば（切札で使えるアクション）、そこで1つにする
       if (ev.flash) {
+        if (ev.sourceRequestId && events.some((e, j) => j > i && e.kind === "ACTION_RESOLVED" && e.requestId === ev.sourceRequestId)) continue;
         consumedIndices.add(i);
         items.push({ id: `flash-${ev.id}`, category: "state", actorName: ev.actorName, mainText: ev.flash.text, subText: ev.remainingLifeDisplay && `残ライフ: ${ev.remainingLifeDisplay}`, detailBadge: ev.flash.badge });
         continue;

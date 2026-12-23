@@ -110,11 +110,11 @@ export function formatCostPaymentDisplay(
   return formatCostSummary(costSel, request) || "コストなし";
 }
 
-/** 依頼に付いているコストの文に、S で墓地へ送る兵士の札を添える（例: "$S (一般兵 ♡6 墓地)"） */
+/** 依頼に付いているコストの文に、S で墓地へ送るユニットの札を添える（例: "$S (一般兵 ♡6 墓地)"）。払う人だけが見るので、防壁の札も書く */
 function formatCostSummary(costSel: { readonly sacrificedUnitIds?: readonly string[]; readonly summary?: string } | undefined, request: DecisionRequest): string | undefined {
   if (!costSel?.summary || !costSel.sacrificedUnitIds?.length) return costSel?.summary;
   const field = request.observation?.players?.find((p) => p.playerId === request.playerId)?.field ?? [];
-  return nameSacrificedUnits(costSel.summary, costSel.sacrificedUnitIds, field);
+  return nameSacrificedUnits(costSel.summary, costSel.sacrificedUnitIds, field, true);
 }
 
 export const DecisionPanel: React.FC<DecisionPanelProps> = ({

@@ -6,7 +6,7 @@ import { battle, game } from "./gameLogSupport";
 
 const NONE = { p1: [], p2: [] };
 const pass = (session: any) => submit(session, waiting(session).patterns.findIndex((p) => p.kind === "PASS"));
-const flashes = (g: ReturnType<typeof game>) => ActionFeedbackComposer.compose(g.log.events).map((f) => `${f.detailBadge} ${f.mainText} ${f.subText ?? ""}`).join("\n");
+const flashes = (g: ReturnType<typeof game>) => g.log.flashes.map((f) => `${f.detailBadge} ${f.mainText} ${f.subText ?? ""}`).join("\n");
 
 describe("対戦の記録の不具合（#734、実装計画の順7）", () => {
   describe("10枚以上のライフは、持ち主のほかには「10枚以上」とだけ出す（common-etc.rst：10枚以上の場合「10枚以上です」と答える）", () => {

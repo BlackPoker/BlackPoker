@@ -8,7 +8,8 @@ import { trumpActionName } from "./TrumpLog";
  */
 export interface LifeLoss {
   readonly kind: "draw" | "damage" | "toGrave" | "toField";
-  readonly count: number;
+  /** 動いた札。名前は、見る人に見えるときだけ書く */
+  readonly cardIds: readonly string[];
   /** この分が減った直後のライフの枚数 */
   readonly remaining: number;
   /** 理由のアクションの名前。引いた分とダメージは、切札で使えるようになるアクションのときだけ */
@@ -36,15 +37,31 @@ function resolvingAfter(event: CanonicalGameEvent, action: string | undefined): 
 }
 
 /**
+ * matchEvents の終わりに、playerKey のライフにある枚数。life は、そのときの盤面のライフ。
+ * 解決の途中でめくって、まだ行き先へ動いていない札（徴募で、下へ戻す順を選んでいる間など）は、盤面のライフから抜けているが、ライフの札として数える。
+ */
+function countLife(life: readonly { readonly id: string }[], playerKey: string, matchEvents: readonly CanonicalGameEvent[]): number {
+  const flipped = new Set<string>();
+  for (const e of matchEvents) {
+    if (e.type === "card.revealed" && e.fromZone === "life" && e.revealedBy === playerKey) flipped.add(e.cardId);
+    if (e.type === "card.moved") flipped.delete(e.cardId);
+    if (e.type === "request.resolved") flipped.clear();
+  }
+  for (const card of life) flipped.delete(card.id); // めくっても、ライフから抜けない札
+  return life.length + flipped.size;
+}
+
+/**
  * 対戦の記録から、playerKey のライフが減った分を、起きた順に、理由ごとにまとめる。コストの分は入れない（払った文に書く）。
+ * lifeAfter は、events が終わったときの、盤面のライフ。
  * matchEvents は、対戦の初めから events の終わりまでの記録。効果の選択をまたぐと、解決の始まりは events より前にある。
  */
-export function findLifeLosses(events: readonly CanonicalGameEvent[], playerKey: string, lifeAfter: number, matchEvents: readonly CanonicalGameEvent[]): LifeLoss[] {
+export function findLifeLosses(events: readonly CanonicalGameEvent[], playerKey: string, lifeAfter: readonly { readonly id: string }[], matchEvents: readonly CanonicalGameEvent[]): LifeLoss[] {
   let action = matchEvents.slice(0, matchEvents.length - events.length).reduce<string | undefined>((now, e) => resolvingAfter(e, now), undefined);
   // 終わりの枚数から戻して数える。B・J でめくっている札は、行き先が決まるまで記録に出ないので、始めの枚数からは数えられない
-  let life = lifeAfter;
+  let life = countLife(lifeAfter, playerKey, matchEvents);
   for (const e of events) if (e.type === "card.moved") life += Number(isLife(e.from, playerKey)) - Number(isLife(e.to, playerKey));
-  const losses: { -readonly [K in keyof LifeLoss]: LifeLoss[K] }[] = [];
+  const losses: (Omit<LifeLoss, "cardIds" | "remaining"> & { readonly cardIds: string[]; remaining: number })[] = [];
 
   for (const [at, e] of events.entries()) {
     action = resolvingAfter(e, action);
@@ -57,10 +74,10 @@ export function findLifeLosses(events: readonly CanonicalGameEvent[], playerKey:
     const actionName = trumpActionName(action) ?? (action && kind.startsWith("to") ? actionNameOf(action) : undefined);
     const last = losses[losses.length - 1];
     if (last?.kind === kind && last.actionName === actionName) {
-      last.count++;
+      last.cardIds.push(e.cardId);
       last.remaining = life;
     } else {
-      losses.push({ kind, count: 1, remaining: life, actionName, at });
+      losses.push({ kind, cardIds: [e.cardId], remaining: life, actionName, at });
     }
   }
   return losses;

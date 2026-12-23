@@ -56,9 +56,10 @@ describe("画面の不具合（#734、実装計画の順7）", () => {
     expect(stage).toMatch(/TOP.*STAGE #1/);
   });
 
-  it("コスト S：場の兵士には札も書いて、どれを墓地へ送るか見分けられるようにする。防壁は番号だけで、中身は書かない", () => {
-    const field = ["H6", "C7", "D10", "HQ", "-S9", "-C4"], names = ["一般兵 ♥6", "一般兵 ♣7", "一般兵 ♦10", "英雄 ♥Q", "防壁①", "防壁②"];
-    names.forEach((name, chosen) => {
+  it("コスト S：場の札も書いて、どれを墓地へ送るか見分けられるようにする。防壁の札は、払う人が選ぶときだけで、払った後の表示には書かない", () => {
+    const field = ["H6", "C7", "D10", "HQ", "-S9", "-C4"], names = ["一般兵 ♥6", "一般兵 ♣7", "一般兵 ♦10", "英雄 ♥Q", "防壁① ♠9", "防壁② ♣4"];
+    names.forEach((label, chosen) => {
+      const name = label.replace(/(防壁.).*/, "$1");
       const { session, me, mine } = game();
       clearField(mine);
       const units = field.map((spec) => putUnit(mine, spec));
@@ -72,7 +73,7 @@ describe("画面の不具合（#734、実装計画の順7）", () => {
       const { actionSelectionRef, costPaymentRef } = request.patterns[index];
       const shown = plain(<DecisionPanel request={request} onSubmit={() => {}} initialActionRef={actionSelectionRef} initialCostRef={costPaymentRef} />);
       expect([...shown.split("3. コスト支払い")[1].matchAll(/\$S \((.*?) 墓地\)/g)].map((m) => m[1])).toEqual(names);
-      expect(shown.split("3. コスト支払い")[0]).toContain(`Cost:$S (${name} 墓地)`); // 選んだものの表示
+      expect(shown.split("3. コスト支払い")[0]).toContain(`Cost:$S (${label} 墓地)`); // 選んだものの表示
       // 払った後は、相手にも見える所（ステージ）に出る
       submit(session, index);
       for (const viewer of ["p1", "p2"] as const) {

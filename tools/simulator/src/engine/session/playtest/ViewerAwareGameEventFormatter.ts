@@ -89,26 +89,26 @@ export class ViewerAwareGameEventFormatter {
     canonicalEvents?: readonly CanonicalGameEvent[],
     matchEvents: readonly CanonicalGameEvent[] = canonicalEvents ?? []
   ): PlaytestPresentationEvent[] {
-    const events: PlaytestPresentationEvent[] = [];
-    if (!prevState || !nextState) return events;
+    if (!prevState || !nextState) return [];
 
     const stateVersion = nextState.stateVersion ?? nextState.version ?? 1;
-    let localIndex = 0;
+
+    // 行は種類ごとに作り、最後に、起きた順（対戦の記録の何番目か）に並べる。行を作る前に、その位置を at に入れる。
+    // 同じ位置の行は、作った順のまま。この遷移より前に始まっていたことは -1（一番前）になる
+    const events: Omit<PlaytestPresentationEvent, "id">[] = [];
+    const positions = new Map<Omit<PlaytestPresentationEvent, "id">, number>();
+    let at = 0;
+    const indexOf = (test: (e: CanonicalGameEvent, index: number) => boolean) => (canonicalEvents ?? []).findIndex(test);
 
     const createEvent = (
       kind: PlaytestPresentationEventKind,
       message: string,
       level: "info" | "action" | "event" | "system",
       extra: Partial<PlaytestPresentationEvent> = {}
-    ): PlaytestPresentationEvent => {
-      return {
-        id: createDeterministicPresentationEventId(stateVersion, localIndex++, kind),
-        stateVersion,
-        kind,
-        message,
-        level,
-        ...extra,
-      };
+    ): Omit<PlaytestPresentationEvent, "id"> => {
+      const event = { stateVersion, kind, message, level, ...extra };
+      positions.set(event, at);
+      return event;
     };
 
     const getPlayerName = (pKey: string) => {
@@ -116,7 +116,9 @@ export class ViewerAwareGameEventFormatter {
     };
 
     // 1. ターン交代の検知
+    const turnChangedAt = indexOf((e) => e.type === "turn.changed");
     if (prevState.turnPlayer !== nextState.turnPlayer) {
+      at = turnChangedAt;
       const nextTPName = getPlayerName(nextState.turnPlayer);
       events.push(
         createEvent(
@@ -134,6 +136,15 @@ export class ViewerAwareGameEventFormatter {
     // 1.5. 新規 Stage リクエスト積載 & コスト支払いの検知
     let paidLifePlayerKey: string | null = null;
     let paidLifeCount = 0;
+    /** コストで drive にした防壁と、その位置。向きが変わったことは、対戦の記録に残らない */
+    const drivenAt = new Map<string, number>();
+
+    /** コストを払った位置。札を動かして払うと、リクエストの記録より前になる */
+    const paidAt = (requestId: string) => {
+      const created = indexOf((e) => e.type === "request.created" && e.requestId === requestId);
+      const firstPaid = indexOf((e) => e.type === "card.moved" && e.cause?.type === "cost");
+      return firstPaid >= 0 && firstPaid < created ? firstPaid : created;
+    };
 
     /** 捨てた手札の文。見る人に見える札だけ、名前を書く */
     const describeDiscards = (playerKey: string, cardIds: readonly string[], lifeCount = 0): string => {
@@ -155,17 +166,19 @@ export class ViewerAwareGameEventFormatter {
       if (created.type !== "request.created" || created.speed !== "immediate") continue;
       if (!getPresentationRules().actions.find((a) => a.id === created.actionRef)?.cost) continue;
       const payer = created.controller;
+      at = paidAt(created.requestId);
       const paid = (zone: string) => (canonicalEvents ?? []).flatMap((e) =>
         e.type === "card.moved" && e.cause?.type === "cost" && e.from.kind === "zone" && e.from.playerId === payer && e.from.zone === zone ? [e.cardId] : []
       );
       const discards = paid("hand");
       const lifeCount = paid("life").length;
-      const drivenCount = (nextState.players?.[payer]?.field || []).filter((u: any) =>
+      const driven = (nextState.players?.[payer]?.field || []).filter((u: any) =>
         u.state === "drive" && (prevState.players?.[payer]?.field || []).some((p: any) => p.unitId === u.unitId && p.state === "charge")
-      ).length;
+      );
+      for (const u of driven) drivenAt.set(u.unitId, at);
       const parts = [
         discards.length > 0 && describeDiscards(payer, discards, lifeCount),
-        drivenCount > 0 && `防壁 ${drivenCount}枚をdrive`,
+        driven.length > 0 && `防壁 ${driven.length}枚をdrive`,
         lifeCount > 0 && `${lifeCount}点ダメージ`,
       ].filter(Boolean);
       if (parts.length === 0) continue;
@@ -186,6 +199,7 @@ export class ViewerAwareGameEventFormatter {
         if (costPayment) {
           const cName = getPlayerName(req.controller);
           const parts: string[] = [];
+          at = paidAt(req.id);
 
           if (costPayment.discardedCardIds && costPayment.discardedCardIds.length > 0) {
             parts.push(describeDiscards(req.controller, costPayment.discardedCardIds, costPayment.lifeCount));
@@ -193,6 +207,7 @@ export class ViewerAwareGameEventFormatter {
 
           if (costPayment.drivenBulwarkUnitIds && costPayment.drivenBulwarkUnitIds.length > 0) {
             parts.push(`防壁 ${costPayment.drivenBulwarkUnitIds.length}枚をdrive`);
+            for (const id of costPayment.drivenBulwarkUnitIds) drivenAt.set(id, at);
           }
 
           if (costPayment.lifeCount && costPayment.lifeCount > 0) {
@@ -230,15 +245,18 @@ export class ViewerAwareGameEventFormatter {
     const prevStageHistory = prevState.stage?.history || [];
     const nextStageHistory = nextState.stage?.history || [];
     let newlyResolved: any[] = [];
-    // 切札で誘発したアクション（革命ドロー、反撃など）が始まってからの、解決とライフの減りの行は、ためておいて 5.5 で起きた順に書く。
-    // ダメージ判定と同じ遷移に入ることがあり、先に書くと、きっかけになった「墓地へ送られました」より前に出てしまう
-    const isResolveEvent = (e: CanonicalGameEvent) => e.type === "request.resolve.started" || e.type === "request.resolved";
-    const trumpStartsAt = (canonicalEvents ?? []).findIndex((e: any) => isResolveEvent(e) && trumpActionName(e.actionRef));
-    const isAfterTrump = (at: number) => trumpStartsAt >= 0 && at >= trumpStartsAt;
-    const inOrder: { readonly at: number; readonly push: () => void }[] = [];
+    /**
+     * 解決の行を置く位置。解決の始まりに置いて、見出しにする（解決 → その中で起きたこと）。
+     * 切札で使えるアクションは、終わりに置く（反撃のダメージ → 反撃が解決）
+     */
+    const resolvedAt = (res: any) => {
+      const type = res.status === "cancelled" ? "request.cancelled" : trumpActionName(res.actionId) ? "request.resolved" : "request.resolve.started";
+      return indexOf((e) => e.type === type && e.requestId === (res.id || res.requestId));
+    };
     if (nextStageHistory.length > prevStageHistory.length) {
       newlyResolved = nextStageHistory.slice(prevStageHistory.length);
-      const pushResolved = (res: any) => {
+      for (const res of newlyResolved) {
+        at = resolvedAt(res);
         const actName = res.action?.name || res.actionId;
         const cName = getPlayerName(res.controller);
 
@@ -276,7 +294,7 @@ export class ViewerAwareGameEventFormatter {
             )
           );
           // キャンセルされたリクエストは効果・戦闘判定を実行していないため後続スキップ
-          return;
+          continue;
         }
 
         const resolvedEvent = canonicalEvents?.find((e): e is RequestResolvedEvent => e.type === "request.resolved" && e.requestId === (res.id || res.requestId));
@@ -468,17 +486,14 @@ export class ViewerAwareGameEventFormatter {
             combatIdx++;
           }
         }
-      };
-      for (const res of newlyResolved) {
-        const at = (canonicalEvents ?? []).findIndex((e) => e.type === "request.resolved" && e.requestId === (res.id || res.requestId));
-        if (isAfterTrump(at)) inOrder.push({ at, push: () => pushResolved(res) });
-        else pushResolved(res);
       }
     }
 
     // 3. ユニット状態トグル (ツイスト等) の検知 (同ターン内)
     // E-4: #eset 等の末尾 slice を廃止し、getUnitDisplayName とプレイヤー名を正規利用
     if (prevState.turnPlayer === nextState.turnPlayer) {
+      // コストでなければ、効果で変わっている。効果は、遷移の中で最初に解決しているリクエストのもの
+      const effectAt = indexOf((e) => e.type === "request.resolve.started" || e.type === "request.resolved");
       for (const pKey of ["p1", "p2"]) {
         const prevUnits = prevState.players?.[pKey]?.field || [];
         const nextUnits = nextState.players?.[pKey]?.field || [];
@@ -487,6 +502,7 @@ export class ViewerAwareGameEventFormatter {
         for (const nu of nextUnits) {
           const pu = prevUnits.find((u: any) => u.unitId === nu.unitId);
           if (pu && pu.state !== nu.state) {
+            at = drivenAt.get(nu.unitId) ?? effectAt;
             const fullUnitName = `${pName} の ${unitName(nu, nextUnits)}`;
 
             // 因果関係の明示 (A. Causality fallbackの一意性)
@@ -528,6 +544,7 @@ export class ViewerAwareGameEventFormatter {
 
     // 3.5. 切札が表・裏・墓地になった
     for (const change of findTrumpChanges(prevState, nextState, viewerPlayerId, getPlayerName, canonicalEvents)) {
+      at = change.at;
       events.push(createEvent("TRUMP_CHANGED", `[切札] ${change.text}`, "event", {
         actorPlayerId: change.playerKey as PlayerKey, actorName: getPlayerName(change.playerKey),
         unitId: change.unitId, unitLabel: change.label, toState: change.to, sourceRequestId: change.requestId, flash: { badge: "切札", text: change.text },
@@ -535,8 +552,9 @@ export class ViewerAwareGameEventFormatter {
     }
 
     // 3.6. リクエストの対象が変わった
-    for (const changed of canonicalEvents ?? []) {
+    for (const [index, changed] of (canonicalEvents ?? []).entries()) {
       if (changed.type !== "request.target.changed") continue;
+      at = index;
       const { actionName, change } = describeTargetChange(changed, prevState, viewerPlayerId);
       events.push(createEvent("TARGET_CHANGED", `[対象変更] ${getPlayerName(changed.controller)} の「${actionName}」の対象が変わりました: ${change}`, "event", {
         requestId: changed.requestId, sourceRequestId: changed.cause?.requestId, flash: { badge: "対象変更", text: `「${actionName}」の対象: ${change}` },
@@ -590,8 +608,11 @@ export class ViewerAwareGameEventFormatter {
         );
       };
 
-      const pushMoved = (kind: keyof typeof LIFE_MOVED, count: number, remaining: number, actionName?: string) => {
-        const text = `${pName} のライフから ${count}枚が${LIFE_MOVED[kind]}`;
+      const pushMoved = (kind: keyof typeof LIFE_MOVED, cardIds: readonly string[], remaining: number, actionName?: string) => {
+        const count = cardIds.length;
+        const field: readonly any[] = nextState.players?.[pKey]?.field ?? [];
+        const names = kind === "toField" ? field.filter((u) => u.face !== "down" && u.cards?.some((c: any) => cardIds.includes(c.id))).map((u) => unitName(u, field)) : [];
+        const text = `${pName} のライフから ${count}枚${names.length > 0 ? ` (${names.join(", ")}) ` : ""}が${LIFE_MOVED[kind]}`;
         const remainingLifeDisplay = displayLife(remaining);
         events.push(createEvent("LIFE_MOVED", `[LIFE] ${source(actionName)}${text} (残りライフ: ${remainingLifeDisplay})`, "event", {
           actorPlayerId: pKey as PlayerKey, actorName: pName, remainingLifeDisplay, flash: { badge: `-${count} LIFE`, text },
@@ -599,15 +620,12 @@ export class ViewerAwareGameEventFormatter {
       };
 
       // 対戦の記録から、理由ごとに書く。枚数の差では、理由が分からない。同じ解決でライフに戻った札の分だけ、少なくもなる（死の槍）
-      const losses = findLifeLosses(canonicalEvents ?? [], pKey, nextLife, matchEvents);
-      for (const { kind, count, remaining, actionName, at } of losses) {
-        const push = () => {
-          if (kind === "draw") pushDraw(count, remaining, actionName);
-          else if (kind === "damage") pushDamage(count, remaining, actionName ? undefined : calculatedDamageByPlayer[pKey], actionName);
-          else pushMoved(kind, count, remaining, actionName);
-        };
-        if (isAfterTrump(at)) inOrder.push({ at, push });
-        else push();
+      const losses = findLifeLosses(canonicalEvents ?? [], pKey, nextState.players?.[pKey]?.life ?? [], matchEvents);
+      for (const { kind, cardIds, remaining, actionName, at: lostAt } of losses) {
+        at = lostAt;
+        if (kind === "draw") pushDraw(cardIds.length, remaining, actionName);
+        else if (kind === "damage") pushDamage(cardIds.length, remaining, actionName ? undefined : calculatedDamageByPlayer[pKey], actionName);
+        else pushMoved(kind, cardIds, remaining, actionName);
       }
 
       // 記録がないときは、枚数の差から書く。始めるときに先攻が引く1枚は、対戦の記録に残らない
@@ -617,6 +635,7 @@ export class ViewerAwareGameEventFormatter {
           diff = Math.max(0, diff - paidLifeCount);
         }
         if (diff > 0) {
+          at = canonicalEvents?.length ?? 0;
           const prevHand = Array.isArray(prevState.players?.[pKey]?.hand) ? prevState.players[pKey].hand.length : 0;
           const nextHand = Array.isArray(nextState.players?.[pKey]?.hand) ? nextState.players[pKey].hand.length : 0;
           if (nextHand > prevHand) pushDraw(nextHand - prevHand, nextLife);
@@ -639,7 +658,8 @@ export class ViewerAwareGameEventFormatter {
         const unit = { actorPlayerId: pKey as PlayerKey, actorName: pName, unitId: u.unitId, unitLabel: fullUnitName };
         // その札が場から最初に動いた先で決める。戻った札は、続くダメージで墓地へ行くことがあるので、終わった後の置き場では決められない（死の槍）。
         // 裏返って別のユニットになったときは、札が場から動かないので、何も書かない（リバース）
-        const left = canonicalEvents?.find((e) => e.type === "card.moved" && e.from.kind === "zone" && e.from.zone === "field" && u.cards?.some((c: any) => c.id === e.cardId));
+        at = indexOf((e) => e.type === "card.moved" && e.from.kind === "zone" && e.from.zone === "field" && u.cards?.some((c: any) => c.id === e.cardId));
+        const left = canonicalEvents?.[at];
         const to = left?.type === "card.moved" && left.to.kind === "zone" ? left.to.zone : undefined;
         const returned = RETURNED[to ?? ""];
         if (returned) {
@@ -651,10 +671,27 @@ export class ViewerAwareGameEventFormatter {
       }
     }
 
-    // 5.5. 切札で誘発したアクションが始まってからの行。引いた・ダメージを受けた → 解決、の順になる
-    inOrder.sort((a, b) => a.at - b.at).forEach(({ push }) => push());
+    // 5.5. 効果で、表になって場に出たユニット。伏せて出た防壁は、札を書けないので、解決の行だけにする。ライフから出た分は、4 の行に書いた
+    for (const [index, moved] of (canonicalEvents ?? []).entries()) {
+      if (moved.type !== "card.moved" || moved.to.kind !== "zone" || moved.to.zone !== "field") continue;
+      const from = moved.from.kind === "zone" ? moved.from.zone : undefined;
+      const { playerId } = moved.to;
+      const field: readonly any[] = nextState.players?.[playerId]?.field ?? [];
+      const unit = field.find((u) => u.cards?.some((c: any) => c.id === moved.cardId));
+      // 前から場にいたユニットに重ねた札（装備）は、場に出たユニットではない
+      const isNew = unit && !prevState.players?.[playerId]?.field?.some((u: any) => u.unitId === unit.unitId);
+      if (from === "life" || !isNew || unit.face === "down") continue;
+      at = index;
+      const pName = getPlayerName(playerId);
+      const unitLabel = `${pName} の ${unitName(unit, field)}`;
+      const text = `${unitLabel} が${from ? `${findPlayerZone(from)?.label ?? from}から` : ""}場に出ました`;
+      events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", {
+        actorPlayerId: playerId as PlayerKey, actorName: pName, unitId: unit.unitId, unitLabel, sourceRequestId: moved.cause?.requestId, flash: { badge: "場へ", text },
+      }));
+    }
 
-    // 6. チャージ状態への復帰検知 (ターン開始時)
+    // 6. チャージ状態への復帰検知 (ターン開始時)。ターンが変わって最初に解決するのは、チャージ
+    at = indexOf((e, index) => index > turnChangedAt && e.type === "request.resolve.started");
     for (const pKey of ["p1", "p2"]) {
       const prevUnits = prevState.players?.[pKey]?.field || [];
       const nextUnits = nextState.players?.[pKey]?.field || [];
@@ -681,17 +718,16 @@ export class ViewerAwareGameEventFormatter {
     }
 
     // 7. Canonical Game Event（一過性公開カードなど）の汎用統合
-    if (canonicalEvents && canonicalEvents.length > 0) {
-      const canonicalPresentationEvents = this.formatCanonicalEvents(
-        canonicalEvents,
-        nextState,
-        viewerPlayerId,
-        localIndex
-      );
-      events.push(...canonicalPresentationEvents);
+    for (const [index, event] of (canonicalEvents ?? []).entries()) {
+      for (const shown of this.formatCanonicalEvents([event], nextState, viewerPlayerId)) {
+        events.push(shown);
+        positions.set(shown, index);
+      }
     }
 
-    return events;
+    // 記録がないとき（前後の盤面だけを渡したとき）は、起きた順が分からないので、作った順のまま
+    if (canonicalEvents) events.sort((a, b) => positions.get(a)! - positions.get(b)!);
+    return events.map((event, index) => ({ ...event, id: createDeterministicPresentationEventId(stateVersion, index, event.kind) }));
   }
 
   /**
@@ -701,14 +737,13 @@ export class ViewerAwareGameEventFormatter {
   static formatCanonicalEvents(
     canonicalEvents: readonly CanonicalGameEvent[],
     state?: any,
-    viewerPlayerId?: PlayerKey,
-    startIndex = 0
+    viewerPlayerId?: PlayerKey
   ): PlaytestPresentationEvent[] {
     const events: PlaytestPresentationEvent[] = [];
     if (!canonicalEvents || canonicalEvents.length === 0) return events;
 
     const stateVersion = state?.stateVersion ?? state?.version ?? 1;
-    let localIndex = startIndex;
+    let localIndex = 0;
 
     const createEvent = (
       kind: PlaytestPresentationEventKind,

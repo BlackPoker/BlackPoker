@@ -1,15 +1,16 @@
 /** 対戦の画面と同じやり方で記録を作る、試験だけの部品 */
 import { GameSession } from "../../engine/session/GameSession";
 import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/ViewerAwareGameEventFormatter";
+import { ActionFeedbackComposer, ActionFeedbackItem } from "../../engine/session/playtest/ActionFeedbackComposer";
 import { PlaytestPresentationEvent } from "../../engine/session/playtest/PlaytestPresentationEvent";
 import { act, extraGame, isActionRequest, refresh, submit, Trumps, waiting } from "../rules-vnext/extraGame";
 
 const copy = (value: any) => JSON.parse(JSON.stringify(value));
-type Log = Record<"both" | "p1" | "p2", string[]> & { events: PlaytestPresentationEvent[] };
+type Log = Record<"both" | "p1" | "p2", string[]> & { events: PlaytestPresentationEvent[]; flashes: ActionFeedbackItem[] };
 
-/** 1つの判断ごとに、対戦の画面と同じやり方で記録を作る。見る人は、2人とも・p1・p2 の3通り */
+/** 1つの判断ごとに、対戦の画面と同じやり方で、記録と、画面の上に出す知らせを作る。見る人は、2人とも・p1・p2 の3通り（知らせは2人とものとき） */
 export function record(session: GameSession): Log {
-  const log: Log = { both: [], p1: [], p2: [], events: [] };
+  const log: Log = { both: [], p1: [], p2: [], events: [], flashes: [] };
   const original = session.submitDecision.bind(session);
   session.submitDecision = (response: any) => {
     const before = copy(session.state);
@@ -20,7 +21,9 @@ export function record(session: GameSession): Log {
     for (const viewer of ["both", "p1", "p2"] as const) {
       const shown = ViewerAwareGameEventFormatter.formatStateTransition(before, after, viewer === "both" ? undefined : viewer, events, all);
       log[viewer].push(...shown.map((e) => e.message));
-      if (viewer === "both") log.events.push(...shown);
+      if (viewer !== "both") continue;
+      log.events.push(...shown);
+      log.flashes.push(...ActionFeedbackComposer.compose(shown));
     }
     return step;
   };

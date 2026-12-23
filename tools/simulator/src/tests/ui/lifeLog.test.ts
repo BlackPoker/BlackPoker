@@ -1,6 +1,5 @@
 /** ライフの減り、場を離れたユニット、兵士の札の名前が、記録と知らせで、起きたとおりか（#736） */
 import { describe, expect, it } from "vitest";
-import { ActionFeedbackComposer } from "../../engine/session/playtest/ActionFeedbackComposer";
 import { act, Board, board, code, isActionRequest, passAll, putUnit, refresh, setHand, settle, Side, submit, takeCard, waiting } from "../rules-vnext/extraGame";
 import { record } from "./gameLogSupport";
 
@@ -20,7 +19,7 @@ const lines = ({ log }: Game, ...starts: string[]) => {
   expect(p2).toEqual(both);
   return both;
 };
-const flashes = ({ log }: Game) => ActionFeedbackComposer.compose(log.events).map((f) => [f.detailBadge, f.mainText, f.subText].filter(Boolean).join(" / "));
+const flashes = ({ log }: Game) => log.flashes.map((f) => [f.detailBadge, f.mainText, f.subText].filter(Boolean).join(" / "));
 const life = (g: Game) => lines(g, "COST", "DAMAGE", "DRAW", "LIFE");
 const moved = (g: Game) => lines(g, "DAMAGE", "DRAW", "LIFE");
 /** ライフの一番上から、この札が並ぶようにする */
@@ -105,8 +104,25 @@ describe("ダメージでない減り方を、ダメージと書かない。減�
     act(g.session, { action: "action.recruit" });
     passAll(g.session);
     expect(g.me.life).toHaveLength(before - 2);
-    expect(moved(g)).toEqual([`[LIFE] 「徴募」で ${g.my} のライフから 2枚が場に出ました`]);
+    expect(moved(g)).toEqual([`[LIFE] 「徴募」で ${g.my} のライフから 2枚 (一般兵 ♡4, 一般兵 ♣3) が場に出ました`]);
     notDamage(g);
+  });
+
+  it.each([["10枚より多い", 20, 0], ["9枚以下", 7, 0], ["戻す札が1枚", 7, 1]] as const)("徴募の残りライフ：下へ戻す札は、順を選んでいる間も数える（%s）", (_, total, extra) => {
+    const g = start({ hand: ["D3", "D2"], field: ["-C6", "-C7"] }, {}, ({ me }) => {
+      stackLife(me, ["H4", ...["C3", "S2"].slice(0, extra * 2), "HK", "SQ", "CJ"]);
+      me.grave.push(...me.life.splice(total));
+    });
+    act(g.session, { action: "action.recruit" });
+    passAll(g.session);
+    const left = g.me.life.length, out = 1 + extra * 2;
+    expect(g.me.field.filter((u: any) => u.face === "up")).toHaveLength(out);
+    const remaining = (shown: string[]) => shown.filter((l) => l.startsWith("[LIFE]")).map((l) => /残りライフ: (.*?)\)/.exec(l)![1]);
+    const seen = left >= 10 ? "10枚以上" : `${left}枚`;
+    expect(remaining(g.log[g.myKey])).toEqual([`${left}枚`]);
+    expect(remaining(g.log[g.foeKey])).toEqual([seen]);
+    expect(remaining(g.log.both)).toEqual([seen]);
+    expect(flashes(g).filter((f) => f.includes("LIFE"))).toEqual([expect.stringContaining(`残ライフ: ${seen}`)]);
   });
 
   it("切札のアクション（防壁追加、クイック防壁設置）も、同じ書き方", () => {

@@ -1,4 +1,4 @@
-import type { CanonicalGameEvent } from "../../../domain/log/CanonicalMatchLog";
+import type { CanonicalGameEvent, CardMovedEvent, UnitTransformedEvent } from "../../../domain/log/CanonicalMatchLog";
 import type { CombatResult } from "../../../domain/rules/DamageJudgeResult";
 import type { ComponentDefinition } from "../../../domain/rules/RulePackage";
 import { formatCardList } from "../../rules/cardUtils";
@@ -20,6 +20,8 @@ export interface TrumpChange {
   readonly label: string;
   readonly text: string;
   readonly requestId?: string;
+  /** 記録の何番目で動いたか。記録になければ -1 */
+  readonly at: number;
 }
 
 const CHANGE_TEXT: Record<TrumpChange["to"], string> = {
@@ -33,13 +35,9 @@ const trumpsOf = (state: any, key: string): any[] => state?.players?.[key]?.trum
 
 const trumpComponent = (unit: any): ComponentDefinition | undefined => resolveTrumpComponent(unit, getPresentationRules().components);
 
-/** 切札を動かしたリクエスト */
-function causeOf(trump: any, events: readonly CanonicalGameEvent[]): string | undefined {
-  for (const e of events) {
-    if (e.type === "unit.transformed" && e.sourceUnitId === trump.unitId) return e.cause?.requestId;
-    if (e.type === "card.moved" && (trump.cards ?? []).some((c: any) => c.id === e.cardId)) return e.cause?.requestId;
-  }
-  return undefined;
+/** 切札を動かした記録か */
+function isMoveOf(trump: any, e: CanonicalGameEvent): e is UnitTransformedEvent | CardMovedEvent {
+  return (e.type === "unit.transformed" && e.sourceUnitId === trump.unitId) || (e.type === "card.moved" && (trump.cards ?? []).some((c: any) => c.id === e.cardId));
 }
 
 /** 前と後の盤面を比べて、表・裏・墓地になった切札を拾う */
@@ -54,7 +52,8 @@ export function findTrumpChanges(prevState: any, nextState: any, viewer: string 
       const seen = to === "up" ? after : before;
       const isPublic = seen.face !== "down" || viewer === playerKey;
       const label = `${playerName(playerKey)} の ${trumpComponent(seen)?.name ?? "切札"}${isPublic ? ` ${formatCardList(seen.cards)}` : ""}`;
-      changes.push({ playerKey, unitId: before.unitId, to, label, text: `${label} ${CHANGE_TEXT[to]}`, requestId: causeOf(before, events) });
+      const requestId = events.find((e): e is UnitTransformedEvent | CardMovedEvent => isMoveOf(before, e))?.cause?.requestId;
+      changes.push({ playerKey, unitId: before.unitId, to, label, text: `${label} ${CHANGE_TEXT[to]}`, requestId, at: events.findIndex((e) => isMoveOf(before, e)) });
     }
   }
   return changes;
