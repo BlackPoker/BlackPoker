@@ -296,12 +296,20 @@ export class ScenarioAuthoringResolver {
       const trumpDrafts = playerDraft.trumps ?? [];
       const trumpsPath = `players.${playerKey}.trumps`;
       const resolvedTrumps: ScenarioTrumpV1[] = [];
-      const trumpCountError = findTrumpCountError(trumpDrafts.length, frame, regulation.id, trumpsPath);
-      if (trumpCountError) errors.push(trumpCountError);
-      trumpDrafts.forEach((trump, index) => {
-        const tmpl = resolveCardRef(trump.card, `${trumpsPath}[${index}].card`);
-        if (tmpl) resolvedTrumps.push({ card: toCardRef(tmpl), face: trump.face });
-      });
+      if (!Array.isArray(trumpDrafts)) {
+        errors.push({
+          code: "SCHEMA_VIOLATION",
+          path: trumpsPath,
+          message: "trumps は配列でなければなりません。",
+        });
+      } else {
+        const trumpCountError = findTrumpCountError(trumpDrafts.length, frame, regulation.id, trumpsPath);
+        if (trumpCountError) errors.push(trumpCountError);
+        trumpDrafts.forEach((trump: ScenarioTrumpV1, index) => {
+          const tmpl = resolveCardRef(trump?.card, `${trumpsPath}[${index}].card`);
+          if (tmpl) resolvedTrumps.push({ card: toCardRef(tmpl), face: trump.face });
+        });
+      }
 
       // 1. フィールドユニット予約
       const resolvedFieldUnits: ScenarioUnitV1[] = [];

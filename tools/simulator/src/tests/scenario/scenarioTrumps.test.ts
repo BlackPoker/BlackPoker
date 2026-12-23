@@ -173,6 +173,18 @@ describe("置けない切札は、わけを出して止める", () => {
   });
 });
 
+describe("画面の下書きの形が正しくないとき", () => {
+  it.each([
+    ["配列でない", { card: card("SA"), face: "up" }, "SCHEMA_VIOLATION players.p1.trumps"],
+    ["文字", "SA", "SCHEMA_VIOLATION players.p1.trumps"],
+    ["中身がない", [null], "INVALID_CARD_REF players.p1.trumps[0].card"],
+  ])("%s なら、例外を投げずに、わけを返す", (_, trumps, error) => {
+    const draft: any = { environmentId: "official:mast-extra", seed: 5, turnPlayer: "p1", chancePlayer: "p1", players: { p1: { trumps }, p2: {} } };
+    const result = ScenarioAuthoringResolver.resolve(draft, catalog, { allowUnimplemented: true });
+    expect(result.success === false && result.errors.map(({ code, path }) => `${code} ${path}`)).toEqual([error]);
+  });
+});
+
 describe("定義の書き方", () => {
   const withTrumps = (trumps: unknown) => {
     const definition: any = define({});

@@ -1,8 +1,10 @@
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ScenarioDefinitionV1, ScenarioPlayerV1 } from "../../domain/scenario/ScenarioTypes";
 import { RegulationRulePackageSelector } from "../../engine/regulation/RegulationRulePackageSelector";
 import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
+import { encodeScenarioDefinitionV1ToUrlParam } from "../../ui/scenario/ScenarioShareUrl";
 import { openPlaytest, textOf } from "./playtestScreen";
 
 type Screen = Awaited<ReturnType<typeof openPlaytest>>;
@@ -79,11 +81,11 @@ describe("人どうしで選んだレアカードは、初期盤面設定の P1�
     return [...seen, inModal(screen)];
   };
   /** 人どうしで、A が ♠A、B が ♠K を選ぶ */
-  const pickBoth = async (screen: Screen, within = screen.root) => {
-    await screen.pick("♠A", within);
+  const pickBoth = async (screen: Screen, within = screen.root, [a, b] = ["♠A", "♠K"]) => {
+    await screen.pick(a, within);
     await screen.press("confirm-rare-button", within);
     await screen.press("proceed-p2-button", within);
-    await screen.pick("♠K", within);
+    await screen.pick(b, within);
     await screen.press("confirm-rare-button", within);
   };
   const openRarePack = async () => {
@@ -116,6 +118,73 @@ describe("人どうしで選んだレアカードは、初期盤面設定の P1�
     expect(screen.modal().props.initialMode).toBe("humanVsAi");
     await check();
     screen.unmount();
+  });
+
+  const chooseEnvironment = (screen: Screen, value: string) =>
+    act(async () => screen.modal().findAllByType("select")[0].props.onChange({ target: { value } }));
+
+  it.each([
+    ["選択をやり直してから", (screen: Screen) => press(screen, "reset-rare-button")],
+    ["レアカードのない形式に替えてから", (screen: Screen) => chooseEnvironment(screen, "official:light-pack")],
+  ])("人対 AI に替えて共有し、%s閉じて、開き直したとき", async (_, clear) => {
+    const screen = await openRarePack();
+    await pickBoth(screen);
+    await openBuilder(screen);
+    await chooseMode(screen, "humanVsAi");
+    await press(screen, "この初期盤面を共有");
+    await clear(screen);
+    await screen.closeModal();
+    await openBuilder(screen);
+    expect(screen.modal().props.initialRareCardSelections.p2).toEqual([{ suit: "S", rank: "K", occurrence: 0 }]);
+    for (const text of await tabs(screen)) expect(text).not.toMatch(RARE);
+    await press(screen, "Player A (P1)");
+    expect(summary(screen)).toContain("P1: 選択済み / P2: 選択済み");
+    screen.unmount();
+  });
+
+  it.each(Array.from({ length: 24 }, (_, n) => n + 1))("でたらめに操作しても、人どうしで選んだ札だけが違う2つの画面は、同じに見える（%i）", async (seed) => {
+    const OPERATIONS: ((screen: Screen) => Promise<unknown>)[] = [
+      (s) => chooseMode(s, "humanVsAi"),
+      (s) => chooseMode(s, "humanVsHuman"),
+      (s) => press(s, "この初期盤面を共有"),
+      (s) => press(s, "reset-rare-button"),
+      (s) => chooseEnvironment(s, "official:light-pack"),
+      (s) => chooseEnvironment(s, "official:pro-rarePack"),
+      (s) => chooseEnvironment(s, "official:standard-rarePack"),
+      async (s) => { await s.closeModal(); await openBuilder(s); },
+      // 選び直しの途中なら、1枚選んで確定する（人どうしなら、画面を渡す所まで）
+      async (s) => { await s.pick("♥5", s.modal()); await press(s, "confirm-rare-button"); },
+      (s) => press(s, "proceed-p2-button"),
+      (s) => press(s, "Player A (P1)"),
+      (s) => press(s, "Player B (P2)"),
+      toSettings,
+      toSettings,
+    ];
+    // 比べるのは、設定のタブと、P1・P2 のタブの帯。共有すると P1・P2 のタブに並ぶ、自動で補った札は、レアカードを除いて
+    // 決まるので違ってよい。それで変わる検証の欄（試合の番号、重なった札の場所）も比べない（重なりの文は、下の別の試験で見る）
+    const look = (screen: Screen) => {
+      const all = inModal(screen).replace(/バリデーション[^]*?キャンセル/, "");
+      if (!all.includes("カード / ユニット追加")) return all;
+      return screen.modal().findAllByProps({ "data-testid": "scenario-builder-tab-rare-summary" }).map(textOf).join();
+    };
+    const run = async (cards: [string, string]) => {
+      const screen = await openRarePack();
+      await pickBoth(screen, screen.root, cards);
+      await openBuilder(screen);
+      const looks = [look(screen)];
+      let x = seed * 7919;
+      for (let n = 0; n < 60; n++) {
+        x = (Math.imul(x, 1103515245) + 12345) >>> 0;
+        const index = (x >>> 8) % OPERATIONS.length;
+        // 今は押せないものは、飛ばす
+        const done = await OPERATIONS[index](screen).then(() => "", (error) => `（押せない：${error.message}）`);
+        looks.push(`${index} ${done}\n${look(screen)}`);
+      }
+      screen.unmount();
+      return looks;
+    };
+    const [first, second] = [await run(["♠A", "♠K"]), await run(["♦7", "♣8"])];
+    second.forEach((text, n) => expect(text, `${n}番目の操作の後`).toBe(first[n]));
   });
 
   it("初期盤面設定の中で、画面を渡して選び直したとき", async () => {
@@ -209,6 +278,13 @@ describe("人どうしで選んだレアカードは、初期盤面設定の P1�
     await openBuilder(screen);
     await press(screen, "Player A (P1)");
     expect(summary(screen)).toContain("P1: ★Joker / P2: ★Joker");
+    // 共有して開き直しても、選んだことにはならない
+    await toSettings(screen);
+    await press(screen, "この初期盤面を共有");
+    await screen.closeModal();
+    await openBuilder(screen);
+    await press(screen, "Player A (P1)");
+    expect(summary(screen)).toContain("P1: ★Joker / P2: ★Joker");
     screen.unmount();
   });
 
@@ -220,6 +296,44 @@ describe("人どうしで選んだレアカードは、初期盤面設定の P1�
       await press(screen, "+ 手札に追加");
       expect(textOf(screen.modal())).toContain("手札 (Hand: 1枚)");
     }
+    screen.unmount();
+  });
+});
+
+describe("その形式にない置き場の設定は、使わないことを知らせる (#734)", () => {
+  const card = (suit: "S" | "H", rank: string) => ({ suit, rank });
+  const open = (environmentId: string, p1: ScenarioPlayerV1, p2: ScenarioPlayerV1 = {}) => {
+    const definition: ScenarioDefinitionV1 = {
+      version: 1, environmentId, seed: 7, turnPlayer: "p1", chancePlayer: "p1", players: { p1, p2 },
+    };
+    return openPlaytest(`https://example.test/playtest/?preview=all&scenario=${encodeScenarioDefinitionV1ToUrlParam(definition)}`);
+  };
+  const notices = (screen: Screen) => screen.modal().findAllByProps({ "data-testid": "scenario-unused-zones" }).map(textOf);
+  const chooseRegulation = (screen: Screen, value: string) =>
+    act(async () => screen.modal().findAllByType("select")[0].props.onChange({ target: { value } }));
+  const TRUMPS = { trumps: [{ card: card("S", "A"), face: "down" as const }] };
+  const sentence = (zones: string) => `この対戦レギュレーションには${zones}がないため、${zones}の設定は使わずに始めます。`;
+
+  it.each([
+    ["切札のない形式に、切札", "official:light-pack", TRUMPS, "切札"],
+    ["パックのない形式に、パックの枚数", "official:light-entry16", { pack: { count: 3 } }, "パック"],
+    ["パックのない形式に、パックの札", "official:light-entry16", { pack: { cards: [card("S", "A")] } }, "パック"],
+    ["切札もパックもない形式に、両方", "official:light-entry16", { ...TRUMPS, pack: { opened: true } }, "切札とパック"],
+  ])("%sを書いた URL を開いたとき。どちらのプレイヤーに書いても出る", async (_, environmentId, player, zones) => {
+    const both: [ScenarioPlayerV1, ScenarioPlayerV1][] = [[player, {}], [{}, player]];
+    for (const [p1, p2] of both) {
+      const screen = await open(environmentId, p1, p2);
+      expect(notices(screen)).toEqual([sentence(zones)]);
+      // その置き場のある形式に替えれば、消える
+      await chooseRegulation(screen, "official:mast-extra");
+      expect(notices(screen)).toEqual([]);
+      screen.unmount();
+    }
+  });
+
+  it("使わない設定がなければ、出ない", async () => {
+    const screen = await open("official:light-entry16", { hand: [card("S", "A")], pack: { count: 0 } });
+    expect(notices(screen)).toEqual([]);
     screen.unmount();
   });
 });

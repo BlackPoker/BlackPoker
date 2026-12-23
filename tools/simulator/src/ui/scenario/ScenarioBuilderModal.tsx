@@ -183,19 +183,6 @@ const trumpsIn = (definition: ScenarioDefinitionV1 | undefined): TrumpsBySeat =>
   p2: definition?.players?.p2?.trumps ?? [],
 });
 
-/** レアカードを、どのモードで選んだか。だれも選んでいない席（既定の札）には書かない */
-type RareCardsChosenIn = { readonly [S in PreGameSeat]?: PlaytestMatchMode };
-
-/** chosen の札が、そのまま使われている席だけに、選んだモードを書く */
-function markChosen(
-  used: SelectionsBySeat,
-  chosen: SelectionsBySeat | undefined,
-  modeOf: (seat: PreGameSeat) => PlaytestMatchMode | undefined
-): RareCardsChosenIn {
-  const seats = PRE_GAME_SEATS.filter((seat) => used[seat] && used[seat] === chosen?.[seat]);
-  return Object.fromEntries(seats.map((seat) => [seat, modeOf(seat)]));
-}
-
 export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
   isOpen,
   onClose,
@@ -270,12 +257,30 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
   const [name, setName] = useState<string>(initialDefinition?.name ?? "");
   const [description, setDescription] = useState<string>(initialDefinition?.description ?? "");
 
+  /**
+   * レアカードを、どのモードで選んだか。1人の席の札（配列そのもの）ごとに覚える。だれも選んでいない既定の札なら undefined。
+   * 札は、共有すると後ろの画面に渡り、開き直すと戻ってくる。その間に、この画面の札やモードが変わっていても忘れないように、
+   * 画面の状態とは別に持つ。
+   */
+  const rareCardModesRef = useRef(new Map<SelectionsBySeat[PreGameSeat], PlaytestMatchMode | undefined>());
+  const rememberRareCards = useCallback((selections: SelectionsBySeat | undefined, mode?: PlaytestMatchMode) => {
+    for (const seat of PRE_GAME_SEATS) {
+      const cards = selections?.[seat];
+      if (cards && !rareCardModesRef.current.has(cards)) rareCardModesRef.current.set(cards, mode);
+    }
+  }, []);
+
+  /** 後ろの画面から受け取った札を、対象の環境に合わせて直し、どのモードで選んだかを覚える */
+  const receiveRareCards = (envId: string): SelectionsBySeat => {
+    const resolved = resolveRareCardSelections(envId, initialRareCardSelections);
+    rememberRareCards(initialRareCardSelections, initialMode ?? "humanVsHuman");
+    rememberRareCards(resolved); // 残りは、既定の札
+    return resolved;
+  };
+
   // レアカード選択 Draft (初回マウント時の安全な検証初期化)
   const [rareCardSelections, setRareCardSelections] = useState<SelectionsBySeat>(() =>
-    resolveRareCardSelections(initialResolvedEnvId, initialRareCardSelections)
-  );
-  const [rareCardsChosenIn, setRareCardsChosenIn] = useState<RareCardsChosenIn>(() =>
-    markChosen(rareCardSelections, initialRareCardSelections, () => initialMode ?? "humanVsHuman")
+    receiveRareCards(initialResolvedEnvId)
   );
 
   // 対戦設定 & チャレンジ設定
@@ -385,16 +390,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
     setEnvironmentId(targetEnvId);
 
     // closed -> open の遷移時のみ、最新の initialRareCardSelections を対象環境に対して検証して同期
-    if (!wasOpen) {
-      const resolved = resolveRareCardSelections(targetEnvId, initialRareCardSelections);
-      setRareCardSelections(resolved);
-      // 前に開いたときの札が戻ってきたら、選んだときのモードのまま（人どうしで選んだ札を、モードを替えて開き直しても出さない）
-      const modeBefore = (seat: PreGameSeat) =>
-        rareCardSelections[seat] === resolved[seat] ? rareCardsChosenIn[seat] : undefined;
-      setRareCardsChosenIn(
-        markChosen(resolved, initialRareCardSelections, (seat) => modeBefore(seat) ?? initialMode ?? "humanVsHuman")
-      );
-    }
+    if (!wasOpen) setRareCardSelections(receiveRareCards(targetEnvId));
 
     if (!initialDefinition) {
       setP1PackOpened(false);
@@ -444,9 +440,9 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
       const resolved = resolveRareCardSelections(newEnvId, rareCardSelections);
       setEnvironmentId(newEnvId);
       setRareCardSelections(resolved);
-      setRareCardsChosenIn((prev) => markChosen(resolved, rareCardSelections, (seat) => prev[seat]));
+      rememberRareCards(resolved); // 新しいものは、既定の札
     },
-    [resolveRareCardSelections, rareCardSelections]
+    [resolveRareCardSelections, rareCardSelections, rememberRareCards]
   );
 
   // 共有通知用ステート
@@ -483,6 +479,22 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
     const usedOrNone = (seat: PreGameSeat) => (trumpCount > 0 && trumps[seat].length > 0 ? trumps[seat] : undefined);
     return { p1: usedOrNone("p1"), p2: usedOrNone("p2") };
   }, [trumps, trumpCount]);
+
+  /** 設定してあるのに、今の形式にはないので使わない置き場（URL に書いてあるか、形式を替えたとき） */
+  const unusedZones = useMemo((): readonly string[] => {
+    if (!currentFrame) return [];
+    const hasTrumps = trumps.p1.length > 0 || trumps.p2.length > 0;
+    const hasPack =
+      p1PackCards.length > 0 || (p1PackCount ?? 0) > 0 || p1PackOpened ||
+      p2PackCards.length > 0 || (p2PackCount ?? 0) > 0 || p2PackOpened;
+    return [
+      ...(hasTrumps && trumpCount === 0 ? ["切札"] : []),
+      ...(hasPack && !currentFrameHasPack ? ["パック"] : []),
+    ];
+  }, [
+    currentFrame, trumps, trumpCount, currentFrameHasPack,
+    p1PackCards, p1PackCount, p1PackOpened, p2PackCards, p2PackCount, p2PackOpened,
+  ]);
 
   // 部分指定ドラフトの構築
   const authoringDraft: ScenarioAuthoringDraftV1 = useMemo(() => {
@@ -751,7 +763,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
 
   /** 人どうしで選んだレアカードは、相手も見るこの画面には出さない */
   const isRareCardHidden = (seat: PreGameSeat): boolean => {
-    const chosenIn = rareCardsChosenIn[seat];
+    const chosenIn = rareCardModesRef.current.get(rareCardSelections[seat]);
     return chosenIn !== undefined && (chosenIn === "humanVsHuman" || matchMode === "humanVsHuman");
   };
 
@@ -779,7 +791,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
           "置いた札が、対戦の前に選んだレアカードと重なっています。置いた札を替えるか、レアカードを選び直してください。",
       })),
     ];
-  }, [compileOutcome, rareCardsChosenIn, matchMode]);
+  }, [compileOutcome, rareCardSelections, matchMode]);
 
   // 共有 URL コピーハンドラ
   const handleCopyShareUrl = async () => {
@@ -871,8 +883,8 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
 
         {/* 常設レギュレーション選択バー (Regulation-First) */}
         <div className="px-6 py-3 bg-zinc-100 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-zinc-700">対戦レギュレーション:</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-zinc-700 whitespace-nowrap">対戦レギュレーション:</span>
             <select
               value={environmentId}
               onChange={(e) => handleEnvironmentChange(e.target.value)}
@@ -887,7 +899,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
             {rareCardCount > 0 && (
               <span
                 data-testid="scenario-builder-rare-badge"
-                className="px-2 py-0.5 bg-amber-50 text-amber-900 border border-amber-300 rounded font-bold flex items-center gap-1 text-[11px]"
+                className="px-2 py-0.5 bg-amber-50 text-amber-900 border border-amber-300 rounded font-bold flex items-center gap-1 text-[11px] whitespace-nowrap"
               >
                 <span>レアカード: {rareCardCount}枚</span>
                 {isRareReady ? (
@@ -973,6 +985,16 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
               className="p-3 rounded-xl text-xs font-mono font-bold bg-red-50 text-red-800 border border-red-200"
             >
               {environmentError}
+            </div>
+          )}
+
+          {unusedZones.length > 0 && (
+            <div
+              role="status"
+              data-testid="scenario-unused-zones"
+              className="p-3 rounded-xl text-xs font-mono font-bold bg-amber-50 text-amber-800 border border-amber-200"
+            >
+              {`この対戦レギュレーションには${unusedZones.join("と")}がないため、${unusedZones.join("と")}の設定は使わずに始めます。`}
             </div>
           )}
 
@@ -1185,12 +1207,9 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
                     confirmedSelections={rareCardSelections}
                     onConfirmSelections={(sels) => {
                       setRareCardSelections(sels);
-                      setRareCardsChosenIn(markChosen(sels, sels, () => matchMode));
+                      rememberRareCards(sels, matchMode);
                     }}
-                    onResetSelections={() => {
-                      setRareCardSelections({});
-                      setRareCardsChosenIn({});
-                    }}
+                    onResetSelections={() => setRareCardSelections({})}
                   />
                 </div>
               )}
