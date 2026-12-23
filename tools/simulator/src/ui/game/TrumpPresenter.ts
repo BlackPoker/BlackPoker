@@ -52,6 +52,19 @@ function rulesOf(component: ComponentDefinition | undefined): RuleText[] {
   return [...own, ...used.map((a) => ({ name: a.name, text: a.text?.effect }))];
 }
 
+/** この種類の兵士をキーユニットにして使うアクション（転生召喚など）。「♠の兵士」のように、種類で決まらないものは、切札からの能力（grantedLabels）で分かる */
+const findUnitActions = (unit: Pick<UnitView, "componentId">) => getPresentationRules().actions.filter((a) => a.keyUnit?.component !== undefined && a.keyUnit.component === unit.componentId);
+
+/** この兵士だけのアクションの名前。盤面のユニットに付ける印 */
+export const unitActionNames = (unit: Pick<UnitView, "componentId">): string[] => findUnitActions(unit).map((a) => a.name);
+
+/** 兵士の能力の文と、この兵士だけのアクションの文 */
+export function unitRules(unit: Pick<UnitView, "componentId">): RuleText[] {
+  const component = getPresentationRules().components.find((c) => c.type === "character" && c.id === unit.componentId);
+  const own = component?.text?.ability ? [{ name: component.name, text: component.text.ability }] : [];
+  return [...own, ...findUnitActions(unit).map((a) => ({ name: `${a.name}（コスト: ${a.cost ?? "なし"}。この兵士をドライブして使う）`, text: a.text?.effect }))];
+}
+
 /**
  * 観測の切札を、画面に出す文にする。名前も効果も、ルールの定義から引く。切札の種類が増えても、ここは変わらない。
  * 観測では、相手の裏切札の札は隠してあるので、ここから中身が出ることはない。

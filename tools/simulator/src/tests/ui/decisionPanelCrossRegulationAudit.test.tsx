@@ -1496,7 +1496,8 @@ describe("DecisionPanel Cross-Regulation Comprehensive Audit (Standard, Pro, Mas
     expect(summary.shiftEnterBlockedPassCount).toBe(summary.totalActions);
     expect(summary.resolvedSubmitPassCount).toBe(summary.totalActions);
     // エクストラ（#734。act-frame.yaml の「切札操作」）：オープン2種は、切札がなくても選べる。クローズと切札破壊は、この盤面に表切札がないので選べない。
-    // 切札 ♠4・♠5・♢A・♢5 のアクション6つ（#736）と、♠2・♡3・♢3・♣4 の8つ（#739）、♠7・♡7・♢9・♣5・♣7・♣8 の9つ（#741）、♠3・♡8・♢8 の3つ（#743）、♠J・♡J・♢J・♣J の16（#746）も、起動条件（誘発するものは誘発条件）が「自分の表切札に…がある」なので、この盤面では選べない
+    // 切札 ♠4・♠5・♢A・♢5 のアクション6つ（#736）と、♠2・♡3・♢3・♣4 の8つ（#739）、♠7・♡7・♢9・♣5・♣7・♣8 の9つ（#741）、♠3・♡8・♢8 の3つ（#743）、♠J・♡J・♢J・♣J の召喚8つ（#746）も、起動条件（誘発するものは誘発条件）が「自分の表切札に…がある」なので、この盤面では選べない。
+    // ♠J・♡J・♢J・♣J の残り8つ（#746）には切札の条件がない。転生召喚・粉砕・先読み・薙払はキーユニットの2枚組の兵士がこの盤面におらず、再生4種はその兵士が墓地に移ったときに誘発するだけなので、選べない
     expect(summary.realCount).toBe(30);
     expect(summary.mockOnlyCount).toBe(59);
   });

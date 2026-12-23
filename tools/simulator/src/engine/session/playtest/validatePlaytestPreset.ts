@@ -1,6 +1,7 @@
 import { RulePackage, ComponentDefinition } from "../../../domain/rules/RulePackage";
 import { iterateZoneCards } from "../../../domain/rules/PlayerZones";
-import { cardRefText } from "../../rules/cardUtils";
+import { cardRefText, formatOfficialSuitSymbol } from "../../rules/cardUtils";
+import { matchesEachCondition } from "../../rules/characterUtils";
 
 export interface PresetValidationResult {
   valid: boolean;
@@ -133,6 +134,15 @@ export function validateUnitAgainstComponentDefinition(
           );
         }
       }
+    }
+
+    // 全部同じスート（装備兵）、カードごとに違う条件（2枚組の兵士）
+    if (cardCond.sameSuit && new Set(unitCards.map((c) => normalizeSuit(c.suit))).size > 1) {
+      errors.push(`${pKey}ユニット ${unitLabel} (${compDef.id}) のカードは、全部同じスートである必要があります`);
+    }
+    if (cardCond.each && !matchesEachCondition(unitCards, cardCond.each)) {
+      const wanted = cardCond.each.map((c: any) => `${formatOfficialSuitSymbol(normalizeSuit(c.suit))}${String(c.rank).replace("..", "〜")}`).join(" と ");
+      errors.push(`${pKey}ユニット ${unitLabel} (${compDef.id}) のカードは、${wanted} を1枚ずつにする必要があります`);
     }
 
     // ランク検証

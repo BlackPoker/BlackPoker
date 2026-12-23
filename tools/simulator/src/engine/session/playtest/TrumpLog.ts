@@ -40,20 +40,34 @@ function isMoveOf(trump: any, e: CanonicalGameEvent): e is UnitTransformedEvent 
   return (e.type === "unit.transformed" && e.sourceUnitId === trump.unitId) || (e.type === "card.moved" && (trump.cards ?? []).some((c: any) => c.id === e.cardId));
 }
 
-/** 前と後の盤面を比べて、表・裏・墓地になった切札を拾う */
+/** 切札の名前（例: Player B の 要塞 ♣9）。裏切札の札は、持ち主が見るときだけ書く */
+function trumpLabel(trump: any, ownerKey: string, viewer: string | undefined, playerName: PlayerName): string {
+  const isPublic = trump.face !== "down" || viewer === ownerKey;
+  return `${playerName(ownerKey)} の ${trumpComponent(trump)?.name ?? "切札"}${isPublic ? ` ${formatCardList(trump.cards)}` : ""}`;
+}
+
+const zoneOf = (place: CardMovedEvent["to"]) => (place.kind === "zone" ? place.zone : undefined);
+
+/** 前と後の盤面を比べて、表・裏・墓地になった切札と、墓地から置かれた切札（再生）を拾う。場に出た切札（2枚組の兵士）は、場に出たユニットの行に書く */
 export function findTrumpChanges(prevState: any, nextState: any, viewer: string | undefined, playerName: PlayerName, events: readonly CanonicalGameEvent[] = []): TrumpChange[] {
   const changes: TrumpChange[] = [];
   for (const playerKey of playerKeys(prevState)) {
     for (const before of trumpsOf(prevState, playerKey)) {
       const after = trumpsOf(nextState, playerKey).find((t) => t.unitId === before.unitId);
       if (after && after.face === before.face) continue;
+      const moved = events.find((e): e is UnitTransformedEvent | CardMovedEvent => isMoveOf(before, e));
+      if (!after && moved?.type === "card.moved" && zoneOf(moved.to) === "field") continue;
       const to = !after ? "grave" : after.face === "down" ? "down" : "up";
       // 表だったか、表になった札は、2人とも見ている。伏せたまま動いた札の中身は、持ち主だけが知っている
       const seen = to === "up" ? after : before;
-      const isPublic = seen.face !== "down" || viewer === playerKey;
-      const label = `${playerName(playerKey)} の ${trumpComponent(seen)?.name ?? "切札"}${isPublic ? ` ${formatCardList(seen.cards)}` : ""}`;
-      const requestId = events.find((e): e is UnitTransformedEvent | CardMovedEvent => isMoveOf(before, e))?.cause?.requestId;
-      changes.push({ playerKey, unitId: before.unitId, to, label, text: `${label} ${CHANGE_TEXT[to]}`, requestId, at: events.findIndex((e) => isMoveOf(before, e)) });
+      const label = trumpLabel(seen, playerKey, viewer, playerName);
+      changes.push({ playerKey, unitId: before.unitId, to, label, text: `${label} ${CHANGE_TEXT[to]}`, requestId: moved?.cause?.requestId, at: moved ? events.indexOf(moved) : -1 });
+    }
+    for (const placed of trumpsOf(nextState, playerKey)) {
+      const at = events.findIndex((e) => e.type === "card.moved" && zoneOf(e.from) === "grave" && zoneOf(e.to) === "trump" && isMoveOf(placed, e));
+      if (at < 0 || trumpsOf(prevState, playerKey).some((t) => t.unitId === placed.unitId)) continue;
+      const label = trumpLabel(placed, playerKey, viewer, playerName);
+      changes.push({ playerKey, unitId: placed.unitId, to: placed.face, label, text: `${label} が墓地から${placed.face === "up" ? "表" : "裏"}切札として置かれました`, requestId: (events[at] as CardMovedEvent).cause?.requestId, at });
     }
   }
   return changes;

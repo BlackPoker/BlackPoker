@@ -10,7 +10,7 @@ export function describeTargetForLog(targets: readonly any[] | undefined, state:
   if (!placed) return undefined;
   const { unit, ownerKey, zone } = placed;
   const name = zone === "trump" ? (resolveTrumpComponent(unit, components)?.name ?? "切札") : getUnitDisplayName(unit, state.players[ownerKey].field);
-  const isPublic = unit.face !== "down" && (zone === "trump" || getCharacterType(unit) === "soldier");
+  const isPublic = unit.face !== "down" && (zone === "trump" || getCharacterType(unit, components) === "soldier");
   return { playerId: ownerKey, name, ...(isPublic && { cardCode: unit.cards.map((c: any) => `${c.suit}${c.rank}`).join("+") }) };
 }
 

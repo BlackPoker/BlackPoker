@@ -1,5 +1,7 @@
 import React from "react";
 import { CardView } from "./CardView";
+import { RichCardText } from "../common/RichCardText";
+import { cardsText } from "./TrumpPresenter";
 
 export interface MultiCardUnitStackProps {
   readonly cards: readonly any[];
@@ -38,6 +40,8 @@ export const MultiCardUnitStack: React.FC<MultiCardUnitStackProps> = ({
   // 前面に cards[0] を完全に表示し、背後に1〜2枚のカード端をオフセット配置してスタック感を演出
   const hasSecondLayer = cardCount >= 2;
   const hasThirdLayer = cardCount >= 3;
+  // スートの違う2枚組は、どちらのスートの兵士でもあるので、2枚目の札の名前が読めるところまでずらす
+  const isMixedSuit = !faceDown && cards[1]?.suit !== cards[0].suit;
 
   return (
     <div className="flex flex-col items-center justify-center py-1">
@@ -77,15 +81,15 @@ export const MultiCardUnitStack: React.FC<MultiCardUnitStackProps> = ({
             style={{
               width: "40px",
               height: "52px",
-              left: "-3px",
+              left: isMixedSuit ? "-20px" : "-3px",
               top: "-2px",
               zIndex: 2,
             }}
           >
             {/* 2枚目のスーツ・ランクがチラ見えする演出 */}
             {!faceDown && cards[1] && (
-              <span className="text-[8px] font-mono font-bold text-zinc-500 pl-0.5 leading-none">
-                {cards[1].rank || ""}
+              <span className={`${isMixedSuit ? "block pt-0.5 text-[10px] text-zinc-950" : "text-[8px] text-zinc-500"} font-mono font-bold pl-0.5 leading-none`}>
+                {isMixedSuit ? <RichCardText text={cardsText([cards[1]])} /> : cards[1].rank || ""}
               </span>
             )}
           </div>

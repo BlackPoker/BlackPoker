@@ -7,7 +7,7 @@ import { formatCardCode, formatCardDisplay, formatCardList, formatSuitSymbol, fo
 import { BlockAssignmentEditor } from "./BlockAssignmentEditor";
 import { isBlockAssignmentRequest } from "./blockAssignmentUtils";
 import { AttackerSelectionEditor, buildUnitSetSelectionModel } from "./AttackerSelectionEditor";
-import { EffectChoiceNote, isOneUnitRequest, isUnitOrderRequest, nameOwnUnit, UnitOrderProgress } from "./EffectChoiceNote";
+import { EffectChoiceNote, isOneUnitRequest, isUnitOrderRequest, nameChoiceUnit, nameOwnUnit, UnitOrderProgress } from "./EffectChoiceNote";
 import { BattleRelationPresenter, type UnitBattleDisplayInfo } from "../game/BattleRelationPresenter";
 import { RichCardText } from "../common/RichCardText";
 import { CardView } from "../game/CardView";
@@ -728,9 +728,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         }
         const isUnitSelection = eff.selectedValues.some((val: string) => unitNumberMap.has(val));
         if (isUnitSelection && isOneUnitRequest(request)) {
-          // 自分のユニットだけなので、持ち主の名前を付けない。伏せた防壁も、札の名前まで出す
-          const field = request.observation?.players.find((p) => p.playerId === request.playerId)?.field ?? [];
-          return { patternIndex: idx, label: nameOwnUnit(field.find((u) => u.unitId === eff.selectedValues![0])!, field), selectedValues: eff.selectedValues };
+          // 自分のユニットには、持ち主の名前を付けない。自分の伏せた防壁は、札の名前まで出す
+          return { patternIndex: idx, label: nameChoiceUnit(request, eff.selectedValues[0]), selectedValues: eff.selectedValues };
         }
         if (isUnitSelection) {
           const unitLabels = eff.selectedValues.map((uId: string) => {

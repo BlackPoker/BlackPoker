@@ -6,6 +6,7 @@ import type { UnitBattleDisplayInfo } from "./BattleRelationPresenter";
 import { getUnitDisplayName } from "../../engine/rules/characterUtils";
 import { formatCardCode, formatOfficialSuitSymbol, isJokerCard, isRedSuit } from "../../engine/rules/cardUtils";
 import { RichCardText } from "../common/RichCardText";
+import { cardsText, unitActionNames } from "./TrumpPresenter";
 
 
 export interface UnitCardProps {
@@ -86,17 +87,20 @@ export const UnitCard: React.FC<UnitCardProps> = ({
     primaryCardRank = isJoker ? "J" : (primaryCard.rank !== undefined ? String(primaryCard.rank) : "");
     isPrimaryCardRed = !isJoker && isRedSuit(primaryCard.suit);
   }
-  // 表切札などから与えられているラベル（<スラッシュ> など）
-  const grantedLabels = unit.grantedLabels?.length > 0 && (
+  // 表切札などから与えられているラベル（<スラッシュ> など）と、この兵士だけのアクション（転生召喚など）
+  const abilityMarks: string[] = [...(unit.grantedLabels ?? []).map((label: string) => `<${label}>`), ...(isBulwark || isHiddenFromViewer ? [] : unitActionNames(unit))];
+  const grantedLabels = abilityMarks.length > 0 && (
     <div data-testid="unit-granted-labels" className="w-full my-0.5 flex flex-wrap items-center justify-center gap-0.5">
-      {unit.grantedLabels.map((label: string) => (
-        <span key={label} className="text-[8.5px] lg:text-[9.5px] font-bold leading-tight px-1 rounded border border-zinc-500 bg-white text-zinc-950 whitespace-nowrap">
-          {`<${label}>`}
+      {abilityMarks.map((mark) => (
+        <span key={mark} className="text-[8.5px] lg:text-[9.5px] font-bold leading-tight px-1 rounded border border-zinc-500 bg-white text-zinc-950 whitespace-nowrap">
+          {mark}
         </span>
       ))}
     </div>
   );
   const extraCardCount = Array.isArray(unit.cards) && unit.cards.length > 1 ? unit.cards.length - 1 : 0;
+  // スートの違う2枚組は、どちらのスートの兵士でもあるので、2枚目も札の名前で出す。装備兵は枚数だけ
+  const otherSuitCards = isHiddenFromViewer ? "" : cardsText((unit.cards ?? []).slice(1).filter((c: any) => c.suit !== primaryCard.suit));
 
   return (
     <div
@@ -337,8 +341,8 @@ export const UnitCard: React.FC<UnitCardProps> = ({
                 </span>
               )}
               {extraCardCount > 0 && !isHiddenFromViewer && (
-                <span className="text-[7.5px] font-mono text-zinc-500 bg-zinc-100 px-0.5 rounded border border-zinc-300">
-                  {`+${extraCardCount}`}
+                <span className={`font-mono bg-zinc-100 px-0.5 rounded border border-zinc-300 ${otherSuitCards ? "text-[11px] font-bold text-zinc-950" : "text-[7.5px] text-zinc-500"}`}>
+                  {otherSuitCards ? <RichCardText text={`+${otherSuitCards}`} /> : `+${extraCardCount}`}
                 </span>
               )}
             </div>

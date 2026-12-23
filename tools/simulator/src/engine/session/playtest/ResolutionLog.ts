@@ -18,7 +18,7 @@ function isTrace(event: CanonicalGameEvent): boolean {
 /** 条件に合ったときだけ何かが起きるアクションか。先に条件を確かめて止まるものと、else のない if だけでできているもの */
 function isConditional(actionId: string): boolean {
   const effect: any[] = getPresentationRules().actions.find((a) => a.id === actionId)?.effect ?? [];
-  const isCheck = (step: any) => "matchRequestKeyCards" in step || "checkActionTarget" in step;
+  const isCheck = (step: any) => ["matchRequestKeyCards", "checkActionTarget", "checkActiveComponent"].some((name) => name in step);
   const isIfOnly = (step: any) => { const branch = step.if ?? step.ifResult; return Boolean(branch) && !branch.else; };
   return effect.length > 0 && ("guardCondition" in effect[0] || effect.every((step) => isCheck(step) || isIfOnly(step)));
 }
@@ -42,6 +42,7 @@ const NOTHING_FOUND: Record<string, string> = {
   selectTrump: "選べるものがなく",
   selectCards: "選べるものがなく",
   selectUnits: "選べるものがなく",
+  moveCardToTrump: "選べるものがなく",
   moveMatchingUnitsToGraveyard: "当てはまるものがなく",
   moveMatchingUnitsToLife: "当てはまるものがなく",
 };

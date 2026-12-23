@@ -143,7 +143,7 @@ const TrumpDetail: React.FC<{ playerName: string; trump: TrumpDescription; fogs:
   </div>
 );
 
-const RuleList: React.FC<{ items: readonly { name: string; text?: string }[] }> = ({ items }) => (
+export const RuleList: React.FC<{ items: readonly { name: string; text?: string }[] }> = ({ items }) => (
   <>
     {items.map((item, i) => (
       <div key={i} className="rounded border border-zinc-200 bg-zinc-50 p-2">

@@ -53,7 +53,7 @@ function soldierName(unitId: string, ...states: any[]): string {
 
 /** 記録と知らせに書く、ユニットの名前。表の兵士には札を添える（例: 一般兵 ♡6）。伏せた防壁は番号だけで、札は書かない */
 function unitName(unit: any, field: readonly any[] = []): string {
-  const cards = getCharacterType(unit) === "soldier" && unit.face !== "down" ? (unit.cards ?? []).map((c: any) => formatCardCodeDisplay(`${c.suit}${c.rank}`)) : [];
+  const cards = getCharacterType(unit, getPresentationRules().components) === "soldier" && unit.face !== "down" ? (unit.cards ?? []).map((c: any) => formatCardCodeDisplay(`${c.suit}${c.rank}`)) : [];
   return [getUnitDisplayName(unit, field), cards.join("+")].filter(Boolean).join(" ");
 }
 
@@ -756,6 +756,18 @@ export class ViewerAwareGameEventFormatter {
       }));
     }
 
+    // 5.35. 手札から、ライフの一番上か一番下を選んで置いた札（先読み）。札の名前は、本人だけが見る
+    for (const [index, moved] of (canonicalEvents ?? []).entries()) {
+      if (moved.type !== "card.moved" || !moved.lifePosition || moved.from.kind !== "zone" || moved.from.zone !== "hand") continue;
+      at = index;
+      const { playerId } = moved.from;
+      const card = viewerPlayerId === playerId ? nextState.players?.[playerId]?.life?.find((c: any) => c.id === moved.cardId) : undefined;
+      const text = `${getPlayerName(playerId)} が手札1枚${card ? `（${formatCardCodeDisplay(`${card.suit}${card.rank}`)}）` : ""}をライフの${moved.lifePosition === "top" ? "一番上" : "一番下"}に置きました`;
+      events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", {
+        actorPlayerId: playerId as PlayerKey, actorName: getPlayerName(playerId), sourceRequestId: moved.cause?.requestId, flash: { badge: "ライフへ", text },
+      }));
+    }
+
     // 5.4. 対象でないユニットが、兵士や防壁に変わった（幻影、ファントムリバース）。対象が変わったこと（リバース）は、リクエストの行で分かる
     const allRequests: any[] = [...nextStageHistory, ...(nextState.stage?.requests ?? []), ...(prevState.stage?.requests ?? [])];
     for (const [index, changed] of (canonicalEvents ?? []).entries()) {
@@ -777,6 +789,8 @@ export class ViewerAwareGameEventFormatter {
     }
 
     // 5.5. 効果で、表になって場に出たユニット。伏せて出た防壁は、札を書けないので、解決の行だけにする。ライフから出た分は、4 の行に書いた
+    /** 何枚かのカードで1体のユニット（2枚組の兵士）は、1行にまとめる */
+    const entered = new Set<string>();
     for (const [index, moved] of (canonicalEvents ?? []).entries()) {
       if (moved.type !== "card.moved" || moved.to.kind !== "zone" || moved.to.zone !== "field") continue;
       const from = moved.from.kind === "zone" ? moved.from.zone : undefined;
@@ -785,11 +799,17 @@ export class ViewerAwareGameEventFormatter {
       const unit = field.find((u) => u.cards?.some((c: any) => c.id === moved.cardId));
       // 前から場にいたユニットに重ねた札（装備）は、場に出たユニットではない
       const isNew = unit && !prevState.players?.[playerId]?.field?.some((u: any) => u.unitId === unit.unitId);
-      if (from === "life" || !isNew || unit.face === "down") continue;
+      if (from === "life" || !isNew || unit.face === "down" || entered.has(unit.unitId)) continue;
+      entered.add(unit.unitId);
+      const origins = new Set((canonicalEvents ?? []).flatMap((e) =>
+        e.type === "card.moved" && e.to.kind === "zone" && e.to.zone === "field" && unit.cards.some((c: any) => c.id === e.cardId)
+          ? [e.from.kind !== "zone" ? "キーカード" : e.from.zone === "trump" ? "切札" : findPlayerZone(e.from.zone)?.label ?? e.from.zone]
+          : []
+      ));
       at = index;
       const pName = getPlayerName(playerId);
       const unitLabel = `${pName} の ${unitName(unit, field)}`;
-      const text = `${unitLabel} が${from ? `${findPlayerZone(from)?.label ?? from}から` : ""}場に出ました`;
+      const text = `${unitLabel} が${origins.size > 1 ? `、${[...origins].join("と")}を合わせて` : from ? `${findPlayerZone(from)?.label ?? from}から` : ""}場に出ました`;
       events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", {
         actorPlayerId: playerId as PlayerKey, actorName: pName, unitId: unit.unitId, unitLabel, sourceRequestId: moved.cause?.requestId, flash: { badge: "場へ", text },
       }));

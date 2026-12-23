@@ -1,5 +1,6 @@
 import { formatCardDisplay } from "../../rules/cardUtils";
 import { getCharacterType } from "../../rules/characterUtils";
+import { getPresentationRules } from "./PresentationRules";
 
 /**
  * コストの文の「$S (一般兵 墓地)」に、どの兵士かが分かる札を添える（例: "$S (一般兵 ♡6 墓地)"）。画面に出すときにだけ使う。
@@ -13,7 +14,7 @@ export function nameSacrificedUnits(summary: string, unitIds: readonly string[],
   return summary.replace(/(\$S \()([^)]*)( 墓地\))/, (_, start: string, names: string, end: string) =>
     start + names.split(", ").map((name, i) => {
       const unit = units.find((u) => u?.unitId === unitIds[i]);
-      const cards = isPayer || getCharacterType(unit) === "soldier" ? (unit?.cards ?? []).map(formatCardDisplay) : [];
+      const cards = isPayer || getCharacterType(unit, getPresentationRules().components) === "soldier" ? (unit?.cards ?? []).map(formatCardDisplay) : [];
       return [name, cards.join("+")].filter(Boolean).join(" ");
     }).join(", ") + end);
 }

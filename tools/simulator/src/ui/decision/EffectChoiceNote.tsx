@@ -44,7 +44,23 @@ const orderedUnitsOf = (request: Request): readonly UnitView[] => {
   return fieldsOf(request).filter((u) => ids.has(u.unitId));
 };
 
-/** 自分のユニットを1体だけ選んでいるか（ドレイン）。数を選ぶ画面（AttackerSelectionEditor）でなく、ふつうの一覧から選ぶ */
+/** 選ぶ画面に出す、ユニットの名前。相手のものには「相手の」を付け、伏せてあれば札を書かない（例: 相手の 防壁① ） */
+export function nameChoiceUnit(request: Request, unitId: string): string {
+  const owner = request.observation?.players.find((p) => p.field.some((u) => u.unitId === unitId));
+  const unit = owner?.field.find((u) => u.unitId === unitId);
+  if (!owner || !unit) return unitId;
+  if (owner.playerId === request.playerId) return nameOwnUnit(unit, owner.field);
+  return `相手の ${unit.face === "down" ? getUnitDisplayName(unit, owner.field) : nameOwnUnit(unit, owner.field)}`;
+}
+
+/** だれの場のユニットから選ぶか */
+function describeChoiceFields(request: Request): string {
+  const ids = new Set((request.catalog.effectSelections ?? []).flatMap((e) => e.selectedValues ?? []));
+  const owners = (request.observation?.players ?? []).filter((p) => p.field.some((u) => ids.has(u.unitId))).map((p) => (p.playerId === request.playerId ? "自分" : "相手"));
+  return owners.length > 1 ? "両方のプレイヤー" : owners[0] ?? "自分";
+}
+
+/** ユニットを1体だけ選んでいるか（ドレイン、破砕士召喚）。数を選ぶ画面（AttackerSelectionEditor）でなく、ふつうの一覧から選ぶ */
 export const isOneUnitRequest = ({ source }: Request): boolean => source?.type === "EFFECT_RESOLUTION" && source.unitChoice?.max === 1;
 
 /** 選んだ札を、この効果で捨てるか */
@@ -57,7 +73,7 @@ function isDiscarding({ source }: Request): boolean {
 
 /** 何をいくつ選ぶか。書くことがなければ undefined */
 function describeWhatToChoose(request: Request): string | undefined {
-  if (isOneUnitRequest(request)) return "自分の場から、1体を選びます。盤面をタップしても選べます。";
+  if (isOneUnitRequest(request)) return `${describeChoiceFields(request)}の場から、1体を選びます。盤面をタップしても選べます。`;
   const position = request.source.type === "EFFECT_RESOLUTION" ? request.source.lifePosition : undefined;
   if (position) return `ライフの${position === "top" ? "一番上" : "一番下"}に置く自分のカードを、上になるものから1枚ずつ選びます。選んだ順は、相手には見えません。`;
   if (isUnitOrderRequest(request)) {
@@ -65,6 +81,7 @@ function describeWhatToChoose(request: Request): string | undefined {
     const what = orderedUnitsOf(request).every((u) => isBulwarkType(u, components)) ? "防壁の順番" : "場の並び";
     return `${what}を、ライフ側の1番目から1つずつ選びます。盤面をタップしても選べます。`;
   }
+  if (request.catalog.effectSelections?.some((e) => e.selectionType === "option")) return "どれか1つを選びます。";
   const cards = (request.catalog.effectSelections ?? []).filter((e) => e.selectionType === "card");
   if (cards.length === 0) return undefined;
   const counts = cards.map((e) => e.selectedValues?.length ?? 0);

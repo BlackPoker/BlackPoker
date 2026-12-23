@@ -506,7 +506,9 @@ export class LegalPatternGenerator {
       ? this.getPowerSet(candidates)
       : Array.from({ length: most + 1 }, (_, count) => this.getCombinations(candidates, count)).flat();
     const powerSet = subsets.filter((subset) => subset.length >= needed);
-    const nameOf = (u: any) => [getUnitDisplayName(u, state.players?.[playerId]?.field ?? []), ...(u.face === "down" ? [] : [(u.cards ?? []).map(formatCardDisplay).join("+")])].join(" ");
+    // 相手の場からも選べるとき（破砕士召喚の防壁）は、だれのものかを付ける。伏せたユニットは、盤面の番号だけ
+    const ownerOf = (u: any) => findPlacedUnit(state, u.unitId)?.ownerKey ?? playerId;
+    const nameOf = (u: any) => [`${ownerOf(u) === playerId ? "" : "相手の"}${getUnitDisplayName(u, state.players?.[ownerOf(u)]?.field ?? [])}`, ...(u.face === "down" ? [] : [(u.cards ?? []).map(formatCardDisplay).join("+")])].join(" ");
 
     const effectSelections: any[] = [];
     const patterns: LegalPattern[] = [];
