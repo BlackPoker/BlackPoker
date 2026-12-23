@@ -1,0 +1,1 @@
+const r=e=>e.replace(/[&<>]/g,p=>({"&":"&amp;","<":"&lt;",">":"&gt;"})[p]).replace(/([♠♥♦♣])(10|[2-9AJQK])?/g,(p,a,c="")=>`<span class="pip${"♥♦".includes(a)?" red":""}"><i>${a}</i>${c}</span>`);export{r};
