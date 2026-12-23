@@ -13,6 +13,7 @@ import { loadRulePackageForBrowser } from "../../engine/rules/BrowserRuleLoader"
 import { GameSession } from "../../engine/session/GameSession";
 import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
+import { BattleRelationPresenter } from "../../ui/game/BattleRelationPresenter";
 import { GameLog } from "../../ui/game/GameLog";
 import { judgeKeptAutoPass } from "../../ui/playtest/keepAutoPass";
 import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
@@ -484,6 +485,34 @@ describe("アタッカーを選ぶ画面の、兵士の書き方", () => {
     expect(s.sent).toEqual([{ decisionId, stateVersion, selectedPatternRef: expect.any(Number) }]);
     const ids = catalog.effectSelections[patterns[s.sent[0].selectedPatternRef].effectSelectionRef!].selectedValues!;
     expect([...ids].sort()).toEqual([s.me.field[0].unitId, s.me.field[2].unitId].sort());
+  });
+});
+
+describe("ブロックの印", () => {
+  /** ♠9 で攻撃し、相手の ♣8 と防壁がブロックしたところ。change で、その後の盤面にする */
+  const boards = (change?: (attacker: any, b: Board) => void) => {
+    const b = pairBoard({ field: ["S9"] }, { field: ["C8", "-C5"] });
+    const [attacker] = b.me.field;
+    attacker.battle = { role: "attacker" };
+    for (const u of b.foe.field) u.battle = { role: "blocker", blocksUnitId: attacker.unitId };
+    change?.(attacker, b);
+    const observation = observe(b.session, b.foeKey);
+    const relations = BattleRelationPresenter.buildPresentationMap(undefined, observation);
+    const player = PlayerObservationPresenter.buildPlayerViewModel(b.foeKey, observation, b.session.state, b.foeKey as any);
+    return htmlText(<PlayerBoard playerKey={b.foeKey} viewModel={player} battleRelationMap={relations} />);
+  };
+  /** 広い画面と狭い画面の、2体分 */
+  const marks = (text: string) => text.match(/(BLOCK 防御中|BLK 防御中|BLK)( ?→ ?(一般兵 ♠9|防壁①))?/g);
+
+  it("攻撃している兵士をブロックしている間は、だれをブロックしているかを書く", () => {
+    expect(marks(boards())!.sort()).toEqual(["BLK → 一般兵 ♠9", "BLK → 一般兵 ♠9", "BLOCK 防御中→ 一般兵 ♠9", "BLOCK 防御中→ 一般兵 ♠9"]);
+  });
+
+  it("ブロックした相手がリバースで防壁になったら、場を離れたときと同じに、「防御中」だけを書く", () => {
+    const left = boards((_, { me }) => { me.field = []; });
+    const turned = boards((attacker) => { Object.assign(attacker, { componentId: "character.bulwark", kind: "防壁", face: "down", battle: undefined }); });
+    expect(marks(left)!.sort()).toEqual(["BLK 防御中", "BLK 防御中", "BLOCK 防御中", "BLOCK 防御中"]);
+    expect(turned).toBe(left);
   });
 });
 

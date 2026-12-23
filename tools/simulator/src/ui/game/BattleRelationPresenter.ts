@@ -162,7 +162,8 @@ export class BattleRelationPresenter {
 
       if (unit.battle?.role === "blocker" && unit.battle?.blocksUnitId) {
         const attackerInfo = map.get(unit.battle.blocksUnitId);
-        if (attackerInfo) {
+        // リバースで防壁になるなどして、もう攻撃していなければ、場を離れたときと同じに、つながりを出さない
+        if (attackerInfo?.role === "attacker") {
           // ブロッカー側にアタッカー番号・HumanLabelを設定
           (info as any).targetBadge = attackerInfo.badge;
           (info as any).targetHumanLabel = attackerInfo.humanLabel;
