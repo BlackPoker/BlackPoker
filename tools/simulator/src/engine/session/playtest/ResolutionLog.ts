@@ -2,6 +2,7 @@ import type { CanonicalGameEvent, RequestResolvedEvent, RequestTargetChangedEven
 import type { TargetSelection } from "../../../domain/decision/DecisionCatalog";
 import type { PlayerKey } from "../../../domain/decision/DecisionSource";
 import { PlaytestTargetPresenter } from "../../decision/PlaytestTargetPresenter";
+import { toLogSuits } from "../../rules/cardUtils";
 import { CommandRegistry } from "../../rules/CommandRegistry";
 import { ExpressionEvaluator } from "../../rules/ExpressionEvaluator";
 import { getTrumpFaceUpComponent } from "../../rules/trumpUtils";
@@ -134,12 +135,12 @@ export function targetSparedReason(request: any, state: any): string | undefined
 
 export const actionNameOf = (actionId: string) => getPresentationRules().actions.find((a) => a.id === actionId)?.name ?? actionId;
 
-/** 対象が変わったリクエストの文。例: "「ダウン」の対象: Player A の 英雄 ♥Q → Player A の 一般兵 ♠5" */
+/** 対象が変わったリクエストの文。例: "「ダウン」の対象: Player A の 英雄 ♡Q → Player A の 一般兵 ♠5" */
 export function describeTargetChange(event: RequestTargetChangedEvent, state: any, viewer: PlayerKey | undefined): { actionName: string; change: string } {
   const { components } = getPresentationRules();
   const labelOf = (target: any) => {
     const selection = { targetType: target?.type, targetUnitId: target?.unitId, targetRequestId: target?.requestId, targetPlayerKey: target?.targetPlayerKey } as TargetSelection;
-    return PlaytestTargetPresenter.formatTarget(selection, state, viewer ?? SHARED_VIEWER, components).primaryLabel;
+    return toLogSuits(PlaytestTargetPresenter.formatTarget(selection, state, viewer ?? SHARED_VIEWER, components).primaryLabel);
   };
   return {
     actionName: actionNameOf(event.actionRef),

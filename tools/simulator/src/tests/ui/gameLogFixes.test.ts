@@ -131,10 +131,10 @@ describe("対戦の記録の不具合（#734、実装計画の順7）", () => {
     passAll(g.session, (q) => Math.max(0, q.patterns.findIndex((p) => (q.catalog.effectSelections?.[p.effectSelectionRef!] as any)?.targetSelection?.targetUnitId === second.unitId)));
     for (const lines of [g.log.both, g.log.p1, g.log.p2]) {
       expect(lines.filter((l) => l.startsWith("[対象変更]"))).toEqual([
-        `[対象変更] ${g.name[g.me]} の「ダウン」の対象が変わりました: ${g.name[g.foe]} の 一般兵 ♣9 → ${g.name[g.foe]} の 一般兵 ♦8`,
+        `[対象変更] ${g.name[g.me]} の「ダウン」の対象が変わりました: ${g.name[g.foe]} の 一般兵 ♣9 → ${g.name[g.foe]} の 一般兵 ♢8`,
       ]);
     }
-    expect(flashes(g)).toContain(`対象変更 「ダウン」の対象: ${g.name[g.foe]} の 一般兵 ♣9 → ${g.name[g.foe]} の 一般兵 ♦8`);
+    expect(flashes(g)).toContain(`対象変更 「ダウン」の対象: ${g.name[g.foe]} の 一般兵 ♣9 → ${g.name[g.foe]} の 一般兵 ♢8`);
   });
 
   it("対象が伏せた防壁なら、2人で見る記録と相手の記録に、札の名前を出さない", () => {

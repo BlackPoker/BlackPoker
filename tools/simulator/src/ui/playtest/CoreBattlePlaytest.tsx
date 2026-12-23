@@ -91,7 +91,7 @@ import {
   selectAutoGraveTopCandidate,
   resolveCardDisplayName,
 } from "../../engine/playtest/GraveTopAutoSelector";
-import { formatCardDisplay } from "../../engine/rules/cardUtils";
+import { formatCardDisplay, toLogSuits } from "../../engine/rules/cardUtils";
 import { PlaytestFeedbackModal } from "./PlaytestFeedbackModal";
 import type { PlaytestHumanFeedbackEntryV1 } from "./PlaytestFeedbackTypes";
 import {
@@ -1204,8 +1204,10 @@ export const CoreBattlePlaytest: React.FC = () => {
 
       // 墓地TOP自動選択時のアクションログ出力
       if (actorType === "autoGraveTop") {
-        const cardDisplay = options?.cardName ? ` [${options.cardName}]` : "";
-        addLog(`[AUTO_GRAVE_TOP] 墓地TOPにカード${cardDisplay} を自動選択しました`, "action", nextState);
+        const cardDisplay = options?.cardName ? ` [${toLogSuits(options.cardName)}]` : "";
+        const source = currentStep?.type === "WAITING_FOR_DECISION" ? currentStep.request.source : undefined;
+        const owner = source?.type === "ZONE_TOP_SELECTION" ? `${source.playerId === "p1" ? "Player A" : "Player B"} の` : "";
+        addLog(`[AUTO_GRAVE_TOP] ${owner}墓地TOPにカード${cardDisplay} を自動選択しました`, "action", nextState);
       }
 
       // State 遷移からイベントログを自動生成・蓄積 (Human vs AI では閲覧者視点で非公開情報秘匿)

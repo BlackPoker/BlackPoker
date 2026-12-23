@@ -21,7 +21,10 @@ export async function openScene(p1: ScenarioPlayerV1, p2: ScenarioPlayerV1 = {},
   await s.press(begin, "初期盤面で対戦開始");
   await s.call(() => s.root.findByType(MobileHeaderMenu).props.onSelectGraveTopSelectionMode(graveTop));
   const isWaiting = () => s.root.findAllByType(PassAndPlayOverlay).length > 0;
-  const handOver = () => (isWaiting() ? s.call(() => s.root.findByType(PassAndPlayOverlay).props.onReady()) : undefined);
+  /** 次の人に渡す。渡してすぐ、墓地の一番上が自動で決まって、また渡すことがあるので、渡し終わるまで続ける */
+  const handOver = async () => {
+    for (let i = 0; i < 5 && isWaiting(); i++) await s.call(() => s.root.findByType(PassAndPlayOverlay).props.onReady());
+  };
   await handOver();
   // 狭い画面では、下の帯（MobileDecisionDock）が、選択肢の画面と同じものを受け取っている
   const panel = () => s.root.findAll((n) => n.props.request?.patterns && n.props.onSubmit)[0].props as { request: DecisionRequest; onSubmit: (response: any, options?: any) => void };

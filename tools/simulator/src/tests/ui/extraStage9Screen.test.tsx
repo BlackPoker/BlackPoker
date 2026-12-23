@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import TestRenderer from "react-test-renderer";
 import { parse } from "yaml";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { getAvailableEnvironments } from "../../engine/playtest/PlaytestEnvironmentController";
 import { loadRegulationCatalogForBrowser } from "../../engine/regulation/BrowserRegulationLoader";
@@ -13,6 +13,7 @@ import { loadRulePackageForBrowser } from "../../engine/rules/BrowserRuleLoader"
 import { GameSession } from "../../engine/session/GameSession";
 import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
+import { GameLog } from "../../ui/game/GameLog";
 import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
 import { PlayerBoard } from "../../ui/game/PlayerBoard";
 import { PlayerObservationPresenter } from "../../ui/game/PlayerObservationPresenter";
@@ -31,6 +32,8 @@ const textOf = (node: any): string => (typeof node === "string" ? node : (node.c
 const htmlText = (element: React.ReactElement) => renderToStaticMarkup(element).replace(/<[^>]*>/g, "");
 const observe = (session: GameSession, viewer: string) => ObservationFactory.createObservation(session.state, viewer, { components: session.rulePackage.components });
 const playerOf = (session: GameSession, viewer: string, owner: string) => observe(session, viewer).players.find((p) => p.playerId === owner)!;
+
+afterEach(() => void vi.unstubAllGlobals()); // openScene が替えた window を、ほかの試験に残さない
 
 /** 墓地の一番上を選ぶ間を進める */
 const settleTop = (session: GameSession) => { while (waiting(session).source.type === "ZONE_TOP_SELECTION") submit(session, 0); };
@@ -245,5 +248,27 @@ describe("探して見つからなかった領域の中身は、見た本人の�
     expect(detailsOf(s)).toEqual([]);
     expect(s.screen()).not.toContain("見た札");
     expect(s.screen()).toContain("♣K はありませんでした");
+  });
+});
+
+describe("墓地の一番上を自動で選んだ記録", () => {
+  useStoppedClock();
+  it("だれの墓地かを書き、マークの形をほかの記録とそろえる", async () => {
+    const s = await openScene(
+      { trumps: [{ card: card("SK"), face: "up" }], field: ["H2", "D3", "H4", "D4"].map(soldier), hand: [card("CK")] },
+      { field: ["H6", "D7"].map(soldier) }, "auto"
+    );
+    await s.play("action.summonDarkLord");
+    for (let i = 0; i < 12; i++) {
+      await s.handOver();
+      if (s.players().p1.field.some((u: any) => u.componentId === "character.darklord")) break;
+      await (s.request().source.type === "ACTION_REQUEST" ? s.pass() : s.send(0));
+    }
+    await s.handOver();
+    const logs: string[] = s.root.findAllByType(GameLog)[0].props.logs.map((l: any) => l.message);
+    const auto = logs.filter((m) => m.startsWith("[AUTO_GRAVE_TOP]"));
+    expect(auto[0]).toMatch(/^\[AUTO_GRAVE_TOP\] Player A の墓地TOPにカード \[[♡♢][23]\] を自動選択しました$/);
+    expect(auto.filter((m) => m.includes("Player B"))[0]).toMatch(/^\[AUTO_GRAVE_TOP\] Player B の墓地TOPにカード \[[♡♢][67]\] を自動選択しました$/);
+    expect(logs.filter((m) => /[♥♦]/.test(m))).toEqual([]);
   });
 });

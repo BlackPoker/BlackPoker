@@ -65,6 +65,9 @@ export function isRedSuit(suit?: string): boolean {
   return norm === "heart" || norm === "diamond";
 }
 
+/** 記録の文に入れる札の名前。記録は文字のまま出すので、マークを公式の文と同じ ♡・♢ にそろえる */
+export const toLogSuits = (text: string): string => text.replace(/♥/g, "♡").replace(/♦/g, "♢");
+
 /** 札のコード（"S6"、2枚なら "S6+JJoker"）を、画面に出す書き方（♠6+★J）にする */
 export function formatCardCode(code: string): string {
   return nameJoker(code, "★J").replace(/[SHDC♡♢]/g, (suit) => formatOfficialSuitSymbol(suit));

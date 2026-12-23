@@ -4,10 +4,12 @@ import { noEffectReason } from "../../engine/session/playtest/ResolutionLog";
 import { describeSearchedZone } from "../../engine/session/playtest/SearchedZone";
 import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/ViewerAwareGameEventFormatter";
-import { act, Board, pass, passAll, play, refresh, settle, Side, takeCard } from "../rules-vnext/extraGame";
+import { act, Board, extraGame, pass, passAll, play, refresh, settle, Side, submit, takeCard, waiting } from "../rules-vnext/extraGame";
 import { choose, pairBoard, passToChoice } from "../rules-vnext/extraPairs";
 import { record } from "./gameLogSupport";
 
+/** 種から決まる 0〜1 の数の列 */
+const seededRandom = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 const start = (mine: Side, theirs: Side = {}, prepare: (b: Board) => void = () => {}) => {
   const b = pairBoard(mine, theirs);
   prepare(b);
@@ -140,5 +142,21 @@ describe("探して見つからなかったとき、見た札を、見た本人�
     const openText = [...eventsFor().map(({ privateDetail, ...rest }) => JSON.stringify(rest)), ...b.log.flashes.map((f) => JSON.stringify(f))].join("\n");
     for (const name of names) expect(openText).not.toContain(name);
     expect(JSON.stringify(all.slice(before).filter((e) => e.type === "zone.searched"))).not.toMatch(new RegExp(secret.map((c: any) => c.id).join("|")));
+  });
+});
+
+describe("記録と知らせの、マークの形", () => {
+  it("どの対戦でも、♡と♢だけで、塗った♥と♦は混ざらない", () => {
+    let reds = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const session = extraGame(seed);
+      const log = record(session);
+      const random = seededRandom(seed);
+      for (let i = 0; i < 150 && session.advance().type !== "FINISHED"; i++) submit(session, Math.floor(random() * waiting(session).patterns.length));
+      const all = [...log.both, ...log.p1, ...log.p2, ...log.flashes.flatMap((f) => [f.mainText, f.subText ?? "", f.detailBadge ?? ""])];
+      reds += all.filter((m) => /[♡♢]/.test(m)).length;
+      expect(all.filter((m) => /[♥♦]/.test(m))).toEqual([]);
+    }
+    expect(reds).toBeGreaterThan(50);
   });
 });
