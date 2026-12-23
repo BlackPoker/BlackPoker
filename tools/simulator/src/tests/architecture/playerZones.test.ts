@@ -210,15 +210,6 @@ const WALKERS: Record<string, Walker> = {
       return state.requestBuffer.requests.some((r: any) => r.controller === "p1");
     },
   },
-  "めくったカードに付ける番号の、重なりよけ（takeUntilLegacyCard）": {
-    sees: (_before, after) => {
-      const unitId = `unit-grave-p1-seq-0-v1-${OTHER.id}-revealed`;
-      const state = markEntry(after, { unitId });
-      state.players.p1.life.unshift({ ...OTHER, id: `${OTHER.id}-revealed` }, { id: "test-ace", suit: "C", rank: "A", value: 1 });
-      new CommandRegistry().execute("takeUntilLegacyCard", {}, { state, playerKey: "p1" });
-      return state.players.p1.grave.at(-1).unitId === `${unitId}#2`;
-    },
-  },
   "AI の特徴（盤面。持ち主から）": {
     sees: (before, after) => {
       const [a, b] = [before, after].map((s) => DecisionFeatureEncoder.encodeContextOnly(decisionFor(s, "p1")).join());

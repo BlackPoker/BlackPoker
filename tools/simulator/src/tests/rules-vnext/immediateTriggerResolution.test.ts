@@ -253,6 +253,8 @@ actions:
     triggerCondition:
       event: cardMoved
       condition:
+        turnRelation:
+          relation: turnPlayer
         fromZone: hand
         toZone: request
     effect:
@@ -270,6 +272,8 @@ actions:
     triggerCondition:
       event: cardMoved
       condition:
+        turnRelation:
+          relation: turnPlayer
         fromZone: hand
         toZone: request
     effect:
@@ -295,6 +299,8 @@ actions:
     triggerCondition:
       event: cardMoved
       condition:
+        turnRelation:
+          relation: turnPlayer
         fromZone: hand
         toZone: request
     effect:
@@ -310,6 +316,8 @@ actions:
     triggerCondition:
       event: cardMoved
       condition:
+        turnRelation:
+          relation: turnPlayer
         fromZone: hand
         toZone: request
     effect:
