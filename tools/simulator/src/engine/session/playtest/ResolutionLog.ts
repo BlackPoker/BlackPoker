@@ -7,6 +7,7 @@ import { CommandRegistry } from "../../rules/CommandRegistry";
 import { ExpressionEvaluator } from "../../rules/ExpressionEvaluator";
 import { getTrumpFaceUpComponent } from "../../rules/trumpUtils";
 import { findPlacedUnit } from "../../rules/unitLookup";
+import { firstUnitChoice } from "./EmptyChoice";
 import { getPresentationRules } from "./PresentationRules";
 
 /** 記録を2人で1つ見るときの、見る人。どちらの持ち主でもないので、伏せた札はどれも見えない扱いになる */
@@ -88,7 +89,10 @@ const NOTHING_FOUND: Record<string, string> = {
 };
 
 function nothingFoundReason(actionId: string): string | undefined {
-  const effect = getPresentationRules().actions.find((a) => a.id === actionId)?.effect ?? [];
+  const action = getPresentationRules().actions.find((a) => a.id === actionId);
+  const units = firstUnitChoice(action);
+  if (units) return `${units.missing(units.owner === "self" ? "発動者" : "対戦相手")}ないため`; // 2人で1つの記録を見るので、「自分」とは書かない
+  const effect = action?.effect ?? [];
   return effect.flatMap((step) => Object.keys(step)).map((name) => NOTHING_FOUND[name]).find((reason) => reason !== undefined);
 }
 
@@ -129,7 +133,7 @@ export function targetSparedReason(request: any, state: any): string | undefined
   const last = effect.at(-1)?.if;
   const isLastMove = Boolean(last) && !last.else && last.then.some((step: any) => step.moveToGraveyard?.target === "target");
   if (!isLastMove || findPlacedUnit(state, request.targets?.[0]?.unitId) === undefined) return undefined;
-  // 1体も移せなかったときは「選べるものがなく」と、もう書いてある。残るのは、合計が足りなかったときだけ
+  // 1体も移せなかったときは「兵士がいないため」と、もう書いてある。残るのは、合計が足りなかったときだけ
   return UNMET_REASONS[clausesOf(last.condition).at(-1)!] ?? UNMET;
 }
 

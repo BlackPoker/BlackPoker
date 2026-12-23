@@ -60,7 +60,7 @@ describe("ドレイン", () => {
     const { session, log, names } = start({ trumps: ["S3"] });
     act(session, { action: "action.drain" });
     passAll(session);
-    expect(lines(log.both, ...SHOWN)).toEqual([`[RESOLVE] 「ドレイン」は選べるものがなく、効果を発揮せずに解決されました (発動者: ${names.me})`]);
+    expect(lines(log.both, ...SHOWN)).toEqual([`[RESOLVE] 「ドレイン」は発動者のキャラクターがいないため、効果を発揮せずに解決されました (発動者: ${names.me})`]);
   });
 });
 

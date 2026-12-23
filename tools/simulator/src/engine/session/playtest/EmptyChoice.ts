@@ -1,6 +1,7 @@
 import type { PlayerKey } from "../../../domain/decision/DecisionSource";
 import { ActionTargetService } from "../../rules/ActionTargetService";
 import { CommandRegistry } from "../../rules/CommandRegistry";
+import { findSelectableUnits } from "../../rules/selectableUnits";
 import { getPresentationRules } from "./PresentationRules";
 
 /** 払うコスト（依頼の catalog.costPayments の1つ） */
@@ -14,9 +15,39 @@ let registry: CommandRegistry | undefined;
 
 const ZONE_NAMES: Record<string, string> = { hand: "手札", grave: "墓地" };
 
+const UNIT_NAMES: Record<string, string> = { soldier: "兵士", bulwark: "防壁" };
+
+/**
+ * 効果の初めの selectUnits が、だれの場の、何を探すか。効果の命令から作る。初めの命令が違うか、だれの場かが決まらなければ undefined。
+ * missing(だれ) は、1体もいないことを書く文の初め（「〜がい」）。どの場にユニットが何体いるかは、2人とも見えている。
+ */
+export function firstUnitChoice(action: any): { args: any; owner: "self" | "opponent"; missing: (who: string) => string } | undefined {
+  const args = action?.effect?.[0]?.selectUnits;
+  if (!args) return undefined;
+  const { relation = "self", decisionPlayer = "self", condition = {} } = args;
+  const isOpponentTarget = (action.targets ?? []).some((t: any) => t.type === "player" && t.condition?.relation === "opponent");
+  const spec = relation === "decisionPlayer" ? decisionPlayer : relation;
+  const owner = ["self", "controller"].includes(spec) ? "self" : spec === "opponent" || (spec === "targetPlayer" && isOpponentTarget) ? "opponent" : undefined;
+  if (!owner) return undefined;
+  const { characterType, componentType: _, ...others } = condition;
+  const name = UNIT_NAMES[characterType] ?? "キャラクター";
+  return { args, owner, missing: (who) => (Object.keys(others).length > 0 ? `${who}の場に選べる${name}がい` : `${who}の${name}がい`) };
+}
+
+/** 選んだもの（id）がなければ、続き（steps）がどれも起きないか。選んだものを動かした結果を見る命令も、起きないほうに数える */
+function areAllSkipped(id: string, steps: readonly Record<string, any>[]): boolean {
+  const lost = [id];
+  return steps.every((step) => {
+    const text = JSON.stringify(step);
+    if (!lost.some((name) => text.includes(name))) return false;
+    lost.push("movedUnits", ...Object.values(step).flatMap((args) => args?.resultId ?? []));
+    return true;
+  });
+}
+
 /**
  * 効果の初めに選ぶものが、今1つもないときの知らせ。リクエストはできて、コストだけを払うことになる（表にできる切札がないオープンなど）。
- * アクションの名前では分けず、効果の命令と、解決するときと同じ探し方で決める。見るのは、playerKey の切札・手札・墓地だけ。
+ * アクションの名前では分けず、効果の命令と、解決するときと同じ探し方で決める。見るのは、playerKey の切札・手札・墓地と、2人とも見えている場だけ。
  * 墓地から選ぶものは、コストで墓地が増えるなら、何が入るか分からないので知らせない。
  */
 export function describeEmptyChoice(
@@ -30,6 +61,7 @@ export function describeEmptyChoice(
   const action = actions.find((a) => a.id === actionId);
   const [first, ...rest] = (action?.effect ?? []) as readonly Record<string, any>[];
   const { selectTrump, selectCards } = first ?? {};
+  const units = firstUnitChoice(action);
   registry ??= new CommandRegistry();
 
   let missing: string | undefined;
@@ -43,12 +75,16 @@ export function describeEmptyChoice(
     const spent = new Set([...keyCardIds, ...(payment?.discardedCardIds ?? [])]);
     const found = registry.getEffectInterpreter().findSelectableCards(selectCards, { state, components } as any, playerKey as PlayerKey);
     if (found.every((card) => spent.has(card.id))) missing = `${ZONE_NAMES[zone]}に、選べるカードがありません。`;
+  } else if (units) {
+    const found = findSelectableUnits({ ...units.args, relation: units.owner }, { state, playerKey: playerKey as PlayerKey, components });
+    if (found.every((unit) => payment?.sacrificedUnitIds?.includes(unit.unitId))) missing = `${units.missing(units.owner === "self" ? "自分" : "対戦相手")}ません。`;
   }
   if (!missing) return undefined;
 
   // 選んだものを使わない続きがあれば、それは起きる（リアニメイトは、対象のキャラクターを墓地に移す）
-  const { id } = selectTrump ?? selectCards;
-  const isAllSkipped = rest.every((step) => JSON.stringify(step).includes(id));
-  if (!isAllSkipped) return missing;
-  return `${missing}${action?.cost ? "コストだけを払います。" : "このままでは、何も起きません。"}`;
+  const { id } = selectTrump ?? selectCards ?? units?.args;
+  if (!areAllSkipped(id, rest)) return missing;
+  // 場のユニットは、解決までに増えることもある
+  const costOnly = units ? "このままでは、コストだけを払います。" : "コストだけを払います。";
+  return `${missing}${action?.cost ? costOnly : "このままでは、何も起きません。"}`;
 }

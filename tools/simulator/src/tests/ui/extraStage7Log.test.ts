@@ -269,7 +269,7 @@ describe("ほかの記録", () => {
   it("薙払：相手の場にキャラクターがいなければ、理由を書く", () => {
     const { session, log, names } = start({ field: ["CJ+S5"] });
     act(session, { action: "action.knightSweep" });
-    expect(lines(log.both, "RESOLVE")).toEqual([`[RESOLVE] 「薙払」は選べるものがなく、効果を発揮せずに解決されました (発動者: ${names.me})`]);
+    expect(lines(log.both, "RESOLVE")).toEqual([`[RESOLVE] 「薙払」は対戦相手のキャラクターがいないため、効果を発揮せずに解決されました (発動者: ${names.me})`]);
   });
 
   it("破砕士召喚：移した相手の防壁と、場に出た破砕士を書く。2体を選んだとは書かない", () => {

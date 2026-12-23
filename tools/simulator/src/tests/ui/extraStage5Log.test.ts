@@ -49,7 +49,7 @@ describe("瞬殺", () => {
     const { session, log, names, foe } = start({ trumps: ["S7"] }, { field: ["C9"] });
     act(session, { action: "action.instantKill", target: foe.field[0].unitId });
     settle(session);
-    expect(lines(log.both, "RESOLVE")).toEqual([`[RESOLVE] 「瞬殺」は選べるものがなく、効果を発揮せずに解決されました (発動者: ${names.me}、対象: ${names.foe} の 一般兵 ♣9)`]);
+    expect(lines(log.both, "RESOLVE")).toEqual([`[RESOLVE] 「瞬殺」は発動者の兵士がいないため、効果を発揮せずに解決されました (発動者: ${names.me}、対象: ${names.foe} の 一般兵 ♣9)`]);
   });
 });
 

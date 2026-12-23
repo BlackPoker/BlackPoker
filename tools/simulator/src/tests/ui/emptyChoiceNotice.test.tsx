@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { describeEmptyChoice } from "../../engine/session/playtest/EmptyChoice";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
 import { act, Board, board, findPattern, passAll, putUnit, refresh, setHand, settle, Side, waiting } from "../rules-vnext/extraGame";
+import { pairBoard } from "../rules-vnext/extraPairs";
 import { textOf } from "../fixtures/extraOpening/playtestScreen";
 import { record } from "./gameLogSupport";
 
@@ -45,6 +46,40 @@ describe("知らせと、本当に起きることが合う", () => {
     expect(log.both.some((l) => l.includes("は選べるものがなく"))).toBe(expected !== undefined);
   });
 
+  const NOTHING = "このままでは、何も起きません。";
+  it.each<[string, string, Side, Side, string | undefined, string?]>([
+    ["兵士がいない瞬殺", "action.instantKill", { trumps: ["S7"] }, { field: ["C9"] }, `自分の兵士がいません。${NOTHING}`, "発動者の兵士がいないため"],
+    ["防壁しかいない瞬殺", "action.instantKill", { trumps: ["S7"], field: ["-H2"] }, { field: ["C9"] }, `自分の兵士がいません。${NOTHING}`, "発動者の兵士がいないため"],
+    ["兵士がいる瞬殺", "action.instantKill", { trumps: ["S7"], field: ["H2"] }, { field: ["C9"] }, undefined],
+    ["キャラクターがいないドレイン", "action.drain", { trumps: ["S3"] }, {}, `自分のキャラクターがいません。${NOTHING}`, "発動者のキャラクターがいないため"],
+    ["防壁がいるドレイン", "action.drain", { trumps: ["S3"], field: ["-H2"] }, {}, undefined],
+    ["相手のキャラクターがいない薙払", "action.knightSweep", { field: ["CJ+S5"] }, {}, "対戦相手のキャラクターがいません。このままでは、コストだけを払います。", "対戦相手のキャラクターがいないため"],
+    ["相手の防壁がいる薙払", "action.knightSweep", { field: ["CJ+S5"] }, { field: ["-H2"] }, undefined],
+    ["兵士がいないアタック", "action.attack", { field: ["-H2"] }, { field: ["C9"] }, `自分の場に選べるキャラクターがいません。${NOTHING}`, "発動者の場に選べるキャラクターがいないため"],
+    ["兵士がいるアタック", "action.attack", { field: ["H2"] }, {}, undefined],
+  ])("場から選ぶもの：%s", (_, action, mine, theirs, expected, reason) => {
+    const b = pairBoard(mine, theirs);
+    refresh(b.session);
+    const index = findPattern(waiting(b.session), { action });
+    expect(index).toBeGreaterThanOrEqual(0); // 選べるまま
+    expect(noticeOf(b, index)).toBe(expected);
+    const log = record(b.session);
+    act(b.session, { action });
+    passAll(b.session);
+    const empty = [log.both, log.p1, log.p2].map((l) => l.filter((line) => line.includes("効果を発揮せずに")));
+    if (reason) for (const l of empty) expect(l).toEqual([expect.stringContaining(`は${reason}、効果を発揮せずに解決されました`)]);
+    else expect(empty).toEqual([[], [], []]);
+  });
+
+  it("コストで墓地へ送る兵士は、数えない", () => {
+    const b = board({ trumps: ["S7"], field: ["H2", "H3"] }, { field: ["C9"] });
+    refresh(b.session);
+    const [one, two] = b.me.field.map((u: any) => u.unitId);
+    const notice = (sacrificedUnitIds: string[]) => describeEmptyChoice("action.instantKill", b.session.state, b.myKey, { sacrificedUnitIds });
+    expect(notice([one])).toBeUndefined();
+    expect(notice([one, two])).toBe(`自分の兵士がいません。${NOTHING}`);
+  });
+
   it("墓地から選ぶもの：墓地が空なら知らせる。続きが起きるリアニメイトは、選べないことだけを書く", () => {
     const start = (hand: string[], grave: number) => {
       const b = board({ hand, field: ["C5"] });
@@ -78,6 +113,20 @@ describe("知らせと、本当に起きることが合う", () => {
       if (p.kind === "ACTION") expect(noticeOf(b, index)).toBeUndefined();
     });
   });
+});
+
+it("場から選ぶもの：相手の防壁の札を入れ替えても、知らせと記録は同じ", () => {
+  const run = (hidden: string, action: string) => {
+    const b = pairBoard({ trumps: ["S7"], field: ["CJ+S5"] }, { field: [`-${hidden}`, "C9"] });
+    if (action === "action.instantKill") b.me.field = [];
+    refresh(b.session);
+    const notice = noticeOf(b, findPattern(waiting(b.session), { action }));
+    const log = record(b.session);
+    act(b.session, { action });
+    return [notice, log.both, log[b.myKey]];
+  };
+  for (const action of ["action.instantKill", "action.knightSweep"]) expect(run("H2", action)).toEqual(run("DQ", action));
+  expect(run("H2", "action.instantKill")[0]).toBe("自分の兵士がいません。このままでは、何も起きません。");
 });
 
 describe("操作パネル", () => {
