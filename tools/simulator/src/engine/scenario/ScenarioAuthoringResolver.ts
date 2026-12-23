@@ -150,6 +150,8 @@ export class ScenarioAuthoringResolver {
       const playerDraft: ScenarioAuthoringPlayerDraftV1 = draft.players[playerKey] || {};
       const allocatedPhysicalIndices = new Set<number>();
       const allocatedOccurrences = new Map<string, Set<number>>();
+      /** 対戦の前に選んだ札 */
+      let selectedPhysicalIndices: ReadonlySet<number> = new Set();
 
       /**
        * PhysicalCardTemplate から ScenarioCardRefV1 を生成
@@ -206,6 +208,9 @@ export class ScenarioAuthoringResolver {
 
         const key = `${ref.suit}-${ref.rank}`;
         const usedOcc = allocatedOccurrences.get(key) ?? new Set<number>();
+        const overlap = candidates.some((c) => selectedPhysicalIndices.has(c.physicalIndex))
+          ? ({ overlapsSelectedCard: true } as const)
+          : {};
 
         let matchedTemplate: PhysicalCardTemplate | undefined;
 
@@ -223,6 +228,7 @@ export class ScenarioAuthoringResolver {
               code: "DUPLICATE_CARD",
               path,
               message: `物理カード "${ref.suit}${ref.rank}" (occurrence: ${ref.occurrence}) は同一プレイヤー内で既に別の領域に配置されています。`,
+              ...overlap,
             });
             return null;
           }
@@ -235,6 +241,7 @@ export class ScenarioAuthoringResolver {
               code: "DUPLICATE_CARD",
               path,
               message: `カード "${ref.suit}${ref.rank}" の全物理カード (${candidates.length}枚) は同一プレイヤー内で既に割り当てられています。`,
+              ...overlap,
             });
             return null;
           }
@@ -254,6 +261,7 @@ export class ScenarioAuthoringResolver {
             code: "DUPLICATE_CARD",
             path,
             message: `物理カード "${ref.suit}${ref.rank}" (index: ${matchedTemplate.physicalIndex}) は同一プレイヤー内で既に別の領域に配置されています。`,
+            ...overlap,
           });
           return null;
         }
@@ -280,6 +288,7 @@ export class ScenarioAuthoringResolver {
           );
         });
       }
+      selectedPhysicalIndices = new Set(allocatedPhysicalIndices);
 
       // 1. フィールドユニット予約
       const resolvedFieldUnits: ScenarioUnitV1[] = [];

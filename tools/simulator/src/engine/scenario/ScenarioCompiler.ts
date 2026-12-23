@@ -347,7 +347,7 @@ export class ScenarioCompiler {
             { suit: sel.suit, rank: sel.rank, occurrence: sel.occurrence },
             `${path}[${index}]`
           );
-          return resolved ? [kind.toZoneEntry?.(resolved, playerKey) ?? resolved] : [];
+          return resolved ? [kind.toZoneEntry?.(resolved, playerKey, index) ?? resolved] : [];
         });
       }
 

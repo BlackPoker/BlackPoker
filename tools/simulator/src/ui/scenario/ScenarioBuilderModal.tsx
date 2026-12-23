@@ -4,12 +4,13 @@ import {
   ScenarioPlayerV1,
   ScenarioUnitV1,
   ScenarioCardRefV1,
+  ScenarioValidationError,
   SCENARIO_SCHEMA_VERSION,
 } from "../../domain/scenario/ScenarioTypes";
-import { RegulationCatalog } from "../../domain/regulation/RegulationDefinition";
-import { RulePackage } from "../../domain/rules/RulePackage";
+import { FrameDefinition, RegulationCatalog } from "../../domain/regulation/RegulationDefinition";
+import { ComponentDefinition, RulePackage } from "../../domain/rules/RulePackage";
 import { RegulationValidator } from "../../engine/regulation/RegulationValidator";
-import { SimulatorDeckProfileResolver } from "../../engine/regulation/SimulatorDeckProfileResolver";
+import { SimulatorDeckProfile, SimulatorDeckProfileResolver } from "../../engine/regulation/SimulatorDeckProfileResolver";
 import { RegulationRulePackageSelector } from "../../engine/regulation/RegulationRulePackageSelector";
 import { formatCardDisplay, formatOfficialSuitSymbol, isRedSuit } from "../../engine/rules/cardUtils";
 import {
@@ -28,7 +29,7 @@ import {
   getAvailableEnvironments,
 } from "../../engine/playtest/PlaytestEnvironmentController";
 import { ScenarioAuthoringResolver } from "../../engine/scenario/ScenarioAuthoringResolver";
-import { ScenarioAuthoringDraftV1 } from "../../domain/scenario/ScenarioAuthoringTypes";
+import { ScenarioAuthoringDraftV1, ScenarioAuthoringResult } from "../../domain/scenario/ScenarioAuthoringTypes";
 import {
   PlaytestMatchMode,
   PlaytestPolicyId,
@@ -37,7 +38,7 @@ import {
 import { ChallengeDefinitionV1 } from "../../domain/challenge/ChallengeDefinition";
 import { RareCardSetupPanel } from "../playtest/RareCardSetupPanel";
 import { RareCardSelectionService } from "../../engine/regulation/RareCardSelectionService";
-import { PreGameSelections, SelectionsBySeat } from "../../engine/regulation/PreGameCardKinds";
+import { PRE_GAME_SEATS, PreGameSeat, PreGameSelections, SelectionsBySeat } from "../../engine/regulation/PreGameCardKinds";
 
 export interface ScenarioStartOptions extends PreGameSelections {
   readonly mode: PlaytestMatchMode;
@@ -143,6 +144,49 @@ export const ScenarioCardIdentity: React.FC<ScenarioCardIdentityProps> = ({ card
 
 const DEFAULT_SUITS: readonly ("S" | "H" | "D" | "C" | "J")[] = ["S", "H", "D", "C"];
 
+/** 選んだ形式で使うもの。必要な定義がそろっていない形式では、error に、始められないわけだけが入る */
+interface ScenarioEnvironment {
+  readonly frame?: FrameDefinition;
+  readonly deckProfile?: SimulatorDeckProfile;
+  readonly components: readonly ComponentDefinition[];
+  readonly error?: string;
+}
+
+function loadScenarioEnvironment(
+  environmentId: string,
+  catalog: RegulationCatalog,
+  fullRulePackage: RulePackage
+): ScenarioEnvironment {
+  const regId = extractRegulationId(environmentId);
+  if (!regId) return { components: fullRulePackage.components };
+  const { regulation, format, frame } = RegulationValidator.validateRegulation(catalog, regId);
+  try {
+    return {
+      frame,
+      deckProfile: SimulatorDeckProfileResolver.resolveDeckProfile(frame!, regId),
+      components: RegulationRulePackageSelector.selectRulePackage(fullRulePackage, format!, regulation, frame).components,
+    };
+  } catch (err: any) {
+    return {
+      components: [],
+      error: `「${regulation?.name}」は、必要な定義がそろっていないため始められません。ほかの対戦環境を選んでください。（${err.message}）`,
+    };
+  }
+}
+
+/** レアカードを、どのモードで選んだか。だれも選んでいない席（既定の札）には書かない */
+type RareCardsChosenIn = { readonly [S in PreGameSeat]?: PlaytestMatchMode };
+
+/** chosen の札が、そのまま使われている席だけに、選んだモードを書く */
+function markChosen(
+  used: SelectionsBySeat,
+  chosen: SelectionsBySeat | undefined,
+  modeOf: (seat: PreGameSeat) => PlaytestMatchMode | undefined
+): RareCardsChosenIn {
+  const seats = PRE_GAME_SEATS.filter((seat) => used[seat] && used[seat] === chosen?.[seat]);
+  return Object.fromEntries(seats.map((seat) => [seat, modeOf(seat)]));
+}
+
 export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
   isOpen,
   onClose,
@@ -172,27 +216,17 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
       .filter((env) => env.isOfficial && env.id !== "official:core-battle");
   }, [catalog, isPreviewMode]);
 
-  const resolveDeckProfileForEnv = useCallback(
-    (envId: string) => {
-      const regId = extractRegulationId(envId);
-      if (!regId) return null;
-      const val = RegulationValidator.validateRegulation(catalog, regId);
-      if (!val.frame) return null;
-      return {
-        frame: val.frame,
-        deckProfile: SimulatorDeckProfileResolver.resolveDeckProfile(val.frame, regId),
-      };
-    },
-    [catalog]
+  const loadEnvironment = useCallback(
+    (envId: string) => loadScenarioEnvironment(envId, catalog, fullRulePackage),
+    [catalog, fullRulePackage]
   );
 
   // その環境で使えるレアカードの選択。使えない席は、既定の札にする
   const resolveRareCardSelections = useCallback(
     (envId: string, chosen: SelectionsBySeat | undefined): SelectionsBySeat => {
-      const resolved = resolveDeckProfileForEnv(envId);
-      const rareCount = resolved?.frame.setup.rareCardCount ?? 0;
-      if (!resolved?.deckProfile || rareCount === 0) return {};
-      const { deckProfile } = resolved;
+      const { frame, deckProfile } = loadEnvironment(envId);
+      const rareCount = frame?.setup.rareCardCount ?? 0;
+      if (!deckProfile || rareCount === 0) return {};
       const usableOrDefault = (seat: "p1" | "p2") =>
         RareCardSelectionService.validateSelections(deckProfile, rareCount, chosen?.[seat]).valid
           ? chosen![seat]
@@ -200,7 +234,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
             RareCardSelectionService.resolveDefaultRareCardSelections(deckProfile, rareCount);
       return { p1: usableOrDefault("p1"), p2: usableOrDefault("p2") };
     },
-    [resolveDeckProfileForEnv]
+    [loadEnvironment]
   );
 
   const resolveTargetEnvironmentId = useCallback(
@@ -230,6 +264,9 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
   // レアカード選択 Draft (初回マウント時の安全な検証初期化)
   const [rareCardSelections, setRareCardSelections] = useState<SelectionsBySeat>(() =>
     resolveRareCardSelections(initialResolvedEnvId, initialRareCardSelections)
+  );
+  const [rareCardsChosenIn, setRareCardsChosenIn] = useState<RareCardsChosenIn>(() =>
+    markChosen(rareCardSelections, initialRareCardSelections, () => initialMode ?? "humanVsHuman")
   );
 
   // 対戦設定 & チャレンジ設定
@@ -337,7 +374,16 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
     setEnvironmentId(targetEnvId);
 
     // closed -> open の遷移時のみ、最新の initialRareCardSelections を対象環境に対して検証して同期
-    if (!wasOpen) setRareCardSelections(resolveRareCardSelections(targetEnvId, initialRareCardSelections));
+    if (!wasOpen) {
+      const resolved = resolveRareCardSelections(targetEnvId, initialRareCardSelections);
+      setRareCardSelections(resolved);
+      // 前に開いたときの札が戻ってきたら、選んだときのモードのまま（人どうしで選んだ札を、モードを替えて開き直しても出さない）
+      const modeBefore = (seat: PreGameSeat) =>
+        rareCardSelections[seat] === resolved[seat] ? rareCardsChosenIn[seat] : undefined;
+      setRareCardsChosenIn(
+        markChosen(resolved, initialRareCardSelections, (seat) => modeBefore(seat) ?? initialMode ?? "humanVsHuman")
+      );
+    }
 
     if (!initialDefinition) {
       setP1PackOpened(false);
@@ -383,54 +429,33 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
   // ユーザーによる対戦環境（レギュレーション）変更ハンドラ
   const handleEnvironmentChange = useCallback(
     (newEnvId: string) => {
+      const resolved = resolveRareCardSelections(newEnvId, rareCardSelections);
       setEnvironmentId(newEnvId);
-      setRareCardSelections((prev) => resolveRareCardSelections(newEnvId, prev));
+      setRareCardSelections(resolved);
+      setRareCardsChosenIn((prev) => markChosen(resolved, rareCardSelections, (seat) => prev[seat]));
     },
-    [resolveRareCardSelections]
+    [resolveRareCardSelections, rareCardSelections]
   );
 
   // 共有通知用ステート
   const [shareNotice, setShareNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  // 現在の環境に対応する Canonical Deck Profile の解決
-  const currentDeckProfile = useMemo(() => {
-    const regId = extractRegulationId(environmentId);
-    if (!regId) return null;
-    const val = RegulationValidator.validateRegulation(catalog, regId);
-    if (!val.frame) return null;
-    return SimulatorDeckProfileResolver.resolveDeckProfile(val.frame, regId);
-  }, [catalog, environmentId]);
+  // 選択中の環境のフレーム、デッキ、コンポーネント定義 (SSOT)
+  const {
+    frame: currentFrame,
+    deckProfile: currentDeckProfile,
+    components: currentComponents,
+    error: environmentError,
+  } = useMemo(() => loadEnvironment(environmentId), [loadEnvironment, environmentId]);
 
   const currentDeckCards = useMemo(() => {
     return currentDeckProfile ? currentDeckProfile.cards : [];
   }, [currentDeckProfile]);
 
-  // 選択中レギュレーションの RulePackage (SSOT)
-  const currentOfficialRulePackage = useMemo(() => {
-    const regId = extractRegulationId(environmentId);
-    if (!regId) return fullRulePackage;
-    const val = RegulationValidator.validateRegulation(catalog, regId);
-    if (!val.regulation || !val.format || !val.frame) return fullRulePackage;
-    return RegulationRulePackageSelector.selectRulePackage(
-      fullRulePackage,
-      val.format,
-      val.regulation,
-      val.frame
-    );
-  }, [catalog, environmentId, fullRulePackage]);
-
   // 利用可能なコンポーネント定義一覧 (SSOT に基づき Extra なしでは巨人を自然に除外)
   const availableComponents = useMemo(() => {
-    return currentOfficialRulePackage.components.filter((c) => c.type === "character");
-  }, [currentOfficialRulePackage]);
-
-  // 選択中フレームおよびパックの有無
-  const currentFrame = useMemo(() => {
-    const regId = extractRegulationId(environmentId);
-    if (!regId) return null;
-    const val = RegulationValidator.validateRegulation(catalog, regId);
-    return val.frame ?? null;
-  }, [catalog, environmentId]);
+    return currentComponents.filter((c) => c.type === "character");
+  }, [currentComponents]);
 
   const currentFrameHasPack = useMemo(() => {
     return typeof currentFrame?.setup.packCount === "number" && currentFrame.setup.packCount > 0;
@@ -529,11 +554,17 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
   ]);
 
   // ScenarioAuthoringResolver による自動補完解決
-  const authoringResult = useMemo(() => {
+  const authoringResult = useMemo((): ScenarioAuthoringResult => {
+    if (environmentError) {
+      return {
+        success: false,
+        errors: [{ code: "UNSUPPORTED_ENVIRONMENT", path: "environmentId", message: environmentError }],
+      };
+    }
     return ScenarioAuthoringResolver.resolve(authoringDraft, catalog, {
       allowUnimplemented: isPreviewMode,
     });
-  }, [authoringDraft, catalog, isPreviewMode]);
+  }, [authoringDraft, catalog, isPreviewMode, environmentError]);
 
   // Canonical な ScenarioDefinitionV1 (Resolver解決結果またはエラー時フォールバック)
   const currentDefinition: ScenarioDefinitionV1 = useMemo(() => {
@@ -692,6 +723,38 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
   const isP2RareReady =
     rareCardCount === 0 || matchMode === "humanVsAi" || (rareCardSelections?.p2?.length ?? 0) === rareCardCount;
   const isRareReady = isP1RareReady && isP2RareReady;
+
+  /** 人どうしで選んだレアカードは、相手も見るこの画面には出さない */
+  const isRareCardHidden = (seat: PreGameSeat): boolean => {
+    const chosenIn = rareCardsChosenIn[seat];
+    return chosenIn !== undefined && (chosenIn === "humanVsHuman" || matchMode === "humanVsHuman");
+  };
+
+  /** タブの帯に出す、レアカードの文 */
+  const formatRareCards = (seat: PreGameSeat): string => {
+    const selections = rareCardSelections[seat];
+    if (!selections || selections.length === 0) return "未選択";
+    if (isRareCardHidden(seat)) return "選択済み";
+    return selections.map((s) => `${formatOfficialSuitSymbol(s.suit)}${s.rank}`).join(", ");
+  };
+
+  /** 検証の欄に出すエラー。出さないレアカードと重なった席は、どの札かを言わずに、1つの文だけにする */
+  const shownErrors = useMemo((): readonly ScenarioValidationError[] => {
+    const errors = compileOutcome.type === "READY" ? [] : compileOutcome.errors;
+    const isOf = (seat: PreGameSeat) => ({ path }: ScenarioValidationError) => path.startsWith(`players.${seat}`);
+    const overlapping = PRE_GAME_SEATS.filter(
+      (seat) => isRareCardHidden(seat) && errors.some((e) => e.overlapsSelectedCard && isOf(seat)(e))
+    );
+    return [
+      ...errors.filter((e) => !overlapping.some((seat) => isOf(seat)(e))),
+      ...overlapping.map((seat) => ({
+        code: "DUPLICATE_CARD" as const,
+        path: `players.${seat}`,
+        message:
+          "置いた札が、対戦の前に選んだレアカードと重なっています。置いた札を替えるか、レアカードを選び直してください。",
+      })),
+    ];
+  }, [compileOutcome, rareCardsChosenIn, matchMode]);
 
   // 共有 URL コピーハンドラ
   const handleCopyShareUrl = async () => {
@@ -878,6 +941,16 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
             </div>
           )}
 
+          {environmentError && (
+            <div
+              role="alert"
+              data-testid="scenario-environment-error"
+              className="p-3 rounded-xl text-xs font-mono font-bold bg-red-50 text-red-800 border border-red-200"
+            >
+              {environmentError}
+            </div>
+          )}
+
           {/* 通知バナー */}
           {shareNotice && (
             <div
@@ -900,13 +973,9 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
               <div className="flex items-center gap-2 text-amber-900">
                 <span className="font-bold">レアカード設定 ({rareCardCount}枚必要):</span>
                 <span>
-                  P1: {rareCardSelections.p1 && rareCardSelections.p1.length > 0
-                    ? rareCardSelections.p1.map((s) => `${formatOfficialSuitSymbol(s.suit)}${s.rank}`).join(", ")
-                    : "未選択"}
+                  P1: {formatRareCards("p1")}
                   {" / "}
-                  P2: {rareCardSelections.p2 && rareCardSelections.p2.length > 0
-                    ? rareCardSelections.p2.map((s) => `${formatOfficialSuitSymbol(s.suit)}${s.rank}`).join(", ")
-                    : "未選択"}
+                  P2: {formatRareCards("p2")}
                 </span>
               </div>
               <button
@@ -1089,8 +1158,14 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
                     rareCardCount={rareCardCount}
                     matchMode={matchMode}
                     confirmedSelections={rareCardSelections}
-                    onConfirmSelections={(sels) => setRareCardSelections(sels)}
-                    onResetSelections={() => setRareCardSelections({})}
+                    onConfirmSelections={(sels) => {
+                      setRareCardSelections(sels);
+                      setRareCardsChosenIn(markChosen(sels, sels, () => matchMode));
+                    }}
+                    onResetSelections={() => {
+                      setRareCardSelections({});
+                      setRareCardsChosenIn({});
+                    }}
                   />
                 </div>
               )}
@@ -1180,10 +1255,10 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
             ) : (
               <div className="flex flex-col gap-1.5 text-red-700 bg-red-50 -m-4 p-4 rounded-xl">
                 <div className="flex items-center gap-1.5 font-bold">
-                  <span>バリデーションエラー ({compileOutcome.errors.length} 件):</span>
+                  <span>バリデーションエラー ({shownErrors.length} 件):</span>
                 </div>
                 <ul className="list-disc list-inside space-y-0.5 text-[11px]">
-                  {compileOutcome.errors.map((err, i) => (
+                  {shownErrors.map((err, i) => (
                     <li key={i}>
                       <span className="font-bold">[{err.code}]</span> {err.path ? `${err.path}: ` : ""}
                       {err.message}

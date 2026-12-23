@@ -104,6 +104,8 @@ export interface ScenarioValidationError {
   readonly code: ScenarioValidationErrorCode;
   readonly path: string;
   readonly message: string;
+  /** 対戦の前に選んだ札（レアカードなど）と重なったときだけ true。相手が選んだ札なら、画面では path と message を出さない */
+  readonly overlapsSelectedCard?: true;
 }
 
 export interface ScenarioValidationResult {
