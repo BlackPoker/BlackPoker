@@ -1,9 +1,11 @@
 /** 分かりにくい表示の直し（#752 の4）の、記録の分。画面の分は extraStage9Screen.test.tsx */
 import { describe, expect, it } from "vitest";
 import { noEffectReason } from "../../engine/session/playtest/ResolutionLog";
+import { describeSearchedZone } from "../../engine/session/playtest/SearchedZone";
 import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
-import { act, Board, pass, passAll, play, refresh, settle, Side } from "../rules-vnext/extraGame";
-import { pairBoard, passToChoice } from "../rules-vnext/extraPairs";
+import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/ViewerAwareGameEventFormatter";
+import { act, Board, pass, passAll, play, refresh, settle, Side, takeCard } from "../rules-vnext/extraGame";
+import { choose, pairBoard, passToChoice } from "../rules-vnext/extraPairs";
 import { record } from "./gameLogSupport";
 
 const start = (mine: Side, theirs: Side = {}, prepare: (b: Board) => void = () => {}) => {
@@ -69,5 +71,74 @@ describe("不発の記録に、理由を書く", () => {
       修繕: "装備の対象にできず", 内乱: "対戦相手の手札のほうが少なく", 魔王召喚: "切札がなくなり", リアニメーター召喚: "切札がなくなり",
     });
     expect(reasons.filter(([, reason]) => reason === undefined || reason === "条件に合わず")).toEqual([]);
+  });
+});
+
+describe("探して見つからなかったとき、見た札を、見た本人にだけ添える", () => {
+  const SYMBOL: Record<string, string> = { S: "♠", H: "♡", D: "♢", C: "♣" };
+  const shown = (c: any) => (c.suit === "J" ? "★Joker" : `${SYMBOL[c.suit]}${c.rank}`);
+  const contents = (event: any) => event.privateDetail?.text.split("：")[1].split(" ").sort();
+
+  it("魔王召喚：見たライフとパックの中身と、ちょうど同じ札。見つけた領域には付かない", () => {
+    const b = start({ trumps: ["SK"], field: ["C2", "C3"], hand: ["S9"] }, {}, ({ me }) => me.grave.push(takeCard(me, "CK")));
+    act(b.session, { action: "action.summonDarkLord" });
+    settle(b.session);
+    passToChoice(b.session);
+    const before = { life: b.me.life.map(shown).sort(), pack: b.me.pack.cards.map(shown).sort() };
+    for (const zone of ["life", "pack"]) choose(b.session, zone);
+    passAll(b.session);
+    const searched = b.log.events.filter((e) => /を見ましたが|を見つけました/.test(e.message));
+    expect(searched.map((e) => contents(e))).toEqual([before.life, before.pack, undefined]);
+    expect(searched[0].privateDetail!.viewer).toBe(b.myKey);
+    expect(searched[0].privateDetail!.text).toContain(`${before.life.length}枚`);
+    // 枚数のほかは、マークと数字の順に並べる。シャッフルした後の順は、だれにも分からない
+    const order = searched[0].privateDetail!.text.split("：")[1].split(" ").map((t) => "♠♡♢♣★".indexOf(t[0]));
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+  });
+
+  it("見つかったときは、何も添えない", () => {
+    const b = start({ trumps: ["HK"], field: ["C2", "C3"] });
+    const inLife = b.me.life.some((c: any) => c.suit === "D" && c.rank === "K");
+    act(b.session, { action: "action.summonGiant" });
+    settle(b.session);
+    passToChoice(b.session);
+    choose(b.session, inLife ? "life" : "pack");
+    expect(b.log.both.join("\n")).toContain("から ♢K を見つけました");
+    expect(b.log.events.filter((e) => e.privateDetail)).toEqual([]);
+  });
+
+  it("見る前に同じ解決で動いた札も、足し引きする。シャッフルした枚数と合わなければ、何も添えない", () => {
+    const c = (id: string, suit: string, value: number) => ({ id, suit, rank: String(value), value });
+    const prev = { players: { p1: { life: [c("a", "S", 5), c("b", "D", 9)], hand: [c("x", "S", 2)] }, p2: { life: [c("z", "C", 3)] } } };
+    const zone = (name: string) => ({ kind: "zone", playerId: "p1", zone: name });
+    const events = (cardCount: number): any[] => [
+      { type: "card.moved", cardId: "a", from: zone("life"), to: zone("grave") },
+      { type: "card.moved", cardId: "x", from: zone("hand"), to: zone("life") },
+      { type: "zone.searched", playerId: "p1", zone: "life", card: { suit: "C", rank: "K" }, found: false },
+      { type: "zone.shuffled", playerId: "p1", zone: "life", cardCount },
+    ];
+    expect(describeSearchedZone(events(2), 2, prev)).toBe("見た札（2枚）：♠2 ♢9");
+    expect(describeSearchedZone(events(3), 2, prev)).toBeUndefined();
+  });
+
+  it("相手の記録、記録の文、知らせ、対戦の記録（canonical）には出ない", () => {
+    const b = start({ trumps: ["SK"], field: ["C2", "C3"], hand: ["CK"] });
+    const before = b.session.logRecorder.getMatchLog().events.length;
+    act(b.session, { action: "action.summonDarkLord" });
+    settle(b.session);
+    passToChoice(b.session);
+    const secret = b.me.pack.cards;
+    const prev = JSON.parse(JSON.stringify(b.session.state));
+    const seen = b.session.logRecorder.getMatchLog().events.length;
+    choose(b.session, "pack");
+    const all = b.session.logRecorder.getMatchLog().events;
+    const eventsFor = (viewer?: string) => ViewerAwareGameEventFormatter.formatStateTransition(prev, b.session.state, viewer as any, all.slice(seen), all);
+    expect(eventsFor(b.myKey).filter((e) => e.privateDetail)).toHaveLength(1);
+    expect(eventsFor().filter((e) => e.privateDetail)).toHaveLength(1); // 2人で見る記録では、見せる相手（viewer）を付けて渡し、画面で分ける
+    expect(eventsFor(b.foeKey).filter((e) => e.privateDetail)).toEqual([]);
+    const names = secret.map(shown);
+    const openText = [...eventsFor().map(({ privateDetail, ...rest }) => JSON.stringify(rest)), ...b.log.flashes.map((f) => JSON.stringify(f))].join("\n");
+    for (const name of names) expect(openText).not.toContain(name);
+    expect(JSON.stringify(all.slice(before).filter((e) => e.type === "zone.searched"))).not.toMatch(new RegExp(secret.map((c: any) => c.id).join("|")));
   });
 });

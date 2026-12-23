@@ -18,6 +18,7 @@ import {
 import { getPresentationRules } from "./PresentationRules";
 import { findLifeLosses, LifeLoss } from "./LifeLog";
 import { actionNameOf, describeTargetChange, effectEvents, noEffectReason, targetSparedReason } from "./ResolutionLog";
+import { describeSearchedZone } from "./SearchedZone";
 import { describeJudgeRule, describePreventedDamage, describePreventedStateChange, findTrumpChanges, trumpActionName } from "./TrumpLog";
 
 function formatCardCodeDisplay(code?: string): string {
@@ -856,7 +857,10 @@ export class ViewerAwareGameEventFormatter {
 
     // 7. Canonical Game Event（一過性公開カードなど）の汎用統合
     for (const [index, event] of (canonicalEvents ?? []).entries()) {
-      for (const shown of this.formatCanonicalEvents([event], nextState, viewerPlayerId)) {
+      for (const formatted of this.formatCanonicalEvents([event], nextState, viewerPlayerId)) {
+        const viewer = event.type === "zone.searched" && (viewerPlayerId ?? event.playerId) === event.playerId ? (event.playerId as PlayerKey) : undefined;
+        const text = viewer && describeSearchedZone(canonicalEvents ?? [], index, prevState);
+        const shown = viewer && text ? { ...formatted, privateDetail: { viewer, text } } : formatted;
         events.push(shown);
         positions.set(shown, index);
       }

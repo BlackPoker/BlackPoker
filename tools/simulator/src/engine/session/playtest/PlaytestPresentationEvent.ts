@@ -63,6 +63,11 @@ export interface PlaytestPresentationEvent extends FormattedLogEntry {
     /** 1つのアクションに知らせがいくつもあるとき、これを先に出す（ユニットが場に出たこと） */
     readonly isMain?: boolean;
   };
+  /**
+   * viewer の人だけに見せてよい文（探した領域の中身）。message には入れない。
+   * 2人で1つの画面を使うときは、記録も2人で1つなので、出す側（画面）が、今見ている人と比べてから出す。
+   */
+  readonly privateDetail?: { readonly viewer: PlayerKey; readonly text: string };
   readonly timestamp?: string;
 }
 

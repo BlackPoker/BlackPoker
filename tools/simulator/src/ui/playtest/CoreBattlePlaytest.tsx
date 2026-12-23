@@ -64,6 +64,7 @@ import { usePlaytestUserPreferences } from "../preferences/PlaytestUserPreferenc
 import { PlaytestSeedMode, generateAutoSeed, generateNextAutoSeed } from "./PlaytestSeed";
 import { PlayerObservationPresenter } from "../game/PlayerObservationPresenter";
 import { BattleRelationPresenter } from "../game/BattleRelationPresenter";
+import type { PlaytestPresentationEvent } from "../../engine/session/playtest/PlaytestPresentationEvent";
 import { ActionFeedbackComposer } from "../../engine/session/playtest/ActionFeedbackComposer";
 import { useActionFeedbackQueue } from "../game/useActionFeedbackQueue";
 import { ActionFeedbackFlash } from "../game/ActionFeedbackFlash";
@@ -296,6 +297,8 @@ export const CoreBattlePlaytest: React.FC = () => {
   const [gameState, setGameState] = useState<any>(null);
   const [currentStep, setCurrentStep] = useState<GameSessionStep | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
+  // 1人にだけ見せる文。logs に入れると、相手の画面、デバッグ、診断データにも渡ってしまうので、分けて持つ
+  const [privateLogDetails, setPrivateLogDetails] = useState<readonly { logId: string; viewer: PlayerKey; text: string }[]>([]);
   const [traces, setTraces] = useState<TraceEntry[]>([]);
 
   // Action Feedback Flash キュー & ハイライトターゲット状態
@@ -398,7 +401,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     setTraces((prev) => [...prev, entry]);
   }, []);
 
-  const addLog = useCallback((message: string, level: LogEntry["level"] = "info", state?: any) => {
+  const addLog = useCallback((message: string, level: LogEntry["level"] = "info", state?: any, privateDetail?: PlaytestPresentationEvent["privateDetail"]) => {
     const seq = seqRef.current;
     const stateVersion = state?.stateVersion ?? state?.version;
     const entry: LogEntry = {
@@ -410,6 +413,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       stateVersion,
     };
     setLogs((prev) => [...prev, entry]);
+    if (privateDetail) setPrivateLogDetails((prev) => [...prev, { logId: entry.id, ...privateDetail }]);
   }, []);
 
   // 対戦環境選択ハンドラ (環境変更時は、対戦の前に選んだ札をリセット)
@@ -638,7 +642,7 @@ export const CoreBattlePlaytest: React.FC = () => {
               rec.prevState
             );
             for (const ev of rec.generatedEvents) {
-              addLog(ev.message, ev.level, rec.nextState);
+              addLog(ev.message, ev.level, rec.nextState, ev.privateDetail);
               addTrace("STATE_TRANSITION", ev.message, rec.nextState);
             }
             if (rec.generatedEvents.length > 0) {
@@ -1214,7 +1218,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         matchEvents
       );
       for (const ev of generatedEvents) {
-        addLog(ev.message, ev.level, nextState);
+        addLog(ev.message, ev.level, nextState, ev.privateDetail);
         addTrace("STATE_TRANSITION", ev.message, nextState);
       }
       if (generatedEvents.length > 0) {
@@ -1309,7 +1313,7 @@ export const CoreBattlePlaytest: React.FC = () => {
             autoPassMatchEvents
           );
           for (const ev of autoEvents) {
-            addLog(ev.message, ev.level, nextState);
+            addLog(ev.message, ev.level, nextState, ev.privateDetail);
             addTrace("STATE_TRANSITION", ev.message, nextState);
           }
           if (autoEvents.length > 0) {
@@ -1374,7 +1378,7 @@ export const CoreBattlePlaytest: React.FC = () => {
             rec.prevState
           );
           for (const ev of rec.generatedEvents) {
-            addLog(ev.message, ev.level, rec.nextState);
+            addLog(ev.message, ev.level, rec.nextState, ev.privateDetail);
             addTrace("STATE_TRANSITION", ev.message, rec.nextState);
           }
           if (rec.generatedEvents.length > 0) {
@@ -2085,6 +2089,8 @@ export const CoreBattlePlaytest: React.FC = () => {
 
   // 画面を次の人に渡すまで、盤面・選択肢・デバッグを描かない。ぼかして重ねるだけでは、次の人の手札の色が透けて見え、DOM にも残る
   const isHandingOver = activeMatchMode === "humanVsHuman" && isPassAndPlayWaiting;
+  // 今見ている人の分だけ。次の人に渡すまでは、だれの分も出さない
+  const visibleLogDetails = new Map(isHandingOver ? [] : privateLogDetails.filter((d) => d.viewer === uiViewerPlayerId).map((d) => [d.logId, d.text] as const));
 
   const isFontEnlarged = userPreferences.fontScale === "130%" || userPreferences.fontScale === "150%";
   const lockDesktopHeight = Boolean(activeMatch) && !isFontEnlarged;
@@ -2594,7 +2600,7 @@ export const CoreBattlePlaytest: React.FC = () => {
                   </div>
                 )
               ) : (
-                <GameLog logs={logs} />
+                <GameLog logs={logs} privateDetails={visibleLogDetails} />
               )}
             </div>
           </div>
@@ -2708,7 +2714,7 @@ export const CoreBattlePlaytest: React.FC = () => {
               </button>
             </div>
             <div className="flex-1 overflow-hidden flex flex-col min-h-0">
-              <GameLog logs={logs} />
+              <GameLog logs={logs} privateDetails={visibleLogDetails} />
             </div>
           </div>
         </div>

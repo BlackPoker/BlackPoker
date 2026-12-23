@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import TestRenderer from "react-test-renderer";
 import { parse } from "yaml";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { getAvailableEnvironments } from "../../engine/playtest/PlaytestEnvironmentController";
 import { loadRegulationCatalogForBrowser } from "../../engine/regulation/BrowserRegulationLoader";
@@ -13,14 +13,17 @@ import { loadRulePackageForBrowser } from "../../engine/rules/BrowserRuleLoader"
 import { GameSession } from "../../engine/session/GameSession";
 import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
+import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
 import { PlayerBoard } from "../../ui/game/PlayerBoard";
 import { PlayerObservationPresenter } from "../../ui/game/PlayerObservationPresenter";
 import { StagePanel } from "../../ui/game/StagePanel";
 import { hasTrumps } from "../../ui/game/TrumpPresenter";
 import { TrumpZone } from "../../ui/game/TrumpZone";
 import { UnitCard } from "../../ui/game/UnitCard";
+import { useStoppedClock } from "../fixtures/extraOpening/playtestScreen";
 import { act, Board, code, findPattern, submit, waiting } from "../rules-vnext/extraGame";
 import { pairBoard, passToChoice, strategistRules } from "../rules-vnext/extraPairs";
+import { card, openScene, soldier } from "./extraStage9Play";
 
 const official = parse(readFileSync(new URL("../../../../actionlist/original/act-frame.yaml", import.meta.url), "utf8"));
 const officialActs: any[] = official.actList.flatMap((g: any) => g.acts ?? []);
@@ -195,5 +198,52 @@ describe("切札が0枚になっても、切札の欄は残る", () => {
     });
     expect(environments).toHaveLength(8);
     expect(withTrumps).toEqual(["mast-extra"]);
+  });
+});
+
+describe("探して見つからなかった領域の中身は、見た本人の記録から開ける。相手の画面には、何も残らない", () => {
+  useStoppedClock();
+  const detailsOf = (s: Awaited<ReturnType<typeof openScene>>) => s.root.findAllByProps({ "data-testid": "game-log-private-detail" });
+
+  it.each([["パソコン", true], ["スマートフォン", false]] as const)("%s：本人には開ける形で出て、渡した後の相手の画面、写した記録、診断データには出ない", async (_, isDesktop) => {
+    const s = await openScene({ trumps: [{ card: card("SK"), face: "up" }], field: [soldier("C2"), soldier("C3")], hand: [card("CK")] }, {}, "auto", isDesktop);
+    const openLog = () => (isDesktop ? undefined : s.call(() => s.root.findByType(MobileHeaderMenu).props.onOpenLogModal()));
+    await s.play("action.summonDarkLord");
+    for (let i = 0; i < 6; i++) {
+      await s.handOver();
+      if (s.request().source.type === "ACTION_REQUEST") await s.pass();
+    }
+    expect(s.request().source.type).toBe("EFFECT_RESOLUTION");
+    const { life } = s.players().p1;
+    const marker = life.map((c: any) => `${{ S: "♠", H: "♡", D: "♢", C: "♣", J: "★" }[c.suit as "S"]}${c.rank}`);
+    await s.choose("life");
+    await openLog();
+    expect(detailsOf(s).length).toBeGreaterThan(0);
+    const [detail] = detailsOf(s);
+    expect(detail.type).toBe("details");
+    expect(detail.props.open).toBeFalsy(); // 閉じて出す。横から見えないように
+    for (const name of marker) expect(textOf(detail)).toContain(name);
+
+    // 記録の COPY と、デバッグに渡す記録には入らない
+    const copied: string[] = [];
+    vi.stubGlobal("navigator", { clipboard: { writeText: async (t: string) => void copied.push(t) } });
+    const [copy] = s.root.findAll((n) => n.type === "button" && textOf(n) === "COPY");
+    await TestRenderer.act(async () => copy.props.onClick());
+    expect(copied[0]).toContain("♣K はありませんでした");
+    expect(copied[0]).not.toContain("見た札");
+    for (const n of s.root.findAll((node) => Array.isArray(node.props.logs))) expect(JSON.stringify(n.props.logs)).not.toContain("見た札");
+
+    // 相手に渡すと、消える
+    while (s.request().source.type !== "ACTION_REQUEST") await s.send(0);
+    expect(s.screen()).toContain("見た札");
+    await s.play("action.end", { autoPass: true });
+    expect(s.isWaiting()).toBe(true);
+    expect(detailsOf(s)).toEqual([]);
+    expect(s.screen()).not.toContain("見た札");
+    await s.handOver();
+    expect(s.request().playerId).toBe("p2");
+    expect(detailsOf(s)).toEqual([]);
+    expect(s.screen()).not.toContain("見た札");
+    expect(s.screen()).toContain("♣K はありませんでした");
   });
 });
