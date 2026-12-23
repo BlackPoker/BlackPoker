@@ -52,7 +52,7 @@ export const HandCardPicker: React.FC<HandCardPickerProps> = ({ cards, options, 
   return (
     <div className="space-y-1.5" data-testid="hand-card-picker">
       <div className="text-[11px] font-mono font-bold text-zinc-700 flex items-center justify-between gap-2" data-testid="hand-pick-count">
-        <span>手札をタップして選びます。もう一度タップすると外れます。</span>
+        <span>手札をタップして選びます。もう一度で外れます。</span>
         <span className="shrink-0 text-zinc-950">{`${picked.length} / ${count}枚`}</span>
       </div>
       <div className="flex flex-wrap gap-1.5">
