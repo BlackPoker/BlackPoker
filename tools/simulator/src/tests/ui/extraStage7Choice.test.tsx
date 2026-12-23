@@ -9,8 +9,10 @@ import { GameSession } from "../../engine/session/GameSession";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { effectTextOf, getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
+import { BattleRelationPresenter } from "../../ui/game/BattleRelationPresenter";
 import { PlayerBoard } from "../../ui/game/PlayerBoard";
 import { PlayerObservationPresenter } from "../../ui/game/PlayerObservationPresenter";
+import { StageTargetPresenter } from "../../ui/game/StageTargetPresenter";
 import { describeTrump, unitRules } from "../../ui/game/TrumpPresenter";
 import { UnitCard } from "../../ui/game/UnitCard";
 import { act, Board, fieldOf, play, refresh, setGrave, settle, submit, waiting } from "../rules-vnext/extraGame";
@@ -93,17 +95,34 @@ describe.each(PAIRS.map((p) => [p.title, p] as const))("盤面の%s", (title, { 
     expect(shown).toContain(same(officialAct(ORIGIN[id]).actEffect));
   });
 
-  it("切札の詳細に、4つのアクションの公式の文が出る。クイックの「参照」には、参照先の文も続く（策士は、カウンター策士召喚のほかの4つ）", () => {
+  it("切札の詳細に、4つのアクションの公式の文が出る。クイックの「参照」には、すぐ上にある参照先の文を続けない（策士は、カウンター策士召喚のほかの4つ）", () => {
     const { session, myKey } = pairBoard({ trumps: [trump] });
     const { name, rules } = describeTrump(observe(session, myKey).players.find((p) => p.playerId === myKey)!.trumps[0]);
     const { trumpName } = itemsOf("trumpList", "trumps").find((t) => t.trumpId === `${trump[0].toLowerCase()}J`);
     expect(name).toBe(trumpName);
     const p = PAIRS.find((x) => x.id === id)!;
-    const [summon, quick] = [officialAct(p.summon), officialAct(p.quick)];
-    expect(quick.actEffect).toBe(`効果の内容は「${summon.actName}」を参照。`);
-    expect(rules.map((r) => [r.name, same(r.text!)])).toEqual([p.summon, p.quick, ORIGIN[id], p.revive].map((a) =>
-      [officialAct(a).actName, same(a === p.quick ? `${quick.actEffect}${summon.actName}：${summon.actEffect}` : officialAct(a).actEffect)]
-    ));
+    expect(rules.map((r) => [r.name, same(r.text!)])).toEqual([p.summon, p.quick, ORIGIN[id], p.revive].map((a) => [officialAct(a).actName, same(officialAct(a).actEffect)]));
+  });
+
+  it("対象の一覧と、ステージの Target に、2枚の札の名前が出る", () => {
+    const { session, foe, myKey } = pairBoard({ hand: ["D9", "D6"] }, { field: [spec, "S9"] });
+    foe.field[1].cards.push({ id: "x", suit: "S", rank: "2", value: 2 });
+    Object.assign(foe.field[1], { componentId: "character.armedSoldier", kind: "装備兵" });
+    refresh(session);
+    const { targetSelections } = waiting(session).catalog;
+    expect(targetSelections.filter((t) => t.targetType === "unit").map((t) => t.primaryLabel)).toEqual([`${foe.name} の ${title} ${symbols(trump)}+${symbols(key)}`, `${foe.name} の 装備兵 ♠9+♠2`]);
+    for (const [i, name] of [`${title} ${symbols(trump)}+${symbols(key)}`, "装備兵 ♠9+♠2"].entries()) {
+      const targets = [{ type: "unit", unitId: foe.field[i].unitId }];
+      const { requestTargetLabels } = StageTargetPresenter.buildStageTargetPresentation([{ id: "r", targets } as any], BattleRelationPresenter.buildPresentationMap(undefined, observe(session, myKey)), myKey);
+      expect(requestTargetLabels.get("r")!.map((l) => l.replace(/♡/g, "♥").replace(/♢/g, "♦"))).toEqual([`相手 ${name}`]);
+    }
+  });
+
+  it("防壁2体になったら、相手の対象の一覧とステージの Target に、札は出ない", () => {
+    const { session, foe, myKey } = pairBoard({ hand: ["D9", "D6"] }, { field: [`-${trump}`, `-${key}`] });
+    expect(waiting(session).catalog.targetSelections.filter((t) => t.targetType === "unit").map((t) => t.displayName)).toEqual([`${foe.name} の 防壁① (charge)`, `${foe.name} の 防壁② (charge)`]);
+    const units = BattleRelationPresenter.buildPresentationMap(undefined, observe(session, myKey));
+    expect([...units.values()].map((u) => [u.humanLabel, u.targetLabel])).toEqual([["防壁①", undefined], ["防壁②", undefined]]);
   });
 });
 
@@ -114,15 +133,20 @@ it("「参照」とだけ書いてある効果の文は、どれも参照先が�
   for (const a of actions) expect(effectTextOf(a) !== a.text?.effect, a.name).toBe(referring.includes(a));
 });
 
-it("兵士の列は、切札の置き場があるときだけ、広い画面で折り返す。ほかの形式の盤面は変わらない", () => {
+it("兵士の列は、切札の置き場があるときか、2枚組の兵士がいるときだけ、広い画面で折り返す。ほかの形式の盤面は、装備兵がいても変わらない", () => {
   const rowClass = (b: Board) => {
     const player = PlayerObservationPresenter.buildPlayerViewModel(b.myKey, observe(b.session, b.myKey), b.session.state, b.myKey as any);
     return renderToStaticMarkup(<PlayerBoard playerKey={b.myKey} viewModel={player} />).match(/player-board-soldier-row.*?class="(flex gap[^"]*)"/)![1].trim();
   };
   expect(rowClass(pairBoard({ field: ["S5"], trumps: ["CJ"] }))).toContain("lg:flex-wrap");
+  // 切札が2枚とも兵士になって、置き場がなくなった
+  for (const { trump, key } of PAIRS) expect(rowClass(pairBoard({ field: ["S7", `${trump}+${key}`] }))).toContain("lg:flex-wrap");
   const plainBoard = pairBoard({ field: ["S5"] });
-  plainBoard.me.trumps = [];
-  expect(rowClass(plainBoard)).toBe("flex gap-0.5 lg:gap-1.5 items-center justify-center min-w-full w-max");
+  const unwrapped = "flex gap-0.5 lg:gap-1.5 items-center justify-center min-w-full w-max";
+  expect(rowClass(plainBoard)).toBe(unwrapped);
+  plainBoard.me.field[0].cards.push({ id: "x", suit: "S", rank: "9", value: 9 });
+  Object.assign(plainBoard.me.field[0], { componentId: "character.armedSoldier", kind: "装備兵" });
+  expect(rowClass(plainBoard)).toBe(unwrapped);
 });
 
 it("ふつうの兵士と装備兵の表示は、変わらない。装備兵は、2枚目を枚数だけで出す", () => {

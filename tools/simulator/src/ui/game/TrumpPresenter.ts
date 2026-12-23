@@ -1,6 +1,6 @@
 import type { FogView, UnitView } from "../../domain/decision/PlayerObservation";
 import type { ComponentDefinition } from "../../domain/rules/RulePackage";
-import { effectTextOf, getPresentationRules } from "../../engine/session/playtest/PresentationRules";
+import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { formatCardDisplay, formatOfficialSuitSymbol, isJokerCard } from "../../engine/rules/cardUtils";
 import { getTrumpFaceUpComponent, resolveTrumpComponent } from "../../engine/rules/trumpUtils";
 
@@ -49,7 +49,7 @@ function rulesOf(component: ComponentDefinition | undefined): RuleText[] {
   // 切札とアクションは同じ名前のことがあるので（蘇生など）、「蘇生：なし」と並べない
   const own = ability && ability !== NO_ABILITY ? [{ name: component.name, text: ability }] : [];
   const used = (component.actions ?? []).map((id) => actions.find((a) => a.id === id)).filter((a) => a !== undefined);
-  return [...own, ...used.map((a) => ({ name: a.name, text: effectTextOf(a) }))];
+  return [...own, ...used.map((a) => ({ name: a.name, text: a.text?.effect }))];
 }
 
 /** この種類の兵士をキーユニットにして使うアクション（転生召喚など）。「♠の兵士」のように、種類で決まらないものは、切札からの能力（grantedLabels）で分かる */
@@ -62,7 +62,7 @@ export const unitActionNames = (unit: Pick<UnitView, "componentId">): string[] =
 export function unitRules(unit: Pick<UnitView, "componentId">): RuleText[] {
   const component = getPresentationRules().components.find((c) => c.type === "character" && c.id === unit.componentId);
   const own = component?.text?.ability ? [{ name: component.name, text: component.text.ability }] : [];
-  return [...own, ...findUnitActions(unit).map((a) => ({ name: `${a.name}（コスト: ${a.cost ?? "なし"}。この兵士をドライブして使う）`, text: effectTextOf(a) }))];
+  return [...own, ...findUnitActions(unit).map((a) => ({ name: `${a.name}（コスト: ${a.cost ?? "なし"}。この兵士をドライブして使う）`, text: a.text?.effect }))];
 }
 
 /**

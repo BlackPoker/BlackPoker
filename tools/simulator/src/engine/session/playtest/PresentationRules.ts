@@ -11,7 +11,7 @@ export function getPresentationRules(): RulePackage {
   return (loaded ??= loadRulePackageForBrowser());
 }
 
-/** 画面に出す、アクションの公式の効果の文。「効果の内容は「○○」を参照。」とだけ書いてあれば、参照先の名前と文を続ける */
+/** そのアクションだけを出す画面の、公式の効果の文。「効果の内容は「○○」を参照。」とだけ書いてあれば、参照先の名前と文を続ける（参照先も並ぶ切札の詳細では、使わない） */
 export function effectTextOf({ text }: ActionDefinition): string | undefined {
   const referredName = text?.effect?.match(/^効果の内容は「(.+)」を参照。$/)?.[1];
   const referred = referredName && getPresentationRules().actions.find((a) => a.name === referredName)?.text?.effect;

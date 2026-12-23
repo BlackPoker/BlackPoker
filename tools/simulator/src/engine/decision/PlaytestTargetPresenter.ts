@@ -6,6 +6,20 @@ import { resolveTrumpComponent } from "../rules/trumpUtils";
 import { findPlacedUnit, PlacedUnit } from "../rules/unitLookup";
 import { ComponentDefinition } from "../../domain/rules/RulePackage";
 
+/** 兵士のカード1枚の名前（例: ♥10）。スートがなければ空 */
+function formatSoldierCard(card: any): string {
+  if (card.code) {
+    return card.code
+      .replace(/S/g, "♠")
+      .replace(/H/g, "♥")
+      .replace(/D/g, "♦")
+      .replace(/C/g, "♣")
+      .replace(/♡/g, "♥")
+      .replace(/♢/g, "♦");
+  }
+  return card.suit ? `${formatOfficialSuitSymbol(card.suit)}${card.rank ?? ""}` : "";
+}
+
 export interface FormattedTargetLabels {
   readonly primaryLabel: string;
   readonly secondaryLabel?: string;
@@ -76,28 +90,9 @@ export class PlaytestTargetPresenter {
     const isOpponent = viewerPlayerId && ownerPlayerKey !== viewerPlayerId;
 
     let displayUnitName = unitLabel;
-    if (!isBulwark && unit) {
-      const firstCard = unit.cards?.[0];
-      const isHidden = (isOpponent && isFaceDown) || firstCard?.visibility === "HIDDEN";
-      if (firstCard && !isHidden && (firstCard.suit || firstCard.code)) {
-        let formattedCard = "";
-        if (firstCard.code) {
-          formattedCard = firstCard.code
-            .replace(/S/g, "♠")
-            .replace(/H/g, "♥")
-            .replace(/D/g, "♦")
-            .replace(/C/g, "♣")
-            .replace(/♡/g, "♥")
-            .replace(/♢/g, "♦");
-        } else if (firstCard.suit) {
-          const sym = formatOfficialSuitSymbol(firstCard.suit);
-          const rank = firstCard.rank !== undefined ? String(firstCard.rank) : "";
-          formattedCard = `${sym}${rank}`;
-        }
-        if (formattedCard) {
-          displayUnitName = `${unitLabel} ${formattedCard}`.trim();
-        }
-      }
+    if (!isBulwark && unit && !(isOpponent && isFaceDown)) {
+      const cards = (unit.cards ?? []).filter((c: any) => c.visibility !== "HIDDEN").map(formatSoldierCard).filter(Boolean).join("+");
+      if (cards) displayUnitName = `${unitLabel} ${cards}`;
     }
 
     const primaryLabel = `${pName} の ${displayUnitName}`;

@@ -10,6 +10,9 @@ export interface MultiCardUnitStackProps {
   readonly onOpenDetail?: (e: React.MouseEvent) => void;
 }
 
+/** スートの違うカードを合わせたユニットか（2枚組の兵士）。装備兵は、全部同じスート */
+export const hasMixedSuits = (cards: readonly any[] = []): boolean => cards.some((c) => c.suit !== cards[0].suit);
+
 /**
  * 複数枚カード構成ユニットの汎用スタック表示コンポーネント。
  * 1枚の場合は通常のコンパクト表示、2枚以上の場合はFan/Stack表示と枚数バッジを表示します。
@@ -41,7 +44,7 @@ export const MultiCardUnitStack: React.FC<MultiCardUnitStackProps> = ({
   const hasSecondLayer = cardCount >= 2;
   const hasThirdLayer = cardCount >= 3;
   // スートの違う2枚組は、どちらのスートの兵士でもあるので、2枚目の札の名前が「♡10」でも読めるところまでずらす。その分、前の札を少し右に寄せる
-  const isMixedSuit = !faceDown && cards[1]?.suit !== cards[0].suit;
+  const isMixedSuit = !faceDown && hasMixedSuits(cards);
 
   return (
     <div className="flex flex-col items-center justify-center py-1">

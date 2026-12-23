@@ -78,7 +78,7 @@ export class StageTargetPresenter {
               const relationPrefix = viewerPlayerId && unitInfo.ownerPlayerKey
                 ? (unitInfo.ownerPlayerKey === viewerPlayerId ? "自分 " : "相手 ")
                 : "";
-              const targetName = unitInfo.humanLabel || "対象ユニット";
+              const targetName = unitInfo.targetLabel || unitInfo.humanLabel || "対象ユニット";
               labels.push(`${relationPrefix}${targetName}`);
             } else {
               // canonical identity は存在するが、現在盤面に存在しない場合 (Target Lost)

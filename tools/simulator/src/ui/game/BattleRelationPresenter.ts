@@ -12,6 +12,7 @@ export interface UnitBattleDisplayInfo {
   readonly badge: string; // Target番号: "①", "②" 等 (Player内で一意)
   readonly label: string; // "① ♠6 一般兵", "② 防壁" 等 (Legacy)
   readonly humanLabel?: string; // "一般兵 ♠6", "防壁①" 等 (Human Identifier)
+  readonly targetLabel?: string; // 兵士のみ。リクエストの対象として書くときの名前。カードを全部書く: "装備兵 ♠5+♠9"
   readonly ownerPlayerKey?: string; // "p1" | "p2"
   readonly bulwarkPosition?: string; // 防壁のみ: ライフ側から "①", "②", "③" 等 (物理配置番号)
   readonly role?: "attacker" | "blocker";
@@ -75,12 +76,10 @@ export class BattleRelationPresenter {
         const badge = targetCount < this.DIGITS.length ? this.DIGITS[targetCount] : `(${targetCount + 1})`;
         targetCount++;
 
-        let formattedCard = "";
-        const firstCard = unit.cards?.[0];
-        if (firstCard && firstCard.visibility !== "HIDDEN" && (firstCard.suit || firstCard.code)) {
-          const cardCode = firstCard.code || `${firstCard.suit}${firstCard.rank || ""}`;
-          formattedCard = formatCardCode(cardCode);
-        }
+        const cards = (unit.cards ?? [])
+          .filter((c: any) => c.visibility !== "HIDDEN" && (c.suit || c.code))
+          .map((c: any) => formatCardCode(c.code || `${c.suit}${c.rank || ""}`));
+        const [formattedCard = ""] = cards;
 
         const kind = unit.kind || "一般兵";
         const label = `${badge} ${formattedCard ? `${formattedCard} ` : ""}${kind}`;
@@ -91,6 +90,7 @@ export class BattleRelationPresenter {
           badge,
           label,
           humanLabel,
+          targetLabel: `${kind} ${cards.join("+")}`.trim(),
           ownerPlayerKey: pKey,
           role: unit.battle?.role,
           targetUnitId: unit.battle?.blocksUnitId,
