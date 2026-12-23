@@ -1,7 +1,7 @@
 import { DecisionRequest, BlockAssignmentStreamProvider } from "../../domain/decision/DecisionRequest.js";
 import { DecisionCatalog, ActionSelection, CardSelection, UnitSelection, CostPayment, TargetSelection, EffectSelection, UnitAssignment, OrderSelection } from "../../domain/decision/DecisionCatalog";
 import { LegalPattern } from "../../domain/decision/LegalPattern";
-import { PlayerKey, DecisionSource, RULE_SYSTEM_CHANCE, LifePosition, UnitChoice } from "../../domain/decision/DecisionSource";
+import { PlayerKey, DecisionSource, RULE_SYSTEM_CHANCE, CardSearch, LifePosition, UnitChoice } from "../../domain/decision/DecisionSource";
 import { RulePackage, ActionDefinition, ComponentDefinition, ActionRequest } from "../../domain/rules/RulePackage";
 import { ObservationFactory } from "./ObservationFactory";
 import { hideUnitIds } from "./hiddenNames";
@@ -14,6 +14,7 @@ import { CommandContext } from "../rules/CommandRegistry";
 import { getPlayerActions } from "../rules/playerActions";
 import { findPlacedUnit } from "../rules/unitLookup";
 import { listKeyUnits, nameKeyUnit } from "../rules/keyUnitUtils";
+import { listRequiredFirst } from "../rules/requiredActions";
 import { getUnitDisplayName, isSoldierType } from "../rules/characterUtils";
 import { formatSuitSymbol, matchesSuit, matchesRank, rankToValue, formatCardCodeShort, formatCardDisplay, normalizeSuit } from "../rules/cardUtils";
 import { validateOptionSelectionDefinition } from "../rules/OptionSelectionValidator";
@@ -32,6 +33,9 @@ interface EffectDecisionOptions {
   optional?: boolean;
   unitChoice?: UnitChoice;
   lifePosition?: LifePosition;
+  search?: CardSearch;
+  /** 必ず選ぶユニット。選ばない組み合わせは作らない */
+  requiredUnitIds?: readonly string[];
 }
 
 export interface DecisionGenerationMetrics {
@@ -307,9 +311,13 @@ export class LegalPatternGenerator {
       orderSelections: Object.freeze([]),
     };
 
+    // 選べる一覧にアタックがある間、巨人のためにエンドが出ないことを、画面で説明するための印
+    const requiredFirst = listRequiredFirst({ state, playerKey: playerId, actions: rulePackage.actions, components: rulePackage.components })
+      .filter(({ actionId }) => actionMap.has(actionId));
     const source: DecisionSource = {
       type: "ACTION_REQUEST",
       playerId,
+      ...(requiredFirst.length > 0 && { requiredFirst }),
     };
 
     const endTime = typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -505,7 +513,8 @@ export class LegalPatternGenerator {
     const subsets = most === undefined
       ? this.getPowerSet(candidates)
       : Array.from({ length: most + 1 }, (_, count) => this.getCombinations(candidates, count)).flat();
-    const powerSet = subsets.filter((subset) => subset.length >= needed);
+    const { requiredUnitIds = [] } = options ?? {};
+    const powerSet = subsets.filter((subset) => subset.length >= needed && requiredUnitIds.every((id) => subset.some((u) => u.unitId === id)));
     // 相手の場からも選べるとき（破砕士召喚の防壁）は、だれのものかを付ける。伏せたユニットは、盤面の番号だけ
     const ownerOf = (u: any) => findPlacedUnit(state, u.unitId)?.ownerKey ?? playerId;
     const nameOf = (u: any) => [`${ownerOf(u) === playerId ? "" : "相手の"}${getUnitDisplayName(u, state.players?.[ownerOf(u)]?.field ?? [])}`, ...(u.face === "down" ? [] : [(u.cards ?? []).map(formatCardDisplay).join("+")])].join(" ");
@@ -552,6 +561,7 @@ export class LegalPatternGenerator {
       sourceRequestRef: sourceRequest.id,
       sourceActionId: sourceRequest.actionId,
       ...(options?.unitChoice && { unitChoice: options.unitChoice }),
+      ...(requiredUnitIds.length > 0 && { requiredUnitIds }),
       effectStepId,
       playerId,
     };
@@ -817,6 +827,7 @@ export class LegalPatternGenerator {
       sourceActionId: sourceRequest.actionId,
       effectStepId,
       playerId,
+      ...(extraOptions?.search && { search: extraOptions.search }),
     };
 
     return this.hideUnseenUnits({

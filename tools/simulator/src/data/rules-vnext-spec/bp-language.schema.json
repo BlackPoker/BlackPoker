@@ -621,9 +621,21 @@
         "preventTargeting": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["actionId"],
-          "description": "キャラクターに書く。このユニットを、`actionId` のアクションの対象にできない（「装備アクションの対象にできない。」）。",
-          "properties": { "actionId": { "type": "string", "x-ref": "action", "description": "対象にできないアクション。" } }
+          "description": "キャラクターに書く。このユニットを、`actionId` のアクションの対象にできない（「装備アクションの対象にできない。」）。`preventTargeting: {}` と書くと、どのアクションの対象にもできない（「アクションの対象にできない。」）。",
+          "x-notes": ["自分のアクションの対象にもできない。対象を後から変えることも、できない。", "止まるのは、アクションの対象（`targets`）だけ。キーユニット、コスト、`selectUnits` で選ぶこと、全部のユニットに効く効果は、止まらない。"],
+          "properties": { "actionId": { "type": "string", "x-ref": "action", "x-omit": "全部のアクション", "description": "対象にできないアクション。" } }
+        },
+        "requireAction": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["actionId", "selection", "before"],
+          "description": "キャラクターに書く。自分のターンに、できる限り `actionId` をリクエストし、その中の `selection` で、このユニットを必ず選ぶ（巨人のアタック）。それまでは、`before` のアクションをリクエストできない。",
+          "x-notes": ["今 `actionId` をリクエストすれば、このユニットを選べるときだけ働く。ドライブ状態や、場に出たばかりでアタックできないとき、`actionId` をもうリクエストできないとき（1ターンに1回など）は、`before` を選べる。", "`actionId` は、キーカードも対象もないアクションにする。どちらかがあると、リクエストできないと数え、働かない。"],
+          "properties": {
+            "actionId": { "type": "string", "x-ref": "action", "description": "リクエストするアクション。" },
+            "selection": { "type": "string", "description": "`actionId` の `selectUnits` の `id`。この選択で、このユニットを選ばない組み合わせは出ない。" },
+            "before": { "type": "string", "x-ref": "action", "description": "先に `actionId` をリクエストするまで、選べないアクション。" }
+          }
         },
         "costModifier": {
           "type": "object",
@@ -1161,6 +1173,26 @@
             "player": { "$ref": "#/definitions/nearPlayer", "default": "self", "description": "だれのライフか。" }
           }
         },
+        "searchCard": {
+          "x-group": "card",
+          "title": "自分の全ての領域から、カードを1枚探す",
+          "description": "コントローラーの全部の領域から、`card` に合うカードを1枚探す。どの領域から見るかは、コントローラーが選ぶ。見つけたら、残りは見ない。持ち主にも中が見えない領域（ライフと、開けていないパック）を見たら、シャッフルする。見つけたカードは、まだ動かさない。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "card", "resultId"],
+          "x-notes": ["選べるのは、まだ見ていない、中が見えない領域と、そのカードがある領域。選べるのが1つなら、聞かずに見る。", "開けていないパックは、見ても、開けていないまま。", "ステージのキーカードは、領域ではないので、探さない。", "見つけたカードは `summonUnitWithTrump` の `card` で使う。"],
+          "properties": {
+            "id": { "type": "string", "x-ref": "selectionDecl", "description": "見つけたカードの名前。" },
+            "card": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["suit", "rank"],
+              "description": "探すカード。",
+              "properties": { "suit": { "$ref": "#/definitions/suitCondition" }, "rank": { "$ref": "#/definitions/singleRank" } }
+            },
+            "resultId": { "type": "string", "x-ref": "resultDecl", "description": "見つかったか（`true`・`false`）を残す名前。`ifResult` で使う。" }
+          }
+        },
         "takeUntilLegacyCard": {
           "x-group": "card",
           "title": "世代交代",
@@ -1297,14 +1329,15 @@
         },
         "summonUnitWithTrump": {
           "x-group": "unit",
-          "title": "自分の表切札とキーカードをあわせて、1体のユニットとして出す",
-          "description": "コントローラーの表切札 `trump` のカードと、キーカードをあわせて、`component` として表向きで場に出す。その切札が表で置かれていなければ、何もしない（キーカードは墓地へ移る）。",
+          "title": "自分の表切札と、もう1枚のカードをあわせて、1体のユニットとして出す",
+          "description": "コントローラーの表切札 `trump` のカードと、キーカード（`card` を書いたときは、そのカード）をあわせて、`component` として表向きで場に出す。その切札が表で置かれていなければ、何もしない（キーカードは墓地へ移り、`card` のカードはあった所に残る）。",
           "type": "object",
           "additionalProperties": false,
           "required": ["trump", "component"],
-          "x-notes": ["カードが `component` の `unitCondition` に合わなければ、エラーになる。"],
+          "x-notes": ["カードが `component` の `unitCondition` に合わなければ、エラーになる。", "`card` が2枚以上のユニットの中にあれば、そのカードだけを抜く。残りは場に残し、何のキャラクターかを決め直す。"],
           "properties": {
             "trump": { "type": "string", "x-ref": "component", "description": "切札の `id`。" },
+            "card": { "$ref": "#/definitions/selectionRef", "x-omit": "キーカード", "description": "あわせるカード。`searchCard` で見つけた、自分の領域のカード1枚。" },
             "component": { "type": "string", "x-ref": "component", "description": "何として出すか。" },
             "state": { "$ref": "#/definitions/unitState", "default": "charge" }
           }

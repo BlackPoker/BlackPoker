@@ -34,6 +34,9 @@ actions:
   - action.quickSummonReanimator
   - action.reincarnationSummon
   - action.reanimatorRevive
+  # ♠K 魔王
+  - action.summonDarkLord
+  - action.darkWhisper
   # ♡3 誘惑
   - action.allure
   - action.quickSoldierSummonH
@@ -47,6 +50,8 @@ actions:
   - action.quickSummonWallBreaker
   - action.pulverize
   - action.wallBreakerRevive
+  # ♡K 巨人
+  - action.summonGiant
   # ♢A 防壁追加
   - action.putBulwark
   - action.quickSetBulwark
@@ -83,6 +88,8 @@ components:
   - character.reanimator
   - character.wallBreaker
   - character.knight
+  - character.darklord
+  - character.giant
   - trump.secretTrump
   - trump.revolution
   - trump.s2
@@ -91,10 +98,12 @@ components:
   - trump.s5
   - trump.s7
   - trump.sJ
+  - trump.sK
   - trump.h3
   - trump.h7
   - trump.h8
   - trump.hJ
+  - trump.hK
   - trump.dA
   - trump.d3
   - trump.d5

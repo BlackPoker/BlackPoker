@@ -5,7 +5,9 @@ import type { ExpressionEvaluator } from "./ExpressionEvaluator";
 import { GraveTopCoordinator } from "./GraveTopCoordinator";
 import { ActionActivationConditionEvaluator } from "./ActionActivationConditionEvaluator";
 import { matchesRank, matchesSuit, rankToValue } from "./cardUtils";
+import { iterateZoneCards } from "../../domain/rules/PlayerZones";
 import { matchesUnitCondition } from "./characterUtils";
+import { takeOwnCard } from "./cardSearchHandlers";
 import { buildFieldUnitFromComponent } from "./commandHandlers";
 import { enumeratePhysicalCardsInGrave } from "./graveCardUtils";
 import { getRequestKeyCards } from "./keyCardUtils";
@@ -122,30 +124,33 @@ export function checkActiveComponentHandler(): CommandHandler {
 }
 
 /**
- * summonUnitWithTrump: 自分の表切札とキーカードをあわせて、1体のユニットとして場に出す（リアニメーターなど）。
- * その表切札がなければ、何もしない。キーカードは、ほかのアクションと同じように墓地へ移る。
+ * summonUnitWithTrump: 自分の表切札とキーカード（リアニメーターなど）か、選んだカード（card。魔王など）をあわせて、1体のユニットとして場に出す。
+ * その表切札がなければ、何もしない。キーカードは、ほかのアクションと同じように墓地へ移り、選んだカードは、あった所に残る。
  */
-export function summonUnitWithTrumpHandler(effectInterpreter: EffectInterpreter): CommandHandler {
+export function summonUnitWithTrumpHandler(expressionEvaluator: ExpressionEvaluator, effectInterpreter: EffectInterpreter): CommandHandler {
   return (args, context) => {
-    const { trump: trumpId, component: componentId, state: unitState = "charge" } = args;
+    const { trump: trumpId, component: componentId, state: unitState = "charge", card: cardRef } = args;
     const { state, playerKey, components = [], currentRequest } = context;
     const player = state.players[playerKey];
     const placed = player.trumps.find((unit: any) => unit.face === "up" && resolveTrumpComponent(unit, components)?.id === trumpId);
     if (!placed) return;
 
-    const keyCards = currentRequest ? getRequestKeyCards(currentRequest) : [];
-    const cards = [...placed.cards, ...keyCards];
+    const chosenIds: string[] = cardRef === undefined ? [] : expressionEvaluator.resolveBindingValue(cardRef, context) ?? [];
+    if (cardRef !== undefined && chosenIds.length !== 1) throw new Error(`summonUnitWithTrump: あわせるカードは1枚です: ${chosenIds.length}枚 (fail-closed)`);
+    const others = cardRef === undefined ? (currentRequest ? getRequestKeyCards(currentRequest) : []) : [...iterateZoneCards(player)].filter(({ card }) => card.id === chosenIds[0]).map(({ card }) => card);
+    const cards = [...placed.cards, ...others];
     const component = components.find((c) => c.id === componentId);
-    if (keyCards.length === 0 || !component || !matchesUnitCondition(component, { cards, face: "up" })) {
-      throw new Error(`summonUnitWithTrump: 切札とキーカードが、${componentId} の条件に合いません (fail-closed)`);
+    if (others.length === 0 || !component || !matchesUnitCondition(component, { cards, face: "up" })) {
+      throw new Error(`summonUnitWithTrump: 切札とあわせるカードが、${componentId} の条件に合いません (fail-closed)`);
     }
 
+    const otherZone = cardRef === undefined ? "request" : takeOwnCard(chosenIds[0], context).fromZone;
     const unitId = createUnitId(state, playerKey);
     player.trumps = player.trumps.filter((unit: any) => unit !== placed);
     player.field.push({ ...buildFieldUnitFromComponent({ unitId, componentId, playerKey, face: "up", state: unitState, components, turnCount: state.turnCount ?? 1 }), cards });
 
     for (const card of cards) {
-      const fromZone = placed.cards.includes(card) ? "trump" : "request";
+      const fromZone = placed.cards.includes(card) ? "trump" : otherZone;
       effectInterpreter.dispatchEvent(
         { type: "cardMoved", payload: { card, fromZone, toZone: "field", playerKey, targetUnitId: unitId, cause: { type: "effect", command: "summonUnitWithTrump", ...causeOf(context) } } },
         context

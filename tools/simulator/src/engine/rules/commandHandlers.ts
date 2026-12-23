@@ -1943,37 +1943,37 @@ export function shuffleZoneHandler(effectInterpreter?: EffectInterpreter): Comma
       throw new Error(`shuffleZone: プレイヤー '${playerKey}' のライフ配列が存在しません`);
     }
 
-    const matchSeed = context.matchSeed;
-    if (matchSeed === undefined || typeof matchSeed !== "number" || isNaN(matchSeed)) {
-      throw new Error("shuffleZone: matchSeed is required for deterministic shuffle but was undefined. Fallback is prohibited.");
-    }
-
-    // 決定論的シャッフルカウンタの更新
-    const counter = (context.state.runtimeShuffleCount = (context.state.runtimeShuffleCount || 0) + 1);
-    const shuffleSeed = deriveRuntimeShuffleSeed(matchSeed, counter);
-    const rng = new SeededRandom(shuffleSeed);
-
-    player.life = shuffleDeterministic(player.life, rng);
-
-    if (effectInterpreter) {
-      effectInterpreter.dispatchEvent(
-        {
-          type: "zoneShuffled",
-          payload: {
-            playerKey,
-            zone: "life",
-            cardCount: player.life.length,
-            cause: {
-              type: "effect",
-              actionId: context.currentAction?.id || context.currentRequest?.actionId,
-              requestId: context.currentRequest?.id,
-            },
-          },
-        },
-        context
-      );
-    }
+    shuffleZoneCards(playerKey, "life", context, effectInterpreter);
   };
+}
+
+/** ライフかパックを、対戦のシード値から決まる順にシャッフルする。パックを開けたかどうかは変えない */
+export function shuffleZoneCards(playerKey: string, zone: "life" | "pack", context: CommandContext, effectInterpreter?: EffectInterpreter): void {
+  const { state, matchSeed } = context;
+  if (typeof matchSeed !== "number" || isNaN(matchSeed)) {
+    throw new Error("shuffleZone: matchSeed is required for deterministic shuffle but was undefined. Fallback is prohibited.");
+  }
+
+  // 決定論的シャッフルカウンタの更新
+  const counter = (state.runtimeShuffleCount = (state.runtimeShuffleCount || 0) + 1);
+  const rng = new SeededRandom(deriveRuntimeShuffleSeed(matchSeed, counter));
+  const player = state.players[playerKey];
+  const cards = shuffleDeterministic<any>(zone === "life" ? player.life : player.pack.cards, rng);
+  if (zone === "life") player.life = cards;
+  else player.pack.cards = cards;
+
+  effectInterpreter?.dispatchEvent(
+    {
+      type: "zoneShuffled",
+      payload: {
+        playerKey,
+        zone,
+        cardCount: cards.length,
+        cause: { type: "effect", actionId: context.currentAction?.id || context.currentRequest?.actionId, requestId: context.currentRequest?.id },
+      },
+    },
+    context
+  );
 }
 
 /**

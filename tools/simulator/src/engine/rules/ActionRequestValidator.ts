@@ -16,6 +16,7 @@ import { resolveKeyCardSourceZone, validateKeyCardsInSource, resolveCanonicalKey
 import { isActiveStageRequest } from "./ActionTargetService";
 import { listKeyUnits } from "./keyUnitUtils";
 import { matchesKeyGroupConstraints } from "./keyCardGroupUtils";
+import { listRequiredFirst } from "./requiredActions";
 
 /**
  * バリデーションエラーを表すカスタム例外クラス
@@ -98,6 +99,17 @@ export class ActionRequestValidator {
   private expressionEvaluator = new ExpressionEvaluator();
   private costEvaluator = new ActionCostEvaluator();
 
+  /** 今、対象もキーカードもなしで、直接リクエストできるか */
+  private canRequest(actionId: string, { state, playerKey, actions, components }: CommandContext): boolean {
+    try {
+      this.validateActionRequest(actions?.find((a) => a.id === actionId), { state, playerKey, actions, components });
+      return true;
+    } catch (e) {
+      if (!(e instanceof ValidationError)) throw e;
+      return false;
+    }
+  }
+
   /**
    * アクションリクエストを事前検証します。不正な場合は ValidationError をスローします。
    */
@@ -154,6 +166,14 @@ export class ActionRequestValidator {
       );
       if (!condResult.isLegal) {
         throw new ValidationError(condResult.reason || "起動条件を満たしていません。");
+      }
+    }
+
+    // 0.1.05 先にリクエストしなければならないアクション（巨人がいるときの、エンドの前のアタック）。それをリクエストできないときは、待たない
+    if (!isTriggered) {
+      const required = listRequiredFirst(context, action.id).find(({ actionId }) => this.canRequest(actionId, context));
+      if (required) {
+        throw new ValidationError(`'${action.id}' より先に、'${required.actionId}' をリクエストしなければなりません（ユニット: ${required.unitIds.join(", ")}）。`);
       }
     }
 

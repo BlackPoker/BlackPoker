@@ -1,3 +1,5 @@
+import type { PlayerZone } from "../rules/PlayerZones";
+
 export type PlayerKey = "p1" | "p2" | string;
 export type ChanceHolder = PlayerKey | "system";
 export const RULE_SYSTEM_CHANCE = "system" as const;
@@ -15,6 +17,24 @@ export interface UnitChoice {
   readonly laterCount: number;
 }
 
+/** カードを1枚探していて、次に見る領域を選ぶとき（魔王召喚・巨人召喚） */
+export interface CardSearch {
+  /** 探しているカード */
+  readonly card: { readonly suit: string; readonly rank: string };
+  /** もう見て、なかった領域。見た順 */
+  readonly lookedZones: readonly PlayerZone["yaml"][];
+}
+
+/** ほかのアクションを先にリクエストしなければならないので、今は選べないアクション（巨人がいるときのエンド） */
+export interface RequiredFirst {
+  /** 先にリクエストするアクション */
+  readonly actionId: string;
+  /** それまで選べないアクション */
+  readonly before: string;
+  /** 自分の場の、そのもとになっているユニット */
+  readonly unitIds: readonly string[];
+}
+
 /** ライフのどこか。一番上か、一番下 */
 export type LifePosition = "top" | "bottom";
 
@@ -25,6 +45,7 @@ export type DecisionSource =
   | {
       readonly type: "ACTION_REQUEST";
       readonly playerId: PlayerKey;
+      readonly requiredFirst?: readonly RequiredFirst[];
     }
   | {
       readonly type: "EFFECT_RESOLUTION";
@@ -35,6 +56,9 @@ export type DecisionSource =
       readonly unitChoice?: UnitChoice;
       /** カードを並べる順を選ぶときの、並べたカードを置く所 */
       readonly lifePosition?: LifePosition;
+      readonly search?: CardSearch;
+      /** ユニットを選ぶときに、必ず選ぶもの（巨人をアタッカーにするとき）。これを選ばない組み合わせは、選択肢にない */
+      readonly requiredUnitIds?: readonly string[];
     }
   | {
       readonly type: "ZONE_TOP_SELECTION";

@@ -33,6 +33,7 @@ export function resolveTargetType(targetDef: any): TargetType {
  * ActionDefinition.targets[].condition に記述されたユニット対象条件を評価します。
  * unitZone は、ユニットの置き場（省くと場）。切札は、条件に componentType: trump と書いたときだけ対象になります。
  * actionId は、対象を取るアクション。ユニット自身の能力（preventTargeting）で、そのアクションの対象にできないことがあります。
+ * キーユニットを選ぶときは、対象ではないので渡しません。
  */
 export function evaluateUnitTargetCondition(
   unit: any,
@@ -62,7 +63,7 @@ export function evaluateUnitTargetCondition(
   }
 
   const abilities: readonly any[] = context.components?.find((c) => c.id === unit.componentId)?.abilities ?? [];
-  if (context.actionId && abilities.some((a) => a.preventTargeting?.actionId === context.actionId)) {
+  if (context.actionId && abilities.some(({ preventTargeting: p }) => p && (p.actionId === undefined || p.actionId === context.actionId))) {
     return { isValid: false, reason: "TARGET_CONDITION_UNMET", detail: "このアクションの対象にできないユニットです。" };
   }
 

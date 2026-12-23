@@ -1,0 +1,137 @@
+components:
+  - id: trump.sK
+    name: 魔王
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: spade
+        rank: "K"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.summonDarkLord
+      - action.darkWhisper
+
+  - id: character.darklord
+    name: 魔王
+    ruby: まおう
+    type: character
+    zone: field
+    display:
+      kind: 魔王
+
+    unitCondition:
+      cards:
+        each:
+          - suit: spade
+            rank: "K"
+          - suit: club
+            rank: "K"
+      face: up
+
+    properties:
+      characterType: soldier
+      size: 26
+      labels: [attack, defense]
+      eligibleAsPresetSoldier: false
+
+    # 2つのスートの兵士として扱うことは、スートを見る所が、いつも全部のカードを見るので、書くことはない
+    abilities:
+      - preventTargeting: {}
+
+    text:
+      ability: |-
+        ・アクションの対象にできない。
+        ・♠兵士としても♣兵士としても扱う。
+
+actions:
+  - id: action.summonDarkLord
+    name: 魔王召喚
+    ruby: まおうしょうかん
+    type: summon
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: main
+
+    cost: SS
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.sK
+
+    text:
+      effect: |-
+        切札の♠Kが表の場合、次を行う。
+        1. 全ての兵士を墓地に移す。
+        2. 自分の全ての領域から♣Kを探す。非公開の領域を見た場合、その領域をシャッフルする。
+        3. ♣Kを見つけた場合、切札の♠Kと♣Kを合わせて魔王としてチャージ状態で場に出す。
+        4. ♣Kが無い場合、切札の♠Kを墓地に移す。
+
+    effect:
+      - checkActiveComponent:
+          relation: self
+          component: trump.sK
+          resultId: isTrumpFaceUp
+      - ifResult:
+          id: isTrumpFaceUp
+          equals: true
+          then:
+            - moveMatchingUnitsToGraveyard:
+                componentType: soldier
+            - searchCard:
+                id: partner
+                card:
+                  suit: club
+                  rank: "K"
+                resultId: isPartnerFound
+            - ifResult:
+                id: isPartnerFound
+                equals: true
+                then:
+                  - summonUnitWithTrump:
+                      trump: trump.sK
+                      card: selection.partner
+                      component: character.darklord
+                      state: charge
+                else:
+                  - moveMatchingTrumpsToGrave:
+                      face: up
+                      card:
+                        suit: spade
+                        rank: "K"
+
+  - id: action.darkWhisper
+    name: 魔王の囁き
+    ruby: まおうのささやき
+    type: triggered
+
+    request:
+      trigger: triggered
+      speed: immediate
+      timing: quick
+
+    triggerCondition:
+      event: actionRequested
+      condition:
+        actionId: action.end
+        sourceController: self
+        activeComponent:
+          relation: self
+          zone: field
+          component: character.darklord
+
+    text:
+      effect: ライフの一番上からJoker,A,J,Q,Kのいずれかが出るまで墓地にカードを移動し、出たら手札に加える。
+
+    effect:
+      - takeUntilLegacyCard:
+          player: self

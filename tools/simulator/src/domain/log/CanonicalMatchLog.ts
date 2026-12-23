@@ -31,6 +31,7 @@ export type CanonicalGameEventType =
   | "player.passed"
   | "card.moved"
   | "card.revealed"
+  | "zone.searched"
   | "zone.shuffled"
   | "zone.top.changed"
   | "request.target.changed"
@@ -277,6 +278,17 @@ export interface CardRevealedEvent extends CanonicalGameEventBase {
   readonly fromZone: "pack" | CardZoneName;
 }
 
+/** カードを1枚探して、領域を1つ見た（魔王召喚・巨人召喚）。見た領域のほかのカードは、書かない */
+export interface ZoneSearchedEvent extends CanonicalGameEventBase {
+  readonly type: "zone.searched";
+  readonly playerId: string;
+  readonly zone: CardZoneName;
+  /** 探しているカード。アクションの文に書いてあるので、だれに見えてもよい */
+  readonly card: { readonly suit: string; readonly rank: string };
+  readonly found: boolean;
+  readonly cause?: { readonly actionId?: string; readonly requestId?: string };
+}
+
 export interface ZoneShuffledEvent extends CanonicalGameEventBase {
   readonly type: "zone.shuffled";
   readonly playerId: string;
@@ -350,6 +362,7 @@ export type CanonicalGameEvent =
   | PlayerPassedEvent
   | CardMovedEvent
   | CardRevealedEvent
+  | ZoneSearchedEvent
   | ZoneShuffledEvent
   | ZoneTopChangedEvent
   | RequestTargetChangedEvent

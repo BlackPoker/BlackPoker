@@ -49,6 +49,7 @@ import {
   moveCardToTrumpHandler,
   summonUnitWithTrumpHandler,
 } from "./trumpCommandHandlers";
+import { searchCardHandler } from "./cardSearchHandlers";
 import { checkActionTargetHandler, requestActionHandler } from "./effectRequestHandlers";
 import { moveMatchingUnitsToLifeHandler, moveSelectedUnitsToLifeHandler } from "./lifeReturnHandlers";
 import { moveSelectedUnitsToGraveyardHandler, reorderUnitsHandler, transformSelectedUnitsHandler } from "./unitSelectionHandlers";
@@ -1185,6 +1186,7 @@ export class CommandRegistry {
       continuation.effectStepId === "moveSelectedUnitsToLife" ||
       continuation.effectStepId === "moveMatchingUnitsToLife" ||
       continuation.effectStepId === "recruitUnitsFromLife" ||
+      continuation.effectStepId === "searchCard" ||
       continuation.effectStepId === "playBlackjack";
     const startPath: readonly number[] = isResumingSameStep
       ? (continuation.effectPath ?? [0])
@@ -1321,6 +1323,7 @@ export class CommandRegistry {
           selectionId: execResult.selectionId,
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
+          search: execResult.search,
           components: context.components,
         }
       );
@@ -1379,6 +1382,7 @@ export class CommandRegistry {
         execResult.candidates,
         {
           unitChoice: execResult.unitChoice,
+          requiredUnitIds: execResult.requiredUnitIds,
           selectionId: execResult.selectionId,
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
@@ -1481,6 +1485,18 @@ export class CommandRegistry {
         cause: p.cause,
       });
     }
+    if (logRecorder && event?.type === "zoneSearched") {
+      const { playerKey, zone, card, found, cause } = event.payload;
+      logRecorder.record({
+        type: "zone.searched",
+        stateVersion: context?.state?.stateVersion ?? context?.state?.version ?? 1,
+        playerId: playerKey,
+        zone,
+        card,
+        found,
+        cause,
+      });
+    }
     for (const l of this.eventListeners) {
       l(event);
     }
@@ -1508,7 +1524,8 @@ export class CommandRegistry {
     this.register("moveMatchingTrumpsToGrave", moveMatchingTrumpsToGraveHandler(this.effectInterpreter));
     this.register("checkActiveComponent", checkActiveComponentHandler());
     this.register("moveCardToTrump", moveCardToTrumpHandler(this.effectInterpreter));
-    this.register("summonUnitWithTrump", summonUnitWithTrumpHandler(this.effectInterpreter));
+    this.register("searchCard", searchCardHandler(this.effectInterpreter));
+    this.register("summonUnitWithTrump", summonUnitWithTrumpHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("summonUnit", summonUnitHandler(this.effectInterpreter));
     this.register("removeFog", removeFogHandler());
     this.register("moveToGraveyard", moveToGraveyardHandler(this.effectInterpreter));

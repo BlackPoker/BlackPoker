@@ -2,12 +2,13 @@ import { CommandRegistry, CommandContext } from "./CommandRegistry";
 import { ExpressionEvaluator } from "./ExpressionEvaluator";
 import { AbilityEvaluator } from "./AbilityEvaluator";
 import { getOpponentPlayerKey, findUnitOwnerPlayerKey, resolveEffectPlayerKey } from "./playerUtils";
-import { getCharacterType, hasUnitLabel, isCharacterComponent, hasHaste } from "./characterUtils";
+import { pickRequiredUnits } from "./requiredActions";
+import { findSelectableUnits } from "./selectableUnits";
 import { matchesSuit, matchesRank } from "./cardUtils";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import { validateOptionSelectionDefinition } from "./OptionSelectionValidator";
 import { validatePartialOrder, validateCompleteOrder } from "./OrderSelectionValidator";
-import type { LifePosition, UnitChoice } from "../../domain/decision/DecisionSource";
+import type { CardSearch, LifePosition, UnitChoice } from "../../domain/decision/DecisionSource";
 import { enumeratePhysicalCardsInGrave } from "./graveCardUtils";
 import { EffectPathCodec, EffectBranchCode, BranchIdentity } from "./EffectPathCodec";
 import { ActionTargetService } from "./ActionTargetService";
@@ -31,6 +32,10 @@ export interface EffectInterruption {
   readonly unitChoice?: UnitChoice;
   /** カードを並べる順を選ぶときの、並べたカードを置く所 */
   readonly lifePosition?: LifePosition;
+  /** 札を探す領域を選ぶときの、探している札と、もう見た領域 */
+  readonly search?: CardSearch;
+  /** 候補のうち、必ず選ぶユニット */
+  readonly requiredUnitIds?: readonly string[];
   /** カードを選ばなくてもよい */
   readonly optional?: boolean;
   readonly attackers?: any[];
@@ -404,6 +409,7 @@ export class EffectInterpreter {
         const laterCount = candidates.length - start - asked.length;
         const min = Math.min(args.min ?? 0, candidates.length);
         const { max } = args;
+        const required = pickRequiredUnits(asked, context.currentAction?.id, selectionId, context.components);
         return {
           interrupted: true,
           effectIndex: i,
@@ -415,6 +421,7 @@ export class EffectInterpreter {
           ...((args.min !== undefined || max !== undefined || args.askAtOnce !== undefined) && {
             unitChoice: { min, ...(max !== undefined && { max }), chosenUnitIds: chosen, laterCount },
           }),
+          ...(required.length > 0 && { requiredUnitIds: required.map((unit) => unit.unitId) }),
           decisionPlayerKey,
           effectPath: EffectPathCodec.createTopLevelPath(i),
         };
@@ -876,73 +883,9 @@ export class EffectInterpreter {
   }
 
 
-  /**
-   * 盤面から選択可能なユニット群を抽出します。
-   */
+  /** 盤面から選択可能なユニット群を抽出します。 */
   findSelectableUnits(args: any, context: CommandContext, decisionPlayerKey?: PlayerKey): any[] {
-    const relation = args.relation || "self";
-    const condition = args.condition || {};
-
-    // どちらの場からも選べるとき。自分の場、相手の場の順に並べる
-    if (relation === "any") {
-      return (["self", "opponent"] as const).flatMap((each) => this.findSelectableUnits({ ...args, relation: each }, context, decisionPlayerKey));
-    }
-
-    let playerKey: PlayerKey = context.playerKey;
-    if (relation === "decisionPlayer") {
-      playerKey = decisionPlayerKey || context.playerKey;
-    } else if (relation === "opponent") {
-      playerKey = getOpponentPlayerKey(context.playerKey, context.state);
-    } else if (relation === "self") {
-      playerKey = context.playerKey;
-    }
-
-    const player = context.state.players?.[playerKey];
-    if (!player || !player.field) return [];
-
-    return player.field.filter((unit: any) => {
-      // 状態チェック (例: charge)
-      if (condition.state && unit.state !== condition.state) return false;
-
-      // ラベルチェック (例: 攻撃 / attack, 防御 / defense)
-      if (condition.label) {
-        const expectedLabels = Array.isArray(condition.label) ? condition.label : [condition.label];
-        const hasLabel = expectedLabels.some((l: string) =>
-          hasUnitLabel(unit, l, context.components)
-        );
-        if (!hasLabel) return false;
-      }
-
-      if (condition.characterType && getCharacterType(unit, context.components) !== condition.characterType) return false;
-
-      // componentType チェック (例: character)
-      if (condition.componentType === "character") {
-        if (!isCharacterComponent(unit, context.components)) {
-          return false;
-        }
-      } else if (condition.componentType) {
-        const compId = unit.componentId || "";
-        const compDef = context.components?.find((c: any) => c.id === compId);
-        const matchType = compDef ? compDef.type === condition.componentType : compId.startsWith(`${condition.componentType}.`);
-        if (!matchType) return false;
-      }
-
-      // 召喚酔いチェック (アタッカー指定時: このターン場に出たキャラクターは <速攻> を持たない限りアタッカー指定不可)
-      // ※ プリセット配置 (enteredFieldBeforeGame === true) のユニットはゲーム開始前配置のため Turn 1 からアタック可能
-      const isAttackerSelection = args.id === "attackers" || condition.canAttack === true;
-      if (isAttackerSelection) {
-        const currentTurn = context.state.turnCount ?? 1;
-        const isPreset = unit.enteredFieldBeforeGame === true || unit.enteredFieldTurn === 0 || unit.enteredTurn === 0;
-        if (!isPreset) {
-          const enteredThisTurn = unit.enteredFieldTurn === currentTurn || (unit.enteredFieldTurn === undefined && unit.enteredTurn === currentTurn);
-          if (enteredThisTurn && !hasHaste(unit, context.components)) {
-            return false;
-          }
-        }
-      }
-
-      return true;
-    });
+    return findSelectableUnits(args, context, decisionPlayerKey);
   }
 
   /**

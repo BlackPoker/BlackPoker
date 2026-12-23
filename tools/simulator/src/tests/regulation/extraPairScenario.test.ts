@@ -1,4 +1,4 @@
-/** 初期盤面設定で、2枚組の兵士（#746）を場に置けること。公式：act-frame.yaml の chars（キー「♠Jと♡2〜10」など） */
+/** 初期盤面設定で、2枚組の兵士（#746・#748）を場に置けること。公式：act-frame.yaml の chars（キー「♠Jと♡2〜10」「♠Kと♣K」など） */
 import { describe, expect, it } from "vitest";
 import { ScenarioDefinitionV1, ScenarioUnitV1 } from "../../domain/scenario/ScenarioTypes";
 import { ScenarioCompiler } from "../../engine/scenario/ScenarioCompiler";
@@ -32,6 +32,18 @@ describe("2枚組の兵士を場に置く", () => {
     const { catalog: options, observation } = waiting(result.session.advance());
     expect(observation.players.find((p) => p.playerId === "p1")!.field[0]).toMatchObject({ kind: title, currentSize: 11, labels: ["attack", "defense"] });
     expect(options.actions.map((a) => a.actionId)).toContain(action);
+  });
+
+  it.each([
+    ["darklord", "CK+SK", "魔王", undefined],
+    ["giant", "HK+DK", "巨人", [{ actionId: "action.attack", before: "action.end", unitIds: [expect.any(String)] }]],
+  ])("%s（%s）も置ける。共有 URL で開いても、サイズ26。巨人は、エンドの前にアタックが要る", (kind, cards, title, requiredFirst) => {
+    const result = compile([unit(kind, cards), unit("soldier", "S5")]);
+    if (result.type !== "READY") throw new Error(JSON.stringify(result));
+    const { catalog: options, observation, source } = waiting(result.session.advance());
+    expect(observation.players.find((p) => p.playerId === "p1")!.field[0]).toMatchObject({ kind: title, currentSize: 26, labels: ["attack", "defense"] });
+    expect([(source as any).requiredFirst, options.actions.some((a) => a.actionId === "action.end")]).toEqual([requiredFirst, requiredFirst === undefined]);
+    expect(errorOf([unit(kind, "SK+HK")])).toContain("を1枚ずつ");
   });
 
   it("カードの組が公式のキーと違うもの、裏向き、枚数の違うものは、理由つきで断る", () => {
