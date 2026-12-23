@@ -10,6 +10,7 @@ export type PlaytestPresentationEventKind =
   | "UNIT_STATE_CHANGED"
   | "DAMAGE"
   | "DRAW"
+  | "LIFE_MOVED"
   | "UNIT_DEFEATED"
   | "TURN_CHANGED"
   | "COST_PAID"

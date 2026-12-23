@@ -1,6 +1,6 @@
 import { CombatResult } from "../../../domain/rules/DamageJudgeResult";
 import { findPlayerZone } from "../../../domain/rules/PlayerZones";
-import { getUnitDisplayName } from "../../rules/characterUtils";
+import { getCharacterType, getUnitDisplayName } from "../../rules/characterUtils";
 import { formatSuitSymbol } from "../../rules/cardUtils";
 import { PlayerKey } from "../../../domain/decision/DecisionSource";
 import {
@@ -15,7 +15,7 @@ import {
   createDeterministicPresentationEventId,
 } from "./PlaytestPresentationEvent";
 import { getPresentationRules } from "./PresentationRules";
-import { findLifeLosses } from "./LifeLog";
+import { findLifeLosses, LifeLoss } from "./LifeLog";
 import { describeTargetChange, effectEvents, noEffectReason } from "./ResolutionLog";
 import { describeJudgeRule, describePreventedDamage, describePreventedStateChange, findTrumpChanges, trumpActionName } from "./TrumpLog";
 
@@ -49,6 +49,25 @@ function soldierName(unitId: string, ...states: any[]): string {
   }
   return "兵士";
 }
+
+/** 記録と知らせに書く、ユニットの名前。表の兵士には札を添える（例: 一般兵 ♡6）。伏せた防壁は番号だけで、札は書かない */
+function unitName(unit: any, field: readonly any[] = []): string {
+  const cards = getCharacterType(unit) === "soldier" && unit.face !== "down" ? (unit.cards ?? []).map((c: any) => formatCardCodeDisplay(`${c.suit}${c.rank}`)) : [];
+  return [getUnitDisplayName(unit, field), cards.join("+")].filter(Boolean).join(" ");
+}
+
+/** コストで墓地へ移したユニットの名前。コストで誘発したものが先に解決すると、この遷移の前から墓地にいる */
+function sacrificedName(unitId: string, playerKey: string, prevState: any, nextState: any): string {
+  const [before, after] = [prevState, nextState].map((state) => state.players?.[playerKey]);
+  const unit = [...(before?.field ?? []), ...(before?.grave ?? []), ...(after?.grave ?? [])].find((u: any) => u?.unitId === unitId);
+  return unitName(unit, before?.field);
+}
+
+/** ライフの札が、引いたのでもダメージでもなく動いたときの文 */
+const LIFE_MOVED: Record<Exclude<LifeLoss["kind"], "draw" | "damage">, string> = { toGrave: "墓地へ送られました", toField: "場に出ました" };
+
+/** 場を離れたユニットの行き先（墓地のほか）と、記録と知らせに書く言葉 */
+const RETURNED: Record<string, string> = { life: "ライフへ", hand: "手札へ" };
 
 /**
  * 閲覧プレイヤー（viewerPlayerId）の視点に応じた構造化ゲームログを生成します。
@@ -131,11 +150,10 @@ export class ViewerAwareGameEventFormatter {
       return `手札破棄: ${cardIds.length}枚 → 墓地${top ? `（一番上は ${nameOf(top)}）` : ""}`;
     };
 
-    // 切札操作と、切札で使えるようになる即時のアクションは、ステージに積まれない。払ったコストは、対戦の記録から書く（ほかの即時のアクションのコストは、今までどおり書かない）
+    // 即時のアクションは、ステージに積まれない。払ったコストは、対戦の記録から書く
     for (const created of canonicalEvents ?? []) {
       if (created.type !== "request.created" || created.speed !== "immediate") continue;
-      const isTrumpOperation = getPresentationRules().actions.find((a) => a.id === created.actionRef)?.type === "trumpOperation";
-      if (!isTrumpOperation && !trumpActionName(created.actionRef)) continue;
+      if (!getPresentationRules().actions.find((a) => a.id === created.actionRef)?.cost) continue;
       const payer = created.controller;
       const paid = (zone: string) => (canonicalEvents ?? []).flatMap((e) =>
         e.type === "card.moved" && e.cause?.type === "cost" && e.from.kind === "zone" && e.from.playerId === payer && e.from.zone === zone ? [e.cardId] : []
@@ -184,7 +202,8 @@ export class ViewerAwareGameEventFormatter {
           }
 
           if (costPayment.sacrificedUnitIds && costPayment.sacrificedUnitIds.length > 0) {
-            parts.push(`ユニット ${costPayment.sacrificedUnitIds.length}体破壊`);
+            const names = costPayment.sacrificedUnitIds.map((id: string) => sacrificedName(id, req.controller, prevState, nextState));
+            parts.push(`ユニット ${names.length}体破壊 (${names.join(", ")})`);
           }
 
           if (parts.length > 0) {
@@ -468,8 +487,7 @@ export class ViewerAwareGameEventFormatter {
         for (const nu of nextUnits) {
           const pu = prevUnits.find((u: any) => u.unitId === nu.unitId);
           if (pu && pu.state !== nu.state) {
-            const unitLabel = getUnitDisplayName(nu, nextUnits);
-            const fullUnitName = `${pName} の ${unitLabel}`;
+            const fullUnitName = `${pName} の ${unitName(nu, nextUnits)}`;
 
             // 因果関係の明示 (A. Causality fallbackの一意性)
             // newlyResolved の中でこの unitId を対象とする解決リクエストが「ちょうど1件」の場合のみ紐付け
@@ -525,7 +543,7 @@ export class ViewerAwareGameEventFormatter {
       }));
     }
 
-    // 4. ライフ変化 (ダメージ / ドロー) の検知
+    // 4. ライフ変化 (ダメージ / ドロー / 効果で動いた札) の検知。コストの分は 1.5 に書いた
     // E-2: 算出ダメージと実適用ダメージを明瞭に汎用表示
     for (const pKey of ["p1", "p2"]) {
       const prevLife = Array.isArray(prevState.players?.[pKey]?.life) ? prevState.players[pKey].life.length : 0;
@@ -572,22 +590,28 @@ export class ViewerAwareGameEventFormatter {
         );
       };
 
-      // ダメージと、切札のアクション（革命ドローなど）が入った処理は、対戦の記録から、理由ごとに書く。
-      // ライフの枚数の差で数えると、同じ解決でライフに戻った札の分だけ少なくなり（死の槍）、場に出した札もダメージに見える（防壁追加）
-      const losses = findLifeLosses(canonicalEvents ?? [], pKey, prevLife);
-      if (trumpStartsAt >= 0 || losses.some((l) => l.kind === "damage")) {
-        for (const { kind, count, remaining, actionName, at } of losses) {
-          const push = () => {
-            if (kind === "draw") pushDraw(count, remaining, actionName);
-            else pushDamage(count, remaining, actionName ? undefined : calculatedDamageByPlayer[pKey], actionName);
-          };
-          if (actionName || isAfterTrump(at)) inOrder.push({ at, push });
-          else push();
-        }
-        continue;
+      const pushMoved = (kind: keyof typeof LIFE_MOVED, count: number, remaining: number, actionName?: string) => {
+        const text = `${pName} のライフから ${count}枚が${LIFE_MOVED[kind]}`;
+        const remainingLifeDisplay = displayLife(remaining);
+        events.push(createEvent("LIFE_MOVED", `[LIFE] ${source(actionName)}${text} (残りライフ: ${remainingLifeDisplay})`, "event", {
+          actorPlayerId: pKey as PlayerKey, actorName: pName, remainingLifeDisplay, flash: { badge: `-${count} LIFE`, text },
+        }));
+      };
+
+      // 対戦の記録から、理由ごとに書く。枚数の差では、理由が分からない。同じ解決でライフに戻った札の分だけ、少なくもなる（死の槍）
+      const losses = findLifeLosses(canonicalEvents ?? [], pKey, nextLife, matchEvents);
+      for (const { kind, count, remaining, actionName, at } of losses) {
+        const push = () => {
+          if (kind === "draw") pushDraw(count, remaining, actionName);
+          else if (kind === "damage") pushDamage(count, remaining, actionName ? undefined : calculatedDamageByPlayer[pKey], actionName);
+          else pushMoved(kind, count, remaining, actionName);
+        };
+        if (isAfterTrump(at)) inOrder.push({ at, push });
+        else push();
       }
 
-      if (prevLife > nextLife) {
+      // 記録がないときは、枚数の差から書く。始めるときに先攻が引く1枚は、対戦の記録に残らない
+      if (losses.length === 0 && prevLife > nextLife) {
         let diff = prevLife - nextLife;
         if (paidLifePlayerKey === pKey) {
           diff = Math.max(0, diff - paidLifeCount);
@@ -596,7 +620,7 @@ export class ViewerAwareGameEventFormatter {
           const prevHand = Array.isArray(prevState.players?.[pKey]?.hand) ? prevState.players[pKey].hand.length : 0;
           const nextHand = Array.isArray(nextState.players?.[pKey]?.hand) ? nextState.players[pKey].hand.length : 0;
           if (nextHand > prevHand) pushDraw(nextHand - prevHand, nextLife);
-          else pushDamage(diff, nextLife, calculatedDamageByPlayer[pKey]);
+          else if (!canonicalEvents) pushDamage(diff, nextLife, calculatedDamageByPlayer[pKey]);
         }
       }
     }
@@ -611,14 +635,17 @@ export class ViewerAwareGameEventFormatter {
 
       for (const u of prevState.players?.[pKey]?.field || []) {
         if (nextFieldIds.has(u.unitId)) continue;
-        const fullUnitName = `${pName} の ${getUnitDisplayName(u, prevState.players?.[pKey]?.field)}`;
+        const fullUnitName = `${pName} の ${unitName(u, prevState.players?.[pKey]?.field)}`;
         const unit = { actorPlayerId: pKey as PlayerKey, actorName: pName, unitId: u.unitId, unitLabel: fullUnitName };
-        // 死の槍は、兵士をライフへ戻す。戻った札は、続くダメージで墓地へ行くことがあるので、終わった後の置き場では決められない
+        // その札が場から最初に動いた先で決める。戻った札は、続くダメージで墓地へ行くことがあるので、終わった後の置き場では決められない（死の槍）。
+        // 裏返って別のユニットになったときは、札が場から動かないので、何も書かない（リバース）
         const left = canonicalEvents?.find((e) => e.type === "card.moved" && e.from.kind === "zone" && e.from.zone === "field" && u.cards?.some((c: any) => c.id === e.cardId));
-        if (left?.type === "card.moved" && left.to.kind === "zone" && left.to.zone === "life") {
-          const text = `${fullUnitName} がライフへ戻りました`;
-          events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", { ...unit, flash: { badge: "ライフへ", text } }));
-        } else if (nextGrave > prevGrave) {
+        const to = left?.type === "card.moved" && left.to.kind === "zone" ? left.to.zone : undefined;
+        const returned = RETURNED[to ?? ""];
+        if (returned) {
+          const text = `${fullUnitName} が${returned}戻りました`;
+          events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", { ...unit, flash: { badge: returned, text } }));
+        } else if (canonicalEvents ? to === "grave" : nextGrave > prevGrave) {
           events.push(createEvent("UNIT_DEFEATED", `[DEFEATED] ${fullUnitName} が墓地へ送られました`, "event", unit));
         }
       }

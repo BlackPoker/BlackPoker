@@ -62,7 +62,7 @@ describe("何も起きなかったときは、理由を書く", () => {
     act(session, { action: "action.intimidate" });
     passAll(session);
     expect(lines(log.both, "DEFEATED", "RESOLVE")).toEqual([
-      ...[names.me, names.foe, names.foe].map((n) => `[DEFEATED] ${n} の 一般兵 が墓地へ送られました`),
+      ...[[names.me, "♡3"], [names.foe, "♣5"], [names.foe, "♣6"]].map(([n, card]) => `[DEFEATED] ${n} の 一般兵 ${card} が墓地へ送られました`),
       `[RESOLVE] 「威圧」が解決されました (発動者: ${names.me})`,
     ]);
   });

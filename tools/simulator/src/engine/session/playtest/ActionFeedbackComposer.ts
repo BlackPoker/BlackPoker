@@ -281,7 +281,7 @@ export class ActionFeedbackComposer {
       // 4.5. アクションと結び付かない、知らせる文のあること
       if (ev.flash) {
         consumedIndices.add(i);
-        items.push({ id: `flash-${ev.id}`, category: "state", actorName: ev.actorName, mainText: ev.flash.text, detailBadge: ev.flash.badge });
+        items.push({ id: `flash-${ev.id}`, category: "state", actorName: ev.actorName, mainText: ev.flash.text, subText: ev.remainingLifeDisplay && `残ライフ: ${ev.remainingLifeDisplay}`, detailBadge: ev.flash.badge });
         continue;
       }
 

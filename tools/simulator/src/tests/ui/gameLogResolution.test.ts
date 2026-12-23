@@ -94,7 +94,7 @@ describe("死の槍のダメージ", () => {
     for (const trumps of [NONE, FORTRESS]) {
       const g = deathLance(trumps, ["S5", "D2"], "C4");
       expect(linesOf(g, "[DEFEATED]")).toEqual([]);
-      expect(linesOf(g, "[STATE]")).toEqual([`[STATE] ${g.name[g.foe]} の 一般兵 がライフへ戻りました`]);
+      expect(linesOf(g, "[STATE]")).toEqual([`[STATE] ${g.name[g.foe]} の 一般兵 ♣4 がライフへ戻りました`]);
     }
   });
 });
@@ -131,7 +131,7 @@ describe("切札で誘発したアクションの順番：判定で墓地へ行�
     expect(afterJudge(g)).toEqual([
       judge,
       `[DAMAGE] ${foe} に ${count} ダメージ！`,
-      ...["p1", "p2"].map((key) => `[DEFEATED] ${g.name[key]} の 一般兵 が墓地へ送られました`),
+      ...["p1", "p2"].map((key) => `[DEFEATED] ${g.name[key]} の 一般兵 ${key === g.me ? "♣4" : "♢4"} が墓地へ送られました`),
       `[DRAW] 「革命ドロー」で ${me} がライフから ${count}枚 ドローしました`,
       ...aces.map(() => "[RESOLVE] 「革命ドロー」が解決されました"),
     ]);
