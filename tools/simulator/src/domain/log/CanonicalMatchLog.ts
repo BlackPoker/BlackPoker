@@ -34,7 +34,8 @@ export type CanonicalGameEventType =
   | "zone.shuffled"
   | "zone.top.changed"
   | "request.target.changed"
-  | "unit.transformed";
+  | "unit.transformed"
+  | "units.reordered";
 
 
 export type CardZoneName = PlayerZone["yaml"];
@@ -298,6 +299,16 @@ export interface UnitTransformedEvent extends CanonicalGameEventBase {
   };
 }
 
+/** 場のユニットを並べ替えた。新しい並びは持ち主だけが知っているので、書かない */
+export interface UnitsReorderedEvent extends CanonicalGameEventBase {
+  readonly type: "units.reordered";
+  readonly playerId: string;
+  readonly unitCount: number;
+  /** 並べ替えたものが、全部同じ種類（兵士か防壁）なら、それ */
+  readonly characterType?: string;
+  readonly cause?: { readonly actionId?: string; readonly requestId?: string };
+}
+
 export type CanonicalGameEvent =
   | MatchStartedEvent
   | MatchFinishedEvent
@@ -322,7 +333,8 @@ export type CanonicalGameEvent =
   | ZoneShuffledEvent
   | ZoneTopChangedEvent
   | RequestTargetChangedEvent
-  | UnitTransformedEvent;
+  | UnitTransformedEvent
+  | UnitsReorderedEvent;
 
 
 export interface CanonicalMatchLogMeta {

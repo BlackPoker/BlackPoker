@@ -1,0 +1,75 @@
+components:
+  - id: trump.d9
+    name: 充足
+    ruby: じゅうそく
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: diamond
+        rank: "9"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.rest
+      - action.satisfaction
+
+actions:
+  - id: action.rest
+    name: 休息
+    ruby: きゅうそく
+    type: magic
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: main
+
+    cost: B
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.d9
+
+    text:
+      effect: 自分の場にいる全ての兵士をチャージ状態にする。
+
+    effect:
+      - setAllUnitState:
+          relation: self
+          componentType: soldier
+          state: charge
+
+  - id: action.satisfaction
+    name: 充足
+    ruby: じゅうそく
+    type: triggered
+
+    request:
+      trigger: triggered
+      speed: immediate
+      timing: quick
+
+    triggerCondition:
+      event: actionRequested
+      condition:
+        actionId: action.end
+        sourceController: self
+        activeComponent:
+          relation: self
+          component: trump.d9
+
+    text:
+      effect: 自分の場にいる全てのキャラクターをチャージ状態にする。
+
+    effect:
+      - setAllUnitState:
+          relation: self
+          componentType: character
+          state: charge

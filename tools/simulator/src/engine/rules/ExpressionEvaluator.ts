@@ -1,7 +1,7 @@
 import { CommandContext } from "./CommandRegistry";
 import { AbilityEvaluator } from "./AbilityEvaluator";
 import { isSamePrintedCard, normalizeSuit, rankToValue } from "./cardUtils";
-import { findUnitOwnerPlayerKey } from "./playerUtils";
+import { findUnitOwnerPlayerKey, resolveEffectPlayerKey } from "./playerUtils";
 import { findRequestKeyUnit } from "./keyUnitUtils";
 
 /**
@@ -152,6 +152,16 @@ export class ExpressionEvaluator {
       const card = context.targetRequest?.keyCards?.[0];
       if (!card) return 0;
       return card.value !== undefined ? card.value : rankToValue(card.rank);
+    }
+
+    if (token === "self.hand.count" || token === "opponent.hand.count" || token === "targetPlayer.hand.count") {
+      return context.state.players[resolveEffectPlayerKey(token.split(".")[0], context)].hand.length;
+    }
+
+    if (token === "movedUnits.count" || token === "movedUnits.totalSize") {
+      const moved = context.results?.movedUnits;
+      if (!moved) throw new Error(`式の中の '${token}' を数にできません。moveSelectedUnitsToGraveyard が、前にありません (fail-closed)`);
+      return token === "movedUnits.count" ? moved.count : moved.totalSize;
     }
 
     // 書き間違えた言葉を 0 と読むと、条件が黙って違う結果になる

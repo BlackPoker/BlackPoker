@@ -83,14 +83,14 @@ export const PARITY_UNSUPPORTED: UnsupportedList = {
   frames: ["draft"],
   partialFrames: ["extra"],
   actions: [
-    "drain", "instantKill", "summonReanimator",
+    "drain", "summonReanimator",
     "quickSummonReanimator", "reincarnationSummon", "reanimatorRevive", "summonDarkLord",
     "darkWhisper",
-    "phantomReverse", "illusion", "salvation", "summonWallBreaker", "quickSummonWallBreaker",
+    "salvation", "summonWallBreaker", "quickSummonWallBreaker",
     "pulverize", "wallBreakerRevive",
-    "repair", "rest", "satisfaction",
+    "repair",
     "summonStrategist", "quickSummonStrategist", "strategistPredict",
-    "strategistRevive", "civilWar", "riot", "handRefill", "reset",
+    "strategistRevive",
     "summonKnight", "quickSummonKnight", "knightSweep", "knightRevive",
     // 公式の文面を待つもの（docs/work7a_extra_frame_rule_questions.md の2章）
     "pursuit", // 追撃：#671
@@ -101,8 +101,8 @@ export const PARITY_UNSUPPORTED: UnsupportedList = {
   characters: ["reanimator", "darklord", "wallBreaker", "giant", "strategist", "knight"],
   fogs: [],
   trumps: [
-    "s3", "s7", "sJ", "sK", "h2", "h4", "h5", "h7", "h8", "hJ", "hK",
-    "d4", "d8", "d9", "dJ", "c5", "c7", "c8", "c10", "cJ",
+    "s3", "sJ", "sK", "h2", "h4", "h5", "h8", "hJ", "hK",
+    "d4", "d8", "dJ", "c10", "cJ",
   ],
 };
 

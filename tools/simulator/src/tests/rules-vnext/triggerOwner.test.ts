@@ -20,40 +20,6 @@ import { readRuleFiles, validateRuleFiles } from "../../cli/bpLanguage/files";
 const giveActions = (byPlayer: Record<string, ActionDefinition[]>) =>
   vi.spyOn(playerActions, "getPlayerActions").mockImplementation((playerKey) => byPlayer[playerKey] ?? []);
 
-/** 切札♣5 内乱の「暴動」。公式の誘発条件：自分の表切札に「内乱」があり、かつ、対戦相手が手札を捨てた時に誘発する。 */
-const RIOT_YAML = `
-components:
-  - id: trump.civilWar
-    name: 内乱
-    type: trump
-    zone: trump
-actions:
-  - id: action.riot
-    name: 暴動
-    type: triggered
-    request:
-      trigger: triggered
-      speed: immediate
-      timing: quick
-    triggerCondition:
-      event: cardMoved
-      condition:
-        fromZone: hand
-        toZone: grave
-        card:
-          owner: opponent
-        activeComponent:
-          relation: self
-          zone: trump
-          component: trump.civilWar
-          face: up
-    effect:
-      # 枚数の数え方は、切札を作るときに決める。ここでは1枚だけ捨てる
-      - dealDamage:
-          target: opponent
-          amount: 2
-`;
-
 /** だれのものかを条件に書かないアクション。2人とも持っていれば、1つの出来事で2人とも誘発する */
 const triggeredAction = (id: string, speed: string, timing: string, condition = "") => `
   - id: action.${id}
@@ -204,12 +170,13 @@ describe("誘発したアクションのコントローラーは、そのアク�
       expect(game.buffered()).toEqual([`revolutionDraw:${turn}`, `revolutionDraw:${turn}`]);
     });
 
+    // 公式の誘発条件：自分の表切札に「内乱」があり、かつ、対戦相手が手札を捨てた時に誘発する
     describe.each(PLAYERS)("%s が手札を捨てたとき、切札♣5 内乱の「暴動」は", (discarder) => {
       const holder = other(discarder);
 
       it("2人とも持っていれば、捨てた人の相手がコントローラーになり、捨てた人がダメージを受ける", () => {
-        const game = setup(turn, RIOT_YAML);
-        PLAYERS.forEach((p) => putTrump(game.state, p, "trump.civilWar"));
+        const game = setup(turn);
+        PLAYERS.forEach((p) => putTrump(game.state, p, "trump.c5"));
         game.discard(discarder);
         expect(game.buffered()).toEqual([`riot:${holder}`]);
         game.process();
@@ -218,15 +185,15 @@ describe("誘発したアクションのコントローラーは、そのアク�
       });
 
       it("捨てた人の相手だけが持っていれば、誘発する", () => {
-        const game = setup(turn, RIOT_YAML);
-        putTrump(game.state, holder, "trump.civilWar");
+        const game = setup(turn);
+        putTrump(game.state, holder, "trump.c5");
         game.discard(discarder);
         expect(game.buffered()).toEqual([`riot:${holder}`]);
       });
 
       it("捨てた人だけが持っていれば、誘発しない", () => {
-        const game = setup(turn, RIOT_YAML);
-        putTrump(game.state, discarder, "trump.civilWar");
+        const game = setup(turn);
+        putTrump(game.state, discarder, "trump.c5");
         game.discard(discarder);
         expect(game.buffered()).toEqual([]);
       });

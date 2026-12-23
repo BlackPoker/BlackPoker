@@ -86,7 +86,7 @@ export interface EffectSelection {
 }
 
 /**
- * 順序選択要素（将来拡張用）
+ * 順序選択要素。ユニットのカードか、場のユニット（防壁）の順番
  */
 export interface OrderSelection {
   readonly orderedIds: readonly string[];

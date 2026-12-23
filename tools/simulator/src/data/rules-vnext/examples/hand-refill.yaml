@@ -1,0 +1,46 @@
+components:
+  - id: trump.c7
+    name: 手札補充
+    ruby: てふだほじゅう
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: club
+        rank: "7"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.handRefill
+
+actions:
+  - id: action.handRefill
+    name: 手札補充
+    ruby: てふだほじゅう
+    type: triggered
+
+    request:
+      trigger: triggered
+      speed: immediate
+      timing: quick
+
+    triggerCondition:
+      event: actionRequested
+      condition:
+        actionId: action.end
+        sourceController: self
+        activeComponent:
+          relation: self
+          component: trump.c7
+
+    text:
+      effect: ライフの一番上からカードを2枚引き、手札に加える。
+
+    effect:
+      - drawFromLife:
+          amount: 2

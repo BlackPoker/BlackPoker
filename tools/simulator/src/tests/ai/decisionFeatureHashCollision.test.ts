@@ -79,9 +79,14 @@ describe("StableIdentityEncoder & Hash Collision Diagnostics (Feature Schema v4)
     expect(attackVec).not.toEqual(blockVec);
 
     // 全体の衝突率が非常に低い（衝突件数 0 または 許容範囲内）ことを確認
-    // エクストラの2つだけ、ほかのアクションと同じ番号になる。メインオープン（#734。公式の id は open）は奇襲と、虚脱（#736。公式の id は lethargy）は剣の雨と。
+    // エクストラの3つだけ、ほかのアクションと同じ番号になる。メインオープン（#734。公式の id は open）は奇襲と、虚脱（#736。公式の id は lethargy）は剣の雨と、
+    // ファントムリバース（#741。公式の id は phantomReverse）はリアニメイト（公式の id は reanimate）と。
     // 番号の付け方を変えると、今ある AI（7つのレギュレーションで育てたもの）の入力が変わるので、変えずに、ぶつかる組をここに書く
-    expect(collisions.map(({ actions }) => actions)).toEqual([["action.lethargy", "action.swordRain"], ["action.surprise", "action.open"]]);
+    expect(collisions.map(({ actions }) => actions)).toEqual([
+      ["action.lethargy", "action.swordRain"],
+      ["action.phantomReverse", "action.reanimate"],
+      ["action.surprise", "action.open"],
+    ]);
   });
 
   it("diagnoses Effect Step ID collision across comprehensive real-code step IDs", () => {
@@ -100,6 +105,7 @@ describe("StableIdentityEncoder & Hash Collision Diagnostics (Feature Schema v4)
         "selectUnitCardOrder",
         "selectActionTarget",
         "selectTrump",
+        "selectUnitOrder",
         "zoneTopSelection",
         // 3. Real Engine Actions & LegalPatternGenerator steps
         "selectAttacker",

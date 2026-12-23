@@ -2,11 +2,12 @@ import { CommandRegistry, CommandContext } from "./CommandRegistry";
 import { ExpressionEvaluator } from "./ExpressionEvaluator";
 import { AbilityEvaluator } from "./AbilityEvaluator";
 import { getOpponentPlayerKey, findUnitOwnerPlayerKey, resolveEffectPlayerKey } from "./playerUtils";
-import { hasUnitLabel, isCharacterComponent, hasHaste } from "./characterUtils";
+import { getCharacterType, hasUnitLabel, isCharacterComponent, hasHaste } from "./characterUtils";
 import { matchesSuit, matchesRank } from "./cardUtils";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import { validateOptionSelectionDefinition } from "./OptionSelectionValidator";
 import { validatePartialOrder, validateCompleteOrder } from "./OrderSelectionValidator";
+import type { UnitChoice } from "../../domain/decision/DecisionSource";
 import { enumeratePhysicalCardsInGrave } from "./graveCardUtils";
 import { EffectPathCodec, EffectBranchCode, BranchIdentity } from "./EffectPathCodec";
 import { ActionTargetService } from "./ActionTargetService";
@@ -24,8 +25,12 @@ export interface EffectInterruption {
   readonly effectIndex: number;
   readonly effectStepId: string;
   readonly selectionId: string;
-  readonly selectionType?: "unit" | "unitAssignment" | "card" | "option" | "order" | "zoneTop" | "target";
+  readonly selectionType?: "unit" | "unitAssignment" | "card" | "option" | "order" | "unitOrder" | "zoneTop" | "target";
   readonly candidates: any[];
+  /** ユニットを好きな数だけ選ぶときの、数の決まりと、先に選んだもの */
+  readonly unitChoice?: UnitChoice;
+  /** カードを選ばなくてもよい */
+  readonly optional?: boolean;
   readonly attackers?: any[];
   readonly requiredCount?: number;
   readonly decisionPlayerKey?: PlayerKey;
@@ -370,32 +375,71 @@ export class EffectInterpreter {
 
         const decisionPlayerKey = this.resolveDecisionPlayerKey(args.decisionPlayer || args.chooser, context);
 
-        // テスト等で targetComponent が明示されている場合は自動束縛
-        if (context.targetComponent) {
+        // 対象を取らないアクションに targetComponent が渡されている場合（テスト等）は、それを選んだことにする
+        if (context.targetComponent && !context.currentAction?.targets?.length) {
           if (!context.selections) context.selections = {};
           context.selections[selectionId] = [context.targetComponent.unitId || context.targetComponent];
           continue;
         }
 
+        // 候補0体の場合はDecisionを発生させず、空配列をバインドして継続。
+        // 選び方は候補が1体ふえるごとに倍になるので、askAtOnce があれば、前から順にその数ずつ分けて聞く
         const candidates = this.findSelectableUnits(args, context, decisionPlayerKey);
-        if (candidates.length === 0) {
-          // 候補0体の場合はDecisionを発生させず、空配列をバインドして継続
-          if (!context.selections) context.selections = {};
-          context.selections[selectionId] = [];
+        const askAtOnce = args.askAtOnce ?? Math.max(candidates.length, 1);
+        const partCount = Math.ceil(candidates.length / askAtOnce);
+        const partId = (part: number) => (partCount === 1 ? selectionId : `${selectionId}#${part + 1}`);
+        const selections = (context.selections ??= {});
+        const chosen: string[] = [];
+        let part = 0;
+        while (part < partCount && selections[partId(part)] !== undefined) chosen.push(...selections[partId(part++)]);
+        if (part >= partCount) {
+          selections[selectionId] = chosen;
           continue;
         }
 
-        // 候補1体以上が存在する場合は中断してDecisionを要求
+        const start = part * askAtOnce;
+        const asked = candidates.slice(start, start + askAtOnce);
+        const laterCount = candidates.length - start - asked.length;
+        const min = Math.min(args.min ?? 0, candidates.length);
         return {
           interrupted: true,
           effectIndex: i,
           effectStepId: name,
-          selectionId,
+          selectionId: partId(part),
           selectionType: "unit",
-          candidates,
+          candidates: asked,
+          // min も askAtOnce も書いていない、アタッカーを選ぶときは付けない
+          ...((args.min !== undefined || args.askAtOnce !== undefined) && { unitChoice: { min, chosenUnitIds: chosen, laterCount } }),
           decisionPlayerKey,
           effectPath: EffectPathCodec.createTopLevelPath(i),
         };
+      }
+
+      if (name === "selectUnitOrder") {
+        const { id: selectionId, condition } = args;
+        const units = this.findSelectableUnits({ condition }, context);
+        const unitIds: string[] = units.map((u) => u.unitId);
+        const selections = (context.selections ??= {});
+        const order: string[] | undefined = selections[selectionId];
+        if (unitIds.length <= 1) selections[selectionId] = []; // 並べ替えようがないので、聞かない
+        else if (order === undefined || (order.length > 0 && order.length < unitIds.length)) {
+          validatePartialOrder(order ?? [], unitIds);
+          const rest = unitIds.filter((id) => !order?.includes(id));
+          if (rest.length > 1) {
+            return {
+              interrupted: true,
+              effectIndex: i,
+              effectStepId: name,
+              selectionId,
+              selectionType: "unitOrder",
+              candidates: units,
+              decisionPlayerKey: context.playerKey as PlayerKey,
+              effectPath: EffectPathCodec.createTopLevelPath(i),
+            };
+          }
+          selections[selectionId] = [...order!, ...rest];
+        }
+        continue;
       }
 
       if (name === "selectBlockAssignments" || name === "selectUnitAssignments") {
@@ -473,7 +517,8 @@ export class EffectInterpreter {
         const decisionPlayerKey = this.resolveDecisionPlayerKey(decisionPlayerSpec, context);
         const candidates = this.findSelectableCards(args, context, candidatePlayerKey);
 
-        if (candidates.length === 0) {
+        // 「2枚捨ててもよい」は、2枚なければ選べない
+        if (candidates.length === 0 || (args.optional && candidates.length < count)) {
           if (!context.selections) context.selections = {};
           context.selections[selectionId] = [];
           continue;
@@ -487,6 +532,7 @@ export class EffectInterpreter {
           selectionType: "card",
           candidates,
           requiredCount: count,
+          optional: args.optional,
           decisionPlayerKey,
           effectPath: EffectPathCodec.createTopLevelPath(i),
         };
@@ -850,6 +896,8 @@ export class EffectInterpreter {
         );
         if (!hasLabel) return false;
       }
+
+      if (condition.characterType && getCharacterType(unit, context.components) !== condition.characterType) return false;
 
       // componentType チェック (例: character)
       if (condition.componentType === "character") {

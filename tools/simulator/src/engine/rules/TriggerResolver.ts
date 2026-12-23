@@ -244,7 +244,8 @@ export class TriggerResolver {
       return true;
     }
 
-    if (event.type === "actionResolved") {
+    // どれも、payload の actionId（あれば）と playerKey を持つ。playerKey は、解決・リクエストしたプレイヤーか、手札を捨てたプレイヤー
+    if (event.type === "actionResolved" || event.type === "actionRequested" || event.type === "handDiscarded") {
       const targetActionId = payload.actionId;
 
       if (cond.condition) {

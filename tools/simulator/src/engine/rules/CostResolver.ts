@@ -5,6 +5,7 @@ import { GraveTopCoordinator } from "./GraveTopCoordinator";
 import { isCharacterComponent, isBulwarkType } from "./characterUtils";
 import { moveUnitsToGraveyard } from "./unitMovementUtils";
 import { createUnitId } from "./unitIds";
+import { announceHandDiscard } from "./handDiscard";
 
 /** コスト C を払うキーユニット。自分の場にいて、チャージ状態のものだけ */
 function findPayableKeyUnit(context: CommandContext): any {
@@ -233,6 +234,8 @@ export class CostResolver {
           context
         );
       }
+      // コスト DD の2枚は、同時に捨てた1回として数える。1枚ずつの2回とみるなら、ここで1枚ずつ起こす（#741 で確認中）
+      announceHandDiscard(effectInterpreter, context, context.playerKey, costCards.length, { type: "cost" });
     }
 
     // 2. 指定された防壁をドライブする

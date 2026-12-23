@@ -1,7 +1,7 @@
 import { DecisionRequest, BlockAssignmentStreamProvider } from "../../domain/decision/DecisionRequest.js";
 import { DecisionCatalog, ActionSelection, CardSelection, UnitSelection, CostPayment, TargetSelection, EffectSelection, UnitAssignment, OrderSelection } from "../../domain/decision/DecisionCatalog";
 import { LegalPattern } from "../../domain/decision/LegalPattern";
-import { PlayerKey, DecisionSource, RULE_SYSTEM_CHANCE } from "../../domain/decision/DecisionSource";
+import { PlayerKey, DecisionSource, RULE_SYSTEM_CHANCE, UnitChoice } from "../../domain/decision/DecisionSource";
 import { RulePackage, ActionDefinition, ComponentDefinition, ActionRequest } from "../../domain/rules/RulePackage";
 import { ObservationFactory } from "./ObservationFactory";
 import { hideUnitIds } from "./hiddenNames";
@@ -14,7 +14,7 @@ import { CommandContext } from "../rules/CommandRegistry";
 import { getPlayerActions } from "../rules/playerActions";
 import { findPlacedUnit } from "../rules/unitLookup";
 import { listKeyUnits, nameKeyUnit } from "../rules/keyUnitUtils";
-import { isSoldierType } from "../rules/characterUtils";
+import { getUnitDisplayName, isSoldierType } from "../rules/characterUtils";
 import { formatSuitSymbol, matchesSuit, matchesRank, rankToValue, formatCardCodeShort, formatCardDisplay, normalizeSuit } from "../rules/cardUtils";
 import { validateOptionSelectionDefinition } from "../rules/OptionSelectionValidator";
 import { resolveKeyCardSourceZone, getKeyCardsFromSource } from "../rules/keyCardUtils";
@@ -28,6 +28,9 @@ interface EffectDecisionOptions {
   decisionId?: string;
   selectionId?: string;
   components?: readonly ComponentDefinition[];
+  /** カードを選ばなくてもよい（初めの選択肢に「選ばない」を足す） */
+  optional?: boolean;
+  unitChoice?: UnitChoice;
 }
 
 export interface DecisionGenerationMetrics {
@@ -495,14 +498,19 @@ export class LegalPatternGenerator {
     const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components: options?.components });
 
     // 候補ユニット群から空集合を含む 2^N 通りの組み合わせ（全部分集合）を列挙
-    const powerSet = this.getPowerSet(candidates);
+    const { unitChoice } = options ?? {};
+    const needed = unitChoice ? unitChoice.min - unitChoice.chosenUnitIds.length - unitChoice.laterCount : 0;
+    const powerSet = this.getPowerSet(candidates).filter((subset) => subset.length >= needed);
+    const nameOf = (u: any) => [getUnitDisplayName(u, state.players?.[playerId]?.field ?? []), ...(u.face === "down" ? [] : [(u.cards ?? []).map(formatCardDisplay).join("+")])].join(" ");
 
     const effectSelections: any[] = [];
     const patterns: LegalPattern[] = [];
 
     powerSet.forEach((subset, index) => {
       const selectedValues = subset.map((u) => u.unitId);
-      const summary = subset.length === 0
+      const summary = unitChoice
+        ? `${subset.length}体を選ぶ${subset.length > 0 ? `: ${subset.map(nameOf).join("、")}` : ""}`
+        : subset.length === 0
         ? "アタッカーなし (0体)"
         : `アタッカー: ${subset.map((u) => u.kind || u.unitId).join(", ")}`;
 
@@ -536,6 +544,7 @@ export class LegalPatternGenerator {
       type: "EFFECT_RESOLUTION",
       sourceRequestRef: sourceRequest.id,
       sourceActionId: sourceRequest.actionId,
+      ...(options?.unitChoice && { unitChoice: options.unitChoice }),
       effectStepId,
       playerId,
     };
@@ -657,7 +666,7 @@ export class LegalPatternGenerator {
     const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components: options?.components });
 
     // candidates から requiredCount 枚の組み合わせ（k-combinations）を生成
-    const combos = this.getCombinations(candidates, Math.min(requiredCount, candidates.length));
+    const combos = [...(options?.optional ? [[]] : []), ...this.getCombinations(candidates, Math.min(requiredCount, candidates.length))];
 
     // レアカード置き場の候補は、ほかの領域の候補（同じ Joker など）と見分けられるように表示する
     const rareCardIds = new Set<string>(
@@ -673,7 +682,7 @@ export class LegalPatternGenerator {
         .map((c) => (rareCardIds.has(c.id) ? `レアカード ${formatCardDisplay(c)}` : formatCardDisplay(c)))
         .join(", ");
 
-      let summary = `カード選択 (${requiredCount}枚): [${cardNames}]`;
+      let summary = combo.length === 0 ? "選ばない" : `カード選択 (${requiredCount}枚): [${cardNames}]`;
       if (options?.selectionId === "bulwarkCard" || sourceRequest?.actionId === "action.setBulwark" || sourceRequest?.action?.id === "action.setBulwark") {
         summary = `防壁カード選択: [${cardNames}]`;
       } else if (effectStepId === "discardDownTo" || options?.selectionId === "discardCards") {
@@ -891,6 +900,48 @@ export class LegalPatternGenerator {
       catalog,
       patterns,
       observation,
+    }, state);
+  }
+
+  /**
+   * 場のユニットを並べる順を、1体ずつ選ぶ DecisionRequest（selectUnitOrder）。まだ1体も選んでいなければ、並べ替えないことも選べる。
+   * 残りが1体になれば決まるので、選ぶのは多くても「数 - 1」回。
+   */
+  static generateUnitOrderDecision(
+    state: any,
+    playerId: PlayerKey,
+    sourceRequest: any,
+    effectStepId: string,
+    candidates: readonly any[],
+    options: { stateVersion: number; matchId?: string; partialOrder: readonly string[]; components?: readonly ComponentDefinition[] }
+  ): DecisionRequest {
+    const { stateVersion, matchId = "match-1", partialOrder, components } = options;
+    const field = state.players[playerId].field;
+    const nameOf = (id: string) => {
+      const unit = candidates.find((u) => u.unitId === id);
+      return [getUnitDisplayName(unit, field), (unit.cards ?? []).map(formatCardDisplay).join("+")].join(" ");
+    };
+    const orderSelections: OrderSelection[] = [
+      ...(partialOrder.length === 0 ? [{ orderedIds: [], summary: "並べ替えない" }] : []),
+      ...candidates
+        .filter((u) => !partialOrder.includes(u.unitId))
+        .map((u) => [...partialOrder, u.unitId])
+        .map((orderedIds) => ({ orderedIds, summary: `${orderedIds.length}番目に ${nameOf(orderedIds[orderedIds.length - 1])}` })),
+    ];
+    return this.hideUnseenUnits({
+      protocolVersion: "1.0.0",
+      decisionId: `dec-uord-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      stateVersion,
+      matchId,
+      playerId,
+      source: { type: "EFFECT_RESOLUTION", sourceRequestRef: sourceRequest.id, sourceActionId: sourceRequest.actionId, effectStepId, playerId },
+      catalog: { actions: [], cardSelections: [], unitSelections: [], costPayments: [], targetSelections: [], effectSelections: [], orderSelections },
+      patterns: orderSelections.map(({ orderedIds }, i) => ({
+        patternId: `effect-unit-order-${i}-${orderedIds[orderedIds.length - 1] ?? "none"}`,
+        kind: "EFFECT_SELECTION" as const,
+        orderSelectionRef: i,
+      })),
+      observation: ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components }),
     }, state);
   }
 

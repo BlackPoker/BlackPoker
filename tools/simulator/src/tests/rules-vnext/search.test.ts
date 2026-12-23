@@ -109,7 +109,7 @@ describe("action.search (サーチ) & Immediate Life Selection Tests [BP-SIM-REG
 
     // Master format (Full RulePackage: 41 actions)
     expect(rulePackage.actions.some((a) => a.id === "action.search")).toBe(true);
-    expect(rulePackage.actions.length).toBe(61); // エクストラで、act-frame.yaml の「切札操作」の4つ（#734）と、切札 ♠4・♠5・♢A・♢5 の6つ（#736）、切札 ♠2・♡3・♢3・♣4 の8つ（#739）を足した
+    expect(rulePackage.actions.length).toBe(70); // エクストラで、act-frame.yaml の「切札操作」の4つ（#734）と、切札 ♠4・♠5・♢A・♢5 の6つ（#736）、切札 ♠2・♡3・♢3・♣4 の8つ（#739）、切札 ♠7・♡7・♢9・♣5・♣7・♣8 の9つ（#741）を足した
   });
 
   // ===========================================================================

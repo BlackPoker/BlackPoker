@@ -25,9 +25,14 @@ actions:
   - action.quickIntimidate
   # ♠5 蘇生
   - action.resurrection
+  # ♠7 瞬殺
+  - action.instantKill
   # ♡3 誘惑
   - action.allure
   - action.quickSoldierSummonH
+  # ♡7 ファントム
+  - action.phantomReverse
+  - action.illusion
   # ♢A 防壁追加
   - action.putBulwark
   - action.quickSetBulwark
@@ -36,9 +41,19 @@ actions:
   - action.quickSoldierSummonD
   # ♢5 喪失
   - action.lethargy
+  # ♢9 充足
+  - action.rest
+  - action.satisfaction
   # ♣4 スイッチ
   - action.switch
   - action.quickSoldierSummonC
+  # ♣5 内乱
+  - action.civilWar
+  - action.riot
+  # ♣7 手札補充
+  - action.handRefill
+  # ♣8 リセット
+  - action.reset
   # ♣9 要塞
   - action.counterattack
 # フォグと切札。切札に選べる札は、ここにある表切札の札だけ
@@ -49,11 +64,17 @@ components:
   - trump.s2
   - trump.s4
   - trump.s5
+  - trump.s7
   - trump.h3
+  - trump.h7
   - trump.dA
   - trump.d3
   - trump.d5
+  - trump.d9
   - trump.c4
+  - trump.c5
+  - trump.c7
+  - trump.c8
   - trump.fortress
 deck:
   type: constructed

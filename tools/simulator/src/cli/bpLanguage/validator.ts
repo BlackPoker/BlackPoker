@@ -307,6 +307,9 @@ function checkActionLinks(action: any, visits: readonly Visit[]): LanguageIssue[
     }
     if (word.startsWith("sourceEvent.")) {
       if (!isTriggered) add(path, "sourceEvent は、誘発するアクションでだけ使える");
+      else if (word === "sourceEvent.payload.count" && action.triggerCondition.event !== "handDiscarded") {
+        add(path, `「${word}」は、event: handDiscarded でだけ使える`);
+      }
       return;
     }
     const head = word.split(".")[0];
@@ -318,9 +321,12 @@ function checkActionLinks(action: any, visits: readonly Visit[]): LanguageIssue[
     const missing =
       (["key", "-key", "keyCards"].includes(head) && !key && "key") || (head === "keyUnit" && !action.keyUnit && "keyUnit");
     if (missing) add(path, `「${word}」があるのに、${missing} がない`);
+    if (head === "movedUnits" && !hasMovedUnits) add(path, `「${word}」があるのに、moveSelectedUnitsToGraveyard が、前にない`);
   };
+  let hasMovedUnits = false;
 
   for (const { path, schema, value } of visits) {
+    if (path[path.length - 1] === "moveSelectedUnitsToGraveyard") hasMovedUnits = true;
     // id を省略すると、決まった名前になる命令
     if (value && typeof value === "object" && !Array.isArray(value) && value.id === undefined) {
       const id = schema.properties?.id;

@@ -84,7 +84,7 @@ G-11① の、コストの決め方（#718 の2で、このとおりに直した
 
 - 1回で払う DD の2枚と、SS の2体は、同時に墓地に移すとみる。**これは AI の読み**で、作者の回答ではない。作者の回答は「コスト D・DD でも暴動が誘発する」「同時に捨てた分で1回」まで（Q-010）。
 - 選ぶのは、払ったとき（効果より先）。公式の文が「カードを墓地へ移すとき」に選ぶと言っているため。
-- 公開しているレギュレーションのアクションに、DD と SS はない。試験用のアクションで確かめてある（`graveTopOnSimultaneousMove.test.ts`）。
+- 公開しているレギュレーションのアクションに、DD と SS はない（エクストラのクイックオープンは DD。#734）。試験用のアクションで確かめてある（`graveTopOnSimultaneousMove.test.ts`）。
 - 捨てた手札の名前は、墓地の一番上になったときだけ、ステージの Cost 欄（`paidCostSummary`）と2人共通の記録に出す。DD は「手札2枚 破棄」（#734）、DL は「手札1枚 破棄」（#736。L の札が上に乗る）とだけ書く。
 
 ### 今回、新しく見つけたもの
@@ -133,9 +133,9 @@ G-11① の、コストの決め方（#718 の2で、このとおりに直した
 
 ## 6. 誘発と、途中で止まる仕組み
 
-1. **きっかけ**：今は `actionResolved`（アクションが解決した）と `cardMoved`（カードが動いた）の2つ。足すのは次の3つ。
-   - エンドをリクエストした（幻影、充足、手札補充、魔王の囁き）：段5。エンドがステージに乗る前に、即時として解決する（Q-003）
-   - 手札が捨てられた（暴動）：段5。**同時に捨てた分で1回**、枚数を式で使えるようにする（Q-010）。効果だけでなく、コスト D・DD の支払いでも起きるようにする
+1. **きっかけ**：`actionResolved`（アクションが解決した）と `cardMoved`（カードが動いた）のほかに、次の3つが要る。
+   - エンドをリクエストした（幻影、充足、手札補充、魔王の囁き）：段5。済み（#741、`actionRequested`）。エンドがステージに乗る前に、即時として解決する（Q-003）
+   - 手札が捨てられた（暴動）：段5。済み（#741、`handDiscarded`）。**同時に捨てた分で1回**、枚数は `sourceEvent.payload.count`（Q-010）。起こすのは、公式の文が「捨てる」と書く所だけで、コスト D（`CostResolver`）と命令 `discardCards` の2か所。コスト DD を2回と数えるなら、`CostResolver` の1か所を変える
    - 特殊兵士が場から墓地に移った（再生4種）：段7。**1体で1回**。今の `cardMoved` は、カード1枚ごとに起きる
 2. **だれの誘発か**：段1の [#722](https://github.com/BlackPoker/BlackPoker/issues/722) の1で、「ターンプレイヤーから順に、1人ずつ条件を見る」形に変わる。`controller` は YAML に書かず、「自分の」「対戦相手が」を条件に書く。書き方は、段1の後の `bp-language.md` を見る。
 3. **即時の誘発の途中で選ぶ**：`TriggerProcessingCoordinator.processPendingTriggers` は、即時の誘発を自分で解決していて、途中の選択で `NonInterruptibleEffectExecutionError` を出す。段1の [#719](https://github.com/BlackPoker/BlackPoker/issues/719) の4で、直接の即時と同じ `CommandRegistry.resolveRequest` に渡す。当たるのは幻影と再生4種。
@@ -147,7 +147,7 @@ G-11① の、コストの決め方（#718 の2で、このとおりに直した
 
 ### 7.1 今の命令で足りるもの
 
-今の36個のうち、`dealDamage`、`drawFromLife`、`moveToGraveyard`、`moveUnitToHand`、`setUnitState`、`setAllUnitState`、`summonUnit`、`deploySelectedCardsAsUnits`、`deployTopCardsAsUnits`、`moveMatchingUnitsToGraveyard`、`transformCharacter`、`takeUntilLegacyCard`、`cancelRequest` は、そのまま使えます。ただし `moveMatchingUnitsToGraveyard` で足りるのは、兵士だけ（威圧、魔王召喚）か防壁だけ（巨人召喚）のときです。両方を移すリセットは、7.2 で広げます。
+今の36個のうち、`dealDamage`、`drawFromLife`、`moveToGraveyard`、`moveUnitToHand`、`setUnitState`、`setAllUnitState`、`summonUnit`、`deploySelectedCardsAsUnits`、`deployTopCardsAsUnits`、`moveMatchingUnitsToGraveyard`、`transformCharacter`、`takeUntilLegacyCard`、`cancelRequest` は、そのまま使えます。ただし `moveMatchingUnitsToGraveyard` で足りるのは、兵士だけ（威圧、魔王召喚）か防壁だけ（巨人召喚）のときです。両方を移すリセットは、7.2 で広げました（#741）。
 **相手に選ばせる指定（`chooser`・`decisionPlayer`）は、もうあります。** 11月の資料では「足す」としていました。
 
 ### 7.2 広げるもの
@@ -159,15 +159,16 @@ G-11① の、コストの決め方（#718 の2で、このとおりに直した
 | `createFog` | 切札に付けるフォグ（「表にできない」） | クローズ | 2 |
 | 条件の式（`if`） | キーカードと対象の切札が同じか | 切札破壊 | 2 |
 | 条件の式 | `keyUnit.size`（済み #739） | スラッシュ | 4 |
-| 条件の式 | 両者の手札の枚数 | 内乱 | 5 |
+| 条件の式 | 両者の手札の枚数（済み #741、`self.hand.count` など） | 内乱 | 5 |
 | 条件の式 | 自分の表切札に○○があるか | J・K の召喚 | 7 |
 | `amount` | 対象のリクエストのキーカードの合計 | 相殺 | 3 |
-| `amount` | 選んだ兵士のサイズの合計、捨てた枚数×2 | 瞬殺、暴動 | 5 |
-| `moveMatchingUnitsToGraveyard` | 兵士と防壁を、まとめて同時に移せるようにする。今の書き方は、どちらか1つだけ（2回に分けると、同時にならず、一番上を2回選ぶことになる）。コードは、`componentType` がなければ全部を同時に移す（確かめた）。BP言語の検査が「必ず書く」にしているので、「キャラクター全部」と書けるようにする | リセット | 5 |
-| `selectUnits` | 対象を取るアクションの中でも、聞くようにする。今は、聞かずに**その対象を選んだことになる**（`EffectInterpreter`）。瞬殺は兵士1体を対象に取るので、墓地に移す自分の兵士を選べず、対象の兵士が選ばれてしまう | 瞬殺 | 5 |
-| `selectUnits` | 1体以上、好きな数、「なし」を選ばせない。装備の対象にできるかの条件 | 瞬殺、幻影、修繕 | 5、6 |
-| `target`（命令の対象） | キーユニット（`moveUnitToHand` は済み #739）、選んだユニット | スイッチ、ファントムリバース、薙払、騎士召喚 | 4、7 |
-| `discardCards` | まとめて捨てて、一番上を選ぶ（G-11①） | リセット、悪あがき、エンド | 済み（#718 の2） |
+| 条件の式、`dealDamage` | 選んで墓地に移した兵士の数とサイズの合計（済み #741、`movedUnits.count`・`movedUnits.totalSize`）、捨てた枚数×2（済み #741、`times: 2`） | 瞬殺、暴動 | 5 |
+| `moveMatchingUnitsToGraveyard` | 兵士と防壁を、まとめて同時に移せるようにする（済み #741、`componentType: character`）。2回に分けると、同時にならず、一番上を2回選ぶことになる | リセット | 5 |
+| `selectUnits` | 対象を取るアクションの中でも、聞くようにする（済み #741） | 瞬殺 | 5 |
+| `selectUnits` | 1体以上（済み #741、`min`）。選び方は1体ふえるごとに倍になるので、多いときは分けて聞く（済み #741、`askAtOnce`）。装備の対象にできるかの条件 | 瞬殺、幻影、修繕 | 5、6 |
+| `selectCards` | 選ばなくてもよい（済み #741、`optional`）。足りなければ聞かない | リセット | 5 |
+| `target`（命令の対象） | キーユニット（`moveUnitToHand` は済み #739、`transformCharacter` は済み #741）、選んだユニット | スイッチ、ファントムリバース、薙払、騎士召喚 | 4、7 |
+| `discardCards` | まとめて捨てて、一番上を選ぶ（G-11①。済み #718 の2）。捨てたかを残す（済み #741、`resultId`） | リセット、悪あがき、エンド | 済み |
 | コスト DD・SS の支払い（`CostResolver`） | 同上 | クイックオープン、魔王召喚、巨人召喚 | 済み（#718 の2） |
 | `moveCard`、`moveUnitCardsToZoneTop` | ライフの一番上と一番下を選べる | ドレイン、先読み | 6、7 |
 | `shuffleZone` | ライフのほかの領域 | 魔王召喚、巨人召喚 | 8 |
@@ -179,10 +180,10 @@ G-11① の、コストの決め方（#718 の2で、このとおりに直した
 | 命令 | すること | 使う切札 | 段 |
 |---|---|---|---|
 | `selectTrump`（済み #734） | 自分の切札から、表にできる（裏にできる）ものを1枚選ぶ。1枚だけなら聞かない | オープン2種 | 2 |
-| `setTrumpFace`（1枚は済み #734） | 切札を表か裏にする（1枚、この切札、両者の全部）。フォグの能力 `preventFaceUp`（クローズ）が付いたものは表にできない | オープン2種、クローズ、休戦、リセット、追撃 | 2 |
-| `moveTrumpToGrave`（1枚は済み #734） | 切札を、持ち主の墓地に移す | 切札破壊、リセット、悪あがき、K の召喚 | 2 |
-| `moveSelectedUnitsToGraveyard` | 選んだ何体かを、まとめて墓地に移し、サイズの合計を残す | 瞬殺 | 5 |
-| `transformSelectedUnits`、`reorderFieldUnits` | 選んだ兵士を防壁にする。自分の防壁を並べ替える | 幻影 | 5 |
+| `setTrumpFace`（1枚。済み #734）、`setAllTrumpFace`（両者の全部。済み #741） | 切札を表か裏にする。フォグの能力 `preventFaceUp`（クローズ）が付いたものは表にできない | オープン2種、クローズ、休戦、リセット、追撃 | 2 |
+| `moveTrumpToGrave`（1枚。済み #734）、`moveMatchingTrumpsToGrave`（自分の、表裏とカードが当てはまるもの。済み #741） | 切札を、持ち主の墓地に移す | 切札破壊、リセット、悪あがき、K の召喚 | 2 |
+| `moveSelectedUnitsToGraveyard`（済み #741） | 選んだ何体かを、まとめて墓地に移し、サイズの合計を残す | 瞬殺 | 5 |
+| `transformSelectedUnits`、`selectUnitOrder`、`reorderUnits`（済み #741） | 選んだ兵士を防壁にする。自分の防壁の順番を1体ずつ選び、並べ替える | 幻影 | 5 |
 | `requestSubAction` | 効果の中で、別のアクションをリクエストする。コストなし、キーカードを指定できる。ステージに乗り、無効にもされる | 修繕（装備）、追撃（アタック） | 6 |
 | `inspectAndSplitTopLifeCards` | ライフの上を本人だけが見て、1枚を出し、残りを一番下に置く | 援軍 | 6 |
 | `moveAllMatchingUnitsToOwnerLifeTop` | 当てはまる兵士を全部、持ち主が決めた順でライフの上に置く | 救済 | 6 |
@@ -207,7 +208,7 @@ G-11① の、コストの決め方（#718 の2で、このとおりに直した
 | D2 | 起動条件（`activationCondition`）の `activeComponent`。誘発条件と同じ書き方で、同じ関数（`hasActiveComponent`）で見る | 済み（#736） |
 | D3 | `keyUnit` と、コスト `C` | 済み（#739） |
 | D4 | 能力：ラベルを付ける（4。済み #739、`grantLabel`）、チャージの効果を止める（3。済み #736、`preventStateChange`）、表にできない（2）、決まったサイズ・2つのスート・装備できない（7）、対象にならない・できる限りアタック（8） | 2〜8 |
-| D5 | 誘発の新しいきっかけ3つ（6章） | 5、7 |
+| D5 | 誘発の新しいきっかけ3つ（6章）。段5の2つは済み（#741） | 5、7 |
 | D6 | 選ぶ数、ライフの上か下か、枚数の違うカードの条件（`♠J と ♡2〜10`。今は全部のカードに同じ条件しか書けない） | 5〜7 |
 | D7 | アクションの種類（`type`）を2つ。**切札操作**（クイックオープン、メインオープン、クローズ、切札破壊、再生4種）と、**兵士起因**（スラッシュ、誘惑、交渉、スイッチ、転生召喚、粉砕、先読み、薙払） | 切札操作2、兵士起因4（どちらも済み #734・#739） |
 

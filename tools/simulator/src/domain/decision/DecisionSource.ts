@@ -3,6 +3,16 @@ export type ChanceHolder = PlayerKey | "system";
 export const RULE_SYSTEM_CHANCE = "system" as const;
 export type RequestRef = string;
 
+/** ユニットを好きな数だけ選ぶときの、数の決まり。多いときは、前から順に分けて聞く */
+export interface UnitChoice {
+  /** 全部で、少なくともいくつ選ぶか */
+  readonly min: number;
+  /** 前の回までに選んだもの */
+  readonly chosenUnitIds: readonly string[];
+  /** この後の回で聞く数。0なら、これで決まる */
+  readonly laterCount: number;
+}
+
 /**
  * 判断要求の発生元を識別する型。
  */
@@ -17,6 +27,7 @@ export type DecisionSource =
       readonly effectStepId: string;
       readonly playerId?: PlayerKey;
       readonly sourceActionId?: string;
+      readonly unitChoice?: UnitChoice;
     }
   | {
       readonly type: "ZONE_TOP_SELECTION";

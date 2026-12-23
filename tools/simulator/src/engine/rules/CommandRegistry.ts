@@ -40,7 +40,13 @@ import {
   recruitUnitsFromLifeHandler,
   playBlackjackHandler,
 } from "./commandHandlers";
-import { moveTrumpToGraveHandler, setTrumpFaceHandler } from "./trumpCommandHandlers";
+import {
+  moveMatchingTrumpsToGraveHandler,
+  moveTrumpToGraveHandler,
+  setAllTrumpFaceHandler,
+  setTrumpFaceHandler,
+} from "./trumpCommandHandlers";
+import { moveSelectedUnitsToGraveyardHandler, reorderUnitsHandler, transformSelectedUnitsHandler } from "./unitSelectionHandlers";
 import { describeTargetUnit } from "./trumpUtils";
 import { findPlacedUnit } from "./unitLookup";
 import { pushRequestToStage } from "./requestBufferUtils";
@@ -551,6 +557,12 @@ export class CommandRegistry {
         targetRefs: targets,
       });
     }
+
+    // 6.5. 「自分がエンドアクションをリクエストした時」などの誘発。即時の誘発は、このリクエストがステージに乗るより先に解決する
+    this.dispatchEvent(
+      { type: "actionRequested", payload: { actionId: action.id, playerKey: context.playerKey, requestId: request.id } },
+      context
+    );
 
     // 7. ステージに積載（即時アクションまたは明示的 none の場合は積載しない）
     const shouldPlaceOnStage = options?.placement !== "none" && !isImmediate;
@@ -1127,6 +1139,8 @@ export class CommandRegistry {
     const isResumingSameStep =
       continuation.effectStepId === "zoneTopSelection" ||
       continuation.effectStepId === "selectUnitCardOrder" ||
+      continuation.effectStepId === "selectUnits" ||
+      continuation.effectStepId === "selectUnitOrder" ||
       continuation.effectStepId === "recruitUnitsFromLife" ||
       continuation.effectStepId === "playBlackjack";
     const startPath: readonly number[] = isResumingSameStep
@@ -1246,6 +1260,7 @@ export class CommandRegistry {
         execResult.candidates || [],
         execResult.requiredCount ?? 1,
         {
+          optional: execResult.optional,
           selectionId: execResult.selectionId,
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
@@ -1281,6 +1296,20 @@ export class CommandRegistry {
           components: context.components,
         }
       );
+    } else if (execResult.selectionType === "unitOrder") {
+      return LegalPatternGenerator.generateUnitOrderDecision(
+        context.state,
+        decisionPlayerId,
+        request,
+        execResult.effectStepId,
+        execResult.candidates,
+        {
+          stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
+          matchId: context.state.matchId,
+          partialOrder: context.selections?.[execResult.selectionId] ?? [],
+          components: context.components,
+        }
+      );
     } else if (execResult.selectionType === "target") {
       return LegalPatternGenerator.generateTargetSelectionDecision(
         context.state,
@@ -1305,6 +1334,7 @@ export class CommandRegistry {
         execResult.effectStepId,
         execResult.candidates,
         {
+          unitChoice: execResult.unitChoice,
           selectionId: execResult.selectionId,
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
@@ -1428,7 +1458,9 @@ export class CommandRegistry {
   private registerDefaults() {
     this.register("createFog", createFogHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("setTrumpFace", setTrumpFaceHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter));
+    this.register("setAllTrumpFace", setAllTrumpFaceHandler(this.abilityEvaluator, this.effectInterpreter));
     this.register("moveTrumpToGrave", moveTrumpToGraveHandler(this.expressionEvaluator, this.effectInterpreter));
+    this.register("moveMatchingTrumpsToGrave", moveMatchingTrumpsToGraveHandler(this.effectInterpreter));
     this.register("summonUnit", summonUnitHandler(this.effectInterpreter));
     this.register("removeFog", removeFogHandler());
     this.register("moveToGraveyard", moveToGraveyardHandler(this.effectInterpreter));
@@ -1461,6 +1493,12 @@ export class CommandRegistry {
     this.register("replaceRequestTarget", replaceRequestTargetHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("setUnitState", setUnitStateHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("transformCharacter", transformCharacterHandler(this.expressionEvaluator, this.effectInterpreter));
+    this.register("transformSelectedUnits", transformSelectedUnitsHandler(this.expressionEvaluator, this.effectInterpreter));
+    this.register("reorderUnits", reorderUnitsHandler(this.expressionEvaluator));
+    this.register(
+      "moveSelectedUnitsToGraveyard",
+      moveSelectedUnitsToGraveyardHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter)
+    );
     this.register(
       "moveMatchingUnitsToGraveyard",
       moveMatchingUnitsToGraveyardHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter)

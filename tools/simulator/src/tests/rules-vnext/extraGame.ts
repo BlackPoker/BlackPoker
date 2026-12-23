@@ -168,6 +168,27 @@ export function board(mine: Side, theirs: Side = {}): Board {
 /** 例: "S5" */
 export const code = (card: any): string => `${card.suit}${card.rank}`;
 
+export const codes = (entries: any[]): string[] => entries.flatMap((e) => e.cards ?? [e]).map(code);
+export const name = (unit: any) => codes([unit]).join("+");
+export const fieldOf = (player: any): string[] => player.field.map(name);
+export const unitOf = (player: any, card: string): any => player.field.find((u: any) => codes([u]).includes(card));
+/** 装備兵にする */
+export const arm = (player: any, card: string, more: string) => {
+  const unit = unitOf(player, card);
+  unit.cards.push(takeCard(player, more));
+  Object.assign(unit, { componentId: "character.armedSoldier", kind: "装備兵" });
+  return unit;
+};
+export const fog = (owner: any, target: any, amount: number, card: string) =>
+  owner.fog.push({ id: `fog-${card}`, componentId: amount > 0 ? "fog.up" : "fog.down", card: takeCard(owner, card), bindings: { target: target.unitId, amount } });
+
+/** 相手の番の、相手が何もしていないところまで進める */
+export const toFoesTurn = ({ session, foeKey }: Board): void => {
+  act(session, { action: "action.end" });
+  passAll(session);
+  if (session.state.turnPlayer !== foeKey) throw new Error("相手の番になっていない");
+};
+
 /** 手札のキーカードを札の名前で書いて、アクションを1つリクエストする */
 export function play(session: GameSession, player: any, action: string, keys: readonly string[] = [], target?: string): void {
   const ids = keys.map((k) => player.hand.find((c: any) => code(c) === k).id);

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { GameSession } from "../../engine/session/GameSession";
 import { UnitView } from "../../domain/decision/PlayerObservation";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
-import { act, Board, board, canPlay, code, extraRules, pass, passAll, play, putTrump, refresh, resolved, saveAndLoad, settle, setHand, Side, submit, takeCard, waiting } from "./extraGame";
+import { act, arm, Board, board, canPlay, codes, extraRules, fieldOf, fog, name, pass, passAll, play, putTrump, refresh, resolved, saveAndLoad, settle, setHand, Side, submit, takeCard, toFoesTurn, unitOf, waiting } from "./extraGame";
 
 /** 切札（兵士が持つラベル）、アクション、切札の札、スート、クイック兵士召喚 */
 const KINDS = [
@@ -18,20 +18,6 @@ const KINDS = [
   ["スイッチ", "action.switch", "C4", "C", "action.quickSoldierSummonC"],
 ] as const;
 const nextSuit = (suit: string) => ({ S: "H", H: "D", D: "C", C: "S" })[suit]!;
-
-const codes = (entries: any[]): string[] => entries.flatMap((e) => e.cards ?? [e]).map(code);
-const name = (unit: any) => codes([unit]).join("+");
-const fieldOf = (player: any): string[] => player.field.map(name);
-const unitOf = (player: any, card: string): any => player.field.find((u: any) => codes([u]).includes(card));
-/** 装備兵にする */
-const arm = (player: any, card: string, more: string) => {
-  const unit = unitOf(player, card);
-  unit.cards.push(takeCard(player, more));
-  Object.assign(unit, { componentId: "character.armedSoldier", kind: "装備兵" });
-  return unit;
-};
-const fog = (owner: any, target: any, amount: number, card: string) =>
-  owner.fog.push({ id: `fog-${card}`, componentId: amount > 0 ? "fog.up" : "fog.down", card: takeCard(owner, card), bindings: { target: target.unitId, amount } });
 
 const seenUnits = (session: GameSession, owner: "p1" | "p2", viewer = owner): readonly UnitView[] =>
   ObservationFactory.createObservation(session.state, viewer, { components: extraRules.components }).players.find((p) => p.playerId === owner)!.field;
@@ -58,12 +44,6 @@ const choices = (session: GameSession, player: any): string[] => {
   return patterns.map((p) => codes(player.hand.filter((c: any) => catalog.effectSelections[p.effectSelectionRef!].selectedValues!.includes(c.id))).join("+"));
 };
 const choose = (session: GameSession, player: any, card: string) => submit(session, choices(session, player).indexOf(card));
-/** 相手の番の、相手が何もしていないところまで進める */
-const toFoesTurn = ({ session, foeKey }: Board) => {
-  act(session, { action: "action.end" });
-  passAll(session);
-  expect(session.state.turnPlayer).toBe(foeKey);
-};
 /** アタックとブロックを、選べるいちばん多い数で行い、両者の兵士が戦う所まで進める */
 const fight = (session: GameSession, isDone: () => boolean) => {
   act(session, { action: "action.attack" });

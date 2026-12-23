@@ -326,6 +326,55 @@
           }
         },
         {
+          "title": "`event: actionRequested`（アクションをリクエストした）",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["event"],
+          "properties": {
+            "event": { "const": "actionRequested", "description": "直接のアクションをリクエストした。コストを払い、対象を決めた後に起きる。即時の誘発は、そのアクションが解決する前（通常なら、ステージに乗る前）に解決する。誘発したアクションでは起きない。" },
+            "condition": {
+              "type": "object",
+              "additionalProperties": false,
+              "x-omit": "どのアクションでも",
+              "description": "条件。",
+              "properties": {
+                "turnRelation": { "$ref": "#/definitions/triggerTurnRelation" },
+                "actionId": { "type": "string", "x-ref": "action", "description": "リクエストしたアクション。" },
+                "sourceController": {
+                  "enum": ["self", "opponent"],
+                  "enumDescriptions": ["誘発するアクションのコントローラー", "その対戦相手"],
+                  "description": "リクエストしたプレイヤー。"
+                },
+                "activeComponent": { "$ref": "#/definitions/activeComponent" }
+              }
+            }
+          }
+        },
+        {
+          "title": "`event: handDiscarded`（手札を捨てた）",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["event"],
+          "properties": {
+            "event": { "const": "handDiscarded", "description": "手札を捨てた。コスト D・DD と、命令 `discardCards` で起きる。1回に捨てた分で、1つにまとまる（DD は2枚で1つ）。枚数は `sourceEvent.payload.count`、捨てたプレイヤーは `sourceEvent.payload.playerKey`。" },
+            "condition": {
+              "type": "object",
+              "additionalProperties": false,
+              "x-omit": "だれが捨てても",
+              "description": "条件。",
+              "properties": {
+                "turnRelation": { "$ref": "#/definitions/triggerTurnRelation" },
+                "sourceController": {
+                  "enum": ["self", "opponent"],
+                  "enumDescriptions": ["誘発するアクションのコントローラー", "その対戦相手"],
+                  "description": "捨てたプレイヤー。"
+                },
+                "activeComponent": { "$ref": "#/definitions/activeComponent" }
+              }
+            }
+          }
+        },
+        {
           "title": "`event: cardMoved`（カードが動いた）",
           "type": "object",
           "additionalProperties": false,
@@ -365,7 +414,7 @@
                   "x-notes": ["`rank` に範囲（`J..K`）は書けない。1つずつ並べる。"],
                   "properties": {
                     "rank": { "description": "数字。並べて書くと、どれかでよい。", "anyOf": [{ "$ref": "#/definitions/singleRank" }, { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/singleRank" } }] },
-                    "owner": { "enum": ["self", "opponent"], "enumDescriptions": ["誘発するアクションのコントローラー", "その対戦相手"], "description": "だれのカードか。「自分の場から」「自分の防壁が」は `self`、「対戦相手が手札を捨てた」は `opponent` と書く。" }
+                    "owner": { "enum": ["self", "opponent"], "enumDescriptions": ["誘発するアクションのコントローラー", "その対戦相手"], "description": "だれのカードか。「自分の場から」「自分の防壁が」は `self` と書く。「手札を捨てた」は、カードの動きではなく `event: handDiscarded` を使う。" }
                   }
                 },
                 "activeComponent": { "$ref": "#/definitions/activeComponent" },
@@ -729,7 +778,12 @@
         "keyCards.sameAsTarget.count": "キーカードのうち、対象のユニット（切札）のカードと、スートと数字が同じものの枚数",
         "targetRequest.keyCards.count": "対象のリクエストの、キーカードの枚数",
         "targetRequest.keyCards.first.rankValue": "対象のリクエストの、キーカード（1枚目）の数字",
-        "targetRequest.keyCard.rankValue": "`targetRequest.keyCards.first.rankValue` と同じ"
+        "targetRequest.keyCard.rankValue": "`targetRequest.keyCards.first.rankValue` と同じ",
+        "self.hand.count": "コントローラーの手札の枚数",
+        "opponent.hand.count": "対戦相手の手札の枚数",
+        "targetPlayer.hand.count": "対象のプレイヤーの手札の枚数",
+        "movedUnits.count": "`moveSelectedUnitsToGraveyard` で墓地に移したユニットの数",
+        "movedUnits.totalSize": "`moveSelectedUnitsToGraveyard` で墓地に移したユニットの、サイズの合計（移す直前。フォグの分も入る）"
       }
     },
     "step": {
@@ -820,20 +874,34 @@
         "selectUnits": {
           "x-group": "select",
           "title": "場のユニットを選ぶ",
-          "description": "条件に合うユニットから、好きな数（0体でもよい）を選ばせる。1体も当てはまらなければ、聞かずに進む。",
+          "description": "条件に合うユニットから、好きな数（`min` を書かなければ、0体でもよい）を選ばせる。1体も当てはまらなければ、聞かずに進む。",
           "type": "object",
           "additionalProperties": false,
           "x-notes": [
-            "選ぶ数は決められない。1体だけ選ばせたいときは、`targets` を使う。",
-            "アクションがユニットを対象に取っているときは、聞かずに、その対象を選んだことになる。",
+            "多いほうの数は決められない。1体だけ選ばせたいときは、`targets` を使う。",
+            "選び方は、1体ふえるごとに倍になる。何体でも選べるときは、`askAtOnce: 8` を書く。",
             "`id` を `attackers` にすると、このターンに場に出たキャラクターを（速攻を除いて）選べなくする。`id` を省略したときは、この制限は付かない。"
           ],
           "properties": {
             "id": { "type": "string", "default": "attackers", "x-ref": "selectionDecl", "description": "選んだ結果の名前。" },
             "relation": { "enum": ["self", "opponent", "decisionPlayer"], "enumDescriptions": ["コントローラーの場", "対戦相手の場", "選ぶプレイヤーの場"], "default": "self", "description": "だれの場から選ぶか。" },
             "condition": { "$ref": "#/definitions/unitFilter", "x-omit": "全部", "description": "条件。" },
+            "min": { "type": "integer", "minimum": 0, "default": 0, "description": "少なくともいくつ選ぶか。足りなければ、いるだけ全部を選ぶ。" },
+            "askAtOnce": { "type": "integer", "minimum": 1, "x-omit": "全部を1回で聞く", "description": "1回に聞く数。多いときは、場の並びの順に、この数ずつ分けて聞く。" },
             "decisionPlayer": { "$ref": "#/definitions/playerRef", "description": "選ぶプレイヤー。`chooser` より先に見る。" },
             "chooser": { "$ref": "#/definitions/playerRef", "default": "self", "description": "選ぶプレイヤー。" }
+          }
+        },
+        "selectUnitOrder": {
+          "x-group": "select",
+          "title": "自分の場のユニットの順番を決める",
+          "description": "条件に合う自分のユニットの順番を、1番目から1体ずつ選ばせる。並べ替えないことも選べる。1体以下なら、聞かずに進む。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {
+            "id": { "type": "string", "x-ref": "selectionDecl", "description": "選んだ結果の名前。並べ替えないときは、空になる。" },
+            "condition": { "$ref": "#/definitions/unitFilter", "x-omit": "全部", "description": "条件。" }
           }
         },
         "selectBlockAssignments": {
@@ -870,6 +938,7 @@
               "anyOf": [{ "$ref": "#/definitions/cardZone" }, { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/cardZone" } }]
             },
             "count": { "type": "integer", "minimum": 1, "default": 1, "description": "枚数。" },
+            "optional": { "type": "boolean", "default": false, "description": "`true` なら、選ばないこともできる（「2枚捨ててもよい」）。このときは、`count` 枚に足りなければ、聞かずに進む。" },
             "condition": { "$ref": "#/definitions/cardFilter", "x-omit": "どのカードでもよい", "description": "条件。" },
             "player": { "$ref": "#/definitions/playerRef", "x-omit": "`chooser`、それもなければ `self`", "description": "カードの持ち主。" },
             "candidatePlayer": { "$ref": "#/definitions/playerRef", "description": "カードの持ち主。`player` より先に見る。" },
@@ -970,20 +1039,28 @@
           "x-notes": ["`preventDamage` の能力（要塞など）で、0点になることがある。"],
           "properties": {
             "target": { "description": "ダメージを受けるプレイヤー。", "anyOf": [{ "$ref": "#/definitions/playerRef" }, { "$ref": "#/definitions/eventPath" }] },
-            "amount": { "$ref": "#/definitions/amount", "description": "点数。" }
+            "amount": {
+              "description": "点数。",
+              "anyOf": [
+                { "$ref": "#/definitions/amount" },
+                { "enum": ["sourceEvent.payload.count"], "enumDescriptions": ["きっかけの出来事（`handDiscarded`）で捨てた枚数"], "x-ref": "word" }
+              ]
+            },
+            "times": { "type": "integer", "minimum": 1, "default": 1, "description": "`amount` を何倍にするか（「枚数×2点」なら 2）。" }
           }
         },
         "discardCards": {
           "x-group": "card",
           "title": "手札から捨てる",
-          "description": "選んだカードを、手札から墓地に移す。選んだものがなければ、何もしない。",
+          "description": "選んだカードを、手札から墓地に移す。選んだものがなければ、何もしない。1枚でも捨てたら、`handDiscarded` が1つ起きる。",
           "type": "object",
           "additionalProperties": false,
           "required": ["cards"],
           "properties": {
             "player": { "$ref": "#/definitions/playerRef", "default": "self", "description": "だれの手札か。" },
             "cards": { "$ref": "#/definitions/selectionRef", "description": "捨てるカード。" },
-            "cause": { "type": "string", "default": "action", "description": "記録に残す理由。" }
+            "cause": { "type": "string", "default": "action", "description": "記録に残す理由。" },
+            "resultId": { "type": "string", "x-ref": "resultDecl", "x-omit": "結果を残さない", "description": "1枚でも捨てたか（`true`・`false`）を残す名前。`ifResult` で使う。" }
           }
         },
         "moveCard": {
@@ -1153,6 +1230,33 @@
             "target": { "description": "切札。", "anyOf": [{ "$ref": "#/definitions/unitWord" }, { "$ref": "#/definitions/selectionRef" }] }
           }
         },
+        "moveMatchingTrumpsToGrave": {
+          "x-group": "unit",
+          "title": "当てはまる自分の切札を、墓地に移す",
+          "description": "コントローラーの切札から、`card` と `face` に合うものを、墓地に移す。なければ、何もしない。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["card"],
+          "properties": {
+            "face": { "$ref": "#/definitions/face", "x-omit": "表裏を問わない" },
+            "card": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["suit", "rank"],
+              "description": "切札のカード。",
+              "properties": { "suit": { "$ref": "#/definitions/suitCondition" }, "rank": { "$ref": "#/definitions/rankCondition" } }
+            }
+          }
+        },
+        "moveSelectedUnitsToGraveyard": {
+          "x-group": "unit",
+          "title": "選んだ自分のユニットを、墓地に移す",
+          "description": "`selectUnits` で選んだ自分のユニットを、同時に墓地に移す。移した数とサイズの合計は、続きの式で `movedUnits.count`・`movedUnits.totalSize` と書いて使う。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["units"],
+          "properties": { "units": { "$ref": "#/definitions/selectionRef", "description": "移すユニット。" } }
+        },
         "moveMatchingUnitsToGraveyard": {
           "x-group": "unit",
           "title": "当てはまるユニットを全部、墓地に移す",
@@ -1161,7 +1265,7 @@
           "additionalProperties": false,
           "required": ["componentType"],
           "properties": {
-            "componentType": { "enum": ["soldier", "bulwark"], "enumDescriptions": ["兵士", "防壁"], "description": "移すユニットの種類。", "x-notes": ["`character`（キャラクター全部）と書くと、エラーが出ずに**1体も動かない**ので、検査で止める。"] },
+            "componentType": { "$ref": "#/definitions/unitGroup", "description": "移すユニットの種類。" },
             "maxSize": { "$ref": "#/definitions/amount", "x-omit": "サイズを問わない", "description": "サイズの上限。" }
           }
         },
@@ -1195,16 +1299,38 @@
           "title": "兵士を防壁に、防壁を兵士にする",
           "description": "対象のキャラクターを変える。装備兵を防壁にすると、カード1枚ごとに防壁になる。",
           "type": "object",
-          "x-notes": ["この後に、同じ `target` を `toggleUnitState` で使っても効かない（変わる前のユニットを見る）。向きは `state` で決める。"],
+          "x-notes": ["この後に、同じ `target` を `toggleUnitState` で使っても効かない（変わる前のユニットを見る）。向きは `state` で決める。", "`target: keyUnit` のときは、キーユニットがもう場にいないか、もう `destination` になっていれば、何もしない。"],
           "additionalProperties": false,
           "required": ["target"],
           "properties": {
-            "target": { "$ref": "#/definitions/unitWord", "description": "変えるキャラクター。" },
+            "target": { "description": "変えるキャラクター。", "anyOf": [{ "$ref": "#/definitions/unitWord" }, { "$ref": "#/definitions/keyUnitWord" }] },
             "destination": { "enum": ["opposite", "soldier", "bulwark"], "enumDescriptions": ["今と逆", "兵士", "防壁"], "default": "opposite", "description": "何に変えるか。" },
             "state": { "x-omit": "今のまま", "description": "変えた後の向き。", "anyOf": [{ "$ref": "#/definitions/unitState" }, { "$ref": "#/definitions/selectionRef" }] },
             "clearReceivedEffects": { "type": "boolean", "default": true, "description": "`true` なら、そのキャラクターを対象にしているフォグの効果をなくす。" },
             "clearBattleRole": { "type": "boolean", "default": true, "description": "アタッカーやブロッカーでなくす。", "x-notes": ["`false` と書いても、いつもなくなる。"] }
           }
+        },
+        "transformSelectedUnits": {
+          "x-group": "unit",
+          "title": "選んだ自分のユニットを、防壁か兵士にする",
+          "description": "`selectUnits` で選んだ自分のユニットを、全部 `destination` にする。装備兵を防壁にすると、カード1枚ごとに防壁になる。受けていた効果と、戦闘の役割はなくなる。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["units", "destination"],
+          "properties": {
+            "units": { "$ref": "#/definitions/selectionRef", "description": "変えるユニット。" },
+            "destination": { "enum": ["soldier", "bulwark"], "enumDescriptions": ["兵士", "防壁"], "description": "何に変えるか。" },
+            "state": { "$ref": "#/definitions/unitState", "x-omit": "今のまま", "description": "変えた後の向き。" }
+          }
+        },
+        "reorderUnits": {
+          "x-group": "unit",
+          "title": "自分の場のユニットを並べ替える",
+          "description": "`selectUnitOrder` で決めた順に並べ替える。ほかのユニットは動かない。相手に見える記録には、並べ替えたことと数だけを残す。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["order"],
+          "properties": { "order": { "$ref": "#/definitions/selectionRef", "description": "新しい順番。空なら、何もしない。" } }
         },
         "transformMatchingUnits": {
           "x-group": "unit",
@@ -1268,6 +1394,15 @@
             "target": { "description": "切札。", "anyOf": [{ "$ref": "#/definitions/unitWord" }, { "$ref": "#/definitions/selectionRef" }] },
             "face": { "$ref": "#/definitions/face" }
           }
+        },
+        "setAllTrumpFace": {
+          "x-group": "state",
+          "title": "全部の切札を表か裏にする",
+          "description": "**両方のプレイヤー**の切札を全部、`face` の向きにする。表向きにできないもの（クローズが付いている）は、そのままにする。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["face"],
+          "properties": { "face": { "$ref": "#/definitions/face" } }
         },
         "setZoneState": {
           "x-group": "state",
@@ -1457,6 +1592,7 @@
         },
         "state": { "$ref": "#/definitions/unitState" },
         "componentType": { "enum": ["character"], "enumDescriptions": ["キャラクター"], "description": "コンポーネントの種類。" },
+        "characterType": { "enum": ["soldier", "bulwark"], "enumDescriptions": ["兵士", "防壁"], "description": "兵士か防壁か。" },
         "canAttack": { "type": "boolean", "description": "`true` なら、このターンに場に出たキャラクターを（速攻を除いて）選べなくする。" }
       }
     },

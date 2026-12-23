@@ -12,7 +12,7 @@ import {
   matchesUnitCondition,
   resolveComponentForUnit,
 } from "./characterUtils";
-import { CommandHandler, finalizeRequestKeyCards, cancelStageRequest } from "./CommandRegistry";
+import { CommandContext, CommandHandler, finalizeRequestKeyCards, cancelStageRequest } from "./CommandRegistry";
 import { validateCompleteOrder, validatePartialOrder } from "./OrderSelectionValidator";
 import { findPhysicalCardInGrave, removePhysicalCardFromGrave, isCardLike, isDirectCard, hasUnitWrapperProperty } from "./graveCardUtils";
 import { moveUnitToGraveyard, moveUnitToHand, resolveUniqueFieldUnitById } from "./unitMovementUtils";
@@ -20,7 +20,7 @@ import { getRequestKeyCards } from "./keyCardUtils";
 import { GraveTopCoordinator } from "./GraveTopCoordinator";
 import { TargetSelection } from "../../domain/decision/DecisionCatalog";
 import { ActionTargetService } from "./ActionTargetService";
-import { CharacterTransformService } from "./CharacterTransformService";
+import { CharacterTransformOptions, CharacterTransformService } from "./CharacterTransformService";
 import { ZoneCardResolver } from "./ZoneCardResolver";
 
 
@@ -32,6 +32,8 @@ import { isCardInGameZones, isSamePrintedCard, isCanonicalPrintedCard, isJokerCa
 import { deriveRuntimeShuffleSeed, shuffleDeterministic } from "../random/DeterministicShuffle";
 import { SeededRandom } from "../random/RandomSource";
 import { createUnitId } from "./unitIds";
+import { announceHandDiscard } from "./handDiscard";
+import { findRequestKeyUnit } from "./keyUnitUtils";
 
 
 /**
@@ -791,14 +793,15 @@ export function drawFromLifeHandler(
 }
 
 /**
- * discardCards: 指定されたカード群（手札等）を墓地へ送る
+ * discardCards: 指定されたカード群（手札等）を墓地へ送る。resultId を書くと、1枚でも捨てたかを残す
  */
 export function discardCardsHandler(
   expressionEvaluator: ExpressionEvaluator,
   effectInterpreter: EffectInterpreter
 ): CommandHandler {
   return (args, context) => {
-    const { player: targetPlayer = "self", cards, cause = "action" } = args;
+    const { player: targetPlayer = "self", cards, cause = "action", resultId } = args;
+    if (resultId) (context.results ??= {})[resultId] = false;
     const playerKey = resolveEffectPlayerKey(targetPlayer, context);
     const player = context.state.players[playerKey];
     if (!player || !Array.isArray(player.hand)) return;
@@ -859,6 +862,8 @@ export function discardCardsHandler(
     }
     // 同時に墓地へ移す（2枚以上なら、持ち主が一番上を選ぶ）
     GraveTopCoordinator.addCardsBatchToGrave(player, discarded, context.state, playerKey, context.logRecorder);
+    announceHandDiscard(effectInterpreter, context, playerKey, discarded.length, { type: "effect", actionId: context.currentAction?.id });
+    if (resultId) context.results![resultId] = true;
   };
 }
 
@@ -997,7 +1002,7 @@ export function dealDamageHandler(
   effectInterpreter: EffectInterpreter
 ): CommandHandler {
   return (args, context) => {
-    const { target, amount } = args;
+    const { target, amount, times = 1 } = args;
     const player = context.state.players[context.playerKey];
     if (!player) throw new Error(`プレイヤーが見つかりません: ${context.playerKey}`);
 
@@ -1017,7 +1022,7 @@ export function dealDamageHandler(
       : abilityEvaluator.shouldPreventDamage(damageContext);
     if (isPrevented) return;
 
-    const resolvedAmount = expressionEvaluator.resolveBindingValue(amount, damageContext);
+    const resolvedAmount = expressionEvaluator.resolveBindingValue(amount, damageContext) * times;
     if (typeof resolvedAmount !== "number" || Number.isNaN(resolvedAmount)) {
       throw new Error(`dealDamage: amount が数ではありません: ${JSON.stringify(amount)} (fail-closed)`);
     }
@@ -2464,7 +2469,9 @@ export function transformCharacterHandler(
   return (args, context) => {
     const { target, destination, state, clearReceivedEffects, clearBattleRole } = args;
 
-    let targetUnit = context.targetComponent;
+    let targetUnit = target === "keyUnit" ? findRequestKeyUnit(context) : context.targetComponent;
+    // 通常のアクションでは、解決するまでに、キーユニットが場を離れたり、もう変わったりしていることがある。そのときは何もしない
+    if (target === "keyUnit" && (!targetUnit || getCharacterType(targetUnit, context.components) === destination)) return;
     if (!targetUnit && target) {
       const resolvedTargetId = expressionEvaluator.resolveBindingValue(target, context);
       if (resolvedTargetId) {
@@ -2498,63 +2505,66 @@ export function transformCharacterHandler(
       }
     }
 
-    const transformResult = CharacterTransformService.transformCharacter({
+    transformUnit(
       targetUnit,
-      state: context.state,
-      components: context.components || [],
-      options: {
+      {
         destination: destination ? expressionEvaluator.resolveBindingValue(destination, context) : "opposite",
         state: requestedState,
         clearReceivedEffects: clearReceivedEffects !== undefined ? Boolean(clearReceivedEffects) : true,
         clearBattleRole: clearBattleRole !== undefined ? Boolean(clearBattleRole) : true,
       },
-    });
-
-    // Section 10: oldState != selectedState の場合だけ unitStateChanged を 1 回発行
-    if (transformResult.stateChanged && effectInterpreter) {
-      const stateEvent = {
-        type: "unitStateChanged",
-        payload: {
-          unitId: transformResult.sourceUnitId,
-          fromState: transformResult.oldState,
-          toState: transformResult.selectedState,
-          playerKey: transformResult.ownerKey, // actual owner
-          cause: {
-            type: "effect",
-            command: "transformCharacter",
-            actionId: context.currentAction?.id || context.currentRequest?.actionId,
-            requestId: context.currentRequest?.id,
-          },
-        },
-      };
-      effectInterpreter.dispatchEvent(stateEvent, context);
-    }
-
-    const logRecorder =
-      context.logRecorder || (effectInterpreter as any)?.registry?.logRecorder;
-    if (logRecorder) {
-      logRecorder.record({
-        type: "unit.transformed",
-        stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
-        playerId: transformResult.ownerKey,
-        sourceUnitId: transformResult.sourceUnitId,
-        sourceComponentId: transformResult.sourceComponentId,
-        sourceCharacterType: transformResult.sourceCharacterType,
-        results: transformResult.results.map((r) => ({
-          unitId: r.unitId,
-          componentId: r.componentId,
-          characterType: r.characterType,
-          cardIds: r.cardIds,
-          face: r.face,
-          state: r.state,
-        })),
-        cause: {
-          actionId: context.currentAction?.id || context.currentRequest?.actionId,
-          requestId: context.currentRequest?.id,
-        },
-      });
-    }
+      "transformCharacter",
+      context,
+      effectInterpreter
+    );
   };
+}
+
+/** キャラクター1体の形態を変え、向きが変わったことと、変わったことを知らせる */
+export function transformUnit(
+  targetUnit: any,
+  options: CharacterTransformOptions,
+  command: string,
+  context: CommandContext,
+  effectInterpreter?: EffectInterpreter
+): void {
+  const result = CharacterTransformService.transformCharacter({
+    targetUnit,
+    state: context.state,
+    components: context.components || [],
+    options,
+  });
+  const cause = {
+    actionId: context.currentAction?.id || context.currentRequest?.actionId,
+    requestId: context.currentRequest?.id,
+  };
+
+  // Section 10: oldState != selectedState の場合だけ unitStateChanged を 1 回発行
+  if (result.stateChanged && effectInterpreter) {
+    const stateEvent = {
+      type: "unitStateChanged",
+      payload: {
+        unitId: result.sourceUnitId,
+        fromState: result.oldState,
+        toState: result.selectedState,
+        playerKey: result.ownerKey, // actual owner
+        cause: { type: "effect", command, ...cause },
+      },
+    };
+    effectInterpreter.dispatchEvent(stateEvent, context);
+  }
+
+  const logRecorder = context.logRecorder || (effectInterpreter as any)?.registry?.logRecorder;
+  logRecorder?.record({
+    type: "unit.transformed",
+    stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
+    playerId: result.ownerKey,
+    sourceUnitId: result.sourceUnitId,
+    sourceComponentId: result.sourceComponentId,
+    sourceCharacterType: result.sourceCharacterType,
+    results: result.results.map(({ unitId, componentId, characterType, cardIds, face, state }) => ({ unitId, componentId, characterType, cardIds, face, state })),
+    cause,
+  });
 }
 
 /**
@@ -2597,6 +2607,8 @@ export function moveMatchingUnitsToGraveyardHandler(
           matches = isSoldierType(unit, components);
         } else if (componentType === "bulwark" || componentType === "character.bulwark") {
           matches = isBulwarkType(unit, components);
+        } else if (componentType === "character") {
+          matches = isCharacterComponent(unit, components);
         } else if (componentType) {
           matches = unit.componentId === componentType;
         }
