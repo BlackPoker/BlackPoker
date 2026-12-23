@@ -53,6 +53,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "trigger": { "type": "string", "x-unread": true, "description": "誘発条件の文（公式の `actTriggerCond`）。誘発するアクションに書く。画面の、切札と兵士の詳細に出る。" },
         "effect": { "type": "string", "x-unread": true, "description": "効果の文。" },
         "summary": { "type": "string", "x-unread": true, "description": "短い説明。" },
         "ability": { "type": "string", "x-unread": true, "description": "能力の文。" }

@@ -101,6 +101,8 @@ export type ActionDefinition = {
   }>;
   activationCondition?: ActionActivationCondition;
   text?: {
+    /** 誘発条件の文（公式の actTriggerCond） */
+    trigger?: string;
     effect?: string;
     ability?: string;
   };

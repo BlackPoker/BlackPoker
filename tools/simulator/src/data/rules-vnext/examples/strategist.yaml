@@ -216,6 +216,7 @@ actions:
         owner: self
 
     text:
+      trigger: 自分の 「策士」 が場から墓地に移った時に誘発する。
       effect: 墓地から♢Jを1枚選び、自分の表切札として置く。
 
     effect:

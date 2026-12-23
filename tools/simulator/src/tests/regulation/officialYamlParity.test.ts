@@ -53,6 +53,7 @@ describe("公式の YAML との一致", () => {
   });
 
   it("誘発条件の「ターンプレイヤーであり」の違いを出す", () => {
+    const blockTrigger = simulator.actions.find((a) => a.id === "action.block")!.text!.trigger;
     // 書き忘れると、Simulator では2人とも誘発する（#722）
     const actions = simulator.actions.map((a) => {
       if (a.id !== "action.charge") return a;
@@ -64,6 +65,8 @@ describe("公式の YAML との一致", () => {
     ]);
     expect(compareChanged((o) => { act(o.act, "block").actTriggerCond = "ターンプレイヤーであり、かつ、…"; })).toEqual([
       "action.block の 誘発条件（だれのターンか）: 公式=ターンプレイヤーであり / シミュレーター=nonTurnPlayer",
+      // 画面に出す文（text.trigger）も、公式の文と比べる（#752）
+      `action.block の 誘発条件の文: 公式=ターンプレイヤーであり、かつ、… / シミュレーター=${blockTrigger}`,
     ]);
   });
 

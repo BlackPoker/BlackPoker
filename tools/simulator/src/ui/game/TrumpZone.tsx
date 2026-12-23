@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import type { FogView, UnitView } from "../../domain/decision/PlayerObservation";
 import { RichCardText } from "../common/RichCardText";
 import { CardView } from "./CardView";
-import { cardsText, describeFog, describeTrump, fogCards, TrumpDescription } from "./TrumpPresenter";
+import { cardsText, describeFog, describeTrump, fogCards, RuleText, TrumpDescription } from "./TrumpPresenter";
 
 export interface TrumpZoneProps {
   readonly playerKey: string;
@@ -143,11 +143,12 @@ const TrumpDetail: React.FC<{ playerName: string; trump: TrumpDescription; fogs:
   </div>
 );
 
-export const RuleList: React.FC<{ items: readonly { name: string; text?: string }[] }> = ({ items }) => (
+export const RuleList: React.FC<{ items: readonly RuleText[] }> = ({ items }) => (
   <>
     {items.map((item, i) => (
       <div key={i} className="rounded border border-zinc-200 bg-zinc-50 p-2">
         <div className="font-bold"><RichCardText text={item.name} /></div>
+        {item.trigger && <div className="mt-0.5 text-zinc-700">誘発条件：{item.trigger}</div>}
         {item.text && <div className="mt-0.5 text-zinc-700 whitespace-pre-line">{item.text}</div>}
       </div>
     ))}

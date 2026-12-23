@@ -64,6 +64,7 @@ actions:
             attackerCharacterType: soldier
 
     text:
+      trigger: 自分の表切札に「革命」があり、かつ、自分の <革命ドロー> を持つ兵士がアタッカーであり、かつ「ダメージ判定」アクションにてブロックされていない時にその兵士1体につき1回誘発する。
       effect: ライフの一番上からカードを1枚引き、手札に加える。
 
     effect:

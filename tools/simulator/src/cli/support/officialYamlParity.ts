@@ -393,6 +393,7 @@ function findDifferences(official: OfficialDefinitions, simulator: SimulatorDefi
         action.triggerCondition?.condition?.turnRelation?.relation,
         TURN_LABEL,
       ],
+      ["誘発条件の文", item.entry.actTriggerCond, action.text?.trigger, {}],
     ];
     for (const [name, officialValue, simValue, labels] of fields) {
       const o = String(officialValue ?? "");

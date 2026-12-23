@@ -17,6 +17,7 @@ actions:
         actionId: action.charge
 
     text:
+      trigger: ターンプレイヤーであり、かつ、チャージアクションが解決した時に誘発する。
       effect: ライフの一番上から2枚引いて手札へ（ライフが2以下の場合は1枚）。
 
     effect:

@@ -17,6 +17,7 @@ actions:
         actionId: action.end
 
     text:
+      trigger: ターンプレイヤーであり、かつ、エンドアクションが解決した時に誘発する。
       effect: 自分の場にいるキャラクターを全てチャージ状態にする。
 
     effect:

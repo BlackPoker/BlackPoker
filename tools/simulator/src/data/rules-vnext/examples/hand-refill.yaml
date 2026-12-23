@@ -39,6 +39,7 @@ actions:
           component: trump.c7
 
     text:
+      trigger: 自分の表切札に「手札補充」があり、かつ、自分がエンドアクションをリクエストした時に誘発する。
       effect: ライフの一番上からカードを2枚引き、手札に加える。
 
     effect:

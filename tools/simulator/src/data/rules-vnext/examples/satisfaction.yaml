@@ -66,6 +66,7 @@ actions:
           component: trump.d9
 
     text:
+      trigger: 自分の表切札に「充足」があり、かつ、自分がエンドアクションをリクエストした時に誘発する。
       effect: 自分の場にいる全てのキャラクターをチャージ状態にする。
 
     effect:
