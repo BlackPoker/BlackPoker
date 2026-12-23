@@ -5,6 +5,7 @@ import {
   ScenarioUnitV1,
   ScenarioCardRefV1,
   ScenarioValidationError,
+  ScenarioTrumpV1,
   SCENARIO_SCHEMA_VERSION,
 } from "../../domain/scenario/ScenarioTypes";
 import { FrameDefinition, RegulationCatalog } from "../../domain/regulation/RegulationDefinition";
@@ -37,6 +38,7 @@ import {
 } from "../../engine/playtest/PlaytestSeatController";
 import { ChallengeDefinitionV1 } from "../../domain/challenge/ChallengeDefinition";
 import { RareCardSetupPanel } from "../playtest/RareCardSetupPanel";
+import { ScenarioTrumpEditor } from "./ScenarioTrumpEditor";
 import { RareCardSelectionService } from "../../engine/regulation/RareCardSelectionService";
 import { PRE_GAME_SEATS, PreGameSeat, PreGameSelections, SelectionsBySeat } from "../../engine/regulation/PreGameCardKinds";
 
@@ -173,6 +175,13 @@ function loadScenarioEnvironment(
     };
   }
 }
+
+type TrumpsBySeat = { readonly [S in PreGameSeat]: readonly ScenarioTrumpV1[] };
+
+const trumpsIn = (definition: ScenarioDefinitionV1 | undefined): TrumpsBySeat => ({
+  p1: definition?.players?.p1?.trumps ?? [],
+  p2: definition?.players?.p2?.trumps ?? [],
+});
 
 /** レアカードを、どのモードで選んだか。だれも選んでいない席（既定の札）には書かない */
 type RareCardsChosenIn = { readonly [S in PreGameSeat]?: PlaytestMatchMode };
@@ -358,6 +367,8 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
     initialDefinition?.players?.p2?.pack?.opened === true
   );
 
+  const [trumps, setTrumps] = useState<TrumpsBySeat>(() => trumpsIn(initialDefinition));
+
   const prevIsOpenRef = useRef<boolean>(false);
 
   // isOpen / initialDefinition 変更時の同期
@@ -416,6 +427,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
     setP2PackCards(initialDefinition.players?.p2?.pack?.cards ? [...initialDefinition.players.p2.pack.cards] : []);
     setP2PackCount(initialDefinition.players?.p2?.pack?.count);
     setP2PackOpened(initialDefinition.players?.p2?.pack?.opened === true);
+    setTrumps(trumpsIn(initialDefinition));
   }, [
     isOpen,
     initialDefinition,
@@ -465,6 +477,13 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
     return currentFrame?.setup.packCount;
   }, [currentFrame]);
 
+  const trumpCount = currentFrame?.setup.trumpCount ?? 0;
+  /** 今の形式で使う切札。切札のない形式と、置いていない席では undefined */
+  const usedTrumps = useMemo(() => {
+    const usedOrNone = (seat: PreGameSeat) => (trumpCount > 0 && trumps[seat].length > 0 ? trumps[seat] : undefined);
+    return { p1: usedOrNone("p1"), p2: usedOrNone("p2") };
+  }, [trumps, trumpCount]);
+
   // 部分指定ドラフトの構築
   const authoringDraft: ScenarioAuthoringDraftV1 = useMemo(() => {
     const rareCount = currentFrame?.setup.rareCardCount ?? 0;
@@ -498,6 +517,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
                 opened: p1PackOpened,
               }
             : undefined,
+          trumps: usedTrumps.p1,
         },
         p2: {
           hand: {
@@ -519,6 +539,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
                 opened: p2PackOpened,
               }
             : undefined,
+          trumps: usedTrumps.p2,
         },
       },
     };
@@ -551,6 +572,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
     p2PackCount,
     p2PackOpened,
     currentFrameHasPack,
+    usedTrumps,
   ]);
 
   // ScenarioAuthoringResolver による自動補完解決
@@ -587,6 +609,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
           ...(p1Grave.length > 0 ? { grave: p1Grave } : {}),
           ...(p1LifeCards.length > 0 || p1LifeCount !== undefined ? { life: { cards: p1LifeCards, count: p1LifeCount } } : {}),
           ...(p1PackCards.length > 0 || p1PackCount !== undefined ? { pack: { cards: p1PackCards, count: p1PackCount } } : {}),
+          ...(usedTrumps.p1 ? { trumps: usedTrumps.p1 } : {}),
         },
         p2: {
           ...(p2Hand.length > 0 ? { hand: p2Hand } : {}),
@@ -594,6 +617,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
           ...(p2Grave.length > 0 ? { grave: p2Grave } : {}),
           ...(p2LifeCards.length > 0 || p2LifeCount !== undefined ? { life: { cards: p2LifeCards, count: p2LifeCount } } : {}),
           ...(p2PackCards.length > 0 || p2PackCount !== undefined ? { pack: { cards: p2PackCards, count: p2PackCount } } : {}),
+          ...(usedTrumps.p2 ? { trumps: usedTrumps.p2 } : {}),
         },
       },
     };
@@ -620,6 +644,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
     p2LifeCount,
     p2PackCards,
     p2PackCount,
+    usedTrumps,
   ]);
 
   // リアルタイムコンパイル検証
@@ -1241,6 +1266,17 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
               onRemoveUnit={(idx) => handleRemoveUnit(activeTab, idx)}
               deckCards={currentDeckCards}
               components={availableComponents}
+              trumpEditor={
+                trumpCount > 0 && (
+                  <ScenarioTrumpEditor
+                    trumps={trumps[activeTab]}
+                    maxCount={trumpCount}
+                    deckCards={currentDeckCards}
+                    components={currentComponents}
+                    onChange={(next) => setTrumps((prev) => ({ ...prev, [activeTab]: next }))}
+                  />
+                )
+              }
             />
           )}
 
@@ -1336,6 +1372,8 @@ interface PlayerZoneEditorProps {
   readonly onRemoveUnit: (index: number) => void;
   readonly deckCards: readonly { suit: string; rank: string }[];
   readonly components: readonly { id: string; name?: string; display?: any }[];
+  /** 切札を置く欄。切札のない形式では出さない */
+  readonly trumpEditor?: React.ReactNode;
 }
 
 const PlayerZoneEditor: React.FC<PlayerZoneEditorProps> = ({
@@ -1361,6 +1399,7 @@ const PlayerZoneEditor: React.FC<PlayerZoneEditorProps> = ({
   onRemoveUnit,
   deckCards,
   components,
+  trumpEditor,
 }) => {
   const [selectedSuit, setSelectedSuit] = useState<"S" | "H" | "D" | "C" | "J">("S");
   const [selectedRank, setSelectedRank] = useState<string>("A");
@@ -1646,6 +1685,8 @@ const PlayerZoneEditor: React.FC<PlayerZoneEditorProps> = ({
           )}
         </div>
       </div>
+
+      {trumpEditor}
 
       {/* ゾーンごとの配置一覧表示 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 font-mono text-xs">

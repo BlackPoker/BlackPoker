@@ -3,6 +3,7 @@ import {
   ScenarioUnitV1,
   ScenarioZoneConfigV1,
   ScenarioPackConfigV1,
+  ScenarioTrumpV1,
   ScenarioDefinitionV1,
   ScenarioValidationError,
 } from "./ScenarioTypes";
@@ -58,6 +59,8 @@ export interface ScenarioAuthoringPlayerDraftV1 {
   readonly field?: readonly ScenarioUnitV1[];
   readonly grave?: ScenarioAuthoringGraveDraftV1 | readonly ScenarioCardRefV1[];
   readonly pack?: ScenarioAuthoringPackDraftV1 | ScenarioPackConfigV1;
+  /** 切札。足りない分の自動補完はしない（0枚や1枚の場面も作るため） */
+  readonly trumps?: readonly ScenarioTrumpV1[];
 }
 
 /**

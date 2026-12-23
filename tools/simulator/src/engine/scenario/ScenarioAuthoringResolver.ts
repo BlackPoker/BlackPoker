@@ -4,6 +4,7 @@ import {
   ScenarioUnitV1,
   ScenarioCardRefV1,
   ScenarioZoneConfigV1,
+  ScenarioTrumpV1,
   ScenarioValidationError,
   ScenarioValidationErrorCode,
   SCENARIO_SCHEMA_VERSION,
@@ -28,13 +29,14 @@ import { deriveSeed, shuffleCards } from "../random/DeterministicShuffle";
 import {
   PhysicalCardTemplate,
   expandDeckPhysicalTemplates,
+  findTrumpCountError,
 } from "./ScenarioCompiler";
 
 /**
  * Scenario Authoring Resolver
  *
  * 部分指定（ドラフト）から決定論的かつCanonicalな ScenarioDefinitionV1 を構築・補完します。
- * - 手札・ライフ・フィールド・パック・墓地の明示指定カードを最優先で物理予約
+ * - 手札・ライフ・フィールド・パック・墓地・切札の明示指定カードを最優先で物理予約
  * - Joker等の多重コピーカードの occurrence を自動導出
  * - 手札不足分 -> パック不足分 -> ライフ不足分 の順に決定論的シャッフルプールから自動補完
  * - ライフ枚数指定時は残余カードをすべて墓地へ割り当て（保存則充足）
@@ -289,6 +291,17 @@ export class ScenarioAuthoringResolver {
         });
       }
       selectedPhysicalIndices = new Set(allocatedPhysicalIndices);
+
+      // 0.5. 切札の予約（自動補完はしない）
+      const trumpDrafts = playerDraft.trumps ?? [];
+      const trumpsPath = `players.${playerKey}.trumps`;
+      const resolvedTrumps: ScenarioTrumpV1[] = [];
+      const trumpCountError = findTrumpCountError(trumpDrafts.length, frame, regulation.id, trumpsPath);
+      if (trumpCountError) errors.push(trumpCountError);
+      trumpDrafts.forEach((trump, index) => {
+        const tmpl = resolveCardRef(trump.card, `${trumpsPath}[${index}].card`);
+        if (tmpl) resolvedTrumps.push({ card: toCardRef(tmpl), face: trump.face });
+      });
 
       // 1. フィールドユニット予約
       const resolvedFieldUnits: ScenarioUnitV1[] = [];
@@ -604,6 +617,7 @@ export class ScenarioAuthoringResolver {
               },
             }
           : {}),
+        ...(resolvedTrumps.length > 0 ? { trumps: resolvedTrumps } : {}),
       };
 
       resolvedPlayers[playerKey] = playerDef;

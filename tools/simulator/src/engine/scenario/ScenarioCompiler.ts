@@ -10,7 +10,7 @@ import {
   parseScenarioDefinitionV1,
   normalizeScenarioDefinitionV1,
 } from "../../domain/scenario/ScenarioTypes";
-import { RegulationCatalog, CardDefinition } from "../../domain/regulation/RegulationDefinition";
+import { RegulationCatalog, CardDefinition, FrameDefinition } from "../../domain/regulation/RegulationDefinition";
 import { RulePackage } from "../../domain/rules/RulePackage";
 import { GameSession } from "../session/GameSession";
 import { RegulationValidator } from "../regulation/RegulationValidator";
@@ -25,6 +25,8 @@ import { SeededRandom } from "../random/RandomSource";
 import { deriveSeed, shuffleCards } from "../random/DeterministicShuffle";
 import { verifyCardConservation, InGameCard } from "../regulation/OfficialRegulationMatchSetup";
 import { getOpponentPlayerKey } from "../rules/playerUtils";
+import { getTrumpFaceUpComponent } from "../rules/trumpUtils";
+import { formatCardLabel } from "../regulation/PreGameCardSelection";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import {
   validateUnitAgainstComponentDefinition,
@@ -116,6 +118,25 @@ export function expandDeckPhysicalTemplates(cards: readonly CardDefinition[]): P
   }
 
   return templates;
+}
+
+/** 切札の枚数の間違いを返す。なければ undefined */
+export function findTrumpCountError(
+  trumpCount: number,
+  frame: FrameDefinition,
+  regulationId: string,
+  path: string
+): ScenarioValidationError | undefined {
+  const limit = frame.setup.trumpCount ?? 0;
+  if (trumpCount <= limit) return undefined;
+  return {
+    code: "INVALID_ZONE_CONFIG",
+    path,
+    message:
+      limit === 0
+        ? `レギュレーション "${regulationId}" のフレーム "${frame.id}" には切札が存在しないため、trumps を指定することはできません。`
+        : `切札は ${limit} 枚までです (指定: ${trumpCount}枚)。`,
+  };
 }
 
 /**
@@ -348,6 +369,30 @@ export class ScenarioCompiler {
             `${path}[${index}]`
           );
           return resolved ? [kind.toZoneEntry?.(resolved, playerKey, index) ?? resolved] : [];
+        });
+      }
+
+      // 0.5. 切札の配置。何の切札かは、対戦の中で、表裏とカードから毎回決まる
+      const trumpUnits: { unitId: string; face: "up" | "down"; cards: InGameCard[] }[] = [];
+      const trumpsPath = `players.${playerKey}.trumps`;
+      const scenarioTrumps = scenarioPlayer.trumps ?? [];
+      const trumpCountError = findTrumpCountError(scenarioTrumps.length, frame, regulation.id, trumpsPath);
+      if (trumpCountError) errors.push(trumpCountError);
+      else {
+        scenarioTrumps.forEach((trump, index) => {
+          const card = resolveCardRef(trump.card, `${trumpsPath}[${index}].card`);
+          if (!card) return;
+          // ID は相手に渡ることもあるので、札の名前を入れない
+          const unit = { unitId: `trump-${playerKey}-${index + 1}`, face: trump.face, cards: [card] };
+          // 伏せた札も、表にしたときに当てはまる切札がなければ、対戦の途中で止まる
+          if (!getTrumpFaceUpComponent(unit, officialRulePackage.components)) {
+            errors.push({
+              code: "UNSUPPORTED_COMPONENT",
+              path: `${trumpsPath}[${index}]`,
+              message: `${formatCardLabel(card.suit, card.rank)} は切札として使えません (このフレームに、当てはまる切札がありません)。`,
+            });
+          }
+          trumpUnits.push(unit);
         });
       }
 
@@ -645,7 +690,7 @@ export class ScenarioCompiler {
         grave: graveUnits,
         graveTopCardId,
         fog: [],
-        trumps: [],
+        trumps: trumpUnits,
         pack: packObj,
         ...reservedZones,
       };
