@@ -31,6 +31,7 @@ import {
   expandDeckPhysicalTemplates,
   findTrumpCountError,
 } from "./ScenarioCompiler";
+import { cardRefText } from "../rules/cardUtils";
 
 /**
  * Scenario Authoring Resolver
@@ -203,7 +204,7 @@ export class ScenarioAuthoringResolver {
           errors.push({
             code: "INVALID_CARD_REF",
             path,
-            message: `カード "${ref.suit}${ref.rank}" はレギュレーション "${regulation.id}" のデッキに存在しません。`,
+            message: `カード "${cardRefText(ref)}" はレギュレーション "${regulation.id}" のデッキに存在しません。`,
           });
           return null;
         }
@@ -221,7 +222,7 @@ export class ScenarioAuthoringResolver {
             errors.push({
               code: "INVALID_CARD_REF",
               path: `${path}.occurrence`,
-              message: `カード "${ref.suit}${ref.rank}" の occurrence ${ref.occurrence} は存在しません (最大: ${candidates.length - 1})。`,
+              message: `カード "${cardRefText(ref)}" の occurrence ${ref.occurrence} は存在しません (最大: ${candidates.length - 1})。`,
             });
             return null;
           }
@@ -229,7 +230,7 @@ export class ScenarioAuthoringResolver {
             errors.push({
               code: "DUPLICATE_CARD",
               path,
-              message: `物理カード "${ref.suit}${ref.rank}" (occurrence: ${ref.occurrence}) は同一プレイヤー内で既に別の領域に配置されています。`,
+              message: `物理カード "${cardRefText(ref)}" (occurrence: ${ref.occurrence}) は同一プレイヤー内で既に別の領域に配置されています。`,
               ...overlap,
             });
             return null;
@@ -242,7 +243,7 @@ export class ScenarioAuthoringResolver {
             errors.push({
               code: "DUPLICATE_CARD",
               path,
-              message: `カード "${ref.suit}${ref.rank}" の全物理カード (${candidates.length}枚) は同一プレイヤー内で既に割り当てられています。`,
+              message: `カード "${cardRefText(ref)}" の全物理カード (${candidates.length}枚) は同一プレイヤー内で既に割り当てられています。`,
               ...overlap,
             });
             return null;
@@ -253,7 +254,7 @@ export class ScenarioAuthoringResolver {
           errors.push({
             code: "INVALID_CARD_REF",
             path,
-            message: `物理カード "${ref.suit}${ref.rank}" を特定できませんでした。`,
+            message: `物理カード "${cardRefText(ref)}" を特定できませんでした。`,
           });
           return null;
         }
@@ -262,7 +263,7 @@ export class ScenarioAuthoringResolver {
           errors.push({
             code: "DUPLICATE_CARD",
             path,
-            message: `物理カード "${ref.suit}${ref.rank}" (index: ${matchedTemplate.physicalIndex}) は同一プレイヤー内で既に別の領域に配置されています。`,
+            message: `物理カード "${cardRefText(ref)}" (index: ${matchedTemplate.physicalIndex}) は同一プレイヤー内で既に別の領域に配置されています。`,
             ...overlap,
           });
           return null;

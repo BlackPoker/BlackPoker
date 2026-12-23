@@ -2,6 +2,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { CardView } from "./CardView";
 import { RichCardText } from "../common/RichCardText";
+import { formatCardCode } from "../../engine/rules/cardUtils";
 
 export interface UnitDetailModalProps {
   readonly isOpen: boolean;
@@ -145,11 +146,7 @@ export const UnitDetailModal: React.FC<UnitDetailModalProps> = ({
                 const amount = f.bindings?.amount || 0;
                 const isUp = amount > 0;
                 const cardCode = f.card?.code || (f.card?.suit && f.card?.rank ? `${f.card.suit}${f.card.rank}` : "");
-                const formattedCard = cardCode
-                  .replace(/S/g, "♠")
-                  .replace(/H/g, "♥")
-                  .replace(/D/g, "♦")
-                  .replace(/C/g, "♣");
+                const formattedCard = formatCardCode(cardCode);
                 const ownerLabel = f.ownerPlayerId === "p1" ? "Player A" : f.ownerPlayerId === "p2" ? "Player B" : "";
 
                 return (

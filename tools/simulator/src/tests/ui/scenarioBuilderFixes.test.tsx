@@ -269,7 +269,7 @@ describe("人どうしで選んだレアカードは、初期盤面設定の P1�
     await openBuilder(byDefault);
     await press(byDefault, "Player A (P1)");
     for (let n = 0; n < 2; n++) await add(byDefault, { suit: "J", rank: "Joker" });
-    expect(validation(byDefault).join()).toContain('カード "JJoker" の全物理カード (2枚) は同一プレイヤー内で既に割り当てられています。');
+    expect(validation(byDefault).join()).toContain('カード "★Joker" の全物理カード (2枚) は同一プレイヤー内で既に割り当てられています。');
     byDefault.unmount();
   });
 

@@ -1,5 +1,6 @@
 import { RulePackage, ComponentDefinition } from "../../../domain/rules/RulePackage";
 import { iterateZoneCards } from "../../../domain/rules/PlayerZones";
+import { cardRefText } from "../../rules/cardUtils";
 
 export interface PresetValidationResult {
   valid: boolean;
@@ -237,7 +238,7 @@ export function validatePlaytestPreset(
       const maxAllowed = getMaxAllowedCardCount(card.suit, card.rank);
       if (maxAllowed === 0) {
         errors.push(
-          `プレイヤー ${pKey} のレギュレーション "${state.regulationId || "unknown"}" ではカード ${card.suit}${card.rank} は使用できません`
+          `プレイヤー ${pKey} のレギュレーション "${state.regulationId || "unknown"}" ではカード ${cardRefText(card)} は使用できません`
         );
         return;
       }
@@ -246,7 +247,7 @@ export function validatePlaytestPreset(
       if (existing) {
         if (existing.count >= maxAllowed) {
           errors.push(
-            `プレイヤー ${pKey} 内でカード ${card.suit}${card.rank} が重複しています (${existing.firstZone} と ${zone})`
+            `プレイヤー ${pKey} 内でカード ${cardRefText(card)} が重複しています (${existing.firstZone} と ${zone})`
           );
         } else {
           existing.count += 1;

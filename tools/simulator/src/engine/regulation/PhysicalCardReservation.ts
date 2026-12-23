@@ -8,6 +8,7 @@ import {
   validateNoSharedCards,
 } from "./PreGameCardSelection";
 import type { CardOccurrenceSelection, SimulatorDeckProfile } from "./SimulatorDeckProfileResolver";
+import { cardRefText } from "../rules/cardUtils";
 
 export type ReservationValidationResult = SelectionValidationResult;
 
@@ -31,8 +32,8 @@ export const SCENARIO_HAND_ERROR_TEXTS: SelectionErrorTexts = {
     `同一のカードがシナリオ手札内で重複して選択されています: ${formatCardLabel(s.suit, s.rank, s.occurrence ?? 0)}`,
   notInDeck: (s, copies) =>
     copies === 0
-      ? `デッキ内に存在しないカードが指定されています: ${s.suit}${s.rank}`
-      : `指定された occurrence (#${(s.occurrence ?? 0) + 1}) はデッキ内の枚数 (${copies}枚) を超えています: ${s.suit}${s.rank}`,
+      ? `デッキ内に存在しないカードが指定されています: ${cardRefText(s)}`
+      : `指定された occurrence (#${(s.occurrence ?? 0) + 1}) はデッキ内の枚数 (${copies}枚) を超えています: ${cardRefText(s)}`,
 };
 
 /** シナリオ手札とレアカードを、前からの名前で調べて取り分ける入口。中身は `PreGameCardSelection.ts` の共通の部品 */

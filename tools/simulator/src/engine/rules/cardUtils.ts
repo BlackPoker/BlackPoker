@@ -65,6 +65,20 @@ export function isRedSuit(suit?: string): boolean {
   return norm === "heart" || norm === "diamond";
 }
 
+/** 札のコード（"S6"、2枚なら "S6+JJoker"）を、画面に出す書き方（♠6+★J）にする */
+export function formatCardCode(code: string): string {
+  return nameJoker(code, "★J").replace(/[SHDC♡♢]/g, (suit) => formatOfficialSuitSymbol(suit));
+}
+
+/** 文の中の「JJoker」（マークの J と数字の Joker をつなげたもの）を書き直す。画面では ★J、記録やエラーの文では ★Joker */
+export function nameJoker(text: string, name: "★J" | "★Joker"): string {
+  return text.replace(/\bJJoker\b/g, name);
+}
+
+/** エラーの文などに書く、札の名前（S6、★Joker） */
+export function cardRefText({ suit, rank }: { readonly suit: string; readonly rank: string }): string {
+  return nameJoker(`${suit}${rank}`, "★Joker");
+}
 
 export function isJokerCard(card?: any): boolean {
   if (!card) return false;

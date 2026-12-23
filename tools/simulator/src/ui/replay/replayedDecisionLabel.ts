@@ -1,5 +1,6 @@
 import type { PlayerKey } from "../../domain/decision/DecisionSource";
 import type { ReplayExecutedDecision } from "../../engine/replay/ReplayReconstructionService";
+import { nameJoker } from "../../engine/rules/cardUtils";
 import { describeDecisionKind } from "../decision/decisionKinds";
 
 /**
@@ -20,7 +21,7 @@ export function describeReplayedDecision({ entry, request }: ReplayExecutedDecis
       return request.catalog?.actions?.[pattern.actionSelectionRef!]?.actionName ?? "アクション";
     case "EFFECT_SELECTION":
       if (request.playerId !== viewer) return describeDecisionKind(request).sheetTitle;
-      return (streamed?.effectSelection ?? request.catalog?.effectSelections?.[pattern.effectSelectionRef!])?.summary || "効果解決";
+      return nameJoker((streamed?.effectSelection ?? request.catalog?.effectSelections?.[pattern.effectSelectionRef!])?.summary || "効果解決", "★J");
     default:
       return pattern?.kind;
   }

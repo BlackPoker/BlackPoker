@@ -34,6 +34,7 @@ import {
 } from "../session/playtest/validatePlaytestPreset";
 import { PreGameSelections } from "../regulation/PreGameCardKinds";
 import { resolveScenarioSelections, validateKind } from "../regulation/PreGameMatchSelections";
+import { cardRefText } from "../rules/cardUtils";
 
 export interface ScenarioCompilerOptions extends PreGameSelections {
   readonly playerNames?: {
@@ -290,7 +291,7 @@ export class ScenarioCompiler {
           errors.push({
             code: "INVALID_CARD_REF",
             path,
-            message: `カード "${ref.suit}${ref.rank}" はレギュレーション "${regulation.id}" のデッキに存在しません。`,
+            message: `カード "${cardRefText(ref)}" はレギュレーション "${regulation.id}" のデッキに存在しません。`,
           });
           return null;
         }
@@ -301,7 +302,7 @@ export class ScenarioCompiler {
             errors.push({
               code: "AMBIGUOUS_CARD_REFERENCE",
               path,
-              message: `カード "${ref.suit}${ref.rank}" はデッキ内に ${candidates.length} 枚存在するため、occurrence (0-indexed) を明示指定してください。`,
+              message: `カード "${cardRefText(ref)}" はデッキ内に ${candidates.length} 枚存在するため、occurrence (0-indexed) を明示指定してください。`,
             });
             return null;
           }
@@ -310,7 +311,7 @@ export class ScenarioCompiler {
             errors.push({
               code: "INVALID_CARD_REF",
               path: `${path}.occurrence`,
-              message: `カード "${ref.suit}${ref.rank}" の occurrence ${ref.occurrence} は存在しません (最大: ${candidates.length - 1})。`,
+              message: `カード "${cardRefText(ref)}" の occurrence ${ref.occurrence} は存在しません (最大: ${candidates.length - 1})。`,
             });
             return null;
           }
@@ -320,7 +321,7 @@ export class ScenarioCompiler {
             errors.push({
               code: "INVALID_CARD_REF",
               path: `${path}.occurrence`,
-              message: `カード "${ref.suit}${ref.rank}" はデッキ内に 1 枚のみ存在します (指定された occurrence: ${ref.occurrence})。`,
+              message: `カード "${cardRefText(ref)}" はデッキ内に 1 枚のみ存在します (指定された occurrence: ${ref.occurrence})。`,
             });
             return null;
           }
@@ -331,7 +332,7 @@ export class ScenarioCompiler {
           errors.push({
             code: "DUPLICATE_CARD",
             path,
-            message: `物理カード "${ref.suit}${ref.rank}" (index: ${matchedTemplate.physicalIndex}) は同一プレイヤー内で既に別の領域に配置されています。`,
+            message: `物理カード "${cardRefText(ref)}" (index: ${matchedTemplate.physicalIndex}) は同一プレイヤー内で既に別の領域に配置されています。`,
           });
           return null;
         }

@@ -13,6 +13,7 @@ import { PlaytestMatchMode } from "./PlaytestSeatController";
 import { createCoreBattlePresetState, CORE_BATTLE_PRESET_ID } from "../session/playtest/createCoreBattlePlaytest";
 import { MatchSetupCoordinator } from "../session/setup/MatchSetupCoordinator";
 import { getPlaytestRulePackage } from "../rules/RulePackageSelector";
+import { cardRefText } from "../rules/cardUtils";
 
 import { ScenarioDefinitionV1 } from "../../domain/scenario/ScenarioTypes";
 
@@ -380,8 +381,8 @@ export function startMatchAttempt(request: MatchStartRequest): MatchStartOutcome
       traces.push({ category: "MATCH_SETUP", message: `ゲーム開始 (Preset: ${CORE_BATTLE_PRESET_ID})`, state: setupResult.state });
 
       for (const round of setupResult.rounds) {
-        const p1Code = `${round.p1Card.suit}${round.p1Card.rank}`;
-        const p2Code = `${round.p2Card.suit}${round.p2Card.rank}`;
+        const p1Code = cardRefText(round.p1Card);
+        const p2Code = cardRefText(round.p2Card);
         if (round.result === "tie") {
           logs.push({ message: `[先攻決定 Round ${round.round}] Player A: ${p1Code} vs Player B: ${p2Code} -> 同値のため引き分け`, level: "action", state: setupResult.state });
         } else {
@@ -392,7 +393,7 @@ export function startMatchAttempt(request: MatchStartRequest): MatchStartOutcome
       logs.push({ message: `[SETUP] 公開された比較カードを両者の墓地へ移動しました`, level: "info", state: setupResult.state });
       if (setupResult.drawnCard) {
         const winnerName = setupResult.firstPlayer === "p1" ? "Player A" : "Player B";
-        const drawnCode = `${setupResult.drawnCard.suit}${setupResult.drawnCard.rank}`;
+        const drawnCode = cardRefText(setupResult.drawnCard);
         logs.push({ message: `[DRAW] 先攻の ${winnerName} がライフから1枚引きました`, level: "action", state: setupResult.state });
         traces.push({ category: "MATCH_SETUP", message: `先攻の ${winnerName} がライフから1枚引きました (${drawnCode})`, state: setupResult.state });
       }

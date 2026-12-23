@@ -1,5 +1,6 @@
 import { PlayerObservation } from "../../domain/decision/PlayerObservation";
 import { describeTrump } from "./TrumpPresenter";
+import { formatCardCode } from "../../engine/rules/cardUtils";
 
 /**
  * UI Presentation 専用のバトル関係（アタッカー・ブロッカー番号マッピング）構築ユーティリティ
@@ -78,11 +79,7 @@ export class BattleRelationPresenter {
         const firstCard = unit.cards?.[0];
         if (firstCard && firstCard.visibility !== "HIDDEN" && (firstCard.suit || firstCard.code)) {
           const cardCode = firstCard.code || `${firstCard.suit}${firstCard.rank || ""}`;
-          formattedCard = cardCode
-            .replace(/S/g, "♠")
-            .replace(/H/g, "♥")
-            .replace(/D/g, "♦")
-            .replace(/C/g, "♣");
+          formattedCard = formatCardCode(cardCode);
         }
 
         const kind = unit.kind || "一般兵";
@@ -117,11 +114,7 @@ export class BattleRelationPresenter {
         const firstCard = unit.cards?.[0];
         if (firstCard && firstCard.visibility !== "HIDDEN" && (firstCard.suit || firstCard.code)) {
           const cardCode = firstCard.code || `${firstCard.suit}${firstCard.rank || ""}`;
-          formattedCard = cardCode
-            .replace(/S/g, "♠")
-            .replace(/H/g, "♥")
-            .replace(/D/g, "♦")
-            .replace(/C/g, "♣");
+          formattedCard = formatCardCode(cardCode);
         }
 
         const kind = unit.kind || "防壁";

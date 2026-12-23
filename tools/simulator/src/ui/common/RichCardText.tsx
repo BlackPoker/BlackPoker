@@ -17,8 +17,8 @@ export const RichCardText: React.FC<RichCardTextProps> = ({ text, className = ""
   // カード記号・コードの正規表現:
   // 1. Unicode スート: ♠, ♥, ♦, ♣, ♡, ♢, ★ + (ランク: 10, 2-9, A, J, Q, K, JK, Joker)
   // 2. ASCII スートコード: 単語境界で S, H, D, C + (ランク: 10, 2-9, A, J, Q, K)
-  // 3. 単体 Joker 表記: Joker, JK
-  const cardRegex = /(?:([♠♥♦♣♡♢★])(10|[2-9ajqkAJQK]|JK|Joker|JOKER)?|\b([shdcSHDC])(10|[2-9ajqkAJQK])\b|\b(Joker|JK|joker|jk)\b)/g;
+  // 3. 単体 Joker 表記: Joker, JK, JJoker（エンジンの文では、マークの J と数字の Joker をつなげて書く）
+  const cardRegex = /(?:([♠♥♦♣♡♢★])(JK|Joker|JOKER|10|[2-9ajqkAJQK])?|\b([shdcSHDC])(10|[2-9ajqkAJQK])\b|\b(J?Joker|JK|joker|jk)\b)/g;
 
   const elements: React.ReactNode[] = [];
   let lastIndex = 0;

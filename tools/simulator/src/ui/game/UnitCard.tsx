@@ -4,7 +4,7 @@ import { MultiCardUnitStack } from "./MultiCardUnitStack";
 import { UnitDetailModal } from "./UnitDetailModal";
 import type { UnitBattleDisplayInfo } from "./BattleRelationPresenter";
 import { getUnitDisplayName } from "../../engine/rules/characterUtils";
-import { formatOfficialSuitSymbol, isJokerCard, isRedSuit } from "../../engine/rules/cardUtils";
+import { formatCardCode, formatOfficialSuitSymbol, isJokerCard, isRedSuit } from "../../engine/rules/cardUtils";
 import { RichCardText } from "../common/RichCardText";
 
 
@@ -209,11 +209,7 @@ export const UnitCard: React.FC<UnitCardProps> = ({
               const amount = f.bindings?.amount || 0;
               const isUp = amount > 0;
               const cardCode = f.card?.code || (f.card?.suit && f.card?.rank ? `${f.card.suit}${f.card.rank}` : "");
-              const formattedCard = cardCode
-                .replace(/S/g, "♠")
-                .replace(/H/g, "♥")
-                .replace(/D/g, "♦")
-                .replace(/C/g, "♣");
+              const formattedCard = formatCardCode(cardCode);
               const ownerLabel = f.ownerPlayerId === "p1" ? "A" : f.ownerPlayerId === "p2" ? "B" : "";
 
               return (

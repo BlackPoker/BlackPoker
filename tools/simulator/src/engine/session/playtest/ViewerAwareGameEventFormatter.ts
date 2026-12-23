@@ -21,6 +21,8 @@ import { describeJudgeRule, describePreventedDamage, findTrumpChanges, trumpActi
 
 function formatCardCodeDisplay(code?: string): string {
   if (!code) return "";
+  // 2枚の兵士は「S6+JJoker」のように、つなげて届く
+  if (code.includes("+")) return code.split("+").map(formatCardCodeDisplay).join("+");
   if (/joker$/i.test(code)) return "★Joker";
   return code
     .replace(/S/gi, "♠")

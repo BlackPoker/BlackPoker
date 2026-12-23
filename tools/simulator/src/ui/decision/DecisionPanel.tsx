@@ -3,7 +3,7 @@ import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { DecisionResponse } from "../../domain/decision/DecisionResponse";
 import { PatternExpander } from "../../engine/decision/PatternExpander";
 import { nameSacrificedUnits } from "../../engine/session/playtest/costNames";
-import { formatCardDisplay, formatCardList, formatSuitSymbol, formatOfficialSuitSymbol } from "../../engine/rules/cardUtils";
+import { formatCardCode, formatCardDisplay, formatCardList, formatSuitSymbol, formatOfficialSuitSymbol } from "../../engine/rules/cardUtils";
 import { BlockAssignmentEditor } from "./BlockAssignmentEditor";
 import { isBlockAssignmentRequest } from "./blockAssignmentUtils";
 import { AttackerSelectionEditor, buildUnitSetSelectionModel } from "./AttackerSelectionEditor";
@@ -612,13 +612,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         const formatted = unit.cards
           .map((c: any) => {
             if (c.code) {
-              return c.code
-                .replace(/S/g, "♠")
-                .replace(/H/g, "♥")
-                .replace(/D/g, "♦")
-                .replace(/C/g, "♣")
-                .replace(/♡/g, "♥")
-                .replace(/♢/g, "♦");
+              return formatCardCode(c.code);
             }
             if (c.suit) {
               const sym = formatOfficialSuitSymbol(c.suit);

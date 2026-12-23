@@ -168,7 +168,7 @@ function formatWithOfficialSuit(card: any): string {
   if (typeof card === "string") {
     const trimmed = card.trim();
     // 依頼の文の中では、マークと数字をつなげて「JJoker」と書いてある
-    if (/^([J★]?joker|jk)$/i.test(trimmed)) return "★J";
+    if (/^([J★]?joker|jk)$/i.test(trimmed)) return "★Joker";
     const match = trimmed.match(/^([shdcSHDC♠♡♢♣♥♦])(10|[2-9ajqkAJQK])$/);
     if (match) {
       const sym = formatOfficialSuitSymbol(match[1]);
@@ -179,7 +179,7 @@ function formatWithOfficialSuit(card: any): string {
     return replaced;
   }
   if (card.visibility === "HIDDEN" || (!card.suit && !card.rank)) return "🂠";
-  if (isJokerCard(card)) return "★J";
+  if (isJokerCard(card)) return "★Joker";
   const symbol = formatOfficialSuitSymbol(card.suit);
   const rank = card.rank !== undefined ? String(card.rank) : "";
   return `${symbol}${rank}`;
