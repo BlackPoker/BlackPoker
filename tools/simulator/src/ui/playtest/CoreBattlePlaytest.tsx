@@ -42,8 +42,7 @@ import {
 } from "../../engine/playtest/HumanVsPolicyController";
 import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/ViewerAwareGameEventFormatter";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
-import { hideUnitIds } from "../../engine/decision/hiddenNames";
-import { waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
+import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { DecisionPolicy } from "../../engine/simulation/DecisionPolicy";
 import { GameStatusBar } from "../game/GameStatusBar";
 import { PlayerBoard } from "../game/PlayerBoard";
@@ -1884,7 +1883,7 @@ export const CoreBattlePlaytest: React.FC = () => {
 
   // ステージのリクエスト。対象のユニットの ID を、boardObservation と同じ名前にそろえる（見えないユニットの ID は出さない）
   const stageRequests = useMemo(
-    () => hideUnitIds(gameState?.stage?.requests || [], gameState, uiViewerPlayerId),
+    () => stageRequestsFor(gameState, uiViewerPlayerId),
     [gameState, uiViewerPlayerId]
   );
 

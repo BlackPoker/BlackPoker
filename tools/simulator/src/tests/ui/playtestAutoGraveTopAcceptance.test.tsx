@@ -552,6 +552,16 @@ describe("Playtest Auto Grave Top Acceptance & End-to-End Tests", () => {
       const label = resolveCardDisplayName("c-custom-1", undefined, mockRequest);
       expect(label).toBe("♠K");
     });
+
+    it("Joker は、依頼の文・盤面・短い書き方のどこから取っても ★J と書く（#734）", () => {
+      const request = (summary: string) => ({
+        patterns: [{ patternId: "p0", kind: "EFFECT_SELECTION", effectSelectionRef: 0 }],
+        catalog: { effectSelections: [{ selectionType: "card", selectedValues: ["c-custom-1"], summary }] },
+      }) as unknown as DecisionRequest;
+      expect(resolveCardDisplayName("c-custom-1", undefined, request("墓地TOPを選択: [JJoker]"))).toBe("★J");
+      expect(resolveCardDisplayName("x", { players: { p1: { grave: [{ id: "x", suit: "J", rank: "Joker" }] } } })).toBe("★J");
+      expect(resolveCardDisplayName("jk")).toBe("★J");
+    });
   });
 
   // =========================================================================

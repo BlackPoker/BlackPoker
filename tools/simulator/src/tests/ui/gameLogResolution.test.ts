@@ -1,8 +1,8 @@
 /** 記録と知らせの文が、解決で本当に起きたことと合うか（#734 段2 の検証で見つかったもの） */
 import { describe, it, expect } from "vitest";
 import { ActionFeedbackComposer } from "../../engine/session/playtest/ActionFeedbackComposer";
-import { act, clearField, passAll, putUnit, refresh, setHand, submit, takeCard, Trumps, waiting } from "../rules-vnext/extraGame";
-import { game } from "./gameLogSupport";
+import { act, clearField, passAll, putTrump, putUnit, refresh, setHand, submit, takeCard, Trumps, waiting } from "../rules-vnext/extraGame";
+import { battle, game } from "./gameLogSupport";
 
 const NONE: Trumps = { p1: [], p2: [] };
 const FORTRESS: Trumps = { p1: ["C9"], p2: ["C9"] };
@@ -96,6 +96,45 @@ describe("死の槍のダメージ", () => {
       expect(linesOf(g, "[DEFEATED]")).toEqual([]);
       expect(linesOf(g, "[STATE]")).toEqual([`[STATE] ${g.name[g.foe]} の 一般兵 がライフへ戻りました`]);
     }
+  });
+});
+
+describe("切札で誘発したアクションの順番：判定で墓地へ行ったユニットの後に、起きたこと → 解決", () => {
+  const kinds = ["[RESOLVE]", "[DAMAGE]", "[DRAW]", "[DEFEATED] Player", "[切札]"];
+  /** ダメージ判定が解決した後の、3通りの見る人の行。残りライフは省く */
+  const afterJudge = (g: ReturnType<typeof game>) => {
+    const [both, p1, p2] = [g.log.both, g.log.p1, g.log.p2].map((lines) =>
+      lines.slice(lines.findIndex((l) => l.includes("「ダメージ判定」が解決"))).filter((l) => kinds.some((k) => l.startsWith(k))).map((l) => l.replace(/ \(.*$/, "")));
+    expect(p1).toEqual(both);
+    expect(p2).toEqual(both);
+    return both;
+  };
+  const judge = "[RESOLVE] 「ダメージ判定」が解決されました";
+
+  it("反撃：防壁が墓地へ → 反撃のダメージ → 反撃が解決", () => {
+    const g = game({ p1: [], p2: [] });
+    putTrump(g.theirs, "C9");
+    for (const p of [g.mine, g.theirs]) clearField(p);
+    const blockers = ["-S5", "-S10"].map((c) => putUnit(g.theirs, c));
+    battle(g, ["H6", "C7"].map((c) => putUnit(g.mine, c)), blockers);
+    const [me, foe] = [g.name[g.me], g.name[g.foe]];
+    const counter = [`[DAMAGE] 「反撃」で ${me} に 2 ダメージ！`, "[RESOLVE] 「反撃」が解決されました"];
+    expect(afterJudge(g)).toEqual([judge, `[DEFEATED] ${foe} の 防壁① が墓地へ送られました`, `[DEFEATED] ${foe} の 防壁② が墓地へ送られました`, ...counter, ...counter]);
+  });
+
+  it.each([["1体", ["HA"], 1], ["2体", ["HA", "CA"], 2]] as const)("革命ドロー：判定のダメージ → 兵士が墓地へ → ドロー → 革命ドローが解決（ブロックされないアタッカーが%s）", (_, aces, count) => {
+    const g = game({ p1: [], p2: [] });
+    putTrump(g.mine, "SA");
+    for (const p of [g.mine, g.theirs]) clearField(p);
+    battle(g, [...aces, "C4"].map((c) => putUnit(g.mine, c)), [...aces.map(() => undefined), putUnit(g.theirs, "D4")]);
+    const [me, foe] = [g.name[g.me], g.name[g.foe]];
+    expect(afterJudge(g)).toEqual([
+      judge,
+      `[DAMAGE] ${foe} に ${count} ダメージ！`,
+      ...["p1", "p2"].map((key) => `[DEFEATED] ${g.name[key]} の 一般兵 が墓地へ送られました`),
+      `[DRAW] 「革命ドロー」で ${me} がライフから ${count}枚 ドローしました`,
+      ...aces.map(() => "[RESOLVE] 「革命ドロー」が解決されました"),
+    ]);
   });
 });
 

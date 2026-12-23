@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from "react";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { DecisionResponse } from "../../domain/decision/DecisionResponse";
 import { PatternExpander } from "../../engine/decision/PatternExpander";
+import { nameSacrificedUnits } from "../../engine/session/playtest/costNames";
 import { formatCardDisplay, formatCardList, formatSuitSymbol, formatOfficialSuitSymbol } from "../../engine/rules/cardUtils";
 import { BlockAssignmentEditor } from "./BlockAssignmentEditor";
 import { isBlockAssignmentRequest } from "./blockAssignmentUtils";
@@ -104,7 +105,14 @@ export function formatCostPaymentDisplay(
   if (parts.length > 0) {
     return parts.join(", ");
   }
-  return costSel.summary || "コストなし";
+  return formatCostSummary(costSel, request) || "コストなし";
+}
+
+/** 依頼に付いているコストの文に、S で墓地へ送る兵士の札を添える（例: "$S (一般兵 ♡6 墓地)"） */
+function formatCostSummary(costSel: { readonly sacrificedUnitIds?: readonly string[]; readonly summary?: string } | undefined, request: DecisionRequest): string | undefined {
+  if (!costSel?.summary || !costSel.sacrificedUnitIds?.length) return costSel?.summary;
+  const field = request.observation?.players?.find((p) => p.playerId === request.playerId)?.field ?? [];
+  return nameSacrificedUnits(costSel.summary, costSel.sacrificedUnitIds, field);
 }
 
 export const DecisionPanel: React.FC<DecisionPanelProps> = ({
@@ -1412,11 +1420,11 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
                   <span className="text-zinc-500">Cost:</span>
                   {selectedCost ? (
                     <span className="font-bold text-zinc-950 bg-white border border-zinc-300 px-1 py-0.5 rounded">
-                      <RichCardText text={selectedCost.summary} />
+                      <RichCardText text={formatCostSummary(selectedCost, request)} />
                     </span>
                   ) : availableCostRefs.length === 1 ? (
                     <span className="font-bold text-zinc-950 bg-white border border-zinc-300 px-1 py-0.5 rounded">
-                      <RichCardText text={catalog.costPayments[availableCostRefs[0]]?.summary || "自動選択"} />
+                      <RichCardText text={formatCostSummary(catalog.costPayments[availableCostRefs[0]], request) || "自動選択"} />
                     </span>
                   ) : (
                     <span className="font-bold text-amber-700 bg-amber-50 border border-amber-300 px-1.5 py-0.5 rounded">

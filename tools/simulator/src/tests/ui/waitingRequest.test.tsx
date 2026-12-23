@@ -49,7 +49,7 @@ describe("誘発したものの処理を待っているリクエスト（#734）
       expect(shown).toContain("レア召喚");
       expect(shown).toContain("待っています");
       expect(shown).toContain("Key:★J"); // レア召喚のキーカードは完全公開（act-frame.yaml の注）
-      expect(shown).toContain("Cost: $S (装備兵 墓地)");
+      expect(shown).toContain("Cost: $S (装備兵 ♠6+♠A 墓地)"); // 表の兵士なので、どちらの席でも札まで見える
       expect(shown).not.toContain("ステージは空です");
     }
   });

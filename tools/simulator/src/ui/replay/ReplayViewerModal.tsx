@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import { RegulationCatalog } from "../../domain/regulation/RegulationDefinition";
 import { RulePackage } from "../../domain/rules/RulePackage";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
-import { hideUnitIds } from "../../engine/decision/hiddenNames";
 import {
   reconstructMatch,
   ReconstructMatchResult,
@@ -13,7 +12,7 @@ import type { ReplayPlanV1 } from "../../engine/replay/ReplayTypes";
 import { PlayerObservationPresenter } from "../game/PlayerObservationPresenter";
 import { PlayerBoard } from "../game/PlayerBoard";
 import { GameStatusBar } from "../game/GameStatusBar";
-import { waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
+import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { StagePanel } from "../game/StagePanel";
 import { BattleRelationPresenter } from "../game/BattleRelationPresenter";
 import {
@@ -798,7 +797,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
 
               {/* 中央 STAGE パネル */}
               <StagePanel
-                requests={hideUnitIds(reconResult.currentGameState?.stage?.requests || [], reconResult.currentGameState, viewerPerspective)}
+                requests={stageRequestsFor(reconResult.currentGameState, viewerPerspective)}
                 highlightedRequestId={null}
                 battleRelationMap={battleRelationMap}
                 viewerPlayerId={viewerPerspective}

@@ -9,6 +9,8 @@ export interface LifeLoss {
   readonly remaining: number;
   /** 切札で使えるようになるアクションが理由なら、その名前 */
   readonly actionName?: string;
+  /** この分の1枚目が、記録の何番目か。ほかの行と、起きた順に並べるため */
+  readonly at: number;
 }
 
 const isLife = (place: any, playerKey: string) => place?.kind === "zone" && place.zone === "life" && place.playerId === playerKey;
@@ -21,7 +23,7 @@ export function findLifeLosses(events: readonly CanonicalGameEvent[], playerKey:
   let life = lifeBefore;
   const losses: { -readonly [K in keyof LifeLoss]: LifeLoss[K] }[] = [];
 
-  for (const e of events) {
+  for (const [at, e] of events.entries()) {
     if (e.type === "request.resolve.started") action = e.actionRef;
     if (e.type === "request.resolved") action = undefined;
     if (e.type !== "card.moved") continue;
@@ -37,7 +39,7 @@ export function findLifeLosses(events: readonly CanonicalGameEvent[], playerKey:
       last.count++;
       last.remaining = life;
     } else {
-      losses.push({ kind, count: 1, remaining: life, actionName });
+      losses.push({ kind, count: 1, remaining: life, actionName, at });
     }
   }
   return losses;

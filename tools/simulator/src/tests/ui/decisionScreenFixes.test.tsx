@@ -5,6 +5,7 @@ import TestRenderer from "react-test-renderer";
 import { act, clearField, extraGame, findPattern, isActionRequest, putUnit, refresh, setHand, submit, waiting } from "../rules-vnext/extraGame";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { GameSession } from "../../engine/session/GameSession";
+import { stageRequestsFor } from "../../engine/session/playtest/waitingRequest";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
 import { BattleRelationPresenter } from "../../ui/game/BattleRelationPresenter";
 import { FogDetailPopover } from "../../ui/game/FogDetailPopover";
@@ -53,6 +54,35 @@ describe("画面の不具合（#734、実装計画の順7）", () => {
     // ステージのほうの表示
     const stage = plain(<StagePanel requests={session.state.stage.requests} />);
     expect(stage).toMatch(/TOP.*STAGE #1/);
+  });
+
+  it("コスト S：場の兵士には札も書いて、どれを墓地へ送るか見分けられるようにする。防壁は番号だけで、中身は書かない", () => {
+    const field = ["H6", "C7", "D10", "HQ", "-S9", "-C4"], names = ["一般兵 ♥6", "一般兵 ♣7", "一般兵 ♦10", "英雄 ♥Q", "防壁①", "防壁②"];
+    names.forEach((name, chosen) => {
+      const { session, me, mine } = game();
+      clearField(mine);
+      const units = field.map((spec) => putUnit(mine, spec));
+      setHand(mine, ["JJoker"]);
+      // レア召喚は、ライフが9枚以下のときだけできる
+      mine.grave.push(...mine.life.splice(9).map((card: any, i: number) => ({ unitId: `test-grave-${i}`, kind: "ダメージ", cards: [card], labels: [] })));
+      mine.graveTopCardId = mine.grave.at(-1).cards[0].id;
+      refresh(session);
+      const request = waiting(session);
+      const index = request.patterns.findIndex((p, i) => i >= findPattern(request, { action: "action.rareSummon" }) && request.catalog.costPayments[p.costPaymentRef!]?.sacrificedUnitIds?.[0] === units[chosen].unitId);
+      const { actionSelectionRef, costPaymentRef } = request.patterns[index];
+      const shown = plain(<DecisionPanel request={request} onSubmit={() => {}} initialActionRef={actionSelectionRef} initialCostRef={costPaymentRef} />);
+      expect([...shown.split("3. コスト支払い")[1].matchAll(/\$S \((.*?) 墓地\)/g)].map((m) => m[1])).toEqual(names);
+      expect(shown.split("3. コスト支払い")[0]).toContain(`Cost:$S (${name} 墓地)`); // 選んだものの表示
+      // 払った後は、相手にも見える所（ステージ）に出る
+      submit(session, index);
+      for (const viewer of ["p1", "p2"] as const) {
+        const html = renderToStaticMarkup(<StagePanel requests={stageRequestsFor(session.state, viewer)} viewerPlayerId={viewer} />);
+        expect(html.replace(/<[^>]*>/g, "")).toContain(`Cost: $S (${name} 墓地)`);
+        if (viewer !== me) expect(html).not.toMatch(/S9|C4|[♠♣](<[^>]*>)*[94]/);
+      }
+      // 保存した対戦と比べる盤面には、札の名前を足さない
+      expect(session.state.stage.requests[0].paidCostSummary).toBe(`$S (${name.split(" ")[0]} 墓地)`);
+    });
   });
 
   it("ステージの Key 欄の Joker を ★J と書く", () => {

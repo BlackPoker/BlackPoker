@@ -17,7 +17,7 @@ import {
 import { getPresentationRules } from "./PresentationRules";
 import { findLifeLosses } from "./LifeLog";
 import { describeTargetChange, effectEvents, noEffectReason } from "./ResolutionLog";
-import { describeJudgeRule, describePreventedDamage, findTrumpChanges } from "./TrumpLog";
+import { describeJudgeRule, describePreventedDamage, findTrumpChanges, trumpActionName } from "./TrumpLog";
 
 function formatCardCodeDisplay(code?: string): string {
   if (!code) return "";
@@ -208,9 +208,15 @@ export class ViewerAwareGameEventFormatter {
     const prevStageHistory = prevState.stage?.history || [];
     const nextStageHistory = nextState.stage?.history || [];
     let newlyResolved: any[] = [];
+    // 切札で誘発したアクション（革命ドロー、反撃など）が始まってからの、解決とライフの減りの行は、ためておいて 5.5 で起きた順に書く。
+    // ダメージ判定と同じ遷移に入ることがあり、先に書くと、きっかけになった「墓地へ送られました」より前に出てしまう
+    const isResolveEvent = (e: CanonicalGameEvent) => e.type === "request.resolve.started" || e.type === "request.resolved";
+    const trumpStartsAt = (canonicalEvents ?? []).findIndex((e: any) => isResolveEvent(e) && trumpActionName(e.actionRef));
+    const isAfterTrump = (at: number) => trumpStartsAt >= 0 && at >= trumpStartsAt;
+    const inOrder: { readonly at: number; readonly push: () => void }[] = [];
     if (nextStageHistory.length > prevStageHistory.length) {
       newlyResolved = nextStageHistory.slice(prevStageHistory.length);
-      for (const res of newlyResolved) {
+      const pushResolved = (res: any) => {
         const actName = res.action?.name || res.actionId;
         const cName = getPlayerName(res.controller);
 
@@ -248,7 +254,7 @@ export class ViewerAwareGameEventFormatter {
             )
           );
           // キャンセルされたリクエストは効果・戦闘判定を実行していないため後続スキップ
-          continue;
+          return;
         }
 
         const resolvedEvent = canonicalEvents?.find((e): e is RequestResolvedEvent => e.type === "request.resolved" && e.requestId === (res.id || res.requestId));
@@ -440,6 +446,11 @@ export class ViewerAwareGameEventFormatter {
             combatIdx++;
           }
         }
+      };
+      for (const res of newlyResolved) {
+        const at = (canonicalEvents ?? []).findIndex((e) => e.type === "request.resolved" && e.requestId === (res.id || res.requestId));
+        if (isAfterTrump(at)) inOrder.push({ at, push: () => pushResolved(res) });
+        else pushResolved(res);
       }
     }
 
@@ -561,10 +572,14 @@ export class ViewerAwareGameEventFormatter {
       // ダメージと、切札のアクション（革命ドローなど）で減った分は、対戦の記録から、理由ごとに書く。
       // ライフの枚数の差で数えると、同じ解決でライフに戻った札の分だけ少なくなる（死の槍）
       const losses = findLifeLosses(canonicalEvents ?? [], pKey, prevLife);
-      if (losses.some((l) => l.kind === "damage" || l.actionName)) {
-        for (const { kind, count, remaining, actionName } of losses) {
-          if (kind === "draw") pushDraw(count, remaining, actionName);
-          else pushDamage(count, remaining, actionName ? undefined : calculatedDamageByPlayer[pKey], actionName);
+      if (losses.some((l) => l.kind === "damage" || l.actionName || isAfterTrump(l.at))) {
+        for (const { kind, count, remaining, actionName, at } of losses) {
+          const push = () => {
+            if (kind === "draw") pushDraw(count, remaining, actionName);
+            else pushDamage(count, remaining, actionName ? undefined : calculatedDamageByPlayer[pKey], actionName);
+          };
+          if (actionName || isAfterTrump(at)) inOrder.push({ at, push });
+          else push();
         }
         continue;
       }
@@ -605,6 +620,9 @@ export class ViewerAwareGameEventFormatter {
         }
       }
     }
+
+    // 5.5. 切札で誘発したアクションが始まってからの行。引いた・ダメージを受けた → 解決、の順になる
+    inOrder.sort((a, b) => a.at - b.at).forEach(({ push }) => push());
 
     // 6. チャージ状態への復帰検知 (ターン開始時)
     for (const pKey of ["p1", "p2"]) {
