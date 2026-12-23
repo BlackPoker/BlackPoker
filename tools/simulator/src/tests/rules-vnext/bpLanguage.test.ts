@@ -131,6 +131,11 @@ describe("BP言語の検査", () => {
       ["キーユニットのラベル", "examples/slash.yaml", "      label: スラッシュ\n\n    targets", "      label: スラッシュッ\n\n    targets", "「スラッシュ」の間違い？"],
       ["キーユニットのないアクションの keyUnit.size", "examples/down.yaml", "target.size - key.rankValue", "keyUnit.size - key.rankValue", "「keyUnit.size」があるのに、keyUnit がない"],
       ["誘発するアクションのキーユニット", "examples/revolution.yaml", "    triggerCondition:", "    keyUnit:\n      characterType: soldier\n    triggerCondition:", "誘発するアクションに「keyUnit」は書けない"],
+      ["効果の中でリクエストできないアクション", "examples/repair.yaml", "- requestAction:\n                action: action.mountSoldier", "- requestAction:\n                action: action.attack", "効果の中でリクエストできない"],
+      ["対象にできるかを調べるアクションの名前", "examples/repair.yaml", "- checkActionTarget:\n          action: action.mountSoldier", "- checkActionTarget:\n          action: action.mountSoldeir", "「action.mountSoldier」の間違い？"],
+      ["対象のユニットがないのに、同じスート", "examples/resurrection.yaml", "            card:\n              suit: spade", "            sameSuitAsTarget: true", "ユニットの対象（targets）がない"],
+      ["選ぶ数の、少ないほうが多い", "examples/drain.yaml", "          min: 1\n", "          min: 2\n", "max は、min 以上の数を書く"],
+      ["ライフのどこに置くか", "examples/salvation.yaml", "position: top", "position: up", "「up」は書けない"],
       ["1つの項目に命令を2つ", "examples/up.yaml", "      - createFog:", "      - cleanupFogs: {}\n        createFog:", "1 つだけ書く"],
     ];
     it.each(cases)("%s", (_label, file, before, after, expected) => {

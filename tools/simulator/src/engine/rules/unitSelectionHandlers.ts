@@ -9,7 +9,7 @@ import { findPlacedUnit } from "./unitLookup";
 import { moveUnitsToGraveyard } from "./unitMovementUtils";
 
 /** selectUnits・selectUnitOrder で選んだ、自分の場のユニット。選んだ順 */
-function findSelectedUnits(selection: string, evaluator: ExpressionEvaluator, context: CommandContext): any[] {
+export function findSelectedUnits(selection: string, evaluator: ExpressionEvaluator, context: CommandContext): any[] {
   const unitIds = evaluator.resolveBindingValue(selection, context);
   if (!Array.isArray(unitIds)) throw new Error(`選んだユニットがありません: ${selection} (fail-closed)`);
   return unitIds.map((unitId: string) => {

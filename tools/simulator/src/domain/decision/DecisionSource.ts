@@ -7,11 +7,16 @@ export type RequestRef = string;
 export interface UnitChoice {
   /** 全部で、少なくともいくつ選ぶか */
   readonly min: number;
+  /** 全部で、多くてもいくつ選ぶか。なければ、何体でもよい */
+  readonly max?: number;
   /** 前の回までに選んだもの */
   readonly chosenUnitIds: readonly string[];
   /** この後の回で聞く数。0なら、これで決まる */
   readonly laterCount: number;
 }
+
+/** ライフのどこか。一番上か、一番下 */
+export type LifePosition = "top" | "bottom";
 
 /**
  * 判断要求の発生元を識別する型。
@@ -28,6 +33,8 @@ export type DecisionSource =
       readonly playerId?: PlayerKey;
       readonly sourceActionId?: string;
       readonly unitChoice?: UnitChoice;
+      /** カードを並べる順を選ぶときの、並べたカードを置く所 */
+      readonly lifePosition?: LifePosition;
     }
   | {
       readonly type: "ZONE_TOP_SELECTION";

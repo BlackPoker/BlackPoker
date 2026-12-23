@@ -1,0 +1,78 @@
+components:
+  - id: trump.d8
+    name: 修繕
+    ruby: しゅうぜん
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: diamond
+        rank: "8"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.repair
+
+actions:
+  - id: action.repair
+    name: 修繕
+    ruby: しゅうぜん
+    type: magic
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: main
+
+    cost: L
+
+    targets:
+      - id: target
+        type: unit
+        condition:
+          relation: self
+          characterType: soldier
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.d8
+
+    text:
+      effect: |-
+        対象の兵士が装備アクションの対象にできる場合、次を行う。
+        1. 対象とした兵士と同じスートのカードを自分の墓地から1枚選ぶ。
+        2. 選べた場合、「装備」アクションをコストを支払わずにリクエストする。対象は対象の兵士、キーカードは選んだカードとする。
+        3. 選べなかった場合、対象の兵士を墓地に移す。
+
+    effect:
+      - checkActionTarget:
+          action: action.mountSoldier
+          target: target
+          resultId: canMount
+      - ifResult:
+          id: canMount
+          equals: true
+          then:
+            - selectCards:
+                id: card
+                zone: grave
+                condition:
+                  sameSuitAsTarget: true
+            - requestAction:
+                action: action.mountSoldier
+                target: target
+                key: selection.card
+                resultId: requested
+            # 選べるカードがなかった
+            - ifResult:
+                id: requested
+                equals: false
+                then:
+                  - moveToGraveyard:
+                      target: target

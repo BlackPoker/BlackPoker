@@ -46,6 +46,8 @@ import {
   setAllTrumpFaceHandler,
   setTrumpFaceHandler,
 } from "./trumpCommandHandlers";
+import { checkActionTargetHandler, requestActionHandler } from "./effectRequestHandlers";
+import { moveMatchingUnitsToLifeHandler, moveSelectedUnitsToLifeHandler } from "./lifeReturnHandlers";
 import { moveSelectedUnitsToGraveyardHandler, reorderUnitsHandler, transformSelectedUnitsHandler } from "./unitSelectionHandlers";
 import { describeTargetUnit } from "./trumpUtils";
 import { findPlacedUnit } from "./unitLookup";
@@ -408,8 +410,7 @@ export class CommandRegistry {
     context.state.turnUsage[context.playerKey][action.id] =
       (context.state.turnUsage[context.playerKey][action.id] || 0) + 1;
 
-    context.state.nextRequestSeq = (context.state.nextRequestSeq || 0) + 1;
-    const seq = context.state.nextRequestSeq;
+    const seq = this.takeNextSequence(context.state);
 
     // 4. Canonical キーカードの元ゾーンからの取り除き & イベント発行（Requestに付属）
     if (player && canonicalKeyCards.length > 0) {
@@ -449,7 +450,40 @@ export class CommandRegistry {
       }
     }
 
+    return this.issueRequest(action, context, seq, canonicalKeyCards, options);
+  }
 
+  private takeNextSequence(state: any): number {
+    return (state.nextRequestSeq = (state.nextRequestSeq || 0) + 1);
+  }
+
+  /**
+   * 効果の中で、別のアクションをリクエストする（修繕の「装備」）。公式の文が「コストを支払わずにリクエストする」と書くもの。
+   * コストを払わず、手番・チャンス・起動条件も見ない。使った回数にも数えない。リクエストした後は、直接リクエストしたものと同じ（ステージに積まれ、無効にもされる）。
+   * キーカードは、コントローラーの墓地から出す。アクションとキーカードと対象（context.targetComponent）が合うことは、呼ぶ側で確かめておく。
+   */
+  requestFromEffect(action: ActionDefinition, keyCard: any, context: CommandContext): ActionRequest {
+    const { state, playerKey, targetComponent, currentAction, currentRequest } = context;
+    const seq = this.takeNextSequence(state);
+    const card = GraveTopCoordinator.removeCardFromGrave(state.players[playerKey], keyCard.id, state, playerKey, context.logRecorder || this.logRecorder);
+    this.dispatchEvent({ type: "cardMoved", payload: { card, fromZone: "grave", toZone: "request", playerKey, requestId: `req-${seq}` } }, context);
+    return this.issueRequest(
+      action,
+      { ...context, targetComponent, targetRequest: undefined, targetPlayerKey: undefined, keyCard: card, keyCards: [card], keyUnit: undefined },
+      seq,
+      [card],
+      { requestedBy: { actionId: currentAction!.id, requestId: currentRequest!.id } }
+    );
+  }
+
+  /** リクエストを作り、記録し、通常ならステージに積む。コストとキーカードの移動は、もう済んでいる */
+  private issueRequest(
+    action: ActionDefinition,
+    context: CommandContext,
+    seq: number,
+    canonicalKeyCards: any[],
+    options?: CreateRequestOptions & Pick<ActionRequest, "requestedBy">
+  ): ActionRequest {
     // 5. 型安全なターゲット情報の構築
     // 【補足: 複数Target対応範囲】
     // 現在完成しているのは「targetDefinitionId付きActionRequestのResolution-time validation」です。
@@ -529,13 +563,14 @@ export class CommandRegistry {
       keyCards: canonicalKeyCards,
       ...(action.keyUnit && { keyUnitId: context.keyUnit.unitId }),
       targets,
-      cost: action.cost,
+      cost: options?.requestedBy ? undefined : action.cost,
       selectedCostPayment: options?.selectedCostPayment,
       paidCostSummary: toPublicCostSummary(options?.selectedCostPayment),
       sourcePatternId: options?.sourcePatternId,
       status: "pending",
       sequence: seq,
       action,
+      ...(options?.requestedBy && { requestedBy: options.requestedBy }),
       uncounterable: action.uncounterable === true ? true : undefined,
     };
 
@@ -555,6 +590,7 @@ export class CommandRegistry {
         keyCardIds: canonicalKeyCards.map((c: any) => c.id).filter(Boolean),
         ...(request.keyUnitId && { keyUnitId: request.keyUnitId }),
         targetRefs: targets,
+        ...(request.requestedBy && { requestedBy: request.requestedBy }),
       });
     }
 
@@ -1141,6 +1177,8 @@ export class CommandRegistry {
       continuation.effectStepId === "selectUnitCardOrder" ||
       continuation.effectStepId === "selectUnits" ||
       continuation.effectStepId === "selectUnitOrder" ||
+      continuation.effectStepId === "moveSelectedUnitsToLife" ||
+      continuation.effectStepId === "moveMatchingUnitsToLife" ||
       continuation.effectStepId === "recruitUnitsFromLife" ||
       continuation.effectStepId === "playBlackjack";
     const startPath: readonly number[] = isResumingSameStep
@@ -1293,6 +1331,7 @@ export class CommandRegistry {
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
           currentSelections: context.selections,
+          lifePosition: execResult.lifePosition,
           components: context.components,
         }
       );
@@ -1495,6 +1534,13 @@ export class CommandRegistry {
     this.register("transformCharacter", transformCharacterHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("transformSelectedUnits", transformSelectedUnitsHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("reorderUnits", reorderUnitsHandler(this.expressionEvaluator));
+    this.register("moveSelectedUnitsToLife", moveSelectedUnitsToLifeHandler(this.expressionEvaluator, this.effectInterpreter));
+    this.register(
+      "moveMatchingUnitsToLife",
+      moveMatchingUnitsToLifeHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter)
+    );
+    this.register("checkActionTarget", checkActionTargetHandler());
+    this.register("requestAction", requestActionHandler(this, this.expressionEvaluator));
     this.register(
       "moveSelectedUnitsToGraveyard",
       moveSelectedUnitsToGraveyardHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter)

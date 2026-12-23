@@ -874,11 +874,11 @@
         "selectUnits": {
           "x-group": "select",
           "title": "場のユニットを選ぶ",
-          "description": "条件に合うユニットから、好きな数（`min` を書かなければ、0体でもよい）を選ばせる。1体も当てはまらなければ、聞かずに進む。",
+          "description": "条件に合うユニットから、好きな数（`min` と `max` を書かなければ、0体から全部まで）を選ばせる。1体も当てはまらなければ、聞かずに進む。",
           "type": "object",
           "additionalProperties": false,
           "x-notes": [
-            "多いほうの数は決められない。1体だけ選ばせたいときは、`targets` を使う。",
+            "リクエストするときに選ばせたいときは、`targets` を使う。これは、解決するときに選ばせる。",
             "選び方は、1体ふえるごとに倍になる。何体でも選べるときは、`askAtOnce: 8` を書く。",
             "`id` を `attackers` にすると、このターンに場に出たキャラクターを（速攻を除いて）選べなくする。`id` を省略したときは、この制限は付かない。"
           ],
@@ -887,6 +887,7 @@
             "relation": { "enum": ["self", "opponent", "decisionPlayer"], "enumDescriptions": ["コントローラーの場", "対戦相手の場", "選ぶプレイヤーの場"], "default": "self", "description": "だれの場から選ぶか。" },
             "condition": { "$ref": "#/definitions/unitFilter", "x-omit": "全部", "description": "条件。" },
             "min": { "type": "integer", "minimum": 0, "default": 0, "description": "少なくともいくつ選ぶか。足りなければ、いるだけ全部を選ぶ。" },
+            "max": { "type": "integer", "minimum": 1, "x-omit": "何体でもよい", "description": "多くてもいくつ選ぶか。" },
             "askAtOnce": { "type": "integer", "minimum": 1, "x-omit": "全部を1回で聞く", "description": "1回に聞く数。多いときは、場の並びの順に、この数ずつ分けて聞く。" },
             "decisionPlayer": { "$ref": "#/definitions/playerRef", "description": "選ぶプレイヤー。`chooser` より先に見る。" },
             "chooser": { "$ref": "#/definitions/playerRef", "default": "self", "description": "選ぶプレイヤー。" }
@@ -1257,6 +1258,34 @@
           "required": ["units"],
           "properties": { "units": { "$ref": "#/definitions/selectionRef", "description": "移すユニット。" } }
         },
+        "moveSelectedUnitsToLife": {
+          "x-group": "unit",
+          "title": "選んだ自分のユニットを、ライフに移す",
+          "description": "`selectUnits` で選んだ自分のユニットのカードを、同時にライフの `position` に移す。カードが2枚以上なら、並べる順を聞く。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["units", "position"],
+          "x-notes": ["並べる順は、上から1枚ずつ選ばせる。順は、相手への依頼にも、記録にも出ない。"],
+          "properties": {
+            "units": { "$ref": "#/definitions/selectionRef", "description": "移すユニット。" },
+            "position": { "$ref": "#/definitions/lifePosition" },
+            "resultId": { "type": "string", "x-ref": "resultDecl", "x-omit": "結果を残さない", "description": "1体でも移せたか（`true`・`false`）を残す名前。`ifResult` で使う。" }
+          }
+        },
+        "moveMatchingUnitsToLife": {
+          "x-group": "unit",
+          "title": "当てはまるユニットを全部、オーナーのライフに移す",
+          "description": "**両方のプレイヤー**の場から、条件に合うユニットのカードを全部、同時に、オーナーのライフの `position` に移す。カードが2枚以上のオーナーに、並べる順を聞く。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["componentType", "position"],
+          "x-notes": ["順を聞くのは、ターンプレイヤーが先。全員の順が決まるまで、1枚も動かない。順は、相手への依頼にも、記録にも出ない。"],
+          "properties": {
+            "componentType": { "$ref": "#/definitions/unitGroup", "description": "移すユニットの種類。" },
+            "minSize": { "$ref": "#/definitions/amount", "x-omit": "サイズを問わない", "description": "サイズの下限。この数と同じサイズも入る。" },
+            "position": { "$ref": "#/definitions/lifePosition" }
+          }
+        },
         "moveMatchingUnitsToGraveyard": {
           "x-group": "unit",
           "title": "当てはまるユニットを全部、墓地に移す",
@@ -1461,6 +1490,35 @@
           "additionalProperties": false,
           "properties": {}
         },
+        "checkActionTarget": {
+          "x-group": "request",
+          "title": "ほかのアクションの対象にできるかを調べる",
+          "description": "対象のユニットを、`action` の対象にできるかを調べ、結果を `resultId` に残す。「装備アクションの対象にできる場合」と書いてあるときに使う。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action", "target", "resultId"],
+          "x-notes": ["見るのは、対象の条件だけ。コストや、キーカードを持っているかは見ない。", "対象の条件がキーカードで変わるとき（装備の「スートが等しい」）は、キーカードにできるカードのどれか1枚で対象にできればよい。スートのない魔術士は、装備の対象にできない。"],
+          "properties": {
+            "action": { "type": "string", "x-ref": "requestableAction", "description": "調べるアクション。" },
+            "target": { "$ref": "#/definitions/unitWord", "description": "調べるユニット。" },
+            "resultId": { "type": "string", "x-ref": "resultDecl", "description": "対象にできるか（`true`・`false`）を残す名前。`ifResult` で使う。" }
+          }
+        },
+        "requestAction": {
+          "x-group": "request",
+          "title": "効果の中で、ほかのアクションをリクエストする",
+          "description": "対象のユニットを対象に、選んだ自分の墓地のカードをキーカードにして、`action` をリクエストする。コストは払わない。リクエストした後は、ふつうのリクエストと同じで、ステージに積まれ、無効にもされる。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action", "target", "key"],
+          "x-notes": ["リクエストできるのは、直接・通常で、キーカードが1枚の、キーユニットも回数の制限もないアクションだけ。ほかは検査で止める。", "手番、チャンス、起動条件は見ない。対象とキーカードが `action` の条件に合わなければ、エラーになる。先に `checkActionTarget` で調べる。", "カードを選んでいなければ、リクエストしない。"],
+          "properties": {
+            "action": { "type": "string", "x-ref": "requestableAction", "description": "リクエストするアクション。" },
+            "target": { "$ref": "#/definitions/unitWord", "description": "対象にするユニット。" },
+            "key": { "$ref": "#/definitions/selectionRef", "description": "キーカード。`selectCards` で、自分の墓地から選んだもの。" },
+            "resultId": { "type": "string", "x-ref": "resultDecl", "x-omit": "結果を残さない", "description": "リクエストしたか（`true`・`false`）を残す名前。`ifResult` で使う。" }
+          }
+        },
         "cancelRequest": {
           "x-group": "request",
           "title": "リクエストを無効にする",
@@ -1577,6 +1635,7 @@
       "enumDescriptions": ["手札", "ライフ", "墓地", "パック", "レアカード置き場"],
       "description": "カードの場所。"
     },
+    "lifePosition": { "enum": ["top", "bottom"], "enumDescriptions": ["一番上", "一番下"], "description": "ライフのどこに置くか。" },
     "unitFilter": {
       "title": "ユニットの条件（`selectUnits` などの `condition`）",
       "description": "書いた条件を全部満たすユニットだけを選べる。",
@@ -1610,7 +1669,8 @@
           "properties": { "suit": { "$ref": "#/definitions/suitCondition" }, "rank": { "$ref": "#/definitions/rankCondition" } }
         },
         "suit": { "$ref": "#/definitions/suitCondition" },
-        "rank": { "$ref": "#/definitions/rankCondition" }
+        "rank": { "$ref": "#/definitions/rankCondition" },
+        "sameSuitAsTarget": { "enum": [true], "enumDescriptions": ["対象のユニットと同じスートに限る"], "description": "対象のユニットと同じスートのカード。" }
       }
     }
   }

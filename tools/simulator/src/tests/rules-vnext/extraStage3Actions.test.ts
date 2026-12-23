@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { GameSession } from "../../engine/session/GameSession";
 import { PlayerObservation } from "../../domain/decision/PlayerObservation";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
-import { act, Board, board, canPlay, code, extraRules, findPattern, pass, passAll, play, putTrump, refresh, resolved, saveAndLoad, settle, setHand, submit, takeCard, waiting } from "./extraGame";
+import { act, Board, board, canPlay, code, extraRules, findPattern, pass, passAll, play, putTrump, refresh, resolved, saveAndLoad, setGrave, settle, setHand, submit, takeCard, waiting } from "./extraGame";
 
 /** ユニットや墓地のまとまりを、札にばらす */
 const cardsOf = (entries: any[]): any[] => entries.flatMap((e) => e.cards ?? [e]);
@@ -26,13 +26,6 @@ const setLife = (player: any, ...cards: string[]) => {
   const life = cards.map((c) => takeCard(player, c));
   player.grave.push(...player.life);
   player.life = life;
-};
-/** 墓地を、この札だけにする（残りはライフの一番下へ） */
-const setGrave = (player: any, ...cards: string[]) => {
-  const grave = cards.map((c) => takeCard(player, c));
-  player.life.push(...codes(player.grave).map((c) => takeCard(player, c)));
-  player.grave = grave;
-  player.graveTopCardId = grave[0]?.id;
 };
 /** 墓地の札を選ぶ選択肢の、札の名前。選択を待っていなければ失敗 */
 const choices = (session: GameSession): string[] => {

@@ -187,6 +187,8 @@ export type ActionRequest = {
   /** 効果を発揮する直前に決めた、この効果のダメージを受けないプレイヤー（要塞）。いなければ書かない */
   damagePreventedFor?: readonly string[];
   sourcePatternId?: string;
+  /** ほかのアクションの効果の中でリクエストされたときの、そのアクションとリクエスト（修繕の「装備」） */
+  requestedBy?: { readonly actionId: string; readonly requestId: string };
   result?: ActionResolutionResult;
   triggerBindings?: Record<string, any>;
 };

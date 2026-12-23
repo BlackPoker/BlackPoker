@@ -1,7 +1,7 @@
 import { DecisionRequest, BlockAssignmentStreamProvider } from "../../domain/decision/DecisionRequest.js";
 import { DecisionCatalog, ActionSelection, CardSelection, UnitSelection, CostPayment, TargetSelection, EffectSelection, UnitAssignment, OrderSelection } from "../../domain/decision/DecisionCatalog";
 import { LegalPattern } from "../../domain/decision/LegalPattern";
-import { PlayerKey, DecisionSource, RULE_SYSTEM_CHANCE, UnitChoice } from "../../domain/decision/DecisionSource";
+import { PlayerKey, DecisionSource, RULE_SYSTEM_CHANCE, LifePosition, UnitChoice } from "../../domain/decision/DecisionSource";
 import { RulePackage, ActionDefinition, ComponentDefinition, ActionRequest } from "../../domain/rules/RulePackage";
 import { ObservationFactory } from "./ObservationFactory";
 import { hideUnitIds } from "./hiddenNames";
@@ -31,6 +31,7 @@ interface EffectDecisionOptions {
   /** カードを選ばなくてもよい（初めの選択肢に「選ばない」を足す） */
   optional?: boolean;
   unitChoice?: UnitChoice;
+  lifePosition?: LifePosition;
 }
 
 export interface DecisionGenerationMetrics {
@@ -497,10 +498,14 @@ export class LegalPatternGenerator {
 
     const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components: options?.components });
 
-    // 候補ユニット群から空集合を含む 2^N 通りの組み合わせ（全部分集合）を列挙
+    // 候補ユニット群から空集合を含む 2^N 通りの組み合わせ（全部分集合）を列挙。数の上限があれば、それより多い組み合わせは作らない
     const { unitChoice } = options ?? {};
     const needed = unitChoice ? unitChoice.min - unitChoice.chosenUnitIds.length - unitChoice.laterCount : 0;
-    const powerSet = this.getPowerSet(candidates).filter((subset) => subset.length >= needed);
+    const most = unitChoice?.max === undefined ? undefined : unitChoice.max - unitChoice.chosenUnitIds.length;
+    const subsets = most === undefined
+      ? this.getPowerSet(candidates)
+      : Array.from({ length: most + 1 }, (_, count) => this.getCombinations(candidates, count)).flat();
+    const powerSet = subsets.filter((subset) => subset.length >= needed);
     const nameOf = (u: any) => [getUnitDisplayName(u, state.players?.[playerId]?.field ?? []), ...(u.face === "down" ? [] : [(u.cards ?? []).map(formatCardDisplay).join("+")])].join(" ");
 
     const effectSelections: any[] = [];
@@ -886,6 +891,7 @@ export class LegalPatternGenerator {
       type: "EFFECT_RESOLUTION",
       sourceRequestRef: sourceRequest.id,
       sourceActionId: sourceRequest.actionId,
+      ...(options?.lifePosition && { lifePosition: options.lifePosition }),
       effectStepId,
       playerId,
     };

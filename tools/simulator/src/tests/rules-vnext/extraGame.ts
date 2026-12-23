@@ -70,6 +70,14 @@ export function setHand(player: any, codes: readonly string[]): any[] {
   return (player.hand = cards);
 }
 
+/** 墓地を、この札だけにする（残りはライフの一番下へ）。最初の札が、墓地の一番上になる */
+export function setGrave(player: any, ...cards: string[]): void {
+  const grave = cards.map((c) => takeCard(player, c));
+  player.life.push(...codes(player.grave).map((c) => takeCard(player, c)));
+  player.grave = grave;
+  player.graveTopCardId = grave[0]?.id;
+}
+
 /** 場を空にする（札は、ライフの一番下に入れる） */
 export function clearField(player: any): void {
   player.life.push(...player.field.flatMap((u: any) => u.cards));

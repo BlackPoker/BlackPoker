@@ -7,7 +7,7 @@ import { matchesSuit, matchesRank } from "./cardUtils";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import { validateOptionSelectionDefinition } from "./OptionSelectionValidator";
 import { validatePartialOrder, validateCompleteOrder } from "./OrderSelectionValidator";
-import type { UnitChoice } from "../../domain/decision/DecisionSource";
+import type { LifePosition, UnitChoice } from "../../domain/decision/DecisionSource";
 import { enumeratePhysicalCardsInGrave } from "./graveCardUtils";
 import { EffectPathCodec, EffectBranchCode, BranchIdentity } from "./EffectPathCodec";
 import { ActionTargetService } from "./ActionTargetService";
@@ -29,6 +29,8 @@ export interface EffectInterruption {
   readonly candidates: any[];
   /** ユニットを好きな数だけ選ぶときの、数の決まりと、先に選んだもの */
   readonly unitChoice?: UnitChoice;
+  /** カードを並べる順を選ぶときの、並べたカードを置く所 */
+  readonly lifePosition?: LifePosition;
   /** カードを選ばなくてもよい */
   readonly optional?: boolean;
   readonly attackers?: any[];
@@ -392,7 +394,7 @@ export class EffectInterpreter {
         const chosen: string[] = [];
         let part = 0;
         while (part < partCount && selections[partId(part)] !== undefined) chosen.push(...selections[partId(part++)]);
-        if (part >= partCount) {
+        if (part >= partCount || (args.max !== undefined && chosen.length >= args.max)) {
           selections[selectionId] = chosen;
           continue;
         }
@@ -401,6 +403,7 @@ export class EffectInterpreter {
         const asked = candidates.slice(start, start + askAtOnce);
         const laterCount = candidates.length - start - asked.length;
         const min = Math.min(args.min ?? 0, candidates.length);
+        const { max } = args;
         return {
           interrupted: true,
           effectIndex: i,
@@ -408,8 +411,10 @@ export class EffectInterpreter {
           selectionId: partId(part),
           selectionType: "unit",
           candidates: asked,
-          // min も askAtOnce も書いていない、アタッカーを選ぶときは付けない
-          ...((args.min !== undefined || args.askAtOnce !== undefined) && { unitChoice: { min, chosenUnitIds: chosen, laterCount } }),
+          // 数の決まりを書いていない、アタッカーを選ぶときは付けない
+          ...((args.min !== undefined || max !== undefined || args.askAtOnce !== undefined) && {
+            unitChoice: { min, ...(max !== undefined && { max }), chosenUnitIds: chosen, laterCount },
+          }),
           decisionPlayerKey,
           effectPath: EffectPathCodec.createTopLevelPath(i),
         };
@@ -858,6 +863,12 @@ export class EffectInterpreter {
       }
       if (condition.rank && !matchesRank(card.rank, card.value || 0, condition.rank)) {
         return false;
+      }
+
+      // 4. 対象のユニットと同じスート (例: 修繕)
+      if (condition.sameSuitAsTarget) {
+        const targetSuit = context.targetComponent?.cards?.[0]?.suit;
+        if (!targetSuit || !matchesSuit(card.suit, targetSuit)) return false;
       }
 
       return true;

@@ -20,6 +20,8 @@ actions:
   # ♠2 スラッシュ
   - action.slash
   - action.quickSoldierSummonS
+  # ♠3 ドレイン
+  - action.drain
   # ♠4 威圧
   - action.intimidate
   - action.quickIntimidate
@@ -33,6 +35,8 @@ actions:
   # ♡7 ファントム
   - action.phantomReverse
   - action.illusion
+  # ♡8 救済
+  - action.salvation
   # ♢A 防壁追加
   - action.putBulwark
   - action.quickSetBulwark
@@ -41,6 +45,8 @@ actions:
   - action.quickSoldierSummonD
   # ♢5 喪失
   - action.lethargy
+  # ♢8 修繕
+  - action.repair
   # ♢9 充足
   - action.rest
   - action.satisfaction
@@ -62,14 +68,17 @@ components:
   - trump.secretTrump
   - trump.revolution
   - trump.s2
+  - trump.s3
   - trump.s4
   - trump.s5
   - trump.s7
   - trump.h3
   - trump.h7
+  - trump.h8
   - trump.dA
   - trump.d3
   - trump.d5
+  - trump.d8
   - trump.d9
   - trump.c4
   - trump.c5

@@ -45,12 +45,12 @@ describe("対戦の前に選ぶ切札", () => {
     const p1 = (field: string, cards: any[]) => ({ [field]: { ...chosen[field], p1: cards } });
     expect(messageOf(p1("trumpSelections", [card("S", "A"), card("S", "A")]))).toMatch(/Player A の切札選択が不正です.*重複/);
     expect(messageOf(p1("trumpSelections", [card("S", "A")]))).toMatch(/Player A の切札/);
-    expect(messageOf(p1("scenarioHandSelections", [card("S", "A"), card("D", "7"), card("H", "8")]))).toMatch(/切札.*重複して選択されています: ♠A/);
+    expect(messageOf(p1("scenarioHandSelections", [card("S", "A"), card("D", "7"), card("H", "9")]))).toMatch(/切札.*重複して選択されています: ♠A/);
     expect(messageOf(p1("rareCardSelections", [card("C", "9")]))).toMatch(/切札.*重複して選択されています: ♣9/);
   });
 
   // act-frame.yaml の切札のうち、今ある分（#734・#736・#739・#741）
-  const OFFICIAL = ["♠A", "♠2", "♠4", "♠5", "♠7", "♥3", "♥7", "♦A", "♦3", "♦5", "♦9", "♣4", "♣5", "♣7", "♣8", "♣9"];
+  const OFFICIAL = ["♠A", "♠2", "♠3", "♠4", "♠5", "♠7", "♥3", "♥7", "♥8", "♦A", "♦3", "♦5", "♦8", "♦9", "♣4", "♣5", "♣7", "♣8", "♣9"];
 
   it("選べるのは、フレームに入っている表切札だけ。定義を足せば、コードを直さずに選べる", () => {
     expect(selectable()).toEqual(OFFICIAL.sort());

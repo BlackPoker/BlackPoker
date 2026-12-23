@@ -75,6 +75,22 @@ function getPermutations(arr: number[]): number[][] {
   return result;
 }
 
+/** カードが、アクションの key の条件に合うかを確かめる。合わなければ、その理由を返す。枚数と、カードがどこにあるかは見ない */
+export function findKeyConditionProblem(keyDef: any, cards: readonly any[]): string | undefined {
+  if (keyDef.conditions && Array.isArray(keyDef.conditions)) {
+    if (!matchConditions([...cards], keyDef.conditions)) return "キーカードが要求される複数条件を満たしていません。";
+  } else if (keyDef.condition?.card) {
+    const cond = keyDef.condition.card;
+    if (!cards.every((card) => matchesSuit(card.suit, cond.suit) && matchesRank(card.rank, card.value || 0, cond.rank))) {
+      return "キーカードが要求される条件を満たしていません。";
+    }
+  }
+
+  // キーカードグループ制約 (sameSuit, sameRank 等)
+  const groupCheck = matchesKeyGroupConstraints(cards, keyDef);
+  return groupCheck.isValid ? undefined : groupCheck.reason || "キーカードの組み合わせ条件を満たしていません。";
+}
+
 /**
  * リクエスト時のキーカード条件・対象条件を検証するバリデータークラス。
  */
@@ -225,29 +241,8 @@ export class ActionRequestValidator {
       canonicalKeyCards = resolveCanonicalKeyCardsInSource(player, sourceZone, actualCards);
 
       // 条件の検証 (Caller 提供プロパティではなく State 上の canonicalKeyCards を使用)
-      if (keyDef.conditions && Array.isArray(keyDef.conditions)) {
-        if (!matchConditions(canonicalKeyCards, keyDef.conditions)) {
-          throw new ValidationError("キーカードが要求される複数条件を満たしていません。");
-        }
-      } else if (keyDef.condition) {
-        const cond = keyDef.condition.card;
-        if (cond) {
-          for (const card of canonicalKeyCards) {
-            if (!card) {
-              throw new ValidationError("キーカードが存在しません。");
-            }
-            if (!matchesSuit(card.suit, cond.suit) || !matchesRank(card.rank, card.value || 0, cond.rank)) {
-              throw new ValidationError("キーカードが要求される条件を満たしていません。");
-            }
-          }
-        }
-      }
-
-      // キーカードグループ制約 (sameSuit, sameRank 等) の検証 (canonicalKeyCards を使用)
-      const groupCheck = matchesKeyGroupConstraints(canonicalKeyCards, keyDef);
-      if (!groupCheck.isValid) {
-        throw new ValidationError(groupCheck.reason || "キーカードの組み合わせ条件を満たしていません。");
-      }
+      const problem = findKeyConditionProblem(keyDef, canonicalKeyCards);
+      if (problem) throw new ValidationError(problem);
     }
 
     // 1.5. キーユニット (keyUnit) のバリデーション

@@ -1,4 +1,5 @@
 import { rankToValue } from "../../engine/rules/cardUtils";
+import { isRequestableFromEffect } from "../../engine/rules/effectRequestHandlers";
 import { getConditionTokens, languageSchema, resolveSchema, SchemaNode } from "./schema";
 
 /**
@@ -213,6 +214,8 @@ export function checkCondition(expression: string): string[] {
 /** ほかのファイルにある名前 */
 export interface KnownNames {
   readonly actionIds: ReadonlySet<string>;
+  /** 効果の中でリクエストできるアクション */
+  readonly requestableActionIds: ReadonlySet<string>;
   readonly componentIds: ReadonlySet<string>;
   /** 能力 grantLabel が与えるラベル */
   readonly grantedLabels: ReadonlySet<string>;
@@ -223,7 +226,8 @@ export function collectNames(docs: readonly any[]): KnownNames {
   const idsOf = (key: string) => new Set<string>(listOf(key).map((item) => item?.id));
   const abilities = listOf("components").flatMap((c) => (Array.isArray(c?.abilities) ? c.abilities : []));
   const grantedLabels = new Set<string>(abilities.flatMap((a) => a?.grantLabel?.label ?? []));
-  return { actionIds: idsOf("actions"), componentIds: idsOf("components"), grantedLabels };
+  const requestableActionIds = new Set<string>(listOf("actions").filter(isRequestableFromEffect).map((action) => action.id));
+  return { actionIds: idsOf("actions"), requestableActionIds, componentIds: idsOf("components"), grantedLabels };
 }
 
 /**
@@ -332,6 +336,8 @@ function checkActionLinks(action: any, visits: readonly Visit[]): LanguageIssue[
       const id = schema.properties?.id;
       if (id?.["x-ref"] === "selectionDecl" && id.default) declareSelection(id.default, path);
     }
+    if (path[path.length - 1] === "selectUnits" && value.max < (value.min ?? 0)) add([...path, "max"], "max は、min 以上の数を書く");
+    if (path[path.length - 1] === "sameSuitAsTarget" && !targetTypes.includes("unit")) add(path, "「sameSuitAsTarget」があるのに、ユニットの対象（targets）がない");
     if (schema["x-expression"] === "condition" && typeof value === "string") {
       for (const problem of checkCondition(value)) add(path, problem);
       for (const token of value.split(/\|\||&&|>=|<=|==|!=|[<>+\-%]/).map((s) => s.trim())) {
@@ -398,11 +404,14 @@ export function validateRuleDocument(doc: any, names: KnownNames): LanguageIssue
     const known: Record<string, Iterable<string>> = {
       component: names.componentIds,
       action: names.actionIds,
+      requestableAction: names.actionIds,
       grantedLabel: names.grantedLabels,
     };
     const candidates = known[schema["x-ref"]];
     if (candidates && ![...candidates].includes(value)) {
       issues.push({ path, message: `「${value}」がない。${listCandidates(value, [...candidates])}` });
+    } else if (schema["x-ref"] === "requestableAction" && !names.requestableActionIds.has(value)) {
+      issues.push({ path, message: `「${value}」は、効果の中でリクエストできない。できるのは、直接・通常で、キーカードが1枚の、キーユニットも回数の制限もないアクションだけ` });
     }
   }
 

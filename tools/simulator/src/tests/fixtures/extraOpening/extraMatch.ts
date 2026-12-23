@@ -17,7 +17,7 @@ export const card = (suit: string, rank: string, occurrence = 0) => ({ suit, ran
 export const chooseCards = (p1: readonly any[], p2: readonly any[]) => ({
   trumpSelections: { p1, p2 },
   scenarioHandSelections: {
-    p1: [card("D", "K"), card("D", "7"), card("H", "8")],
+    p1: [card("D", "K"), card("D", "7"), card("H", "9")],
     p2: [card("C", "K"), card("C", "7"), card("S", "8")],
   },
   rareCardSelections: { p1: [card("J", "Joker")], p2: [card("J", "Joker")] },

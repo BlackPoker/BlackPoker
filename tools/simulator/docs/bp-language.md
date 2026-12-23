@@ -467,6 +467,8 @@ effect:
 | [`moveTrumpToGrave`](#moveTrumpToGrave) | 切札を墓地に移す |
 | [`moveMatchingTrumpsToGrave`](#moveMatchingTrumpsToGrave) | 当てはまる自分の切札を、墓地に移す |
 | [`moveSelectedUnitsToGraveyard`](#moveSelectedUnitsToGraveyard) | 選んだ自分のユニットを、墓地に移す |
+| [`moveSelectedUnitsToLife`](#moveSelectedUnitsToLife) | 選んだ自分のユニットを、ライフに移す |
+| [`moveMatchingUnitsToLife`](#moveMatchingUnitsToLife) | 当てはまるユニットを全部、オーナーのライフに移す |
 | [`moveMatchingUnitsToGraveyard`](#moveMatchingUnitsToGraveyard) | 当てはまるユニットを全部、墓地に移す |
 | [`moveUnitToHand`](#moveUnitToHand) | ユニットを手札に戻す |
 | [`moveUnitCardsToZoneTop`](#moveUnitCardsToZoneTop) | ユニットのカードを、ライフの一番上に置く |
@@ -483,6 +485,8 @@ effect:
 | [`createFog`](#createFog) | フォグを置く |
 | [`removeFog`](#removeFog) | フォグを取り除く |
 | [`cleanupFogs`](#cleanupFogs) | 全員のフォグを墓地に移す |
+| [`checkActionTarget`](#checkActionTarget) | ほかのアクションの対象にできるかを調べる |
+| [`requestAction`](#requestAction) | 効果の中で、ほかのアクションをリクエストする |
 | [`cancelRequest`](#cancelRequest) | リクエストを無効にする |
 | [`matchRequestKeyCards`](#matchRequestKeyCards) | リクエストのキーカードと比べる |
 | [`replaceRequestTarget`](#replaceRequestTarget) | リクエストの対象を変える |
@@ -558,7 +562,7 @@ effect:
 | `then` | [命令の並び](#effect) | **必ず書く** | 同じときの命令。 |
 | `else` | [命令の並び](#effect) | 何もしない | 違うときの命令。 |
 
-使っているアクション：リアニメイト、リセット、罠カウンター
+使っているアクション：ドレイン、リアニメイト、修繕、リセット、罠カウンター
 
 <!-- generated:end steps-flow -->
 
@@ -591,7 +595,7 @@ effect:
 
 #### `selectUnits`：場のユニットを選ぶ
 
-条件に合うユニットから、好きな数（`min` を書かなければ、0体でもよい）を選ばせる。1体も当てはまらなければ、聞かずに進む。
+条件に合うユニットから、好きな数（`min` と `max` を書かなければ、0体から全部まで）を選ばせる。1体も当てはまらなければ、聞かずに進む。
 
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
@@ -599,15 +603,16 @@ effect:
 | `relation` | `self`：コントローラーの場<br>`opponent`：対戦相手の場<br>`decisionPlayer`：選ぶプレイヤーの場 | `self` | だれの場から選ぶか。 |
 | `condition` | [ユニットの条件（`selectUnits` などの `condition`）](#unitFilter) | 全部 | 条件。 |
 | `min` | 整数 | `0` | 少なくともいくつ選ぶか。足りなければ、いるだけ全部を選ぶ。 |
+| `max` | 整数 | 何体でもよい | 多くてもいくつ選ぶか。 |
 | `askAtOnce` | 整数 | 全部を1回で聞く | 1回に聞く数。多いときは、場の並びの順に、この数ずつ分けて聞く。 |
 | `decisionPlayer` | [プレイヤーを指す言葉](#playerRef) |  | 選ぶプレイヤー。`chooser` より先に見る。 |
 | `chooser` | [プレイヤーを指す言葉](#playerRef) | `self` | 選ぶプレイヤー。 |
 
-- 多いほうの数は決められない。1体だけ選ばせたいときは、`targets` を使う。
+- リクエストするときに選ばせたいときは、`targets` を使う。これは、解決するときに選ばせる。
 - 選び方は、1体ふえるごとに倍になる。何体でも選べるときは、`askAtOnce: 8` を書く。
 - `id` を `attackers` にすると、このターンに場に出たキャラクターを（速攻を除いて）選べなくする。`id` を省略したときは、この制限は付かない。
 
-使っているアクション：アタック、瞬殺、幻影
+使っているアクション：アタック、ドレイン、瞬殺、幻影
 
 <a id="selectUnitOrder"></a>
 
@@ -665,7 +670,7 @@ effect:
 
 別名：`selectCard`（同じ動き）
 
-使っているアクション：内乱、ハンデス、パック開封、クイック防壁設置、リアニメイト、リセット、蘇生、再会、サーチ、防壁設置、スイッチ
+使っているアクション：内乱、ハンデス、パック開封、クイック防壁設置、リアニメイト、修繕、リセット、蘇生、再会、サーチ、防壁設置、スイッチ
 
 <a id="selectDiscardCards"></a>
 
@@ -770,7 +775,7 @@ effect:
 
 - `preventDamage` の能力（要塞など）で、0点になることがある。
 
-使っているアクション：暴動、死の槍、反撃、R・S・F、投擲
+使っているアクション：暴動、死の槍、ドレイン、反撃、R・S・F、投擲
 
 <a id="discardCards"></a>
 
@@ -970,7 +975,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `target` | `target`：対象のユニット | **必ず書く** | 移すユニット。 |
 | `resultId` | 文字 | 結果を残さない | 移せたか（`true`・`false`）を残す名前。`ifResult` で使う。 |
 
-使っているアクション：防壁破壊、ダウン、瞬殺、キル、虚脱、リアニメイト、スラッシュ
+使っているアクション：防壁破壊、ダウン、瞬殺、キル、虚脱、リアニメイト、修繕、スラッシュ
 
 <a id="moveTrumpToGrave"></a>
 
@@ -1010,6 +1015,38 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `units` | [選んだ結果（`selection.名前`）](#selectionRef) | **必ず書く** | 移すユニット。 |
 
 使っているアクション：瞬殺
+
+<a id="moveSelectedUnitsToLife"></a>
+
+#### `moveSelectedUnitsToLife`：選んだ自分のユニットを、ライフに移す
+
+`selectUnits` で選んだ自分のユニットのカードを、同時にライフの `position` に移す。カードが2枚以上なら、並べる順を聞く。
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `units` | [選んだ結果（`selection.名前`）](#selectionRef) | **必ず書く** | 移すユニット。 |
+| `position` | `top`：一番上<br>`bottom`：一番下 | **必ず書く** | ライフのどこに置くか。 |
+| `resultId` | 文字 | 結果を残さない | 1体でも移せたか（`true`・`false`）を残す名前。`ifResult` で使う。 |
+
+- 並べる順は、上から1枚ずつ選ばせる。順は、相手への依頼にも、記録にも出ない。
+
+使っているアクション：ドレイン
+
+<a id="moveMatchingUnitsToLife"></a>
+
+#### `moveMatchingUnitsToLife`：当てはまるユニットを全部、オーナーのライフに移す
+
+**両方のプレイヤー**の場から、条件に合うユニットのカードを全部、同時に、オーナーのライフの `position` に移す。カードが2枚以上のオーナーに、並べる順を聞く。
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `componentType` | `character`：キャラクター全部<br>`soldier`：兵士<br>`bulwark`：防壁 | **必ず書く** | 移すユニットの種類。 |
+| `minSize` | [数（`amount`・`maxSize`）](#amount) | サイズを問わない | サイズの下限。この数と同じサイズも入る。 |
+| `position` | `top`：一番上<br>`bottom`：一番下 | **必ず書く** | ライフのどこに置くか。 |
+
+- 順を聞くのは、ターンプレイヤーが先。全員の順が決まるまで、1枚も動かない。順は、相手への依頼にも、記録にも出ない。
+
+使っているアクション：救済
 
 <a id="moveMatchingUnitsToGraveyard"></a>
 
@@ -1246,6 +1283,42 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 
 <!-- generated:start steps-request -->
 
+<a id="checkActionTarget"></a>
+
+#### `checkActionTarget`：ほかのアクションの対象にできるかを調べる
+
+対象のユニットを、`action` の対象にできるかを調べ、結果を `resultId` に残す。「装備アクションの対象にできる場合」と書いてあるときに使う。
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `action` | 文字 | **必ず書く** | 調べるアクション。 |
+| `target` | `target`：対象のユニット | **必ず書く** | 調べるユニット。 |
+| `resultId` | 文字 | **必ず書く** | 対象にできるか（`true`・`false`）を残す名前。`ifResult` で使う。 |
+
+- 見るのは、対象の条件だけ。コストや、キーカードを持っているかは見ない。
+- 対象の条件がキーカードで変わるとき（装備の「スートが等しい」）は、キーカードにできるカードのどれか1枚で対象にできればよい。スートのない魔術士は、装備の対象にできない。
+
+使っているアクション：修繕
+
+<a id="requestAction"></a>
+
+#### `requestAction`：効果の中で、ほかのアクションをリクエストする
+
+対象のユニットを対象に、選んだ自分の墓地のカードをキーカードにして、`action` をリクエストする。コストは払わない。リクエストした後は、ふつうのリクエストと同じで、ステージに積まれ、無効にもされる。
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `action` | 文字 | **必ず書く** | リクエストするアクション。 |
+| `target` | `target`：対象のユニット | **必ず書く** | 対象にするユニット。 |
+| `key` | [選んだ結果（`selection.名前`）](#selectionRef) | **必ず書く** | キーカード。`selectCards` で、自分の墓地から選んだもの。 |
+| `resultId` | 文字 | 結果を残さない | リクエストしたか（`true`・`false`）を残す名前。`ifResult` で使う。 |
+
+- リクエストできるのは、直接・通常で、キーカードが1枚の、キーユニットも回数の制限もないアクションだけ。ほかは検査で止める。
+- 手番、チャンス、起動条件は見ない。対象とキーカードが `action` の条件に合わなければ、エラーになる。先に `checkActionTarget` で調べる。
+- カードを選んでいなければ、リクエストしない。
+
+使っているアクション：修繕
+
 <a id="cancelRequest"></a>
 
 #### `cancelRequest`：リクエストを無効にする
@@ -1474,6 +1547,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `card.rank` | [数字の条件（`rank`）](#rankCondition) | どの数字でもよい | 数字。1つ（`"A"`、`"5"`、`"Joker"`）、範囲（`"2..10"`、両端を含む）、並び（`["J", "Q"]`、どれか）で書く。 |
 | `suit` | [スートの条件（`suit`）](#suitCondition) | どのスートでもよい | スート。並べて書くと、どれかに当てはまればよい。 |
 | `rank` | [数字の条件（`rank`）](#rankCondition) | どの数字でもよい | 数字。1つ（`"A"`、`"5"`、`"Joker"`）、範囲（`"2..10"`、両端を含む）、並び（`["J", "Q"]`、どれか）で書く。 |
+| `sameSuitAsTarget` | `true`：対象のユニットと同じスートに限る |  | 対象のユニットと同じスートのカード。 |
 
 <!-- generated:end words -->
 

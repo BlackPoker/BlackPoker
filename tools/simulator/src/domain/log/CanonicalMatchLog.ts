@@ -118,6 +118,8 @@ export interface RequestCreatedEvent extends CanonicalGameEventBase {
   readonly keyCardIds?: readonly string[];
   readonly keyUnitId?: string;
   readonly targetRefs?: readonly any[];
+  /** ほかのアクションの効果の中でリクエストされたときの、そのアクションとリクエスト。コストは払っていない */
+  readonly requestedBy?: { readonly actionId: string; readonly requestId: string };
 }
 
 export interface RequestResolveStartedEvent extends CanonicalGameEventBase {

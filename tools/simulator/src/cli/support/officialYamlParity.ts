@@ -83,12 +83,11 @@ export const PARITY_UNSUPPORTED: UnsupportedList = {
   frames: ["draft"],
   partialFrames: ["extra"],
   actions: [
-    "drain", "summonReanimator",
+    "summonReanimator",
     "quickSummonReanimator", "reincarnationSummon", "reanimatorRevive", "summonDarkLord",
     "darkWhisper",
-    "salvation", "summonWallBreaker", "quickSummonWallBreaker",
+    "summonWallBreaker", "quickSummonWallBreaker",
     "pulverize", "wallBreakerRevive",
-    "repair",
     "summonStrategist", "quickSummonStrategist", "strategistPredict",
     "strategistRevive",
     "summonKnight", "quickSummonKnight", "knightSweep", "knightRevive",
@@ -101,8 +100,8 @@ export const PARITY_UNSUPPORTED: UnsupportedList = {
   characters: ["reanimator", "darklord", "wallBreaker", "giant", "strategist", "knight"],
   fogs: [],
   trumps: [
-    "s3", "sJ", "sK", "h2", "h4", "h5", "h8", "hJ", "hK",
-    "d4", "d8", "dJ", "c10", "cJ",
+    "sJ", "sK", "h2", "h4", "h5", "hJ", "hK",
+    "d4", "dJ", "c10", "cJ",
   ],
 };
 

@@ -3,6 +3,7 @@
  *
  * 切札 ♣4 スイッチは、♣の兵士と♣の手札があると、同じターンに何度でも使えて、2回で同じ盤面に戻る。
  * 切札 ♠7 瞬殺は、コストもキーカードもなく、自分の場に兵士がいなければ何も起きないので、何度でも同じ盤面に戻る（#741）。
+ * ♠3 ドレインも、自分の場にキャラクターがいなければ同じ（#743）。
  * 公式の文に回数の制限はないので、人の操作は制限しない。
  */
 import { describe, expect, it } from "vitest";
@@ -44,6 +45,11 @@ describe("人間対 AI：AI の番が、必ず人に戻る", () => {
 
   it.each(PLAYTEST_POLICY_OPTIONS.map((o) => o.id))("%s：切札が瞬殺で、自分の兵士が0体", async (id) => {
     const { result } = await aiAnswers(id, ["-C8"], ["C9"], ["S7"]);
+    expect([result.status, (result as any).reason]).toEqual(["STOPPED", "HUMAN_TURN"]);
+  });
+
+  it.each(PLAYTEST_POLICY_OPTIONS.map((o) => o.id))("%s：切札がドレインで、自分のキャラクターが0体", async (id) => {
+    const { result } = await aiAnswers(id, [], ["C9"], ["S3"]);
     expect([result.status, (result as any).reason]).toEqual(["STOPPED", "HUMAN_TURN"]);
   });
 
