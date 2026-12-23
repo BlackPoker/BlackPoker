@@ -13,10 +13,11 @@ export const card = (code: string) => ({ suit: code[0], rank: code.slice(1) }) a
 /** 場の一般兵。例: "S5" */
 export const soldier = (code: string) => ({ componentId: "character.soldier", cards: [card(code)], state: "charge" as const, face: "up" as const });
 
-/** 人どうしの対戦を、この場面から始める。どちらの番かは p1 */
-export async function openScene(p1: ScenarioPlayerV1, p2: ScenarioPlayerV1 = {}, graveTop: "auto" | "manual" = "manual", isDesktop = true) {
-  const definition = { version: 1 as const, environmentId: "official:mast-extra", seed: 7, turnPlayer: "p1" as const, chancePlayer: "p1" as const, players: { p1, p2 } };
-  const s = await openPlaytest(`?preview=all&scenario=${encodeScenarioDefinitionV1ToUrlParam(definition)}`, isDesktop);
+/** 対戦を、この場面から始める。どちらの番かは p1。人どうし。aiSeed を書くと、p2 は、その種でランダムに選ぶ AI */
+export async function openScene(p1: ScenarioPlayerV1, p2: ScenarioPlayerV1 = {}, graveTop: "auto" | "manual" = "manual", isDesktop = true, aiSeed?: number) {
+  const definition = { version: 1 as const, environmentId: "official:mast-extra", seed: aiSeed ?? 7, turnPlayer: "p1" as const, chancePlayer: "p1" as const, players: { p1, p2 } };
+  const mode = aiSeed === undefined ? "" : `&bpv=1&env=${definition.environmentId}&seed=${aiSeed}&mode=humanVsAi&human=p1&policy=seededRandom`;
+  const s = await openPlaytest(`?preview=all${mode}&scenario=${encodeScenarioDefinitionV1ToUrlParam(definition)}`, isDesktop);
   const begin = s.root.findByType(ScenarioBuilderModal).findAll((n) => n.type === "button" && textOf(n) === "初期盤面で対戦開始")[0];
   await s.press(begin, "初期盤面で対戦開始");
   await s.call(() => s.root.findByType(MobileHeaderMenu).props.onSelectGraveTopSelectionMode(graveTop));

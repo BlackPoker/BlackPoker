@@ -498,6 +498,16 @@ describe("リクエスト＆PASS の、自動の PASS", () => {
     expect(s.request().playerId).toBe("p2");
   });
 
+  it.each([2, 4, 5])("AI との対戦で、自動の選択 → 残した PASS → AI の PASS → 次の自動の選択、と続いても、止まらない（種%i）", async (seed) => {
+    const s = await openScene(lord, { trumps: [{ card: card("S5"), face: "up" }], hand: [card("CK")] }, "auto", true, seed);
+    await s.play("action.summonDarkLord", { autoPass: true });
+    const logs: string[] = s.root.findAllByType(GameLog)[0].props.logs.map((l: any) => l.message);
+    expect(autoPasses(s)).toEqual([MINE]);
+    expect(logs.filter((m) => m.startsWith("[AUTO_GRAVE_TOP] Player A"))).toHaveLength(2); // コスト SS と、解決のときの2体
+    expect(logs.filter((m) => /_ERROR|_LIMIT/.test(m))).toEqual([]);
+    expect(s.request().source.type).not.toBe("ZONE_TOP_SELECTION");
+  });
+
   it("自分の誘発（幻影）で選んでも、選び終わったら PASS する", async () => {
     const s = await openScene({ trumps: [{ card: card("H7"), face: "up" }], field: [soldier("S5")], hand: [card("C2")] });
     await s.play("action.end", { autoPass: true });

@@ -277,6 +277,8 @@ export const CoreBattlePlaytest: React.FC = () => {
   const autoGraveTopSubmittingRef = useRef<boolean>(false);
   const autoGraveTopConsecutiveCountRef = useRef<number>(0);
   const lastAutoGraveTopDecisionIdRef = useRef<string | null>(null);
+  // 自動選択の送信が終わった回数。送信の中で AI の手まで進み、次の自動選択が先に来ていたら、終わったときに見直す
+  const [autoGraveTopDoneCount, setAutoGraveTopDoneCount] = useState(0);
 
   // セットアップ結果通知（VALIDATION_ERROR | RULE_UNSPECIFIED | TERMINAL | TECHNICAL_ERROR）
   const [setupNotice, setSetupNotice] = useState<SetupNotice | null>(null);
@@ -1696,6 +1698,7 @@ export const CoreBattlePlaytest: React.FC = () => {
 
     // 連続実行回数ガード (最大10回などのフェイルセーフ)
     if (autoGraveTopConsecutiveCountRef.current >= 10) {
+      lastAutoGraveTopDecisionIdRef.current = currentStep.request.decisionId; // 同じ知らせを2回出さない
       console.warn("AutoGraveTop: 連続実行回数上限(10回)に達したため自動選択を中断しました。");
       addLog(
         "[AUTO_GRAVE_TOP_LIMIT] 墓地TOP自動選択の連続実行上限(10回)に達したため、自動進行を中断しました。",
@@ -1752,6 +1755,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         })
         .finally(() => {
           autoGraveTopSubmittingRef.current = false;
+          setAutoGraveTopDoneCount((n) => n + 1);
         });
     } catch (err: any) {
       autoGraveTopSubmittingRef.current = false;
@@ -1776,6 +1780,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     activeSeatControllers,
     isAiProcessing,
     isPassAndPlayWaiting,
+    autoGraveTopDoneCount,
     handleDecisionSubmit,
   ]);
 
