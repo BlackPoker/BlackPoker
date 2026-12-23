@@ -4,6 +4,7 @@ import { LegalPattern } from "../../domain/decision/LegalPattern";
 import { PlayerKey, DecisionSource, RULE_SYSTEM_CHANCE } from "../../domain/decision/DecisionSource";
 import { RulePackage, ActionDefinition, ComponentDefinition, ActionRequest } from "../../domain/rules/RulePackage";
 import { ObservationFactory } from "./ObservationFactory";
+import { hideUnitIds } from "./hiddenNames";
 import { CostPaymentEnumerator } from "./CostPaymentEnumerator";
 import { TargetSelectionEnumerator } from "./TargetSelectionEnumerator";
 import { ActionRequestValidator, ValidationError } from "../rules/ActionRequestValidator";
@@ -301,7 +302,7 @@ export class LegalPatternGenerator {
     const endTime = typeof performance !== "undefined" ? performance.now() : Date.now();
     const elapsedMs = endTime - startTime;
 
-    const request: DecisionRequest = {
+    const request = this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       matchId,
       decisionId,
@@ -311,7 +312,7 @@ export class LegalPatternGenerator {
       observation,
       catalog,
       patterns: Object.freeze(patterns),
-    };
+    }, state);
 
     const metrics: DecisionGenerationMetrics = {
       actionCount: candidateActions.length,
@@ -323,6 +324,15 @@ export class LegalPatternGenerator {
     };
 
     return { request, metrics };
+  }
+
+  /**
+   * 候補の一覧と手の名前から、選ぶ人に見えないユニットの ID を消す。
+   * 並べ替えの後に行うので、選択肢の番号は変わらない。元の ID に戻すのは PatternExecutor と CommandRegistry.resumeRequest。
+   */
+  private static hideUnseenUnits(request: DecisionRequest, state: any): DecisionRequest {
+    const { catalog, patterns } = request;
+    return { ...request, ...hideUnitIds({ catalog, patterns }, state, request.playerId) };
   }
 
   /**
@@ -518,7 +528,7 @@ export class LegalPatternGenerator {
       playerId,
     };
 
-    return {
+    return this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       decisionId,
       stateVersion,
@@ -528,7 +538,7 @@ export class LegalPatternGenerator {
       catalog,
       patterns,
       observation,
-    };
+    }, state);
   }
 
   /**
@@ -603,7 +613,7 @@ export class LegalPatternGenerator {
       playerId,
     };
 
-    return {
+    return this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       decisionId,
       stateVersion,
@@ -613,7 +623,7 @@ export class LegalPatternGenerator {
       catalog,
       patterns,
       observation,
-    };
+    }, state);
   }
 
   /**
@@ -705,7 +715,7 @@ export class LegalPatternGenerator {
       playerId,
     };
 
-    return {
+    return this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       decisionId,
       stateVersion,
@@ -715,7 +725,7 @@ export class LegalPatternGenerator {
       catalog,
       patterns,
       observation,
-    };
+    }, state);
   }
 
   /**
@@ -781,7 +791,7 @@ export class LegalPatternGenerator {
       playerId,
     };
 
-    return {
+    return this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       decisionId,
       stateVersion,
@@ -791,7 +801,7 @@ export class LegalPatternGenerator {
       catalog,
       patterns,
       observation,
-    };
+    }, state);
   }
 
   /**
@@ -865,7 +875,7 @@ export class LegalPatternGenerator {
       playerId,
     };
 
-    return {
+    return this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       decisionId,
       stateVersion,
@@ -875,7 +885,7 @@ export class LegalPatternGenerator {
       catalog,
       patterns,
       observation,
-    };
+    }, state);
   }
 
   /**
@@ -1176,7 +1186,7 @@ export class LegalPatternGenerator {
     };
     this.latestBlockAssignmentMetrics = metrics;
 
-    const request: DecisionRequest = {
+    const request = this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       decisionId,
       stateVersion,
@@ -1192,7 +1202,7 @@ export class LegalPatternGenerator {
         candidateBlockerUnitIds: candidateBlockers.map((u: any) => u.unitId ?? u.id ?? ""),
         patternCount: streamProvider.patternCount,
       },
-    };
+    }, state);
 
     return { request, metrics };
   }

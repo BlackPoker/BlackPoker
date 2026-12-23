@@ -125,6 +125,16 @@ export interface LegalPattern {
 観戦・判断を行うプレイヤー視点の読み取り専用盤面です。
 対戦相手の非公開情報（手札カードの suit / rank / value など）は `visibility: "HIDDEN"` となり、外部から不正に参照できないよう保護されます。
 
+見えない札とユニットは、ID からも中身が分からないように、名前を付け替えて渡します（`src/engine/decision/hiddenNames.ts`、#718）。
+
+- 名前は、持ち主・置き場・並びの番号だけで作ります（例：`hidden-p2-hand-0`、`hidden-p2-field-2`）。本当の ID には札のマークと数字が入っているためです。
+- 並びの番号なので、札が動くと名前も変わります。前の判断の名前を、後の判断で使うことはできません。
+- 観測（`observation`）、候補の一覧（`catalog`）、手の名前（`patternId`）で、同じユニットは同じ名前になります。
+- 対象にした後で場を離れたユニットは、観測では `hidden-gone-0` のような名前になります。
+- 選んだものは、`PatternExecutor` と `CommandRegistry.resumeRequest` が、盤面が変わる前に本当の ID へ戻します。エンジンの中のリクエストや公式ログは、本当の ID のままです。
+
+伏せたユニットの置き場が増えても、書き足すものはありません。漏れは `src/tests/decision/hiddenIds.test.ts` で調べています。
+
 ---
 
 ## 4. コアフロー統合と判断サイクル

@@ -8,6 +8,7 @@ import { ActionRequestValidator } from "../rules/ActionRequestValidator";
 import { ActionCostEvaluator } from "../rules/ActionCostEvaluator";
 import { resolveKeyCardSourceZone, getKeyCardsFromSource } from "../rules/keyCardUtils";
 import { PatternInstantiationError } from "../../domain/decision/PatternInstantiationError";
+import { revealUnitIds } from "./hiddenNames";
 
 /**
  * 選択された LegalPattern の検証、復元、および ActionRequest の構築を行うクラス。
@@ -122,12 +123,12 @@ export class PatternExecutor {
       ? catalog.costPayments[pattern.costPaymentRef]
       : undefined;
 
-    // 対象の復元
+    // 対象の復元（見えないユニットの名前は、盤面が変わる前に、ここで元の ID に戻す）
     let targetComponent: any = undefined;
     let targetPlayerKey: string | undefined = undefined;
     let targetRequest: any = undefined;
     const targetSel = pattern.targetSelectionRef !== undefined
-      ? catalog.targetSelections[pattern.targetSelectionRef]
+      ? revealUnitIds(catalog.targetSelections[pattern.targetSelectionRef], state)
       : undefined;
 
     if (targetSel) {
@@ -173,10 +174,11 @@ export class PatternExecutor {
       throw new Error(`選択されたコストを支払うことができません: ${costPayment.summary}`);
     }
 
-    // リクエストの生成とコスト支払い
+    // リクエストの生成とコスト支払い（sourcePatternId はエンジンの中の記録なので、元の ID で残す）
+    const sourcePatternId = revealUnitIds(pattern.patternId, state);
     const actionRequest = registry.createRequest(actionDef, context, {
       selectedCostPayment: costPayment,
-      sourcePatternId: pattern.patternId,
+      sourcePatternId,
       decisionId: request.decisionId,
     });
 

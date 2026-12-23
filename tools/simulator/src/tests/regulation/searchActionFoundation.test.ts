@@ -307,13 +307,12 @@ describe("Official Action Implementation 1.0: Search Foundation Tests (A to T)",
     expect(player.hand.some((c: any) => c.id === chosenCardId)).toBe(true);
     expect(player.life.some((c: any) => c.id === chosenCardId)).toBe(false);
 
-    // 相手視点では手札移動後は HIDDEN にマスクされる
+    // 相手視点では手札移動後は HIDDEN にマスクされ、名前から元の札は分からない (#718)
     const oppObs = ObservationFactory.createObservation(session.state, opponent);
     const tpViewForOpp = oppObs.players.find((p) => p.playerId === tp)!;
-    const movedInOpp = tpViewForOpp.handCards.find(
-      (c: any) => c.opaqueCardId === chosenCardId || c.opaqueCardId === `hidden-${chosenCardId}`
-    );
+    const movedInOpp = tpViewForOpp.handCards[player.hand.findIndex((c: any) => c.id === chosenCardId)];
     expect(movedInOpp).toBeDefined();
+    expect(JSON.stringify(tpViewForOpp.handCards)).not.toContain(chosenCardId);
     expect(movedInOpp?.visibility).toBe("HIDDEN");
   });
 

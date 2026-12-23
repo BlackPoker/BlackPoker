@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { RegulationCatalog } from "../../domain/regulation/RegulationDefinition";
 import { RulePackage } from "../../domain/rules/RulePackage";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
+import { hideUnitIds } from "../../engine/decision/hiddenNames";
 import {
   reconstructMatch,
   ReconstructMatchResult,
@@ -810,7 +811,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
 
               {/* 中央 STAGE パネル */}
               <StagePanel
-                requests={reconResult.currentGameState?.stage?.requests || []}
+                requests={hideUnitIds(reconResult.currentGameState?.stage?.requests || [], reconResult.currentGameState, viewerPerspective)}
                 highlightedRequestId={null}
                 battleRelationMap={battleRelationMap}
                 viewerPlayerId={viewerPerspective}

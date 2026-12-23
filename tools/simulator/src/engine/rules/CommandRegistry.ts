@@ -52,6 +52,7 @@ import {
   CANCELLED_REQUEST_KEY_CARD_FINALIZATION_STEP_ID,
 } from "../session/GameSession";
 import { LegalPatternGenerator } from "../decision/LegalPatternGenerator";
+import { revealUnitIds } from "../decision/hiddenNames";
 import { isCardInGameZones } from "./cardUtils";
 import { MatchLogRecorder, normalizeCardLocation } from "../log/MatchLogRecorder";
 import { validateTargetsAtResolution } from "./ResolutionTargetValidator";
@@ -1036,6 +1037,12 @@ export class CommandRegistry {
         `中断されたリクエスト [${request.id}] のアクション定義または効果定義が存在しません (actionId: ${request.actionId})。`
       );
     }
+
+    // 選んだものに見えないユニットの名前があれば、盤面が変わる前に元の ID に戻す
+    ({ selectedValues, assignments, targetSelection } = revealUnitIds(
+      { selectedValues, assignments, targetSelection },
+      context.state
+    ));
 
     // continuation.selectionId を正として汎用バインド (zoneTopSelectionはselectionsを汚染しない)
     let selections = context.selections;

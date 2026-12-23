@@ -690,13 +690,14 @@ describe("Official Regulation Phase 2.0: Light + Pack Foundation Tests (A to X)"
       selectedPatternRef: 0,
     });
 
-    // Check opponent observation: opponent cannot see card face in hand
+    // Check opponent observation: opponent cannot see card face in hand, nor read it from the hidden card's name (#718)
     const oppObs = ObservationFactory.createObservation(session.state, opponentPlayer as any);
     const tpViewForOpp = oppObs.players.find((p) => p.playerId === turnPlayer)!;
-    const handCardInOppObs = tpViewForOpp.handCards.find(
-      (c: any) => c.opaqueCardId === `hidden-${chosenCardId}` || c.opaqueCardId === chosenCardId
-    );
+    const handCardInOppObs = tpViewForOpp.handCards[
+      session.state.players[turnPlayer].hand.findIndex((c: any) => c.id === chosenCardId)
+    ];
     expect(handCardInOppObs).toBeDefined();
+    expect(JSON.stringify(tpViewForOpp.handCards)).not.toContain(chosenCardId);
     expect(handCardInOppObs?.visibility).toBe("HIDDEN");
   });
 

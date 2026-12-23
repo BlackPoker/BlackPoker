@@ -3,6 +3,7 @@ import { loadRulePackageFromDirectory } from "../engine/rules/RuleLoader";
 import { GameSession } from "../engine/session/GameSession";
 import { createCoreBattlePresetState } from "../engine/session/playtest/createCoreBattlePlaytest";
 import { getPlaytestRulePackage } from "../engine/rules/RulePackageSelector";
+import { hideUnitIds } from "../engine/decision/hiddenNames";
 
 const colors = {
   reset: "\x1b[0m",
@@ -227,7 +228,8 @@ async function runPlayableMatch() {
     if (act?.actionId !== "action.twist") return false;
     const target =
       p.targetSelectionRef !== undefined ? reqTwist.catalog.targetSelections[p.targetSelectionRef] : undefined;
-    return target?.targetUnitId === "bw-p1";
+    // 選ぶ人に見えない防壁は、依頼の中では隠した名前になっている
+    return target?.targetUnitId === hideUnitIds("bw-p1", state, reqTwist.playerId);
   });
   step = session.submitDecision({
     decisionId: reqTwist.decisionId,
