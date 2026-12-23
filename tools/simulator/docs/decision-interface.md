@@ -158,7 +158,7 @@ export interface LegalPattern {
    - **スピード**: `speed: immediate` (即時) → `speed: normal` (通常)
    - **プレイヤー順**: `turnPlayer` からターン順
    - **タイミング**: `timing: main` → `timing: quick`
-3. **即時誘発**: stage を経由せず直接解決。
+3. **即時誘発**: stage を経由せず、即時アクションと同じ `CommandRegistry.resolveRequest` で解決。効果の途中で選択が必要なら `DecisionRequest` を返して止まり、応答の後に続きから進む（残りの誘発はバッファで待つ）。
 4. **通常誘発**: stage へ積載（未解決）。その後、コントローラーにチャンスが移り、クイック割り込みまたはパスの機会が与えられます。
 
 ---

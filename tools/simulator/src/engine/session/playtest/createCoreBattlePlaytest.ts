@@ -67,7 +67,7 @@ export function createCoreBattlePresetState(): any {
           },
         ],
         fog: [],
-        trump: [],
+        trumps: [],
         grave: [],
       },
       p2: {
@@ -115,7 +115,7 @@ export function createCoreBattlePresetState(): any {
           },
         ],
         fog: [],
-        trump: [],
+        trumps: [],
         grave: [],
       },
     },

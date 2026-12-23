@@ -87,6 +87,10 @@ export function finalizeRequestKeyCards(
   if (!request.keyCards || request.keyCards.length === 0) {
     return { requiresDecision: false, movedCount: 0 };
   }
+  // キーカードを使わない誘発の keyCards は「きっかけになったカード」。リクエストが預かっているカードではない
+  if (request.triggered && !request.action?.key) {
+    return { requiresDecision: false, movedCount: 0 };
+  }
   const player = context.state.players?.[request.controller];
   if (!player) {
     return { requiresDecision: false, movedCount: 0 };
@@ -721,6 +725,16 @@ export class CommandRegistry {
       });
     }
 
+    // 即時の誘発は stage を通らないので、requestBuffer の履歴にも解決したことを残す
+    if (request.source === "requestBuffer" && request.action?.request?.speed === "immediate") {
+      context.state.requestBuffer?.history?.push({
+        actionId: request.actionId,
+        status: "resolvedImmediately",
+        reason: `immediate triggered action resolved directly as ${request.id}`,
+        sourceEvent: request.sourceEvent,
+      });
+    }
+
     // 6. アクション解決イベントの発行
     const resolveEvent = {
       type: "actionResolved",
@@ -745,7 +759,7 @@ export class CommandRegistry {
 
   /**
    * 単一のアクションリクエストを解決する共通プリミティブ。
-   * stage 上の通常アクション・直接即時アクションの双方から共通利用されます。
+   * stage 上の通常アクション・直接即時アクション・即時の誘発のすべてから共通利用されます。
    */
   resolveRequest(
     request: ActionRequest,

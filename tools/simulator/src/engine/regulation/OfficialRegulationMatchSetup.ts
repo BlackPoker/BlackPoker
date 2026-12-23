@@ -1,4 +1,5 @@
 import { RulePackage, ComponentDefinition } from "../../domain/rules/RulePackage";
+import { iterateZoneCards } from "../../domain/rules/PlayerZones";
 import {
   CardDefinition,
   FrameDefinition,
@@ -91,54 +92,8 @@ export function verifyCardConservation(
   expectedDeck: readonly CardDefinition[],
   stateOrAdditionalCards?: any
 ): void {
-  const cards: InGameCard[] = [];
+  const cards: InGameCard[] = Array.from(iterateZoneCards(player), ({ card }) => card);
 
-  // Life
-  if (Array.isArray(player.life)) {
-    cards.push(...player.life);
-  }
-  // Hand
-  if (Array.isArray(player.hand)) {
-    cards.push(...player.hand);
-  }
-  // Field
-  if (Array.isArray(player.field)) {
-    for (const unit of player.field) {
-      if (Array.isArray(unit.cards)) {
-        cards.push(...unit.cards);
-      }
-    }
-  }
-  // Grave
-  if (Array.isArray(player.grave)) {
-    for (const entry of player.grave) {
-      if (Array.isArray(entry.cards)) {
-        cards.push(...entry.cards);
-      } else if (entry.id && entry.suit && entry.rank) {
-        cards.push(entry);
-      }
-    }
-  }
-  // Pack
-  if (player.pack && Array.isArray(player.pack.cards)) {
-    cards.push(...player.pack.cards);
-  }
-  // Rare Cards
-  if (Array.isArray(player.rareCards)) {
-    cards.push(...player.rareCards);
-  }
-  // Fog (キーカード等のカードオブジェクト)
-  if (Array.isArray(player.fog)) {
-    for (const fogEntry of player.fog) {
-      if (Array.isArray(fogEntry.cards)) {
-        for (const c of fogEntry.cards) {
-          if (c && c.id) cards.push(c);
-        }
-      } else if (fogEntry.card && fogEntry.card.id) {
-        cards.push(fogEntry.card);
-      }
-    }
-  }
   // Stage Key Cards (リクエスト中に一時保持されているカード)
   if (stateOrAdditionalCards) {
     if (Array.isArray(stateOrAdditionalCards)) {
@@ -367,7 +322,7 @@ export class OfficialRegulationMatchSetup {
           field: [],
           grave: [],
           fog: [],
-          trump: [],
+          trumps: [],
           pack: p1Pack,
           rareCards: p1RareCards,
         },
@@ -378,7 +333,7 @@ export class OfficialRegulationMatchSetup {
           field: [],
           grave: [],
           fog: [],
-          trump: [],
+          trumps: [],
           pack: p2Pack,
           rareCards: p2RareCards,
         },

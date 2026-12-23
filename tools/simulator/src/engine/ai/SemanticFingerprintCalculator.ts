@@ -235,9 +235,8 @@ export class SemanticFingerprintCalculator {
             }
           });
         }
-        const trumps = p.trumps || p.trump;
-        if (Array.isArray(trumps)) {
-          trumps.forEach((t: any) => {
+        if (Array.isArray(p.trumps)) {
+          p.trumps.forEach((t: any) => {
             registerId(t?.unitId, "unit");
             if (Array.isArray(t?.cards)) t.cards.forEach((c: any) => registerId(c?.id, "card"));
           });
@@ -482,8 +481,8 @@ export class SemanticFingerprintCalculator {
             ? p.grave.map((item: any) => (item?.unitId ? normalizeUnit(item) : normalizeCard(item)))
             : [],
           graveTopCardId: p.graveTopCardId ? resolveId(p.graveTopCardId) : undefined,
-          trumps: Array.isArray(p.trumps || p.trump)
-            ? (p.trumps || p.trump).map((t: any) => normalizeUnit(t))
+          trumps: Array.isArray(p.trumps)
+            ? p.trumps.map((t: any) => normalizeUnit(t))
             : [],
           pack: p.pack
             ? {

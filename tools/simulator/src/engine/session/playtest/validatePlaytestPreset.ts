@@ -1,4 +1,5 @@
 import { RulePackage, ComponentDefinition } from "../../../domain/rules/RulePackage";
+import { iterateZoneCards } from "../../../domain/rules/PlayerZones";
 
 export interface PresetValidationResult {
   valid: boolean;
@@ -255,33 +256,8 @@ export function validatePlaytestPreset(
       }
     };
 
-    if (Array.isArray(player.life)) {
-      player.life.forEach((c: any) => checkCardUnique(c, "life"));
-    }
-    if (Array.isArray(player.hand)) {
-      player.hand.forEach((c: any) => checkCardUnique(c, "hand"));
-    }
-    if (Array.isArray(player.field)) {
-      player.field.forEach((u: any) => {
-        if (Array.isArray(u.cards)) {
-          u.cards.forEach((c: any) => checkCardUnique(c, `field unit ${u.unitId}`));
-        }
-      });
-    }
-    if (Array.isArray(player.fog)) {
-      player.fog.forEach((f: any) => checkCardUnique(f.card, "fog"));
-    }
-    if (Array.isArray(player.grave)) {
-      player.grave.forEach((g: any) => {
-        if (Array.isArray(g.cards)) {
-          g.cards.forEach((c: any) => checkCardUnique(c, "grave"));
-        } else if (g.suit) {
-          checkCardUnique(g, "grave");
-        }
-      });
-    }
-    if (player.pack && Array.isArray(player.pack.cards)) {
-      player.pack.cards.forEach((c: any) => checkCardUnique(c, "pack"));
+    for (const { card, zone, entry } of iterateZoneCards(player)) {
+      checkCardUnique(card, zone.key === "field" ? `field unit ${entry.unitId}` : zone.yaml);
     }
 
     // 4. Field ユニットの検証

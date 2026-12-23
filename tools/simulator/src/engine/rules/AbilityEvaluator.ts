@@ -156,7 +156,7 @@ export class AbilityEvaluator {
     state: any,
     components: readonly any[] = [],
     playerKey?: string,
-    options?: { zones?: ("field" | "trump" | "trumps" | string)[] }
+    options?: { zones?: readonly ("field" | "trumps")[] }
   ): { playerKey: string; instance: any; ability: T }[] {
     const results: { playerKey: string; instance: any; ability: T }[] = [];
     if (!state?.players) return results;
@@ -165,7 +165,7 @@ export class AbilityEvaluator {
       ? [playerKey]
       : Object.keys(state.players);
 
-    const checkTrump = !options?.zones || options.zones.includes("trump") || options.zones.includes("trumps");
+    const checkTrump = !options?.zones || options.zones.includes("trumps");
     const checkField = !options?.zones || options.zones.includes("field");
 
     for (const pKey of targetPlayers) {
@@ -174,9 +174,8 @@ export class AbilityEvaluator {
 
       const activeInstances: any[] = [];
       if (checkTrump) {
-        const trumps = player.trump || player.trumps || [];
-        if (Array.isArray(trumps)) {
-          activeInstances.push(...trumps.filter((t: any) => t.face === "up"));
+        if (Array.isArray(player.trumps)) {
+          activeInstances.push(...player.trumps.filter((t: any) => t.face === "up"));
         }
       }
       if (checkField) {

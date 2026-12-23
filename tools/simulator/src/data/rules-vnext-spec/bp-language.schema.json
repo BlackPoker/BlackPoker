@@ -65,7 +65,7 @@
       "required": ["trigger", "speed", "timing"],
       "properties": {
         "trigger": { "enum": ["direct", "triggered"], "enumDescriptions": ["直接。プレイヤーが選ぶ", "誘発。`triggerCondition` を満たすと自動で起きる"], "description": "きっかけ。" },
-        "speed": { "enum": ["normal", "immediate"], "enumDescriptions": ["通常。ステージに乗る", "即時。ステージに乗らず、すぐに解決する"], "description": "スピード。", "x-notes": ["誘発する即時のアクションでは、途中で選ぶ命令（`select` で始まるもの、`playBlackjack`、`recruitUnitsFromLife`）が使えない。エラーになる。2枚以上のカードがまとまって墓地に行き、一番上を選ぶときも、それが最後の命令でなければエラーになる。`then` や `else` の中では、エラーは出ずに、**残りの命令が行われない**。"] },
+        "speed": { "enum": ["normal", "immediate"], "enumDescriptions": ["通常。ステージに乗る", "即時。ステージに乗らず、すぐに解決する"], "description": "スピード。" },
         "timing": {
           "enum": ["main", "quick", "block", "damageJudge", "always"],
           "enumDescriptions": [

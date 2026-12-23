@@ -4,6 +4,7 @@ import { ActionDefinition, RequestBuffer, TriggeredActionRequest, TriggerMatch }
 import { ActionActivationConditionEvaluator } from "./ActionActivationConditionEvaluator";
 import { getPlayerActions } from "./playerActions";
 import { getOpponentPlayerKey, getPlayerKeysInTurnOrder } from "./playerUtils";
+import { findPlayerZone, getZoneEntries } from "../../domain/rules/PlayerZones";
 
 function isEventLike(event: unknown): event is { type: string; payload?: any } {
   return (
@@ -340,12 +341,12 @@ export class TriggerResolver {
     const targetPlayer = context.state.players?.[targetPlayerKey];
     if (!targetPlayer) return false;
 
-    const zoneName = actCond.zone || "trump";
-    const componentList = targetPlayer[zoneName] || targetPlayer[`${zoneName}s`] || [];
+    const zone = findPlayerZone(actCond.zone || "trump");
+    const componentList = zone ? getZoneEntries(targetPlayer, zone) : [];
     const targetCompId = actCond.component || actCond.componentId;
     const expectedFace = actCond.face || "up";
 
-    return Array.isArray(componentList) && componentList.some((comp: any) => {
+    return componentList.some((comp: any) => {
       const matchId = targetCompId ? comp.componentId === targetCompId || comp.id === targetCompId : true;
       const matchFace = expectedFace ? comp.face === expectedFace : true;
       return matchId && matchFace;

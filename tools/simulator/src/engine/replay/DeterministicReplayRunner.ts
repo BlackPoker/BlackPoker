@@ -16,6 +16,7 @@ import type {
   ReplayDifference,
 } from "./ReplayTypes";
 import { reconstructMatch } from "./ReplayReconstructionService";
+import { upgradeDiagnosticData } from "./legacyDiagnosticData";
 
 
 /**
@@ -212,7 +213,7 @@ export function runDeterministicReplay(
 
     // Raw GameState 完全一致検証
     const actualRawState = JSON.parse(JSON.stringify(recon.session.state));
-    const stateDiff = findFirstDifference(plan.expected.rawState, actualRawState, "$");
+    const stateDiff = findFirstDifference(upgradeDiagnosticData(plan.expected.rawState), actualRawState, "$");
     if (stateDiff) {
       return {
         status: "DIVERGED",

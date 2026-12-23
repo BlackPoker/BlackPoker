@@ -52,7 +52,7 @@ describe("勝敗判定（両者ライフ0枚・誘発した即時アクション
       hand: [] as any[],
       field: [] as any[],
       fog: [] as any[],
-      trump: [] as any[],
+      trumps: [] as any[],
       grave: [] as any[],
     });
     return {
@@ -205,7 +205,7 @@ describe("勝敗判定（両者ライフ0枚・誘発した即時アクション
        */
       const createCounterattackState = (turnPlayerLife: any[]) => {
         const state = createState(tp);
-        state.players[np].trump = [
+        state.players[np].trumps = [
           { id: "trump-fortress", componentId: "trump.fortress", name: "要塞", face: "up", zone: "trump" },
         ];
         const attackers = [

@@ -98,8 +98,6 @@ describe("StableIdentityEncoder & Hash Collision Diagnostics (Feature Schema v4)
         "selectUnitCardOrder",
         "selectActionTarget",
         "zoneTopSelection",
-        // 2. GameSession / Trigger system
-        "_triggerImmediateFinalization",
         // 3. Real Engine Actions & LegalPatternGenerator steps
         "selectAttacker",
         "selectBlocker",

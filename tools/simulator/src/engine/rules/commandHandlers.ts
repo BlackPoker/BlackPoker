@@ -1,5 +1,6 @@
 import type { EffectInterpreter } from "./EffectInterpreter";
 import { ActionDefinition } from "../../domain/rules/RulePackage";
+import { getZoneEntries, iterateZoneCards, PLAYER_ZONES } from "../../domain/rules/PlayerZones";
 import { getOpponentPlayerKey, findUnitOwnerPlayerKey, resolveEffectPlayerKey } from "./playerUtils";
 import {
   isSoldierType,
@@ -964,14 +965,10 @@ export function takeUntilLegacyCardHandler(): CommandHandler {
             for (const pKey of Object.keys(players)) {
               const p = players[pKey];
               if (!p) continue;
-              for (const u of p.field || []) {
-                if (u && typeof u.unitId === "string") existing.add(u.unitId);
-              }
-              for (const u of p.grave || []) {
-                if (u && typeof u.unitId === "string") existing.add(u.unitId);
-              }
-              for (const u of p.trumps || []) {
-                if (u && typeof u.unitId === "string") existing.add(u.unitId);
+              for (const zone of PLAYER_ZONES) {
+                for (const u of getZoneEntries(p, zone)) {
+                  if (typeof u?.unitId === "string") existing.add(u.unitId);
+                }
               }
             }
             const requestId =
@@ -1900,44 +1897,14 @@ export function revealCardHandler(effectInterpreter?: EffectInterpreter): Comman
         throw new Error(`revealCard: 公開対象のカードIDが不正です (fail-closed)`);
       }
       actualCard = ZoneCardResolver.resolveCanonicalCardById(player.life, cardId, "life");
-    } else if (typeof cardToReveal === "string") {
-      if (player) {
-        // Generic zone resolver for known zones (life, pack, rare, hand, grave)
-        const inPack = Array.isArray(player.pack?.cards) ? player.pack.cards.find((c: any) => c?.id === cardToReveal) : undefined;
-        const inRare = Array.isArray(player.rareCards) ? player.rareCards.find((c: any) => c?.id === cardToReveal) : undefined;
-        const inHand = Array.isArray(player.hand) ? player.hand.find((c: any) => c?.id === cardToReveal) : undefined;
-        const inLife = Array.isArray(player.life) ? player.life.find((c: any) => c?.id === cardToReveal) : undefined;
-        let inGraveLoc: any = undefined;
-        if (!inPack && !inRare && !inHand && !inLife && Array.isArray(player.grave) && typeof cardId === "string" && cardId) {
-          inGraveLoc = findPhysicalCardInGrave(player.grave, cardId);
-        }
-
-        actualCard = inPack || inRare || inHand || inLife || inGraveLoc?.card || { id: cardToReveal };
-        if (!detectedSourceZone) {
-          if (inLife) detectedSourceZone = "life";
-          else if (inPack) detectedSourceZone = "pack";
-          else if (inRare) detectedSourceZone = "rare";
-          else if (inHand) detectedSourceZone = "hand";
-          else if (inGraveLoc) detectedSourceZone = "grave";
-        }
-      }
-    } else if (typeof cardToReveal === "object" && cardToReveal !== null) {
-      if (!detectedSourceZone && player) {
-        if (Array.isArray(player.life) && player.life.some((c: any) => c?.id === cardToReveal.id)) {
-          detectedSourceZone = "life";
-        } else if (Array.isArray(player.pack?.cards) && player.pack.cards.some((c: any) => c?.id === cardToReveal.id)) {
-          detectedSourceZone = "pack";
-        } else if (Array.isArray(player.rareCards) && player.rareCards.some((c: any) => c?.id === cardToReveal.id)) {
-          detectedSourceZone = "rare";
-        } else if (Array.isArray(player.hand) && player.hand.some((c: any) => c?.id === cardToReveal.id)) {
-          detectedSourceZone = "hand";
-        } else if (Array.isArray(player.grave) && typeof cardId === "string" && cardId) {
-          const inGraveLoc = findPhysicalCardInGrave(player.grave, cardId);
-          if (inGraveLoc) {
-            detectedSourceZone = "grave";
-            actualCard = inGraveLoc.card;
-          }
-        }
+    } else if (player) {
+      // 場所の指定がなければ、全部の置き場から探す
+      const found = [...iterateZoneCards(player)].find(({ card }) => card.id === cardId);
+      if (found) {
+        actualCard = found.card;
+        detectedSourceZone = detectedSourceZone || found.zone.yaml;
+      } else if (typeof cardToReveal === "string") {
+        actualCard = { id: cardToReveal };
       }
     }
 

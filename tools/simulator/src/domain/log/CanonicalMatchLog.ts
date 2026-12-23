@@ -7,6 +7,8 @@
  * 盤面系（Zone, Unit, Card, Component）を明確に分離した設計。
  */
 
+import type { PlayerZone } from "../rules/PlayerZones";
+
 export type CanonicalGameEventType =
   | "match.started"
   | "match.finished"
@@ -34,7 +36,7 @@ export type CanonicalGameEventType =
   | "unit.transformed";
 
 
-export type CardZoneName = "hand" | "field" | "grave" | "fog" | "life" | "pack" | "rare";
+export type CardZoneName = PlayerZone["yaml"];
 
 export type CardLocation =
   | {

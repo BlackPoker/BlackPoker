@@ -1,3 +1,5 @@
+import { iterateZoneCards } from "../../domain/rules/PlayerZones";
+
 /**
  * カードのスート記号・表示形式を統一するユーティリティ。
  */
@@ -208,66 +210,13 @@ export function formatCardCodeShort(card: any): string {
 }
 
 /**
- * 指定カードがゲーム盤面の主要ゾーン（hand, field, fog, grave, life）のいずれかに存在するか判定します。
+ * 指定カードが、どちらかのプレイヤーの置き場（PLAYER_ZONES の全部）にあるか判定します。
  */
 export function isCardInGameZones(cardId: string, state: any): boolean {
   if (!cardId || !state?.players) return false;
   for (const player of Object.values<any>(state.players)) {
-    // 1. hand
-    if (Array.isArray(player.hand) && player.hand.some((c: any) => c?.id === cardId)) {
-      return true;
-    }
-    // 2. field
-    if (Array.isArray(player.field)) {
-      for (const unit of player.field) {
-        if (unit?.card?.id === cardId) {
-          return true;
-        }
-        if (Array.isArray(unit.cards) && unit.cards.some((c: any) => c?.id === cardId)) {
-          return true;
-        }
-      }
-    }
-    // 3. fog
-    if (Array.isArray(player.fog)) {
-      for (const fog of player.fog) {
-        if (fog.card?.id === cardId) return true;
-        if (Array.isArray(fog.cards) && fog.cards.some((c: any) => c?.id === cardId)) {
-          return true;
-        }
-      }
-    }
-    // 4. grave
-    if (Array.isArray(player.grave)) {
-      for (const g of player.grave) {
-        if (g?.id === cardId) return true;
-        if (Array.isArray(g?.cards) && g.cards.some((c: any) => c?.id === cardId)) {
-          return true;
-        }
-      }
-    }
-    // 5. life
-    if (Array.isArray(player.life) && player.life.some((c: any) => c?.id === cardId)) {
-      return true;
-    }
-    // 6. pack
-    if (player.pack && Array.isArray(player.pack.cards) && player.pack.cards.some((c: any) => c?.id === cardId)) {
-      return true;
-    }
-    // 7. rareCards
-    if (Array.isArray(player.rareCards) && player.rareCards.some((c: any) => c?.id === cardId)) {
-      return true;
-    }
-    // 8. trumps
-    if (Array.isArray(player.trumps)) {
-      for (const trump of player.trumps) {
-        if (trump?.id === cardId || trump?.card?.id === cardId) {
-          return true;
-        }
-        if (Array.isArray(trump?.cards) && trump.cards.some((c: any) => c?.id === cardId)) {
-          return true;
-        }
-      }
+    for (const { card } of iterateZoneCards(player)) {
+      if (card.id === cardId) return true;
     }
   }
   return false;

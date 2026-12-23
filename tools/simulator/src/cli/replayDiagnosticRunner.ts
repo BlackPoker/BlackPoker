@@ -22,6 +22,7 @@ import { fileURLToPath } from "url";
 import { loadRulePackageFromDirectory } from "../engine/rules/RuleLoader.js";
 import { loadRegulationCatalog } from "../engine/regulation/RegulationLoader.js";
 import { createReplayPlanFromDiagnosticBundleV1 } from "../ui/playtest/DiagnosticReplayAdapter.js";
+import { upgradeDiagnosticData } from "../engine/replay/legacyDiagnosticData.js";
 import {
   findFirstDifference,
   normalizeDecisionRequestForReplayComparison,
@@ -302,13 +303,14 @@ export async function runDiagnosticReplayCli(argv = process.argv.slice(2)): Prom
   const actualHash = StateHasher.hash(recon.session.state);
   console.log(`- Replayed Final State Hash: ${actualHash}`);
   if (bundle.snapshot?.rawState) {
-    const expectedHash = StateHasher.hash(bundle.snapshot.rawState);
+    const expectedState = upgradeDiagnosticData(bundle.snapshot.rawState);
+    const expectedHash = StateHasher.hash(expectedState);
     console.log(`- Expected Final State Hash: ${expectedHash}`);
     if (actualHash === expectedHash) {
       console.log(`- State Hash Match: EXACT MATCH (State 完全一致)`);
     } else {
       console.error(`\n[ERROR] State Hash 不一致が検出されました！`);
-      const diff = findFirstDifference(bundle.snapshot.rawState, recon.session.state, "$.state");
+      const diff = findFirstDifference(expectedState, recon.session.state, "$.state");
       if (diff) {
         console.error(`  First state diff at ${diff.path}: expected=${JSON.stringify(diff.expected)}, actual=${JSON.stringify(diff.actual)}`);
       }
@@ -331,7 +333,7 @@ export async function runDiagnosticReplayCli(argv = process.argv.slice(2)): Prom
 
     let firstDiff: { index: number; diff: ReplayDifference } | null = null;
     for (let i = 0; i < recordedEvents.length; i++) {
-      const expNorm = normalizeEventForComparison(bundle.canonicalMatchLog.events[i]);
+      const expNorm = normalizeEventForComparison(upgradeDiagnosticData(bundle.canonicalMatchLog.events[i]));
       const actNorm = normalizeEventForComparison(recordedEvents[i]);
       const diff = findFirstDifference(expNorm, actNorm, `$.events[${i}]`);
       if (diff) {

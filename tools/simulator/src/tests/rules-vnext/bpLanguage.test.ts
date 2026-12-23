@@ -97,7 +97,6 @@ describe("BP言語の検査", () => {
       ["起動条件の比べ方の書き忘れ", "examples/rare-draw.yaml", "atMost: 9", "", "「atMost」「atLeast」「equals」「notEquals」のどれかを書く"],
       ["対象を2つ", "examples/up.yaml", "    targets:\n", "    targets:\n      - id: player\n        type: player\n", "対象は1つだけ書ける"],
       ["誘発するアクションの対象", "examples/revolution.yaml", "    triggerCondition:", "    targets:\n      - id: player\n        type: player\n    triggerCondition:", "誘発するアクションに「targets」は書けない"],
-      ["誘発する即時のアクションで選ぶ", "examples/revolution.yaml", "      - drawFromLife:", "      - selectCards:\n          count: 1\n      - drawFromLife:", "途中で選ぶ命令は使えない"],
       ["同じ id で2回選ぶ", "examples/end.yaml", "      - cleanupFogs: {}", "      - selectCards:\n          id: discardCards\n      - cleanupFogs: {}", "前の命令でもう選んでいる"],
       ["記録のない原因の命令", "examples/fortress.yaml", "actionId: action.damageJudge", "command: moveToGraveyard", "書けるのは judgeDamage"],
       ["動かない種類", "examples/sword-rain.yaml", "componentType: soldier", "componentType: character", "「character」は書けない"],

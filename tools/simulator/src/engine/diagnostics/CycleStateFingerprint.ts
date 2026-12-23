@@ -121,9 +121,8 @@ export class CycleStateFingerprint {
             }
           });
         }
-        const trumps = p.trumps || p.trump;
-        if (Array.isArray(trumps)) {
-          trumps.forEach((t: any) => {
+        if (Array.isArray(p.trumps)) {
+          p.trumps.forEach((t: any) => {
             registerId(t?.unitId, "unit");
             if (Array.isArray(t?.cards)) {
               t.cards.forEach((c: any) => registerId(c?.id, "card"));
@@ -293,7 +292,7 @@ export class CycleStateFingerprint {
           fog: normalizeFogList(p.fog),
           grave: normalizeCardOrUnitList(p.grave),
           graveTopCardId: p.graveTopCardId ? resolveId(p.graveTopCardId) : undefined,
-          trumps: normalizeUnitList(p.trumps || p.trump),
+          trumps: normalizeUnitList(p.trumps),
         };
       }
       logical.players = players;

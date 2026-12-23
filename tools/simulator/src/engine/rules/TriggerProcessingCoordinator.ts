@@ -1,15 +1,18 @@
 import { CommandContext, CommandRegistry } from "./CommandRegistry";
 import { ActionRequest, RequestBuffer, RulePackage, TriggeredActionRequest } from "../../domain/rules/RulePackage";
 import { ActionRequestValidator } from "./ActionRequestValidator";
-import { EffectInterpreter, NonInterruptibleEffectExecutionError } from "./EffectInterpreter";
 import { CostResolver } from "./CostResolver";
 import { discardIfStageIsOccupied } from "./requestBufferUtils";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
+import type { DecisionRequest } from "../../domain/decision/DecisionRequest";
+import type { EffectContinuation } from "../session/GameSession";
 
+/** 即時誘発の解決が、プレイヤーの選択を待って止まっている状態。続きは CommandRegistry.resumeRequest で進める */
 export interface InterruptedImmediateResolution {
   readonly request: ActionRequest;
   readonly context: CommandContext;
-  readonly completedEffectPath?: readonly number[];
+  readonly decisionRequest: DecisionRequest;
+  readonly continuation: EffectContinuation;
 }
 
 export interface TriggerProcessingResult {
@@ -117,7 +120,9 @@ export class TriggerProcessingCoordinator {
    * リクエストバッファ内の全誘発リクエストを公式ルール9.4.1順序で処理します。
    * validation 成功確認後に buffer 削除 & sequence 確定 & stage 積載/即時解決を行い、
    * validation 失敗時は buffer や sequence を破壊しません。
-   * - immediate: stage を経由せず直接解決
+   * - immediate: stage を経由せず、ほかのアクションと同じ resolveRequest で解決（コアフロー[5-D-4]）。
+   *   効果の途中で選択が必要になったら interruptedImmediateResolution を返して止まる。
+   *   残りの誘発リクエストはバッファに残り、続きが解決した後の次の呼び出しで処理する
    * - normal: stage へ積載 (未解決)
    *
    * options.isGameFinished を渡すと、即時誘発を1件解決するごとに勝敗を確認し（コアフロー[5-D-5]）、
@@ -183,7 +188,7 @@ export class TriggerProcessingCoordinator {
         actionId: triggeredReq.actionId,
         controller: triggeredReq.controller,
         keyCards: triggeredReq.keyCards,
-        status: isImmediate ? "resolving" : "pending",
+        status: "pending",
         sequence: seq,
         action: triggeredReq.action,
         triggered: true,
@@ -216,53 +221,23 @@ export class TriggerProcessingCoordinator {
       };
 
       if (isImmediate) {
-        if (logRecorder) {
-          logRecorder.record({
-            type: "request.resolve.started",
-            stateVersion: state.stateVersion ?? state.version ?? 1,
-            requestId: actionReq.id,
-            actionRef: actionReq.actionId,
-            controller: actionReq.controller,
-          });
-        }
-
-        // 即時誘発: stage を経由せず直接解決
         if (triggeredReq.action.cost) {
           this.costResolver.pay(triggeredReq.action.cost, context, registry.getEffectInterpreter());
         }
-        if (triggeredReq.action.effect) {
-          const execResult = registry.getEffectInterpreter().executeEffectsWithInterruption(
-            triggeredReq.action.effect,
-            context,
-            0
-          );
-          if ("interrupted" in execResult && execResult.interrupted) {
-            if (
-              execResult.selectionType === "zoneTop" &&
-              (execResult.resumeNextIndex ?? 0) >= triggeredReq.action.effect.length
-            ) {
-              // 全コマンド完了後の Grave TOP pending: 即時アクションの全効果コマンドは実行済み。
-              // actionReq.status は "resolving" を維持し、所有者の選択完了まで Finalization を遅延する。
-              // fall-through は絶対に禁止し、即座に中断状態を返却する。
-              return {
-                immediateResolvedCount,
-                normalQueuedCount,
-                stagedRequests,
-                interruptedImmediateResolution: {
-                  request: actionReq,
-                  context,
-                  completedEffectPath: [triggeredReq.action.effect.length],
-                },
-              };
-            } else {
-              throw new NonInterruptibleEffectExecutionError(
-                `TriggerProcessingCoordinator: immediate action '${triggeredReq.actionId}' interrupted before completing all effects`
-              );
-            }
-          }
+        const resolution = registry.resolveRequest(actionReq, context);
+        if (resolution.type === "WAITING_FOR_DECISION") {
+          return {
+            immediateResolvedCount,
+            normalQueuedCount,
+            stagedRequests,
+            interruptedImmediateResolution: {
+              request: resolution.request,
+              context: resolution.context!,
+              decisionRequest: resolution.decisionRequest,
+              continuation: resolution.continuation!,
+            },
+          };
         }
-
-        this.finalizeImmediateTriggeredRequest(actionReq, context, registry);
         immediateResolvedCount++;
 
         // [5-D-5] 即時誘発を1件解決するごとの勝敗判定（決着したら残りの誘発は処理しない）
@@ -308,65 +283,5 @@ export class TriggerProcessingCoordinator {
       normalQueuedCount,
       stagedRequests,
     };
-  }
-
-  /**
-   * 即時誘発リクエストの解決を確定する汎用ヘルパー。
-   *
-   * Preconditions:
-   * - GameSession orchestration 用
-   * - actionReq.status === "resolving" (二重確定防止)
-   * - state.pendingGraveTopSelections.length === 0 (未解決の墓地TOP選択がないこと)
-   */
-  public finalizeImmediateTriggeredRequest(
-    actionReq: ActionRequest,
-    context: CommandContext,
-    registry: CommandRegistry
-  ): void {
-    if (actionReq.status !== "resolving") {
-      throw new Error(
-        `finalizeImmediateTriggeredRequest: request ${actionReq.id} status is '${actionReq.status}', expected 'resolving'`
-      );
-    }
-    if (context.state.pendingGraveTopSelections && context.state.pendingGraveTopSelections.length > 0) {
-      throw new Error(
-        `finalizeImmediateTriggeredRequest: cannot finalize request ${actionReq.id} while ${context.state.pendingGraveTopSelections.length} pendingGraveTopSelections remain`
-      );
-    }
-
-    actionReq.status = "resolved";
-    if (!context.state.stage) context.state.stage = { requests: [], history: [] };
-    if (!context.state.stage.history) context.state.stage.history = [];
-    context.state.stage.history.push(actionReq);
-
-    if (context.logRecorder) {
-      context.logRecorder.record({
-        type: "request.resolved",
-        stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
-        requestId: actionReq.id,
-        actionRef: actionReq.actionId,
-        controller: actionReq.controller,
-        result: actionReq.result,
-      });
-    }
-
-    context.state.requestBuffer.history.push({
-      actionId: actionReq.actionId,
-      status: "resolvedImmediately",
-      reason: `immediate triggered action resolved directly as ${actionReq.id}`,
-      sourceEvent: actionReq.sourceEvent,
-    });
-
-    const resolveEvent = {
-      type: "actionResolved",
-      payload: {
-        actionId: actionReq.actionId,
-        playerKey: actionReq.controller,
-        requestId: actionReq.id,
-        result: actionReq.result,
-      },
-    };
-    registry.dispatchEvent(resolveEvent, context);
-    console.log(`[BUFFER-IMMEDIATE-RESOLVE] 即時誘発アクションを直接解決: ${actionReq.actionId} (ID: ${actionReq.id})`);
   }
 }

@@ -236,10 +236,6 @@ function areExclusive(action: any, a: RulePath, b: RulePath): boolean {
   return x !== undefined && y !== undefined && x.selection === y.selection && x.equals !== y.equals;
 }
 
-/** 途中でプレイヤーに選ばせる命令か */
-const asksPlayer = (path: RulePath, schema: SchemaNode) =>
-  schema["x-group"] === "select" || ["playBlackjack", "recruitUnitsFromLife"].includes(String(path[path.length - 1]));
-
 /** 対象の種類（ActionTargetService と同じ決め方） */
 function targetTypeOf(target: any): string | undefined {
   if (target?.type) return target.type;
@@ -315,9 +311,6 @@ function checkActionLinks(action: any, visits: readonly Visit[]): LanguageIssue[
   };
 
   for (const { path, schema, value } of visits) {
-    if (isTriggered && action.request?.speed === "immediate" && asksPlayer(path, schema)) {
-      add(path, "誘発する即時のアクションでは、途中で選ぶ命令は使えない");
-    }
     // id を省略すると、決まった名前になる命令
     if (value && typeof value === "object" && !Array.isArray(value) && value.id === undefined) {
       const id = schema.properties?.id;

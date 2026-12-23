@@ -658,7 +658,7 @@ export class ScenarioCompiler {
         grave: graveUnits,
         graveTopCardId,
         fog: [],
-        trump: [],
+        trumps: [],
         pack: packObj,
         rareCards: playerRareCards,
       };

@@ -226,7 +226,7 @@ export type TriggeredActionRequest = {
 
 export type TriggerHistory = {
   actionId: string;
-  status: "triggered" | "discarded" | "movedToStage";
+  status: "triggered" | "discarded" | "movedToStage" | "resolvedImmediately";
   reason?: string;
   sourceEvent?: unknown; // anyを徹底排除
 };

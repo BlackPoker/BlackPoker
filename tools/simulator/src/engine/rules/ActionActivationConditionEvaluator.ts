@@ -1,3 +1,4 @@
+import { findPlayerZone } from "../../domain/rules/PlayerZones";
 import { ActionActivationCondition } from "../../domain/rules/RulePackage";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import { getOpponentPlayerKey } from "./playerUtils";
@@ -336,8 +337,11 @@ export class ActionActivationConditionEvaluator {
       if (Array.isArray(player.fog)) {
         cardCount = player.fog.length;
       }
-    } else if (Array.isArray(player[zone])) {
-      cardCount = player[zone].length;
+    } else {
+      const entries = player[findPlayerZone(zone)?.key ?? zone];
+      if (Array.isArray(entries)) {
+        cardCount = entries.length;
+      }
     }
 
     if (cardCount === undefined) {

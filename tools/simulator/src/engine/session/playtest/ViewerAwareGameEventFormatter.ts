@@ -1,4 +1,5 @@
 import { CombatResult } from "../../../domain/rules/DamageJudgeResult";
+import { findPlayerZone } from "../../../domain/rules/PlayerZones";
 import { getUnitDisplayName } from "../../rules/characterUtils";
 import { formatSuitSymbol } from "../../rules/cardUtils";
 import { PlayerKey } from "../../../domain/decision/DecisionSource";
@@ -593,14 +594,7 @@ export class ViewerAwareGameEventFormatter {
         const suitSymbol = formatSuitSymbol(rev.suit);
         const cardDisplay = `${suitSymbol}${rev.rank}`;
 
-        const zoneNames: Record<string, string> = {
-          pack: "パック",
-          hand: "手札",
-          grave: "墓地",
-          life: "ライフ",
-          rare: "レアカード置き場",
-        };
-        const zoneDisplay = zoneNames[rev.fromZone] || rev.fromZone;
+        const zoneDisplay = findPlayerZone(rev.fromZone)?.label ?? rev.fromZone;
 
         events.push(
           createEvent(

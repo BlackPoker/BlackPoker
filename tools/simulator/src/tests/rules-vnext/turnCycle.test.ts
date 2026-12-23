@@ -49,7 +49,7 @@ describe("Turn Cycle, Charge & Draw Integration Tests (Phase 21A)", () => {
             },
           ],
           fog: [],
-          trump: [],
+          trumps: [],
           grave: [],
         },
         p2: {
@@ -82,7 +82,7 @@ describe("Turn Cycle, Charge & Draw Integration Tests (Phase 21A)", () => {
             },
           ],
           fog: [],
-          trump: [],
+          trumps: [],
           grave: [],
         },
       },
@@ -473,7 +473,7 @@ describe("Turn Cycle, Charge & Draw Integration Tests (Phase 21A)", () => {
       { id: "l1-5", suit: "S", rank: "6", value: 6 },
     ];
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",

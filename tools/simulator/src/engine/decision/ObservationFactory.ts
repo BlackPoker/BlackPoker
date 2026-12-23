@@ -78,8 +78,8 @@ export class ObservationFactory {
           : [];
 
         // 5. 切札の処理
-        const trumps: UnitView[] = Array.isArray(p.trumps || p.trump)
-          ? (p.trumps || p.trump).map((t: any, i: number) => this.mapUnit(t, hiddenName(pKey, p.trumps ? "trumps" : "trump", i), isViewer, state, options?.components))
+        const trumps: UnitView[] = Array.isArray(p.trumps)
+          ? p.trumps.map((t: any, i: number) => this.mapUnit(t, hiddenName(pKey, "trumps", i), isViewer, state, options?.components))
           : [];
 
         // 6. 墓地の処理

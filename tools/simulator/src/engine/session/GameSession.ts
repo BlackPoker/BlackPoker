@@ -24,11 +24,6 @@ import { PatternInstantiationError } from "../../domain/decision/PatternInstanti
 export { PatternInstantiationError };
 
 /**
- * 即時誘発アクションの効果実行完了後、墓地TOP選択待ちを表す汎用ステップID
- */
-export const TRIGGER_IMMEDIATE_FINALIZATION_STEP_ID = "triggerImmediateFinalization";
-
-/**
  * 通常/即時リクエストの効果実行完了後、残存キーカード同時墓地移動に伴う墓地TOP選択待ちを表すステップID
  */
 export const REQUEST_KEY_CARD_FINALIZATION_STEP_ID = "requestKeyCardFinalization";
@@ -632,36 +627,19 @@ export class GameSession {
       { isGameFinished: () => this.checkGameFinished() !== null }
     );
 
-    // 3.1. 即時誘発の解決が墓地TOP選択により中断された場合（最優先で意思決定待機へ遷移）
+    // 3.1. 即時誘発の解決が、効果の途中の選択や墓地TOP選択で止まった場合（最優先で意思決定待機へ遷移）
+    // 続きは、ほかのアクションと同じく submitDecision の resumeRequest で進める
     if (triggerResult.interruptedImmediateResolution) {
       const interrupted = triggerResult.interruptedImmediateResolution;
       this.resolvingRequest = interrupted.request;
       this.resolvingContext = interrupted.context;
-      this.continuation = {
-        sourceRequestId: interrupted.request.id,
-        effectPath:
-          interrupted.completedEffectPath ??
-          (interrupted.request.action?.effect ? [interrupted.request.action.effect.length] : [0]),
-        effectStepId: TRIGGER_IMMEDIATE_FINALIZATION_STEP_ID,
-        selectionId: "graveTopCard",
+      this.continuation = interrupted.continuation;
+      this.pendingDecision = interrupted.decisionRequest;
+      this.recordDecisionRequested(this.pendingDecision);
+      return {
+        type: "WAITING_FOR_DECISION",
+        request: this.pendingDecision,
       };
-
-      if (this.state.pendingGraveTopSelections && this.state.pendingGraveTopSelections.length > 0) {
-        const nextPending = this.state.pendingGraveTopSelections[0];
-        this.pendingDecision = GraveTopCoordinator.createDecisionRequest(
-          this.state,
-          nextPending,
-          {
-            stateVersion: this.stateVersion,
-            matchId: this.matchId,
-          }
-        );
-        this.recordDecisionRequested(this.pendingDecision);
-        return {
-          type: "WAITING_FOR_DECISION",
-          request: this.pendingDecision,
-        };
-      }
     }
 
     if (triggerResult.immediateResolvedCount > 0) {
@@ -862,24 +840,7 @@ export class GameSession {
         };
       }
 
-      // 6. triggerImmediateFinalization check (R3: 即時誘発の遅延解決確定)
-      if (this.resolvingRequest && this.continuation?.effectStepId === TRIGGER_IMMEDIATE_FINALIZATION_STEP_ID) {
-        this.triggerCoordinator.finalizeImmediateTriggeredRequest(
-          this.resolvingRequest,
-          this.resolvingContext!,
-          this.registry
-        );
-
-        this.pendingDecision = undefined;
-        this.continuation = undefined;
-        this.resolvingRequest = undefined;
-        this.resolvingContext = undefined;
-
-        // 解決完了後、自動進行へ戻る (勝敗判定、後続の誘発リクエスト処理、[2]チャンス移動など)
-        return this.advance();
-      }
-
-      // 7. 中断されたリクエストの効果解決中だった場合は再開
+      // 中断されたリクエストの効果解決中だった場合は再開
       if (this.resolvingRequest && this.continuation) {
         const resumeResult = this.registry.resumeRequest(
           this.resolvingRequest,
