@@ -138,7 +138,8 @@ describe("盤面の切札（#734 段2）", () => {
     const clicked: string[] = [];
     const markers = new Map([[open.unitId, { badge: "③", isSelected: true }]]);
     const marked = TestRenderer.create(board(session, "p1", "p1", { unitSelectionMarkers: markers, onUnitClick: (id: string) => clicked.push(id) }) as any);
-    expect(JSON.stringify(card(marked).children[0].props.children)).toContain("③✓");
+    // 印は、名前に重ならないように、名前の後の、札の絵の枠に入れてある（#752）
+    expect(card(marked).findAll((n: any) => n.type === "span" && n.children.join("") === "③✓")).toHaveLength(1);
     TestRenderer.act(() => card(marked).props.onClick());
     expect(clicked).toEqual([open.unitId]);
   });

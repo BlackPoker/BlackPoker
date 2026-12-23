@@ -107,7 +107,7 @@ export const UnitCard: React.FC<UnitCardProps> = ({
       onClick={handleClick}
       title={`Debug ID: ${unit.unitId}`}
       data-testid={`unit-card-${unit.unitId}`}
-      className={`relative shrink-0 flex flex-col items-center p-1 rounded border transition-all select-none min-w-[76px] lg:min-w-[96px] ${
+      className={`relative shrink-0 flex flex-col items-center p-1 rounded ${isBulwark && !isDrive ? "border-2" : "border"} transition-all select-none min-w-[76px] lg:min-w-[96px] ${
         isClickable
           ? "cursor-pointer hover:border-zinc-950 hover:scale-[1.02] active:scale-[0.98]"
           : "cursor-pointer lg:cursor-default"
@@ -118,18 +118,18 @@ export const UnitCard: React.FC<UnitCardProps> = ({
           ? "bg-zinc-50 border-zinc-600 ring-1 ring-zinc-600"
           : isBulwark
           ? isDrive
-            ? "bg-zinc-100 border border-dashed border-zinc-400 opacity-75 text-zinc-700"
-            : "bg-zinc-50 border-2 border-zinc-800 shadow-sm text-zinc-950"
+            ? "bg-zinc-100 border-dashed border-zinc-400 opacity-75 text-zinc-700"
+            : "bg-zinc-50 border-zinc-800 shadow-sm text-zinc-950"
           : isDrive
           ? "bg-zinc-100 border-zinc-300 opacity-80"
-          : "bg-white border border-zinc-300 shadow-sm"
+          : "bg-white border-zinc-300 shadow-sm"
       }`}
     >
-      {/* 選択・候補インジケーター (番号バッジ ①, ②... & 選択時は ✓ を併記)。狭い画面では、名前に重ならないように上のふちに載せる (高さは PlayerBoard の列があける) */}
+      {/* 選択・候補インジケーター (番号バッジ ①, ②... & 選択時は ✓ を併記)。名前に重ならないように、上のふちに載せる。下の端を札の余白 (p-1) に合わせ、高さは PlayerBoard の列の上のあきと、折り返した列の間に収まる16px */}
       {selectionMarker && (
-        <div className="absolute -top-3 left-0 lg:-top-2 lg:-left-2 z-20">
+        <div className="absolute bottom-full left-0 translate-y-1 z-20">
           <span
-            className={`flex items-center justify-center px-1 min-w-[18px] lg:min-w-[22px] min-h-[16px] leading-none lg:min-h-[20px] lg:py-0.5 rounded-full text-[10px] lg:text-xs font-mono font-black shadow-md border-2 ${
+            className={`flex items-center justify-center px-1 min-w-[18px] lg:min-w-[22px] min-h-[16px] leading-none rounded-full text-[10px] lg:text-xs font-mono font-black shadow-md border-2 ${
               selectionMarker.isSelected
                 ? "bg-zinc-950 text-white border-white ring-1 ring-zinc-950"
                 : "bg-white text-zinc-950 border-zinc-700"

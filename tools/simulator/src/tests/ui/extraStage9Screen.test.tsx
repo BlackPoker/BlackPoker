@@ -508,15 +508,40 @@ describe("盤面の兵士を選ぶとき", () => {
     expect([s.onClick.mock.calls.length, s.isDetailOpen()]).toEqual([0, true]);
   });
 
-  it("狭い画面：印は兵士の札の上のふちに載せ、名前に重ねない。印があっても、札の幅と中身の並びは変わらない", () => {
-    const html = (m?: ReturnType<typeof marker>) => renderToStaticMarkup(<UnitCard unit={REANIMATOR} field={[REANIMATOR]} selectionMarker={m} onClick={() => {}} />);
-    const compact = (h: string) => h.slice(h.indexOf('<div class="flex lg:hidden flex-col'));
+  const BULWARK = { ...unitOf("character.bulwark", "C6"), face: "down" };
+  it.each([["2枚組の兵士", REANIMATOR], ["防壁", BULWARK], ["ドライブの防壁", { ...BULWARK, state: "drive" }]])("どの幅でも、印は札の上のふちに載せ、名前に重ねない。印があっても、札の幅・高さと中身は変わらない（%s）", (_, unit) => {
+    const html = (m?: ReturnType<typeof marker>) => renderToStaticMarkup(<UnitCard unit={unit} field={[unit]} selectionMarker={m} onClick={() => {}} />);
+    // 札の絵に出る案内（title）だけは、選ぶ間は変わる
+    const inside = (h: string) => h.slice(h.indexOf('<div class="hidden lg:flex')).replace(/title="[^"]*"/g, "");
+    const frame = (h: string) => /^<div[^>]*class="([^"]*)"/.exec(h)![1].split(" ").filter((c) => /^(border(-\d)?|p-.*|(lg:)?min-w-.*)$/.test(c)).sort();
     for (const m of [marker(), marker(true), marker(false, "")]) {
-      expect(compact(html(m))).toBe(compact(html()));
-      // 印の高さ16px のうち、12px はふちの上。中へ入る4px は、札の余白（p-1）の中
-      expect(html(m)).toContain('class="absolute -top-3 left-0 lg:-top-2 lg:-left-2 z-20"');
-      expect(html(m)).toMatch(/min-h-\[16px\] leading-none lg:min-h-\[20px\]/);
+      expect(inside(html(m))).toBe(inside(html()));
+      expect(frame(html(m))).toEqual(frame(html()));
+      // 印の下の端は、札の余白（p-1）の下の端。高さが変わっても、名前には届かない
+      expect(html(m)).toContain('class="absolute bottom-full left-0 translate-y-1 z-20"');
+      // 高さは16px。折り返した列でも、上の札との間（6px）と、上下の札のふち・余白（5px ずつ）に収まる
+      expect(html(m)).toContain("min-h-[16px] leading-none");
+      expect(html(m)).not.toMatch(/lg:min-h-|lg:py-/);
     }
+  });
+
+  it("切札の印は、札の絵の横に置き、名前に重ねない。印があっても、名前と札の並びは変わらない", () => {
+    const { session, myKey } = pairBoard({ trumps: ["S4", "-S7"] });
+    const { trumps } = playerOf(session, myKey, myKey);
+    const html = (m?: ReturnType<typeof marker>) => renderToStaticMarkup(
+      <TrumpZone playerKey={myKey} playerName="" trumps={trumps} fogs={[]} unitSelectionMarkers={new Map(m ? trumps.map((t) => [t.unitId, m]) : [])} onUnitClick={() => {}} />
+    );
+    const buttons = (h: string) => h.match(/<button.*?<\/button>/g)!;
+    const markOf = /<span class="absolute [^"]*">[^<]*<\/span>/g;
+    expect(buttons(html())).toHaveLength(2);
+    for (const m of [marker(), marker(true), marker(false, "")]) buttons(html(m)).forEach((h, i) => {
+      const plain = buttons(html())[i];
+      expect(h.match(markOf)).toHaveLength(1);
+      const inside = (x: string) => x.replace(/^<button[^>]*>/, "");
+      expect(inside(h.replace(markOf, ""))).toBe(inside(plain));
+      // 名前の後、札の絵と同じ枠の中。上下のまん中にそろえる
+      expect(h).toMatch(/<\/span><span class="relative [^"]*"><span class="absolute top-1\/2 -translate-y-1\/2 [^"]*">/);
+    });
   });
 
   it("狭い画面：印のある列だけ、印の入る高さをあける。広い画面の高さは変えない", () => {

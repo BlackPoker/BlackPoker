@@ -76,24 +76,27 @@ const TrumpCard: React.FC<{
       aria-label={trumpLabel(trump)}
       className={`relative w-full flex flex-col items-center gap-0.5 p-0.5 rounded border transition active:scale-[0.98] ${border}`}
     >
-      {marker && (
-        <span
-          className={`absolute -top-1.5 -left-1.5 z-20 flex items-center justify-center px-1 min-w-[18px] min-h-[16px] rounded-full text-[10px] font-mono font-black shadow-md border-2 ${
-            marker.isSelected ? "bg-zinc-950 text-white border-white ring-1 ring-zinc-950" : "bg-white text-zinc-950 border-zinc-700"
-          }`}
-        >
-          {`${marker.badge}${marker.isSelected ? "✓" : ""}`}
-        </span>
-      )}
       <span className="w-full text-center text-[10px] lg:text-[11px] font-bold leading-tight text-zinc-950 break-words">{trump.name}</span>
-      {trump.isFaceUp ? (
-        trump.cards.map((c, i) => <CardView key={i} card={c} size="sm" />)
-      ) : (
-        <span className="flex items-center gap-1">
-          <CardView faceDown size="sm" />
-          {trump.cardText && <span className="text-zinc-700"><RichCardText text={trump.cardText} /></span>}
-        </span>
-      )}
+      <span className="relative w-full flex flex-col items-center gap-0.5">
+        {/* 選ぶ印は、名前に重ならないように、札の絵の左に置く */}
+        {marker && (
+          <span
+            className={`absolute top-1/2 -translate-y-1/2 -left-1 z-20 flex items-center justify-center px-0.5 min-w-[18px] min-h-[16px] leading-none rounded-full text-[10px] font-mono font-black shadow-md border-2 ${
+              marker.isSelected ? "bg-zinc-950 text-white border-white ring-1 ring-zinc-950" : "bg-white text-zinc-950 border-zinc-700"
+            }`}
+          >
+            {`${marker.badge}${marker.isSelected ? "✓" : ""}`}
+          </span>
+        )}
+        {trump.isFaceUp ? (
+          trump.cards.map((c, i) => <CardView key={i} card={c} size="sm" />)
+        ) : (
+          <span className="flex items-center gap-1">
+            <CardView faceDown size="sm" />
+            {trump.cardText && <span className="text-zinc-700"><RichCardText text={trump.cardText} /></span>}
+          </span>
+        )}
+      </span>
       {trump.faceUpName && <span className="text-[9px] leading-tight text-zinc-600">{`表にすると ${trump.faceUpName}`}</span>}
       {fogs.map((f, i) => (
         <span
