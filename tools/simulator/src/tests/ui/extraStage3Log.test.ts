@@ -18,7 +18,7 @@ describe("即時のアクションのコストと、ライフの札の行き先"
     act(session, { action: "action.putBulwark" });
     for (const l of [log.both, log.p1, log.p2]) {
       expect(lines(l, "COST", "DAMAGE", "RESOLVE")).toEqual([
-        `[COST] ${names.me} がコストを支払いました: ライフ 1枚支払い`,
+        `[COST] ${names.me} がコストを支払いました: 1点ダメージ`,
         `[RESOLVE] 「防壁追加」が解決されました (発動者: ${names.me})`,
       ]);
     }
@@ -30,7 +30,7 @@ describe("即時のアクションのコストと、ライフの札の行き先"
     act(session, { action: "action.quickSetBulwark", discard });
     settle(session);
     expect(me.graveTopCardId).not.toBe(discard);
-    const cost = (text: string) => [`[COST] ${names.me} がコストを支払いました: 手札破棄: ${text} → 墓地 / ライフ 1枚支払い`];
+    const cost = (text: string) => [`[COST] ${names.me} がコストを支払いました: 手札破棄: ${text} → 墓地 / 1点ダメージ`];
     expect(lines(log[myKey], "COST", "DAMAGE")).toEqual(cost("♡3"));
     expect(lines(log[foeKey], "COST", "DAMAGE")).toEqual(cost("1枚"));
     expect(lines(log.both, "COST", "DAMAGE")).toEqual(cost("1枚"));

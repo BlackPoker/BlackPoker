@@ -70,7 +70,7 @@ export class GameEventFormatter {
           }
 
           if (costPayment.lifeCount && costPayment.lifeCount > 0) {
-            parts.push(`ライフ ${costPayment.lifeCount}枚支払い`);
+            parts.push(`${costPayment.lifeCount}点ダメージ`);
             paidLifePlayerKey = req.controller;
             paidLifeCount += costPayment.lifeCount;
           }

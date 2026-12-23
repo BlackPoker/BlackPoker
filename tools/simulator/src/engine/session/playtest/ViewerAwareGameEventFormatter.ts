@@ -166,7 +166,7 @@ export class ViewerAwareGameEventFormatter {
       const parts = [
         discards.length > 0 && describeDiscards(payer, discards, lifeCount),
         drivenCount > 0 && `防壁 ${drivenCount}枚をdrive`,
-        lifeCount > 0 && `ライフ ${lifeCount}枚支払い`,
+        lifeCount > 0 && `${lifeCount}点ダメージ`,
       ].filter(Boolean);
       if (parts.length === 0) continue;
       if (lifeCount > 0) {
@@ -196,7 +196,7 @@ export class ViewerAwareGameEventFormatter {
           }
 
           if (costPayment.lifeCount && costPayment.lifeCount > 0) {
-            parts.push(`ライフ ${costPayment.lifeCount}枚支払い`);
+            parts.push(`${costPayment.lifeCount}点ダメージ`);
             paidLifePlayerKey = req.controller;
             paidLifeCount += costPayment.lifeCount;
           }

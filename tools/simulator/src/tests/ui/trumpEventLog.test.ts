@@ -48,7 +48,7 @@ describe("切札の記録（#734 段2）", () => {
     refresh(session);
     act(session, { action: "action.open" });
     settle(session);
-    expect(log.both).toContain(`[COST] ${name[me]} がコストを支払いました: 防壁 2枚をdrive / ライフ 1枚支払い`);
+    expect(log.both).toContain(`[COST] ${name[me]} がコストを支払いました: 防壁 2枚をdrive / 1点ダメージ`);
     expect(log.both.filter((l) => l.startsWith("[DAMAGE]"))).toEqual([]);
   });
 

@@ -29,8 +29,9 @@ const stackLife = (player: any, codes: string[]) => { player.life.unshift(...cod
 const choose = (text: string) => (q: any) => Math.max(0, q.patterns.findIndex((p: any) => (q.catalog.effectSelections?.[p.effectSelectionRef]?.summary ?? "").includes(text)));
 
 describe("ダメージでない減り方を、ダメージと書かない。減った枚数は書く", () => {
+  /** コスト L は、公式では「1点ダメージを受ける」。払った行（COST）に1回だけ書き、ほかの行と知らせには書かない */
   const notDamage = (g: Game) => {
-    expect(g.log.both.join("\n")).not.toContain("ダメージ");
+    expect(g.log.both.filter((l) => !l.startsWith("[COST]")).join("\n")).not.toContain("ダメージ");
     expect(flashes(g).join("\n")).not.toContain("ダメージ");
   };
 
@@ -38,7 +39,7 @@ describe("ダメージでない減り方を、ダメージと書かない。減�
     const g = start({ hand: ["H3"] });
     act(g.session, { action: "action.setBulwark" });
     settle(g.session);
-    expect(life(g)).toEqual([`[COST] ${g.my} がコストを支払いました: ライフ 1枚支払い`]);
+    expect(life(g)).toEqual([`[COST] ${g.my} がコストを支払いました: 1点ダメージ`]);
     notDamage(g);
     expect(flashes(g)).toEqual([`RESOLVE / ${g.my}「防壁設置」 / 解決されました`]);
   });
@@ -46,7 +47,7 @@ describe("ダメージでない減り方を、ダメージと書かない。減�
   it("兵士召喚（ステージに積む）のコスト BL は、今までどおり1行だけ", () => {
     const g = start({ hand: ["H3"], field: ["-C6"] });
     act(g.session, { action: "action.summonSoldier" });
-    expect(life(g)).toEqual([`[COST] ${g.my} がコストを支払いました: 防壁 1枚をdrive / ライフ 1枚支払い`]);
+    expect(life(g)).toEqual([`[COST] ${g.my} がコストを支払いました: 防壁 1枚をdrive / 1点ダメージ`]);
     notDamage(g);
   });
 
@@ -112,7 +113,7 @@ describe("ダメージでない減り方を、ダメージと書かない。減�
     const put = start({ trumps: ["DA"] });
     act(put.session, { action: "action.putBulwark" });
     expect(life(put)).toEqual([
-      `[COST] ${put.my} がコストを支払いました: ライフ 1枚支払い`,
+      `[COST] ${put.my} がコストを支払いました: 1点ダメージ`,
       `[LIFE] 「防壁追加」で ${put.my} のライフから 1枚が場に出ました`,
     ]);
     notDamage(put);
@@ -120,7 +121,7 @@ describe("ダメージでない減り方を、ダメージと書かない。減�
     const quick = start({ trumps: ["DA"], hand: ["H3", "H4"] });
     act(quick.session, { action: "action.quickSetBulwark" });
     settle(quick.session);
-    expect(quick.log.both.filter((l) => /^\[(COST|LIFE|DAMAGE)\]/.test(l))).toEqual([`[COST] ${quick.my} がコストを支払いました: 手札破棄: 1枚 → 墓地 / ライフ 1枚支払い`]);
+    expect(quick.log.both.filter((l) => /^\[(COST|LIFE|DAMAGE)\]/.test(l))).toEqual([`[COST] ${quick.my} がコストを支払いました: 手札破棄: 1枚 → 墓地 / 1点ダメージ`]);
     notDamage(quick);
   });
 
