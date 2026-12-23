@@ -147,7 +147,7 @@ export class SemanticFingerprintCalculator {
    * 注意: focusPlayerId とフォグの2枚目を意図的に除外し、v1 互換性を維持します。
    */
   public static computePof1(observation: Readonly<PlayerObservation>): string {
-    const projection = this.toV1Observation(this.extractObservationProjection(observation));
+    const projection = this.extractObservationProjection(this.toV1Observation(observation));
     const canonicalJson = SemanticCanonicalSerializer.serialize(projection);
     const hash = SemanticSHA256.hash(canonicalJson);
     return `pof1-${hash}`;
@@ -159,10 +159,9 @@ export class SemanticFingerprintCalculator {
    * 注意: observation.focusPlayerId とフォグの2枚目を意図的に除外し、v1 互換性を維持します。
    */
   public static computeDrsf1(request: Readonly<DecisionRequest>): string {
-    const projection = JSON.parse(JSON.stringify(this.extractDecisionRequestProjection(request)));
-    if (projection && projection.observation) {
-      this.toV1Observation(projection.observation);
-    }
+    const projection = JSON.parse(
+      JSON.stringify(this.extractDecisionRequestProjection({ ...request, observation: this.toV1Observation(request.observation) }))
+    );
     const canonicalJson = SemanticCanonicalSerializer.serialize(projection);
     const hash = SemanticSHA256.hash(canonicalJson);
     return `drsf1-${hash}`;
@@ -190,11 +189,16 @@ export class SemanticFingerprintCalculator {
     return `gpif1-${hash}`;
   }
 
-  /** v1 の観測になかった項目（focusPlayerId と、フォグの cards）を消す。観測から作った射影だけに使う */
-  private static toV1Observation(projection: any): any {
-    delete projection.focusPlayerId;
-    for (const p of projection.players ?? []) p.fog.forEach((f: any) => delete f.cards);
-    return projection;
+  /**
+   * v1 の観測になかった項目（focusPlayerId と、フォグの cards）を除いた写しを作る。
+   * ID に番号を付ける前に除く。後で消すと、フォグの2枚目が番号を1つ使い、その後の番号が v1 とずれる
+   */
+  private static toV1Observation(observation: Readonly<PlayerObservation>): PlayerObservation {
+    return {
+      ...observation,
+      focusPlayerId: undefined,
+      players: observation?.players?.map((p) => ({ ...p, fog: p.fog?.map((f) => ({ ...f, cards: undefined })) })),
+    };
   }
 
   // =========================================================================

@@ -1,5 +1,6 @@
 import React from "react";
 import { RichCardText } from "../common/RichCardText";
+import { FOG_GROUP_TARGETS } from "../../domain/rules/FogTargets";
 
 export interface FogDetailPopoverProps {
   playerKey: string;
@@ -57,7 +58,7 @@ export const FogDetailPopover: React.FC<FogDetailPopoverProps> = ({
               const formattedCard = formatCardCodeDisplay(cardCode);
               const targetUnitId = f.bindings?.target;
               const targetUnitInfo = targetUnitId ? unitNumberMap?.get(targetUnitId) : undefined;
-              const targetLabel = targetUnitInfo ? targetUnitInfo.label : (targetUnitId ? `#${targetUnitId.slice(-4)}` : "未指定");
+              const targetLabel = FOG_GROUP_TARGETS.get(targetUnitId) ?? targetUnitInfo?.label ?? (targetUnitId ? `#${targetUnitId.slice(-4)}` : "未指定");
               const ownerName = f.ownerPlayerId === "p1" ? "Player A" : (f.ownerPlayerId === "p2" ? "Player B" : f.ownerPlayerId || playerName);
 
               return (

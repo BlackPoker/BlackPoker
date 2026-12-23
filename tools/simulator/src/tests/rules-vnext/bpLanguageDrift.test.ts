@@ -4,6 +4,7 @@ import * as path from "path";
 import ts from "typescript";
 import { CommandRegistry } from "../../engine/rules/CommandRegistry";
 import { getConditionTokens, getStepSchemas, languageSchema, resolveSchema, SchemaNode } from "../../cli/bpLanguage/schema";
+import { FOG_GROUP_TARGETS } from "../../domain/rules/FogTargets";
 
 /**
  * BP言語の仕様書と、コードのずれを見張る試験（#730）。
@@ -145,6 +146,11 @@ describe("BP言語の仕様書とコードのずれ", () => {
   it("プレイヤーを指す言葉が、コードと同じ", () => {
     const inCode = comparedWords(functions.get("resolveEffectPlayerKey")!, "spec");
     expect(sorted(languageSchema.definitions.playerRef.enum)).toEqual(sorted(inCode));
+  });
+
+  it("フォグの対象に書ける言葉のうち、ユニットの ID に置き換わらないものは、全部 FOG_GROUP_TARGETS にある（ないと、観測で隠れてしまう。#718）", () => {
+    const words = getStepSchemas().createFog.properties!.bindings.properties!.target.enum as string[];
+    expect([...FOG_GROUP_TARGETS.keys()]).toEqual(words.filter((word) => word !== "target"));
   });
 
   it("カードが動いた原因として記録する命令が、コードと同じ", () => {

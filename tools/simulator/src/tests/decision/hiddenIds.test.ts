@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { loadRegulationCatalogForBrowser } from "../../engine/regulation/BrowserRegulationLoader";
 import { loadRulePackageForBrowser } from "../../engine/rules/BrowserRuleLoader";
 import { startMatchAttempt } from "../../engine/playtest/PlaytestEnvironmentController";
@@ -8,6 +10,7 @@ import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { hideUnitIds, revealUnitIds } from "../../engine/decision/hiddenNames";
 import { BattleRelationPresenter } from "../../ui/game/BattleRelationPresenter";
+import { FogDetailPopover } from "../../ui/game/FogDetailPopover";
 import { StageTargetPresenter } from "../../ui/game/StageTargetPresenter";
 import { allCardIds, cardIds, cardNamesIn, findLeaks, idsIn, requestText, shownByEffect, visibleCardIds, withOtherHiddenCards } from "./hiddenIdLeak";
 
@@ -337,5 +340,44 @@ describe("隠した名前で選んでも、エンジンは正しいユニット�
       [...StageTargetPresenter.buildStageTargetPresentation(hideUnitIds(state.stage.requests, state, viewer), map, viewer).requestTargetLabels.values()];
     expect(label(me, units)).toEqual([["相手 防壁③"]]);
     expect(label(foe, BattleRelationPresenter.buildPresentationMap(state, ObservationFactory.createObservation(state, foe)))).toEqual([["自分 防壁③"]]);
+  });
+});
+
+describe("フォースのフォグの対象は「自分の兵士全て」で、ユニットの ID ではない (#718)", () => {
+  /** マスターの対戦を、選べる手だけで進め、フォースが解決した所で止める */
+  function forceScene() {
+    for (let seed = 1; seed <= 20; seed++) {
+      const session = start("mast-strategy", seed);
+      const random = new SeededRandom(seed);
+      let step = session.advance();
+      for (let n = 0; n < 200 && step.type === "WAITING_FOR_DECISION"; n++) {
+        const owner = Object.keys(session.state.players).find((k) => session.state.players[k].fog.some((f: any) => f.componentId === "fog.force"));
+        if (owner) return { session, owner };
+        const { request } = step;
+        const find = (id: string) => request.patterns.findIndex((p) => p.actionSelectionRef !== undefined && request.catalog.actions[p.actionSelectionRef].actionId === id);
+        const wanted = ["action.force", "action.setBulwark"].map(find).find((ref) => ref >= 0);
+        const selectedPatternRef = wanted ?? choose(request, random);
+        step = session.submitDecision({ decisionId: request.decisionId, stateVersion: request.stateVersion, selectedPatternRef });
+      }
+    }
+    throw new Error("フォースを使う対戦がない");
+  }
+
+  it("両方の席の観測に、そのまま出る。場を離れたユニットの ID は、これまでどおり隠す", () => {
+    const { session, owner } = forceScene();
+    const { state } = session;
+    state.players[owner].fog.push({ fogId: "fog-1", componentId: "fog.up", bindings: { target: "場にいないユニット", amount: 1 } });
+    for (const viewer of Object.keys(state.players)) {
+      const fog = ObservationFactory.createObservation(state, viewer).players.find((p) => p.playerId === owner)!.fog;
+      expect(fog.map((f) => f.bindings!.target).slice(-2)).toEqual(["self.soldiers", "hidden-gone-0"]);
+    }
+  });
+
+  it("フォグの詳細の画面に「自分の兵士全て」と出る", () => {
+    const { session, owner } = forceScene();
+    const player = ObservationFactory.createObservation(session.state, owner).players.find((p) => p.playerId === owner)!;
+    const html = renderToString(createElement(FogDetailPopover, { playerKey: owner, playerName: player.name, fogs: player.fog, onClose: () => {} }));
+    expect(html).toContain("自分の兵士全て");
+    expect(html).not.toContain("#iers");
   });
 });

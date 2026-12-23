@@ -1,4 +1,5 @@
 import { PlayerObservation } from "../../domain/decision/PlayerObservation";
+import { FOG_GROUP_TARGETS } from "../../domain/rules/FogTargets";
 
 /**
  * 見えない札とユニットの「見せる名前」を作り、エンジンに戻すときに元の ID へ直す。
@@ -71,6 +72,7 @@ export function hideUnitIds<T>(value: T, state: any, viewer: string): T {
 /**
  * 観測（PlayerObservation）から、viewer に見えないユニットの ID を消す。
  * 対象にした後で場を離れたユニットの ID も消す（手札に戻った防壁の中身が、対象の ID から読めてしまうため）。
+ * フォースのフォグの対象（自分の兵士全て）は、ユニットの ID ではないので、そのまま残す。
  */
 export function hideUnitIdsInObservation(observation: PlayerObservation, state: any): PlayerObservation {
   const names = faceDownUnitNames(state, observation.viewerPlayerId);
@@ -81,7 +83,7 @@ export function hideUnitIdsInObservation(observation: PlayerObservation, state: 
   ];
   let gone = 0;
   for (const id of referred) {
-    if (typeof id === "string" && !onBoard.has(id) && !names.has(id)) names.set(id, `hidden-gone-${gone++}`);
+    if (typeof id === "string" && !onBoard.has(id) && !names.has(id) && !FOG_GROUP_TARGETS.has(id)) names.set(id, `hidden-gone-${gone++}`);
   }
   // 観測の中の ID は、いつも1つの値になっている。分裂したユニットの ID は元のユニットの ID を含むので、一部だけの一致では置き換えない
   return replaceDeep(observation, names, (text) => names.get(text) ?? text);
