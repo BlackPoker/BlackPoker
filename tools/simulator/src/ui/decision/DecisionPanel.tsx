@@ -184,6 +184,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     matchingDraft?.blockAssignments
   );
   const [isActionListExpanded, setIsActionListExpanded] = useState<boolean>(false);
+  // アクションかキーカードを選んだ回数。同じものを選び直しても、コストの札を初めから選べるようにする
+  const [costPickRound, setCostPickRound] = useState(0);
   const isSubmittedRef = useRef(false);
   const lastDecisionIdRef = useRef(request.decisionId);
   const lastProcessedBoardClickSeqRef = useRef<number>(lastBoardUnitClick?.seq ?? 0);
@@ -334,6 +336,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   const handleSelectAction = (actRef: number) => {
     setSelectedActionRef(actRef);
     setFirstSelectedCardId(null);
+    setCostPickRound((n) => n + 1);
 
     const acts = patterns.filter((p) => p.actionSelectionRef === actRef);
     const keyRefs = Array.from(
@@ -368,6 +371,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   const handleSelectKey = (keyRef: number | undefined) => {
     const kRef = keyRef !== undefined ? keyRef : null;
     setSelectedKeyRef(kRef);
+    setCostPickRound((n) => n + 1);
 
     const keys = patternsFilteredByAction.filter((p) =>
       kRef === null ? p.keyCardSelectionRef === undefined : p.keyCardSelectionRef === kRef
@@ -1801,7 +1805,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
               )}
             </label>
             {pickableCostHand ? (
-              <HandCardPicker key={`${request.decisionId}-${selectedActionRef}-${selectedKeyRef}`} cards={pickableCostHand} options={costOptions} selectedRef={selectedCostRef} onChange={handleSelectCost} />
+              <HandCardPicker key={`${request.decisionId}-${costPickRound}`} cards={pickableCostHand} options={costOptions} selectedRef={selectedCostRef} onChange={handleSelectCost} />
             ) : (
               <div className="grid grid-cols-2 gap-1.5">
                 {availableCostRefs.map((costRef) => {

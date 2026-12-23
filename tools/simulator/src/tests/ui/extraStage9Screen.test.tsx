@@ -357,6 +357,21 @@ describe("手札から2枚以上を選ぶときは、1枚ずつ選ぶ", () => {
     expect(me.hand.map(code)).toEqual(["C3", "C4"]);
   });
 
+  it.each([["2枚とも", ["♣2", "♣6"]], ["1枚だけ", ["♣2"]]])("コスト DD：%s選んだ後に、同じアクションを選び直すと、初めから選べて、決められる", (_, before) => {
+    const { session, me } = pairBoard({ trumps: ["-S5"], hand: ["C2", "C3", "C4", "C6"] });
+    const s = open(session, "action.quickOpen");
+    before.forEach(s.tap);
+    s.click("変更する");
+    s.click("クイックオープン");
+    expect(s.cards()).toEqual(["♣2", "♣3", "♣4", "♣6"]);
+    expect(s.count()).toContain("0 / 2枚");
+    s.tap("♣3");
+    s.tap("♣4");
+    s.click("リクエスト");
+    session.submitDecision(s.sent[0]);
+    expect(me.hand.map(code)).toEqual(["C2", "C6"]);
+  });
+
   it("1枚だけ選ぶとき、手札のほかから選ぶときは、今までの一覧のまま", () => {
     const one = pairBoard({ hand: hand9.slice(0, 8) });
     act(one.session, { action: "action.end" });
