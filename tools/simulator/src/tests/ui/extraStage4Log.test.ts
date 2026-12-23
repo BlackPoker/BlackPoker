@@ -61,6 +61,7 @@ describe("手札へ戻った兵士を書く", () => {
       act(session, { action: "action.switch" });
       settle(session);
       expect(lines(log, "STATE", "RESOLVE").filter((l) => !l.includes("drive"))).toEqual([
+        ...(hand.length ? [`[STATE] ${names.me} の 一般兵 ♡8 が手札から場に出ました`] : []),
         `[STATE] ${names.me} の 一般兵 ♣5 が手札へ戻りました`,
         `[RESOLVE] 「スイッチ」が解決されました (発動者: ${names.me})`,
       ]);
