@@ -26,6 +26,14 @@ for (const [label, mutate] of [
   });
 }
 
+test("公式ルールの版数を、手で書いていない（版が上がったときの更新漏れを防ぐ）", () => {
+  const src = new URL("../src/", import.meta.url);
+  const written = readdirSync(src, { recursive: true })
+    .filter((name) => /\.(astro|ts|mjs|json)$/.test(name) && !name.endsWith("kits.json"))
+    .filter((name) => /[\d０-９][.．][\d０-９]\s*(<[^>]+>\s*)?版|ルール\s*(第|v|Ver\.?)?\s*[\d０-９]+[.．][\d０-９]|verifiedRule\s*\}/i.test(readFileSync(new URL(name, src), "utf8")));
+  assert.deepEqual(written, [], "版数は version.json から出します（README の「ケースと版数の更新」）");
+});
+
 const find = (id, cs = cases) => cs.find((c) => c.id === id);
 for (const [label, mutate] of [
   ["知らない札", (cs) => (find("soldier", cs).steps[1].moves.unknown = "墓地")],
