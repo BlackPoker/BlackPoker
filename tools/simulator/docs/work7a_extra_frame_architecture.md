@@ -75,7 +75,7 @@
 | G-07 | 部品の一覧を渡さないので、新しい兵士を兵士と見ない | `createObservation` を呼ぶ `GraveTopCoordinator`、`LegalPatternGenerator`、`PlayerObservationPresenter`、`CoreBattlePlaytest.tsx`、`ReplayViewerModal.tsx` | **直した**（#734。全部の呼び出しで渡す） | — |
 | G-08 | 盤面のハッシュに、パックとレアカードが入っていない | `StateHasher.ts` | **直した**（#718 の2。フォグの2枚目からも入れた。循環の検出と AI の指紋も同じ） | — |
 | G-09 | 対象に切札を選べない。知らない種類の対象を書くと、**確かめずに通る** | `ActionTargetService.enumerateCandidatesForDefinition`、`ActionRequestValidator.validateActionRequest` | **直した**（#734。探す所は `unitLookup.ts`、種類を決める所は `targetConditionUtils.ts` の `resolveTargetType` の1つずつ。知らない種類はエラーで止める） | — |
-| G-10 | コスト S と C が、画面の支払いの説明に出ない | `DecisionPanel.tsx` の `formatCostPaymentDisplay` | 残っている | 4（C）、8（S） |
+| G-10 | コスト S と C が、画面の支払いの説明に出ない | `DecisionPanel.tsx` の `formatCostPaymentDisplay` | C は済み（#739）。S が残っている | 8（S） |
 | G-11 | ① 2枚以上を同時に墓地に移すとき、1枚ずつ動き、最後の1枚が一番上に決まる。公式は「同時なら、移すカードから1枚を選んで一番上に置く」（`common-etc.rst`）。当たるのは2つ。<br>・手札を捨てる効果。**今遊べるエンドの7枚調整も同じ**<br>・コスト DD（クイックオープン）と SS（魔王召喚、巨人召喚）の支払い | `commandHandlers.ts` の `discardCardsHandler`、`CostResolver.ts` の `paySelection` と `pay` | **直した**（#718 の2） | — |
 | | ② 世代交代で墓地に移したカードが、記録に出ない | `takeUntilLegacyCardHandler` | **直した**（#718 の2。1枚ごとに `card.moved` を出す） | —。「まとめて移す」には変えない（[理由](./work7a_extra_frame_rule_questions.md#6-決まらないが今の動きに合わせるもの)） |
 | | ③ 全体に効く除去を1枚ずつ移していた | `moveMatchingUnitsToGraveyardHandler` | **直っている**（まとめて移し、一番上を選ぶ） | — |
@@ -158,7 +158,7 @@ G-11① の、コストの決め方（#718 の2で、このとおりに直した
 | 対象 | 対象にならない兵士を外す | 魔王、巨人 | 8 |
 | `createFog` | 切札に付けるフォグ（「表にできない」） | クローズ | 2 |
 | 条件の式（`if`） | キーカードと対象の切札が同じか | 切札破壊 | 2 |
-| 条件の式 | `keyUnit.size` | スラッシュ | 4 |
+| 条件の式 | `keyUnit.size`（済み #739） | スラッシュ | 4 |
 | 条件の式 | 両者の手札の枚数 | 内乱 | 5 |
 | 条件の式 | 自分の表切札に○○があるか | J・K の召喚 | 7 |
 | `amount` | 対象のリクエストのキーカードの合計 | 相殺 | 3 |
@@ -166,7 +166,7 @@ G-11① の、コストの決め方（#718 の2で、このとおりに直した
 | `moveMatchingUnitsToGraveyard` | 兵士と防壁を、まとめて同時に移せるようにする。今の書き方は、どちらか1つだけ（2回に分けると、同時にならず、一番上を2回選ぶことになる）。コードは、`componentType` がなければ全部を同時に移す（確かめた）。BP言語の検査が「必ず書く」にしているので、「キャラクター全部」と書けるようにする | リセット | 5 |
 | `selectUnits` | 対象を取るアクションの中でも、聞くようにする。今は、聞かずに**その対象を選んだことになる**（`EffectInterpreter`）。瞬殺は兵士1体を対象に取るので、墓地に移す自分の兵士を選べず、対象の兵士が選ばれてしまう | 瞬殺 | 5 |
 | `selectUnits` | 1体以上、好きな数、「なし」を選ばせない。装備の対象にできるかの条件 | 瞬殺、幻影、修繕 | 5、6 |
-| `target`（命令の対象） | キーユニット、選んだユニット | スラッシュなど、薙払、騎士召喚 | 4、7 |
+| `target`（命令の対象） | キーユニット（`moveUnitToHand` は済み #739）、選んだユニット | スイッチ、ファントムリバース、薙払、騎士召喚 | 4、7 |
 | `discardCards` | まとめて捨てて、一番上を選ぶ（G-11①） | リセット、悪あがき、エンド | 済み（#718 の2） |
 | コスト DD・SS の支払い（`CostResolver`） | 同上 | クイックオープン、魔王召喚、巨人召喚 | 済み（#718 の2） |
 | `moveCard`、`moveUnitCardsToZoneTop` | ライフの一番上と一番下を選べる | ドレイン、先読み | 6、7 |
@@ -205,13 +205,13 @@ G-11① の、コストの決め方（#718 の2で、このとおりに直した
 |---|---|---|
 | D1 | 切札の `unitCondition`。今の書き方で足りる。`revolution.yaml` と `fortress.yaml` の `card`・トップの `face` は**読まれない**ので、書き直す | 2 |
 | D2 | 起動条件（`activationCondition`）の `activeComponent`。誘発条件と同じ書き方で、同じ関数（`hasActiveComponent`）で見る | 済み（#736） |
-| D3 | `keyUnit` と、コスト `C` | 4 |
-| D4 | 能力：ラベルを付ける（4）、チャージの効果を止める（3。済み #736、`preventStateChange`）、表にできない（2）、決まったサイズ・2つのスート・装備できない（7）、対象にならない・できる限りアタック（8） | 2〜8 |
+| D3 | `keyUnit` と、コスト `C` | 済み（#739） |
+| D4 | 能力：ラベルを付ける（4。済み #739、`grantLabel`）、チャージの効果を止める（3。済み #736、`preventStateChange`）、表にできない（2）、決まったサイズ・2つのスート・装備できない（7）、対象にならない・できる限りアタック（8） | 2〜8 |
 | D5 | 誘発の新しいきっかけ3つ（6章） | 5、7 |
 | D6 | 選ぶ数、ライフの上か下か、枚数の違うカードの条件（`♠J と ♡2〜10`。今は全部のカードに同じ条件しか書けない） | 5〜7 |
-| D7 | アクションの種類（`type`）を2つ。**切札操作**（クイックオープン、メインオープン、クローズ、切札破壊、再生4種）と、**兵士起因**（スラッシュ、誘惑、交渉、スイッチ、転生召喚、粉砕、先読み、薙払） | 切札操作2、兵士起因4 |
+| D7 | アクションの種類（`type`）を2つ。**切札操作**（クイックオープン、メインオープン、クローズ、切札破壊、再生4種）と、**兵士起因**（スラッシュ、誘惑、交渉、スイッチ、転生召喚、粉砕、先読み、薙払） | 切札操作2、兵士起因4（どちらも済み #734・#739） |
 
-D7 の直す場所は、スキーマの `type` と、能力 `costModifier` の `filter.actionType`（同じ一覧が2か所にある）、`officialYamlParity.ts` の `TYPE_LABEL` です。名前の案は `trumpOperation` と `soldierOrigin` です。
+D7 の直す場所は、スキーマの `type` と、能力 `costModifier` の `filter.actionType`（同じ一覧が2か所にある）、`officialYamlParity.ts` の `TYPE_LABEL` です。名前は `trumpOperation` と `soldierOrigin` です。
 **`magic`（魔法）で代用しません。** 魔術士の能力は「種類が魔法で、タイミングがクイック」のコスト D をなくすので、クローズの D と、クイックオープンの DD まで消えてしまいます。公式との突き合わせも落ちます。
 
 書き方の案です。D1 は今の形、ほかの名前は作るときに決めます。

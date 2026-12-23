@@ -3,6 +3,7 @@ import { parseCost, CostSymbol } from "../rules/CostParser";
 import { formatSuitSymbol } from "../rules/cardUtils";
 import { ComponentDefinition } from "../../domain/rules/RulePackage";
 import { getUnitDisplayName, isCharacterComponent, isBulwarkType } from "../rules/characterUtils";
+import { nameKeyUnit } from "../rules/keyUnitUtils";
 
 /**
  * コスト支払い候補の全列挙を行うクラス。
@@ -11,12 +12,14 @@ export class CostPaymentEnumerator {
   /**
    * コスト文字列とコンテキストから、可能なすべての具体的な支払い方法を列挙します。
    * 並びは、手札と場の並びの順です（ID では並べません。#718）。
+   * keyUnit は、コスト C でドライブするキーユニットです。
    */
   static enumeratePayments(
     costStr: string | undefined,
     player: any,
     excludedCardIds: ReadonlySet<string> = new Set(),
-    components: readonly ComponentDefinition[] = []
+    components: readonly ComponentDefinition[] = [],
+    keyUnit?: any
   ): CostPayment[] {
     if (!costStr || costStr.trim() === "") {
       return [
@@ -41,12 +44,17 @@ export class CostPaymentEnumerator {
     let requiredL = 0;
     let requiredB = 0;
     let requiredS = 0;
+    let requiredC = 0;
 
     for (const sym of symbols) {
       if (sym === "D") requiredD++;
       else if (sym === "L") requiredL++;
       else if (sym === "B") requiredB++;
       else if (sym === "S") requiredS++;
+      else if (sym === "C") requiredC++;
+    }
+    if (requiredC > (keyUnit?.state === "charge" ? 1 : 0)) {
+      return []; // チャージ状態のキーユニットがない
     }
 
     // 1. D (Discard) 候補の列挙
@@ -133,6 +141,7 @@ export class CostPaymentEnumerator {
             });
             parts.push(`$S (${charLabels.join(", ")} 墓地)`);
           }
+          if (requiredC > 0) parts.push(`$C (${nameKeyUnit(keyUnit, player.field)} ドライブ)`);
           if (requiredL > 0) {
             parts.push(`$L (${requiredL}点 ライフ消費)`);
           }
@@ -142,6 +151,7 @@ export class CostPaymentEnumerator {
             drivenBulwarkUnitIds: Object.freeze<string[]>([...driven]),
             sacrificedUnitIds: Object.freeze<string[]>([...sacrificed]),
             lifeCount: requiredL,
+            ...(requiredC > 0 && { drivenKeyUnitId: keyUnit.unitId }),
             summary: parts.length > 0 ? parts.join(", ") : "コストなし",
           });
         }

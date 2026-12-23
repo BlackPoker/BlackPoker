@@ -83,15 +83,14 @@ export const PARITY_UNSUPPORTED: UnsupportedList = {
   frames: ["draft"],
   partialFrames: ["extra"],
   actions: [
-    "slash", "quickSoldierSummonS",
     "drain", "instantKill", "summonReanimator",
     "quickSummonReanimator", "reincarnationSummon", "reanimatorRevive", "summonDarkLord",
-    "darkWhisper", "allure", "quickSoldierSummonH",
+    "darkWhisper",
     "phantomReverse", "illusion", "salvation", "summonWallBreaker", "quickSummonWallBreaker",
-    "pulverize", "wallBreakerRevive", "negotiate",
-    "quickSoldierSummonD", "repair", "rest", "satisfaction",
+    "pulverize", "wallBreakerRevive",
+    "repair", "rest", "satisfaction",
     "summonStrategist", "quickSummonStrategist", "strategistPredict",
-    "strategistRevive", "switch", "quickSoldierSummonC", "civilWar", "riot", "handRefill", "reset",
+    "strategistRevive", "civilWar", "riot", "handRefill", "reset",
     "summonKnight", "quickSummonKnight", "knightSweep", "knightRevive",
     // 公式の文面を待つもの（docs/work7a_extra_frame_rule_questions.md の2章）
     "pursuit", // 追撃：#671
@@ -102,8 +101,8 @@ export const PARITY_UNSUPPORTED: UnsupportedList = {
   characters: ["reanimator", "darklord", "wallBreaker", "giant", "strategist", "knight"],
   fogs: [],
   trumps: [
-    "s2", "s3", "s7", "sJ", "sK", "h2", "h3", "h4", "h5", "h7", "h8", "hJ", "hK",
-    "d3", "d4", "d8", "d9", "dJ", "c4", "c5", "c7", "c8", "c10", "cJ",
+    "s3", "s7", "sJ", "sK", "h2", "h4", "h5", "h7", "h8", "hJ", "hK",
+    "d4", "d8", "d9", "dJ", "c5", "c7", "c8", "c10", "cJ",
   ],
 };
 
@@ -128,6 +127,7 @@ const TYPE_LABEL: Record<string, string> = {
   summon: "召喚",
   magic: "魔法",
   trumpOperation: "切札操作",
+  soldierOrigin: "兵士起因",
   triggered: "誘発魔法",
   packOperation: "パック操作",
   rareCardOperation: "レアカード操作",

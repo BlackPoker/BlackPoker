@@ -20,11 +20,12 @@ const fullRulePackage = loadRulePackageForBrowser();
 const JOKER = (occurrence: number) => [{ suit: "J", rank: "Joker", occurrence }];
 const SCENARIO_HAND = [["D", "5"], ["C", "6"], ["J", "Joker"]].map(([suit, rank]) => ({ suit, rank, occurrence: 0 }));
 
-const TRUMP_PAIRS = [["SA", "-C9"], ["-SA", "C9"], ["S4", "-DA"], ["DA", "-S5"], ["S5", "-D5"], ["D5", "-S4"], ["DA", "-SA"], ["S4", "-C9"]];
+const TRUMP_PAIRS = [["SA", "-C9"], ["-SA", "C9"], ["S4", "-DA"], ["DA", "-S5"], ["S5", "-D5"], ["D5", "-S4"], ["DA", "-SA"], ["S4", "-C9"],
+  ["S2", "-H3"], ["D3", "-C4"], ["H3", "-S2"], ["C4", "-D3"]];
 
 function start(regulationId: string, seed: number): GameSession {
   // 切札の組と、どちらを表にするかは、種で変える
-  if (regulationId === "mast-extra") return extraGame(seed, { p1: TRUMP_PAIRS[seed % TRUMP_PAIRS.length], p2: TRUMP_PAIRS[(seed * 3 + 1) % TRUMP_PAIRS.length] });
+  if (regulationId === "mast-extra") return extraGame(seed, { p1: TRUMP_PAIRS[seed % TRUMP_PAIRS.length], p2: TRUMP_PAIRS[(seed * 5 + 1) % TRUMP_PAIRS.length] });
   const outcome = startMatchAttempt({
     environmentId: `official:${regulationId}`,
     seedInput: String(seed),
@@ -63,7 +64,7 @@ describe("見えない札の ID は、AI と画面に渡すデータに出ない
     ["light-pack", 6],
     ["standard-rarePack", 6],
     ["mast-strategy", 6],
-    ["mast-extra", 8],
+    ["mast-extra", 12],
   ])("%s の対戦を進め、両方の席で、依頼の全部と観測を調べる", (regulationId, matches) => {
     const leaks = new Set<string>();
     const seen = new Set<string>();

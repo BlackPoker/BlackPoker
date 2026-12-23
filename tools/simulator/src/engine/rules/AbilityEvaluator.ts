@@ -1,6 +1,8 @@
 import { CommandContext } from "./CommandRegistry";
 import { getOpponentPlayerKey } from "./playerUtils";
-import { isSoldierType } from "./characterUtils";
+import type { GrantLabelAbility } from "../../domain/rules/RulePackage";
+import { matchesSuit } from "./cardUtils";
+import { getCharacterType, isSoldierType } from "./characterUtils";
 import { resolveTrumpComponent } from "./trumpUtils";
 
 export interface PreventDamageAbility {
@@ -174,6 +176,20 @@ export class AbilityEvaluator {
         fog.bindings?.target === unit.unitId &&
         components.find((c) => c.id === fog.componentId)?.abilities?.some((a: any) => a.preventFaceUp?.target === "binding.target")
     );
+  }
+
+  /**
+   * ユニットが、今、自分の表切札などから与えられているラベル（スラッシュなど）。
+   * ユニットには書き足さず、見るたびに求める。切札が裏になる・墓地へ移ると、その瞬間になくなる。
+   */
+  findGrantedLabels(unit: any, state: any, components: readonly any[] = []): string[] {
+    const owner = Object.keys(state?.players ?? {}).find((key) => state.players[key]?.field?.some((u: any) => u.unitId === unit?.unitId));
+    if (!owner) return [];
+    const labels = this.findActiveAbilities<GrantLabelAbility>("grantLabel", state, components, owner)
+      .filter(({ ability: { target } }) =>
+        getCharacterType(unit, components) === target.characterType && unit.cards?.some((card: any) => matchesSuit(card.suit, target.suit)))
+      .map(({ ability }) => ability.label);
+    return [...new Set(labels)];
   }
 
   /**

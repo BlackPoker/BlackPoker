@@ -6,6 +6,12 @@ import { isCharacterComponent, isBulwarkType } from "./characterUtils";
 import { moveUnitsToGraveyard } from "./unitMovementUtils";
 import { createUnitId } from "./unitIds";
 
+/** コスト C を払うキーユニット。自分の場にいて、チャージ状態のものだけ */
+function findPayableKeyUnit(context: CommandContext): any {
+  const unitId = context.keyUnit?.unitId;
+  return context.state?.players?.[context.playerKey]?.field?.find((u: any) => unitId && u.unitId === unitId && u.state === "charge");
+}
+
 /**
  * 新YAML DSLにおけるアクションコスト（D, L, Bなど）の判定・支払いを担当するクラス。
  * コスト文字列を正規化された CostSymbol[] にパースしてから処理します。
@@ -74,12 +80,14 @@ export class CostResolver {
     let requiredB = 0;
     let requiredL = 0;
     let requiredS = 0;
+    let requiredC = 0;
 
     for (const sym of symbols) {
       if (sym === "D") requiredD++;
       else if (sym === "B") requiredB++;
       else if (sym === "L") requiredL++;
       else if (sym === "S") requiredS++;
+      else if (sym === "C") requiredC++;
     }
 
     const actualD = discarded.length;
@@ -91,7 +99,8 @@ export class CostResolver {
       actualD === requiredD &&
       actualB === requiredB &&
       actualL === requiredL &&
-      actualS === requiredS
+      actualS === requiredS &&
+      (costPayment.drivenKeyUnitId ? 1 : 0) === requiredC
     );
   }
 
@@ -173,6 +182,9 @@ export class CostResolver {
         if (!isCharacterComponent(unit, context.components)) return false;
       }
     }
+
+    // 5. キーユニットのチャージ状態確認
+    if (costPayment.drivenKeyUnitId && findPayableKeyUnit(context)?.unitId !== costPayment.drivenKeyUnitId) return false;
 
     return true;
   }
@@ -306,6 +318,28 @@ export class CostResolver {
         cause: { type: "cost", symbol: "S" },
       });
     }
+
+    // 5. キーユニットをドライブする
+    if (costPayment.drivenKeyUnitId) {
+      const keyUnit = findPayableKeyUnit(context);
+      if (keyUnit?.unitId !== costPayment.drivenKeyUnitId) {
+        throw new Error(`コストCを支払うキーユニットが、場にチャージ状態でいません: ${costPayment.drivenKeyUnitId}`);
+      }
+      keyUnit.state = "drive";
+      effectInterpreter.dispatchEvent(
+        {
+          type: "unitStateChanged",
+          payload: {
+            unitId: keyUnit.unitId,
+            fromState: "charge",
+            toState: "drive",
+            playerKey: context.playerKey,
+            cause: { type: "cost", symbol: "C" },
+          },
+        },
+        context
+      );
+    }
   }
 
   /**
@@ -333,12 +367,14 @@ export class CostResolver {
     let requiredL = 0;
     let requiredB = 0;
     let requiredS = 0;
+    let requiredC = 0;
 
     for (const sym of symbols) {
       if (sym === "D") requiredD++;
       else if (sym === "L") requiredL++;
       else if (sym === "B") requiredB++;
       else if (sym === "S") requiredS++;
+      else if (sym === "C") requiredC++;
     }
 
     // 1. D (Discard) 手札リソース検証
@@ -367,6 +403,9 @@ export class CostResolver {
       (u: any) => isCharacterComponent(u, context.components)
     ) : [];
     if (characters.length < requiredS) return false;
+
+    // 5. C (CharacterDrive) キーユニットの検証。キーユニットは1体なので、2つは払えない
+    if (requiredC > (findPayableKeyUnit(context) ? 1 : 0)) return false;
 
     return true;
   }
@@ -399,6 +438,7 @@ export class CostResolver {
         sacrificedUnitIds: take("S", field.filter((u) => isCharacterComponent(u, context.components)), "キャラクター").map(
           (u) => u.unitId
         ),
+        ...(count("C") > 0 && { drivenKeyUnitId: context.keyUnit?.unitId }),
       },
       context,
       effectInterpreter

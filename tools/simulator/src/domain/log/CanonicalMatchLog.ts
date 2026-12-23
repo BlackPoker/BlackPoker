@@ -115,6 +115,7 @@ export interface RequestCreatedEvent extends CanonicalGameEventBase {
   readonly decisionId?: string;
   readonly sourcePatternId?: string;
   readonly keyCardIds?: readonly string[];
+  readonly keyUnitId?: string;
   readonly targetRefs?: readonly any[];
 }
 

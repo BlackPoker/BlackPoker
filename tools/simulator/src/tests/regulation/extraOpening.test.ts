@@ -49,13 +49,13 @@ describe("対戦の前に選ぶ切札", () => {
     expect(messageOf(p1("rareCardSelections", [card("C", "9")]))).toMatch(/切札.*重複して選択されています: ♣9/);
   });
 
-  // act-frame.yaml の切札のうち、今ある分（#734・#736）
-  const OFFICIAL = ["♠A", "♠4", "♠5", "♦A", "♦5", "♣9"];
+  // act-frame.yaml の切札のうち、今ある分（#734・#736・#739）
+  const OFFICIAL = ["♠A", "♠2", "♠4", "♠5", "♥3", "♦A", "♦3", "♦5", "♣4", "♣9"];
 
   it("選べるのは、フレームに入っている表切札だけ。定義を足せば、コードを直さずに選べる", () => {
     expect(selectable()).toEqual(OFFICIAL.sort());
     const more = addTrumps(catalog, fullRulePackage);
-    expect(selectable(rulesFor(more.fullRulePackage, more.frame))).toEqual([...OFFICIAL, "♠6", "♣4", "♥2", "♦3"].sort());
+    expect(selectable(rulesFor(more.fullRulePackage, more.frame))).toEqual([...OFFICIAL, "♠6", "♣3", "♥2", "♦2"].sort());
     const withHeart2 = chooseCards([card("S", "A"), card("H", "2")], BOTH);
     expect(messageOf(withHeart2)).toMatch(/切札に使えないカードが指定されています: ♥2/);
     expect(attempt({ ...more, ...withHeart2 }).type).toBe("READY");

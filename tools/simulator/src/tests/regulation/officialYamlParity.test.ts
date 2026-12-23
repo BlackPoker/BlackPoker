@@ -113,12 +113,12 @@ describe("公式の YAML との一致", () => {
   it("切札が、全部そろったフレームに入ったら出す", () => {
     const lines = compareChanged((o) => {
       find(o.actFrame, "trumpList", "trumps", "trumpId", "c9").frame = "・ストラテジー\n・エクストラ";
-      find(o.actFrame, "trumpList", "trumps", "trumpId", "s2").frame = "・ストラテジー\n・エクストラ";
+      find(o.actFrame, "trumpList", "trumps", "trumpId", "s3").frame = "・ストラテジー\n・エクストラ";
     });
     expect(lines).toContain("フレーム strategy の 切札 trump.fortress: 公式=あり / シミュレーター=なし");
     // まだ足していない切札でも、全部そろったフレームに入るものは、未対応の一覧に置いておけない
-    expect(lines).toContain("フレーム strategy の 切札 trump.s2: 公式=あり / シミュレーター=なし");
-    expect(lines.some((l) => l.startsWith("古い未対応: 切札 s2"))).toBe(true);
+    expect(lines).toContain("フレーム strategy の 切札 trump.s3: 公式=あり / シミュレーター=なし");
+    expect(lines.some((l) => l.startsWith("古い未対応: 切札 s3"))).toBe(true);
   });
 
   describe("作っている途中のフレーム（#734）", () => {
@@ -128,9 +128,9 @@ describe("公式の YAML との一致", () => {
     });
 
     it("一覧にあるものを、もう足していたら落とす", () => {
-      const lines = compareWithOfficial(official, withExtra((f) => ({ ...f, actions: [...f.actions, "action.slash"] })));
-      expect(lines).toContain("フレーム extra の アクション action.slash: 公式=なし / シミュレーター=あり");
-      expect(lines).toContain("古い未対応: アクション slash は、公式にないか、もう対応フォーマット・フレームに入っています");
+      const lines = compareWithOfficial(official, withExtra((f) => ({ ...f, actions: [...f.actions, "action.drain"] })));
+      expect(lines).toContain("フレーム extra の アクション action.drain: 公式=なし / シミュレーター=あり");
+      expect(lines).toContain("古い未対応: アクション drain は、公式にないか、もう対応フォーマット・フレームに入っています");
     });
 
     it("一覧にないのに、足し忘れていたら落とす", () => {
@@ -140,11 +140,11 @@ describe("公式の YAML との一致", () => {
       expect(
         compareWithOfficial(official, simulator, PARITY_EXCEPTIONS, {
           ...PARITY_UNSUPPORTED,
-          trumps: PARITY_UNSUPPORTED.trumps.filter((id) => id !== "s2"),
+          trumps: PARITY_UNSUPPORTED.trumps.filter((id) => id !== "s3"),
         })
       ).toEqual([
-        "フレーム extra の 切札 trump.s2: 公式=あり / シミュレーター=なし",
-        expect.stringMatching(/^trump\.s2 の 切札の定義（.*）: 公式=あり \/ シミュレーター=なし$/),
+        "フレーム extra の 切札 trump.s3: 公式=あり / シミュレーター=なし",
+        expect.stringMatching(/^trump\.s3 の 切札の定義（.*）: 公式=あり \/ シミュレーター=なし$/),
       ]);
     });
 
@@ -170,13 +170,13 @@ describe("公式の YAML との一致", () => {
 
   it("公式に増えた未対応のアクションと、公式から消えた未対応を出す", () => {
     const lines = compareChanged((o) => {
-      act(o.actFrame, "slash").actId = "slash2";
+      act(o.actFrame, "drain").actId = "drain2";
     });
     // エクストラを Simulator に足した（#734）ので、フレームの顔ぶれの違いとしても出る
     expect(lines).toEqual([
-      "フレーム extra の アクション action.slash2: 公式=あり / シミュレーター=なし",
-      "action.slash2 の アクションの定義（スラッシュ）: 公式=あり / シミュレーター=なし",
-      "古い未対応: アクション slash は、公式にないか、もう対応フォーマット・フレームに入っています",
+      "フレーム extra の アクション action.drain2: 公式=あり / シミュレーター=なし",
+      "action.drain2 の アクションの定義（ドレイン）: 公式=あり / シミュレーター=なし",
+      "古い未対応: アクション drain は、公式にないか、もう対応フォーマット・フレームに入っています",
     ]);
   });
 

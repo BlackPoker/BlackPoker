@@ -121,6 +121,12 @@ export class PatternExecutor {
       }
     }
 
+    // キーユニットの復元（自分の場のユニットなので、ID は元のまま）
+    const keyUnitId = pattern.keyUnitSelectionRef !== undefined
+      ? catalog.unitSelections[pattern.keyUnitSelectionRef]?.unitIds[0]
+      : undefined;
+    const keyUnit = keyUnitId && state.players?.[request.playerId]?.field?.find((u: any) => u.unitId === keyUnitId);
+
     // コスト支払いの復元
     const costPayment = pattern.costPaymentRef !== undefined
       ? catalog.costPayments[pattern.costPaymentRef]
@@ -153,6 +159,7 @@ export class PatternExecutor {
       playerKey: request.playerId,
       keyCards,
       keyCard: keyCards.length === 1 ? keyCards[0] : undefined,
+      keyUnit,
       targetComponent,
       targetPlayerKey,
       targetRequest,

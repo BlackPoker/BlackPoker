@@ -244,6 +244,7 @@ export interface CommandContext {
   playerKey: string; // 実行するプレイヤー ("p1" | "p2")
   keyCard?: any; // キーカード情報
   keyCards?: any[]; // 複数キーカード情報
+  keyUnit?: any; // リクエストするときに選んだキーユニット（解決するときは currentRequest.keyUnitId から引く）
   targetComponent?: any; // 対象となったコンポーネント/ユニット
   targetUnitId?: string; // 対象となったユニットID
   targetPlayerKey?: string; // 対象となったプレイヤー情報
@@ -520,6 +521,7 @@ export class CommandRegistry {
       actionId: action.id,
       controller: context.playerKey,
       keyCards: canonicalKeyCards,
+      ...(action.keyUnit && { keyUnitId: context.keyUnit.unitId }),
       targets,
       cost: action.cost,
       selectedCostPayment: options?.selectedCostPayment,
@@ -545,6 +547,7 @@ export class CommandRegistry {
         decisionId: options?.decisionId,
         sourcePatternId: options?.sourcePatternId,
         keyCardIds: canonicalKeyCards.map((c: any) => c.id).filter(Boolean),
+        ...(request.keyUnitId && { keyUnitId: request.keyUnitId }),
         targetRefs: targets,
       });
     }

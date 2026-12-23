@@ -27,6 +27,8 @@ export interface UnitView {
   readonly face: "up" | "down" | string;
   readonly cards: readonly CardView[];
   readonly labels: readonly string[];
+  /** 表切札などから与えられているラベル（スラッシュなど）。なければ書かない */
+  readonly grantedLabels?: readonly string[];
   readonly currentSize?: number;
   readonly battle?: {
     readonly role: "attacker" | "blocker" | string;

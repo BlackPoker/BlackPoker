@@ -97,14 +97,15 @@ export function waiting(session: GameSession): DecisionRequest {
   return step.request;
 }
 
-/** 今の依頼から、条件に合う選択肢の番号を探す */
-export function findPattern(request: DecisionRequest, want: { action: string; key?: string; target?: string; discard?: string }): number {
+/** 今の依頼から、条件に合う選択肢の番号を探す。unit は、キーユニットの ID */
+export function findPattern(request: DecisionRequest, want: { action: string; key?: string; target?: string; discard?: string; unit?: string }): number {
   const { catalog } = request;
   return request.patterns.findIndex((p) =>
     p.kind === "ACTION" &&
     catalog.actions[p.actionSelectionRef!].actionId === want.action &&
     (!want.key || catalog.cardSelections[p.keyCardSelectionRef!]?.cardIds.join("+") === want.key) &&
     (!want.target || catalog.targetSelections[p.targetSelectionRef!]?.targetUnitId === want.target) &&
+    (!want.unit || catalog.unitSelections[p.keyUnitSelectionRef!]?.unitIds.join("+") === want.unit) &&
     (!want.discard || catalog.costPayments[p.costPaymentRef!]?.discardedCardIds.join("+") === want.discard));
 }
 

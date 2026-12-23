@@ -641,6 +641,7 @@ export class SemanticFingerprintCalculator {
         targets,
         cost: r.cost,
         selectedCostPayment: normalizeCostPayment(r.selectedCostPayment),
+        ...(r.keyUnitId && { keyUnitId: resolveId(r.keyUnitId) }),
         effectStepId: r.effectStepId,
         params: r.params ? ctx.canonicalizeValue(r.params) : undefined,
         triggerBindings: r.triggerBindings ? ctx.canonicalizeValue(r.triggerBindings) : undefined,

@@ -45,6 +45,8 @@ export interface CostPayment {
   readonly drivenBulwarkUnitIds: readonly string[];
   readonly sacrificedUnitIds: readonly string[];
   readonly lifeCount: number;
+  /** コスト C でドライブするキーユニット。C がないときは書かない */
+  readonly drivenKeyUnitId?: string;
   readonly summary?: string;
 }
 

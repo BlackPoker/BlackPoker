@@ -23,15 +23,16 @@
         "name": { "type": "string", "description": "画面に出る名前。" },
         "ruby": { "type": "string", "x-unread": true, "description": "読みがな。" },
         "type": {
-          "enum": ["basic", "summon", "magic", "triggered", "packOperation", "rareCardOperation", "trumpOperation"],
-          "enumDescriptions": ["基本", "召喚", "魔法", "誘発魔法", "パック操作", "レアカード操作", "切札操作"],
+          "enum": ["basic", "summon", "magic", "triggered", "packOperation", "rareCardOperation", "trumpOperation", "soldierOrigin"],
+          "enumDescriptions": ["基本", "召喚", "魔法", "誘発魔法", "パック操作", "レアカード操作", "切札操作", "兵士起因"],
           "description": "アクションの種類。",
           "x-notes": ["`triggered` にすると、`request.trigger` が何でも誘発として扱い、プレイヤーは選べない。", "魔術士の能力（コスト D をなくす）は、ここが `magic` のアクションにだけ効く。"]
         },
         "uncounterable": { "type": "boolean", "x-omit": "カウンターの対象になる", "description": "`true` なら、カウンターの対象にならない。" },
         "request": { "$ref": "#/definitions/request", "description": "リクエストのしかた。" },
-        "cost": { "type": "string", "pattern": "^[BLDS]+$", "x-omit": "コストなし", "description": "コスト。次の記号を並べて書く（例：`BBL`）。`B`：防壁を1体ドライブする。`L`：1点ダメージを受ける。`D`：手札を1枚捨てる。`S`：キャラクター1体を墓地に移す。", "x-notes": ["誘発したアクションでは、即時なら払い、通常なら払わない。"] },
+        "cost": { "type": "string", "pattern": "^[BLDSC]+$", "x-omit": "コストなし", "description": "コスト。次の記号を並べて書く（例：`BBL`）。`B`：防壁を1体ドライブする。`L`：1点ダメージを受ける。`D`：手札を1枚捨てる。`S`：キャラクター1体を墓地に移す。`C`：キーユニットをドライブする。", "x-notes": ["`C` は `keyUnit` と一緒に書く。どちらか片方だけでは書けない。チャージ状態のキーユニットだけが払える。", "誘発したアクションでは、即時なら払い、通常なら払わない。"] },
         "key": { "$ref": "#/definitions/key", "x-omit": "キーカードなし", "description": "キーカード。", "x-notes": ["誘発するアクションには書けない。"] },
+        "keyUnit": { "$ref": "#/definitions/keyUnit", "x-omit": "キーユニットなし", "description": "キーユニット。", "x-notes": ["誘発するアクションには書けない。"] },
         "targets": {
           "type": "array",
           "minItems": 1,
@@ -129,6 +130,19 @@
             "zone": { "enum": ["hand", "rare"], "enumDescriptions": ["手札", "レアカード置き場"], "default": "hand", "description": "キーカードを出す場所。1つのアクションの中では、全部同じにする。" }
           }
         }
+      }
+    },
+    "keyUnit": {
+      "title": "キーユニット（`keyUnit`）",
+      "description": "リクエストに使うキーユニットの条件。**自分の場**から、書いた条件を全部満たすユニットを1体選ぶ。公式の「〈…〉 を持つ兵士1体」は `characterType` と `label` で、「「…」1体」は `component` で書く。",
+      "x-notes": ["キーユニットはキーカードではないので、解決しても墓地に移さない。", "向きの条件は書かない。ドライブ状態のものが選べないのは、コスト `C` を払えないため。"],
+      "x-needsOne": ["characterType", "component"],
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "characterType": { "enum": ["soldier", "bulwark"], "enumDescriptions": ["兵士（一般兵、英雄、エース、魔術士、装備兵）", "防壁"], "description": "兵士か防壁か。" },
+        "component": { "type": "string", "x-ref": "component", "description": "コンポーネントの `id`。" },
+        "label": { "type": "string", "x-ref": "grantedLabel", "x-omit": "ラベルを問わない", "description": "表切札の能力 `grantLabel` で与えられたラベルを持つものに限る。" }
       }
     },
     "suitCondition": {
@@ -528,7 +542,7 @@
               "x-omit": "全部のアクション",
               "description": "対象のアクション。",
               "properties": {
-                "actionType": { "enum": ["basic", "summon", "magic", "triggered", "packOperation", "rareCardOperation", "trumpOperation"], "description": "アクションの種類。" },
+                "actionType": { "enum": ["basic", "summon", "magic", "triggered", "packOperation", "rareCardOperation", "trumpOperation", "soldierOrigin"], "description": "アクションの種類。" },
                 "timing": { "enum": ["main", "quick", "block", "damageJudge"], "description": "タイミング。" }
               }
             },
@@ -580,6 +594,27 @@
           "properties": {
             "matchup": { "enum": ["soldierVsSoldiers", "soldierVsBulwark"], "description": "戦う組み合わせ。" },
             "rule": { "enum": ["revolution", "preserveAttackerOnMatchedBulwark"], "description": "変えるルール。" }
+          }
+        },
+        "grantLabel": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["target", "label"],
+          "description": "自分の場の、当てはまるユニットが、`label` のラベルを持つ。切札が裏になるか墓地へ移ると、すぐになくなる。",
+          "x-notes": ["ラベルそのものは、何もしない。キーユニットの条件（`keyUnit` の `label`）で使う。`properties.labels` の攻撃・防御・速攻は、ここからは与えられない。"],
+          "properties": {
+            "target": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["relation", "characterType"],
+              "description": "ラベルを持つユニット。",
+              "properties": {
+                "relation": { "enum": ["self"], "enumDescriptions": ["この能力のプレイヤー"], "description": "だれの場のユニットか。" },
+                "characterType": { "enum": ["soldier", "bulwark"], "enumDescriptions": ["兵士（一般兵、英雄、エース、魔術士、装備兵）", "防壁"], "description": "兵士か防壁か。" },
+                "suit": { "$ref": "#/definitions/suitCondition" }
+              }
+            },
+            "label": { "type": "string", "description": "ラベルの名前。公式の `〈…〉` の中の文字。" }
           }
         },
         "preventFaceUp": {
@@ -685,6 +720,7 @@
       ],
       "x-tokens": {
         "target.size": "対象のユニットのサイズ（フォグの分も入る）",
+        "keyUnit.size": "キーユニットのサイズ（フォグの分も入る）",
         "key.rankValue": "キーカード（1枚目）の数字",
         "keyCards.totalRankValue": "キーカード全部の数字の合計",
         "keyCards.sumRankValue": "`keyCards.totalRankValue` と同じ",
@@ -1136,7 +1172,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "target": { "$ref": "#/definitions/unitWord", "x-omit": "対象のユニット", "description": "戻すユニット。" },
+            "target": { "x-omit": "対象のユニット", "description": "戻すユニット。", "anyOf": [{ "$ref": "#/definitions/unitWord" }, { "$ref": "#/definitions/keyUnitWord" }] },
             "requiredState": { "$ref": "#/definitions/unitState", "x-omit": "向きを問わない", "description": "この向きのときだけ戻す。違えば、何もしない。" }
           }
         },
@@ -1387,6 +1423,7 @@
     },
     "unitWord": { "enum": ["target"], "enumDescriptions": ["対象のユニット"], "x-ref": "word", "description": "対象のユニット。" },
     "requestWord": { "enum": ["targetRequest"], "enumDescriptions": ["対象のリクエスト"], "x-ref": "word", "description": "対象のリクエスト。" },
+    "keyUnitWord": { "enum": ["keyUnit"], "enumDescriptions": ["キーユニット"], "x-ref": "word", "description": "キーユニット。" },
     "keyWord": { "enum": ["key"], "enumDescriptions": ["キーカード（1枚目）"], "x-ref": "word", "description": "キーカード。" },
     "eventPath": {
       "title": "きっかけの出来事の中の値（`sourceEvent.`）",

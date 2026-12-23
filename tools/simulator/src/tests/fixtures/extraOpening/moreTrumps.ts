@@ -2,7 +2,7 @@ import { RegulationCatalog } from "../../../domain/regulation/RegulationDefiniti
 import { ComponentDefinition, RulePackage } from "../../../domain/rules/RulePackage";
 
 const MORE: readonly [code: string, suit: string, rank: string, name: string][] = [
-  ["H2", "heart", "2", "こだま"], ["D3", "diamond", "3", "いなずま"], ["C4", "club", "4", "かげろう"], ["S6", "spade", "6", "はやて"],
+  ["H2", "heart", "2", "こだま"], ["D2", "diamond", "2", "いなずま"], ["C3", "club", "3", "かげろう"], ["S6", "spade", "6", "はやて"],
 ];
 
 /** エクストラのフレームに、能力のない表切札を4枚足す。足すのは定義だけで、コードは直さない */

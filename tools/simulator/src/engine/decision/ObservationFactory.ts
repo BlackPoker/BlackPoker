@@ -350,6 +350,8 @@ export class ObservationFactory {
       : undefined;
     // 相手が伏せたユニットは、防壁のほかは何か分からない（種類・部品の名前・ラベルを出さない）
     const isUnknown = !isViewerOwner && isFaceDown && !isBulwark;
+    // ラベルはスートで決まるので、相手が伏せたユニットには書かない（中身が分かってしまう）
+    const grantedLabels = !isViewerOwner && isFaceDown ? [] : abilityEvaluator.findGrantedLabels(unit, state, components);
 
     return {
       unitId: unit.unitId || "",
@@ -359,6 +361,7 @@ export class ObservationFactory {
       face: unit.face || "up",
       cards,
       labels: isUnknown ? [] : unit.labels || [],
+      ...(grantedLabels.length > 0 && { grantedLabels }),
       currentSize,
       battle: unit.battle
         ? {

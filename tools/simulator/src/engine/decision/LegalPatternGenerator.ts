@@ -13,6 +13,7 @@ import { ActionCostEvaluator, InvalidActionCostError } from "../rules/ActionCost
 import { CommandContext } from "../rules/CommandRegistry";
 import { getPlayerActions } from "../rules/playerActions";
 import { findPlacedUnit } from "../rules/unitLookup";
+import { listKeyUnits, nameKeyUnit } from "../rules/keyUnitUtils";
 import { isSoldierType } from "../rules/characterUtils";
 import { formatSuitSymbol, matchesSuit, matchesRank, rankToValue, formatCardCodeShort, formatCardDisplay, normalizeSuit } from "../rules/cardUtils";
 import { validateOptionSelectionDefinition } from "../rules/OptionSelectionValidator";
@@ -78,6 +79,7 @@ export class LegalPatternGenerator {
     const rawPatterns: Array<{
       action: ActionDefinition;
       keyCards: any[];
+      keyUnit?: any;
       costPayment: CostPayment;
       targetSelection: TargetSelection;
     }> = [];
@@ -106,15 +108,15 @@ export class LegalPatternGenerator {
         throw err;
       }
 
+      const keyUnits = listKeyUnits(action, state, playerId, rulePackage.components);
+
       for (const keyCards of keyCardCombinations) {
         const keyCardSet = new Set<string>(keyCards.map((c) => c.id));
 
-        // 3. コスト支払い候補の列挙（キーカードは除外）
-        const costPayments = CostPaymentEnumerator.enumeratePayments(
-          effectiveCost,
-          player,
-          keyCardSet,
-          rulePackage.components
+        // 3. コスト支払い候補の列挙（キーカードは除外）。キーユニットを選ぶアクションは、キーユニットごとに並べる
+        const costPayments = (action.keyUnit ? keyUnits : [undefined]).flatMap((keyUnit) =>
+          CostPaymentEnumerator.enumeratePayments(effectiveCost, player, keyCardSet, rulePackage.components, keyUnit)
+            .map((costPayment) => ({ keyUnit, costPayment }))
         );
         totalCosts += costPayments.length;
 
@@ -129,7 +131,7 @@ export class LegalPatternGenerator {
         totalTargets += targetSelections.length;
 
         // 5. 直積の生成とバリデーション
-        for (const costPayment of costPayments) {
+        for (const { keyUnit, costPayment } of costPayments) {
           for (const targetSel of targetSelections) {
             // 対象コンポーネント/プレイヤー/リクエストの解決
             let targetComponent: any = undefined;
@@ -149,6 +151,7 @@ export class LegalPatternGenerator {
               playerKey: playerId,
               keyCards,
               keyCard: keyCards.length === 1 ? keyCards[0] : undefined,
+              keyUnit,
               targetComponent,
               targetPlayerKey,
               targetRequest,
@@ -161,6 +164,7 @@ export class LegalPatternGenerator {
               rawPatterns.push({
                 action,
                 keyCards,
+                keyUnit,
                 costPayment,
                 targetSelection: targetSel,
               });
@@ -182,6 +186,7 @@ export class LegalPatternGenerator {
 
     const actionMap = new Map<string, number>();
     const cardMap = new Map<string, number>();
+    const unitMap = new Map<string, number>();
     const costMap = new Map<string, number>();
     const targetMap = new Map<string, number>();
 
@@ -218,8 +223,16 @@ export class LegalPatternGenerator {
       return ref;
     };
 
+    const getKeyUnitSelectionRef = (unit: any): number => {
+      if (unitMap.has(unit.unitId)) return unitMap.get(unit.unitId)!;
+      const ref = unitSelectionCatalog.length;
+      unitSelectionCatalog.push({ unitIds: [unit.unitId], displayNames: [nameKeyUnit(unit, player.field)] });
+      unitMap.set(unit.unitId, ref);
+      return ref;
+    };
+
     const getCostPaymentRef = (cost: CostPayment): number => {
-      const key = `${cost.discardedCardIds.join(",")}|${cost.drivenBulwarkUnitIds.join(",")}|${cost.sacrificedUnitIds?.join(",") || ""}|${cost.lifeCount}`;
+      const key = `${cost.discardedCardIds.join(",")}|${cost.drivenBulwarkUnitIds.join(",")}|${cost.sacrificedUnitIds?.join(",") || ""}|${cost.lifeCount}|${cost.drivenKeyUnitId ?? ""}`;
       if (costMap.has(key)) return costMap.get(key)!;
       const ref = costPaymentCatalog.length;
       costPaymentCatalog.push(cost);
@@ -248,13 +261,14 @@ export class LegalPatternGenerator {
       // リクエストとユニットの対象には持ち主（targetPlayerKey）も入っているので、先にそれぞれの ID を見る。
       // 持ち主を先に見ると、同じ人の2つのリクエストのどちらを対象にしても、同じ名前になってしまう
       const targetStr = rp.targetSelection.targetUnitId || rp.targetSelection.targetRequestId || rp.targetSelection.targetPlayerKey || "none";
-      const patternId = `pat-${rp.action.id}-${keyStr || "nokey"}-${costStr}-${targetStr}`;
+      const patternId = `pat-${rp.action.id}-${[keyStr, rp.keyUnit?.unitId].filter(Boolean).join("-") || "nokey"}-${costStr}-${targetStr}`;
 
       return {
         patternId,
         kind: "ACTION" as const,
         actionSelectionRef: actionRef,
         keyCardSelectionRef: keyCardRef,
+        ...(rp.keyUnit && { keyUnitSelectionRef: getKeyUnitSelectionRef(rp.keyUnit) }),
         costPaymentRef: costRef,
         targetSelectionRef: targetRef,
       };

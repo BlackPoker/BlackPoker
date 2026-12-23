@@ -14,6 +14,7 @@ import { ActionActivationConditionEvaluator } from "./ActionActivationConditionE
 import { ActionCostEvaluator, InvalidActionCostError } from "./ActionCostEvaluator";
 import { resolveKeyCardSourceZone, validateKeyCardsInSource, resolveCanonicalKeyCardsInSource } from "./keyCardUtils";
 import { isActiveStageRequest } from "./ActionTargetService";
+import { listKeyUnits } from "./keyUnitUtils";
 import { matchesKeyGroupConstraints } from "./keyCardGroupUtils";
 
 /**
@@ -246,6 +247,14 @@ export class ActionRequestValidator {
       const groupCheck = matchesKeyGroupConstraints(canonicalKeyCards, keyDef);
       if (!groupCheck.isValid) {
         throw new ValidationError(groupCheck.reason || "キーカードの組み合わせ条件を満たしていません。");
+      }
+    }
+
+    // 1.5. キーユニット (keyUnit) のバリデーション
+    if (action.keyUnit) {
+      const candidates = listKeyUnits(action, context.state, context.playerKey, context.components);
+      if (!candidates.some((unit) => unit.unitId === context.keyUnit?.unitId)) {
+        throw new ValidationError("キーユニットが要求される条件を満たしていません。");
       }
     }
 

@@ -2,6 +2,7 @@ import { CommandContext } from "./CommandRegistry";
 import { AbilityEvaluator } from "./AbilityEvaluator";
 import { isSamePrintedCard, normalizeSuit, rankToValue } from "./cardUtils";
 import { findUnitOwnerPlayerKey } from "./playerUtils";
+import { findRequestKeyUnit } from "./keyUnitUtils";
 
 /**
  * 指定されたスートに合致するキーカードのランク数値を解決します。
@@ -109,6 +110,12 @@ export class ExpressionEvaluator {
         : 0;
     }
 
+    if (token === "keyUnit.size") {
+      const unit = findRequestKeyUnit(context);
+      if (!unit) throw new Error("式の中の 'keyUnit.size' を数にできません。キーユニットが場にいません (fail-closed)");
+      return abilityEvaluator ? abilityEvaluator.calculateUnitSize(unit, context.state, context.components) : 0;
+    }
+
     if (token === "key.rankValue") {
       const card = context.keyCard || context.keyCards?.[0];
       if (!card) return 0;
@@ -188,6 +195,9 @@ export class ExpressionEvaluator {
       }
       if (value === "target" && context.targetComponent) {
         return context.targetComponent.unitId;
+      }
+      if (value === "keyUnit") {
+        return context.currentRequest?.keyUnitId;
       }
       if (value === "targetRequest" && context.targetRequest) {
         return context.targetRequest.id;

@@ -443,6 +443,7 @@ export class StateHasher {
           sequence: r.sequence,
           definitionOwner: r.definitionOwner,
           keyCards,
+          ...(r.keyUnitId && { keyUnitId: resolveId(r.keyUnitId) }),
           targets,
           cost: r.cost,
           selectedCostPayment: normalizeCostPayment(r.selectedCostPayment),

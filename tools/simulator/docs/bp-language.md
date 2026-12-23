@@ -139,11 +139,12 @@ actions:
 | `id` | 文字 | **必ず書く** | アクションの名前（コードと記録が使う）。ほかと重なると、読み込むときにエラーになる。 |
 | `name` | 文字 | **必ず書く** | 画面に出る名前。 |
 | `ruby` | 文字 |  | **書いても読まれない。** 読みがな。 |
-| `type` | `basic`：基本<br>`summon`：召喚<br>`magic`：魔法<br>`triggered`：誘発魔法<br>`packOperation`：パック操作<br>`rareCardOperation`：レアカード操作<br>`trumpOperation`：切札操作 | **必ず書く** | アクションの種類。<br>`triggered` にすると、`request.trigger` が何でも誘発として扱い、プレイヤーは選べない。<br>魔術士の能力（コスト D をなくす）は、ここが `magic` のアクションにだけ効く。 |
+| `type` | `basic`：基本<br>`summon`：召喚<br>`magic`：魔法<br>`triggered`：誘発魔法<br>`packOperation`：パック操作<br>`rareCardOperation`：レアカード操作<br>`trumpOperation`：切札操作<br>`soldierOrigin`：兵士起因 | **必ず書く** | アクションの種類。<br>`triggered` にすると、`request.trigger` が何でも誘発として扱い、プレイヤーは選べない。<br>魔術士の能力（コスト D をなくす）は、ここが `magic` のアクションにだけ効く。 |
 | `uncounterable` | `true`・`false` | カウンターの対象になる | `true` なら、カウンターの対象にならない。 |
 | `request` | [リクエスト（`request`）](#request) | **必ず書く** | リクエストのしかた。 |
-| `cost` | 文字 | コストなし | コスト。次の記号を並べて書く（例：`BBL`）。`B`：防壁を1体ドライブする。`L`：1点ダメージを受ける。`D`：手札を1枚捨てる。`S`：キャラクター1体を墓地に移す。<br>誘発したアクションでは、即時なら払い、通常なら払わない。 |
+| `cost` | 文字 | コストなし | コスト。次の記号を並べて書く（例：`BBL`）。`B`：防壁を1体ドライブする。`L`：1点ダメージを受ける。`D`：手札を1枚捨てる。`S`：キャラクター1体を墓地に移す。`C`：キーユニットをドライブする。<br>`C` は `keyUnit` と一緒に書く。どちらか片方だけでは書けない。チャージ状態のキーユニットだけが払える。<br>誘発したアクションでは、即時なら払い、通常なら払わない。 |
 | `key` | [キーカード（`key`）](#key) | キーカードなし | キーカード。<br>誘発するアクションには書けない。 |
+| `keyUnit` | [キーユニット（`keyUnit`）](#keyUnit) | キーユニットなし | キーユニット。<br>誘発するアクションには書けない。 |
 | `targets` | [対象（`targets` の中の1つ）](#target) の並び | 対象なし | リクエストのときに選ぶ対象。<br>**書けるのは1つだけ。** 2つ書いても、1回のリクエストで選べる対象は1つ。誘発するアクションには書けない（選べず、効果が起きない）。 |
 | `activationCondition` | [起動条件（`activationCondition`）](#activationCondition) | 条件なし（いつでも選べる） | 起動条件。リクエストするときに見る。<br>誘発するアクションには書けない。合わないと、対戦がエラーで止まる。 |
 | `triggerCondition` | [誘発条件（`triggerCondition`）](#triggerCondition) | 誘発しない | 誘発条件。`request.trigger: triggered` のアクションに書く。 |
@@ -202,6 +203,21 @@ actions:
 | `card.suit` | [スートの条件（`suit`）](#suitCondition) | どのスートでもよい | スート。並べて書くと、どれかに当てはまればよい。 |
 | `card.rank` | [数字の条件（`rank`）](#rankCondition) | どの数字でもよい | 数字。1つ（`"A"`、`"5"`、`"Joker"`）、範囲（`"2..10"`、両端を含む）、並び（`["J", "Q"]`、どれか）で書く。 |
 | `card.zone` | `hand`：手札<br>`rare`：レアカード置き場 | `hand` | キーカードを出す場所。1つのアクションの中では、全部同じにする。 |
+
+<a id="keyUnit"></a>
+
+### キーユニット（`keyUnit`）
+
+リクエストに使うキーユニットの条件。**自分の場**から、書いた条件を全部満たすユニットを1体選ぶ。公式の「〈…〉 を持つ兵士1体」は `characterType` と `label` で、「「…」1体」は `component` で書く。
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `characterType` | `soldier`：兵士（一般兵、英雄、エース、魔術士、装備兵）<br>`bulwark`：防壁 |  | 兵士か防壁か。 |
+| `component` | 文字 |  | コンポーネントの `id`。 |
+| `label` | 文字 | ラベルを問わない | 表切札の能力 `grantLabel` で与えられたラベルを持つものに限る。 |
+
+- キーユニットはキーカードではないので、解決しても墓地に移さない。
+- 向きの条件は書かない。ドライブ状態のものが選べないのは、コスト `C` を払えないため。
 
 <a id="suitCondition"></a>
 
@@ -480,7 +496,7 @@ effect:
 | `then` | [命令の並び](#effect) | **必ず書く** | 合ったときの命令。 |
 | `else` | [命令の並び](#effect) | 何もしない | 合わなかったときの命令。 |
 
-使っているアクション：カウンター、ダウン、切札破壊
+使っているアクション：カウンター、ダウン、スラッシュ、切札破壊
 
 <a id="ifSelection"></a>
 
@@ -604,7 +620,7 @@ effect:
 
 別名：`selectCard`（同じ動き）
 
-使っているアクション：ハンデス、パック開封、クイック防壁設置、リアニメイト、蘇生、再会、サーチ、防壁設置
+使っているアクション：ハンデス、パック開封、クイック防壁設置、リアニメイト、蘇生、再会、サーチ、防壁設置、スイッチ
 
 <a id="selectDiscardCards"></a>
 
@@ -825,7 +841,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 - 選んだものがなければ、何もしない。
 - カードが `component` の条件に合うかは、確かめない（♠5を英雄として出せてしまう）。
 
-使っているアクション：クイック防壁設置、クイック召喚、レア召喚、防壁設置、エース召喚、英雄召喚、魔術士召喚、兵士召喚
+使っているアクション：クイック兵士召喚♡、クイック兵士召喚♢、クイック防壁設置、クイック召喚、レア召喚、防壁設置、クイック兵士召喚♠、エース召喚、英雄召喚、魔術士召喚、兵士召喚、スイッチ、クイック兵士召喚♣
 
 <a id="mountUnit"></a>
 
@@ -907,7 +923,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `target` | `target`：対象のユニット | **必ず書く** | 移すユニット。 |
 | `resultId` | 文字 | 結果を残さない | 移せたか（`true`・`false`）を残す名前。`ifResult` で使う。 |
 
-使っているアクション：防壁破壊、ダウン、キル、虚脱、リアニメイト
+使っているアクション：防壁破壊、ダウン、キル、虚脱、リアニメイト、スラッシュ
 
 <a id="moveTrumpToGrave"></a>
 
@@ -942,10 +958,10 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
-| `target` | `target`：対象のユニット | 対象のユニット | 戻すユニット。 |
+| `target` | `target`：対象のユニット<br>または `keyUnit`：キーユニット | 対象のユニット | 戻すユニット。 |
 | `requiredState` | `charge`：チャージ状態<br>`drive`：ドライブ状態 | 向きを問わない | この向きのときだけ戻す。違えば、何もしない。 |
 
-使っているアクション：帰還
+使っているアクション：誘惑、スイッチ、帰還
 
 <a id="moveUnitCardsToZoneTop"></a>
 
@@ -1025,7 +1041,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `target` | `target`：対象のユニット | **必ず書く** | キャラクター。 |
 | `state` | `charge`：チャージ状態<br>`drive`：ドライブ状態<br>または [選んだ結果（`selection.名前`）](#selectionRef) | **必ず書く** | 向き。 |
 
-使っているアクション：ツイスト
+使っているアクション：交渉、ツイスト
 
 <a id="setAllUnitState"></a>
 
@@ -1289,6 +1305,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | 書き方 | 意味 |
 |---|---|
 | `target.size` | 対象のユニットのサイズ（フォグの分も入る） |
+| `keyUnit.size` | キーユニットのサイズ（フォグの分も入る） |
 | `key.rankValue` | キーカード（1枚目）の数字 |
 | `keyCards.totalRankValue` | キーカード全部の数字の合計 |
 | `keyCards.sumRankValue` | `keyCards.totalRankValue` と同じ |
@@ -1419,7 +1436,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 |---|---|---|---|
 | `costModifier` | 項目の集まり |  | 自分の場にいる間、自分のアクションのコストを減らす。`filter` の `actionType`（アクションの種類）と `timing`（タイミング）に合うアクションから、`remove.symbol` のコストを全部なくす。 |
 | `costModifier.filter` | 項目の集まり | 全部のアクション | 対象のアクション。 |
-| `costModifier.filter.actionType` | `basic`・`summon`・`magic`・`triggered`・`packOperation`・`rareCardOperation`・`trumpOperation` |  | アクションの種類。 |
+| `costModifier.filter.actionType` | `basic`・`summon`・`magic`・`triggered`・`packOperation`・`rareCardOperation`・`trumpOperation`・`soldierOrigin` |  | アクションの種類。 |
 | `costModifier.filter.timing` | `main`・`quick`・`block`・`damageJudge` |  | タイミング。 |
 | `costModifier.remove` | 項目の集まり | **必ず書く** | なくすコスト。 |
 | `costModifier.remove.symbol` | `B`・`L`・`D`・`S` | **必ず書く** | コストの記号。 |
@@ -1436,6 +1453,12 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `damageJudgeModifier` | 項目の集まり |  | ダメージ判定のルールを変える。使えるのは、次の2つの組み合わせだけ。<br>- `matchup: soldierVsSoldiers` と `rule: revolution`：革命。どちらかの場にあれば、両方のプレイヤーに効く。<br>- `matchup: soldierVsBulwark` と `rule: preserveAttackerOnMatchedBulwark`：防壁と数字が合っても、このアタッカーは墓地に行かない。 |
 | `damageJudgeModifier.matchup` | `soldierVsSoldiers`・`soldierVsBulwark` | **必ず書く** | 戦う組み合わせ。 |
 | `damageJudgeModifier.rule` | `revolution`・`preserveAttackerOnMatchedBulwark` | **必ず書く** | 変えるルール。 |
+| `grantLabel` | 項目の集まり |  | 自分の場の、当てはまるユニットが、`label` のラベルを持つ。切札が裏になるか墓地へ移ると、すぐになくなる。<br>ラベルそのものは、何もしない。キーユニットの条件（`keyUnit` の `label`）で使う。`properties.labels` の攻撃・防御・速攻は、ここからは与えられない。 |
+| `grantLabel.target` | 項目の集まり | **必ず書く** | ラベルを持つユニット。 |
+| `grantLabel.target.relation` | `self`：この能力のプレイヤー | **必ず書く** | だれの場のユニットか。 |
+| `grantLabel.target.characterType` | `soldier`：兵士（一般兵、英雄、エース、魔術士、装備兵）<br>`bulwark`：防壁 | **必ず書く** | 兵士か防壁か。 |
+| `grantLabel.target.suit` | [スートの条件（`suit`）](#suitCondition) | どのスートでもよい | スート。並べて書くと、どれかに当てはまればよい。 |
+| `grantLabel.label` | 文字 | **必ず書く** | ラベルの名前。公式の `〈…〉` の中の文字。 |
 | `preventFaceUp` | 項目の集まり |  | フォグだけに書く。フォグが付いている切札は、表向きにできない。 |
 | `preventFaceUp.target` | `binding.target`：`createFog` の `bindings.target` | **必ず書く** | 表向きにできない切札。 |
 | `preventStateChange` | 項目の集まり |  | 指定したアクションの効果で、キャラクターをこの向きにできなくする。どちらかの場にあれば、両方のプレイヤーに効く。アクションは解決するので、その後の誘発は止まらない。<br>コードが見る命令は `setAllUnitState` だけ。`setUnitState` と `toggleUnitState` で向きを変えるアクションは、止まらない。 |

@@ -22,6 +22,7 @@ export const SECTIONS: Record<string, string[]> = {
     "usageLimit",
     "key",
     "keyCondition",
+    "keyUnit",
     "suitCondition",
     "rankCondition",
     "target",

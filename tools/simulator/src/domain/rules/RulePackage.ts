@@ -54,6 +54,19 @@ export interface ActionTargetCondition {
   readonly [key: string]: any;
 }
 
+/** キーユニット条件（公式の actUnit）。いつも自分の場から1体を選ぶ。label は、与えられたラベル（<…> を持つ） */
+export interface KeyUnitCondition {
+  readonly characterType?: "soldier" | "bulwark" | string;
+  readonly component?: string;
+  readonly label?: string;
+}
+
+/** 能力 grantLabel：自分の場の、当てはまるユニットがラベルを持つ */
+export interface GrantLabelAbility {
+  readonly target: { readonly relation: "self"; readonly characterType: "soldier" | "bulwark" | string; readonly suit?: string | readonly string[] };
+  readonly label: string;
+}
+
 export type ActionDefinition = {
   id: string;
   name: string;
@@ -79,6 +92,7 @@ export type ActionDefinition = {
     sameRank?: boolean;
     visibilityOnRequest?: "public" | "hidden" | string;
   };
+  keyUnit?: KeyUnitCondition;
   targets?: Array<{
     id: string;
     type?: string;
@@ -156,6 +170,8 @@ export type ActionRequest = {
   actionId: string;
   controller: string; // "p1" | "p2"
   keyCards: any[];
+  /** キーユニット。場を離れることがあるので、使うときに今の盤面から引く */
+  keyUnitId?: string;
   targets?: ActionRequestTarget[];
   cost?: string;
   status: "pending" | "resolving" | "resolved" | "cancelled";

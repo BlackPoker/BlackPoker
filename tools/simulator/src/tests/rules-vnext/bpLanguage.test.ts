@@ -122,6 +122,12 @@ describe("BP言語の検査", () => {
       ["小数の枚数", "examples/draw.yaml", "amount: 2", "amount: 1.5", "書けない"],
       ["重なった id", "examples/up.yaml", "id: action.up", "id: action.down", "「action.down」は examples/down.yaml にもある"],
       ["表切札の能力の文の書き忘れ", "examples/fortress.yaml", "      ability: 対戦相手がキーカードに", "      summary: 対戦相手がキーカードに", "text.ability に公式の能力の文を書く"],
+      ["キーユニットがあるのに、コスト C がない", "examples/allure.yaml", "cost: C\n", "cost: L\n", "keyUnit があるのに、cost に C がない"],
+      ["コスト C があるのに、キーユニットがない", "examples/up.yaml", "cost: D", "cost: C", "cost に C があるのに、keyUnit がない"],
+      ["キーユニットの種類の書き忘れ", "examples/allure.yaml", "    keyUnit:\n      characterType: soldier\n", "    keyUnit:\n", "「characterType」「component」のどれかを書く"],
+      ["キーユニットのラベル", "examples/slash.yaml", "      label: スラッシュ\n\n    targets", "      label: スラッシュッ\n\n    targets", "「スラッシュ」の間違い？"],
+      ["キーユニットのないアクションの keyUnit.size", "examples/down.yaml", "target.size - key.rankValue", "keyUnit.size - key.rankValue", "「keyUnit.size」があるのに、keyUnit がない"],
+      ["誘発するアクションのキーユニット", "examples/revolution.yaml", "    triggerCondition:", "    keyUnit:\n      characterType: soldier\n    triggerCondition:", "誘発するアクションに「keyUnit」は書けない"],
       ["1つの項目に命令を2つ", "examples/up.yaml", "      - createFog:", "      - cleanupFogs: {}\n        createFog:", "1 つだけ書く"],
     ];
     it.each(cases)("%s", (_label, file, before, after, expected) => {

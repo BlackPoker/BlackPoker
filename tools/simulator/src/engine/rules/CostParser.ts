@@ -1,4 +1,4 @@
-export const VALID_COST_SYMBOLS = ["B", "L", "D", "S"] as const;
+export const VALID_COST_SYMBOLS = ["B", "L", "D", "S", "C"] as const;
 export type CostSymbol = typeof VALID_COST_SYMBOLS[number];
 
 /**

@@ -214,12 +214,16 @@ export function checkCondition(expression: string): string[] {
 export interface KnownNames {
   readonly actionIds: ReadonlySet<string>;
   readonly componentIds: ReadonlySet<string>;
+  /** 能力 grantLabel が与えるラベル */
+  readonly grantedLabels: ReadonlySet<string>;
 }
 
 export function collectNames(docs: readonly any[]): KnownNames {
-  const idsOf = (key: string) =>
-    new Set<string>(docs.flatMap((doc) => (Array.isArray(doc?.[key]) ? doc[key] : [])).map((item: any) => item?.id));
-  return { actionIds: idsOf("actions"), componentIds: idsOf("components") };
+  const listOf = (key: string): any[] => docs.flatMap((doc) => (Array.isArray(doc?.[key]) ? doc[key] : []));
+  const idsOf = (key: string) => new Set<string>(listOf(key).map((item) => item?.id));
+  const abilities = listOf("components").flatMap((c) => (Array.isArray(c?.abilities) ? c.abilities : []));
+  const grantedLabels = new Set<string>(abilities.flatMap((a) => a?.grantLabel?.label ?? []));
+  return { actionIds: idsOf("actions"), componentIds: idsOf("components"), grantedLabels };
 }
 
 /**
@@ -264,7 +268,7 @@ function checkActionLinks(action: any, visits: readonly Visit[]): LanguageIssue[
     add([...base, "triggerCondition"], "直接のアクションには書けない。request.trigger を triggered にする");
   }
   if (isTriggered) {
-    for (const name of ["key", "targets", "activationCondition"]) {
+    for (const name of ["key", "keyUnit", "targets", "activationCondition"]) {
       if (action[name]) add([...base, name], `誘発するアクションに「${name}」は書けない`);
     }
   }
@@ -276,6 +280,11 @@ function checkActionLinks(action: any, visits: readonly Visit[]): LanguageIssue[
     const zones = new Set(key.conditions.map((c: any) => c?.card?.zone ?? "hand"));
     if (zones.size > 1) add([...base, "key", "conditions"], "zone は、全部同じにする");
   }
+
+  // 画面と AI は、コスト C の支払い方で、どのキーユニットかを見分ける
+  const paysWithKeyUnit = String(action.cost ?? "").includes("C");
+  if (action.keyUnit && !paysWithKeyUnit) add([...base, "keyUnit"], "keyUnit があるのに、cost に C がない");
+  if (!action.keyUnit && paysWithKeyUnit) add([...base, "cost"], "cost に C があるのに、keyUnit がない");
 
   // 書いてある順に見て、「前の命令で決めた名前」を増やしながら調べる
   const selections = new Map<string, RulePath[]>();
@@ -304,10 +313,11 @@ function checkActionLinks(action: any, visits: readonly Visit[]): LanguageIssue[
     const problem =
       ((head === "target" || word === "keyCards.sameAsTarget.count") && !has("unit") && "ユニット") ||
       (head === "targetRequest" && !has("request") && "リクエスト") ||
-      ((head === "targetPlayer" || head === "targetOwner") && !has("unit", "player") && "ユニットかプレイヤー") ||
-      ((head === "key" || head === "-key" || head === "keyCards") && !key && "キーカード");
-    if (!problem) return;
-    add(path, problem === "キーカード" ? `「${word}」があるのに、key がない` : `「${word}」があるのに、${problem}の対象（targets）がない`);
+      ((head === "targetPlayer" || head === "targetOwner") && !has("unit", "player") && "ユニットかプレイヤー");
+    if (problem) add(path, `「${word}」があるのに、${problem}の対象（targets）がない`);
+    const missing =
+      (["key", "-key", "keyCards"].includes(head) && !key && "key") || (head === "keyUnit" && !action.keyUnit && "keyUnit");
+    if (missing) add(path, `「${word}」があるのに、${missing} がない`);
   };
 
   for (const { path, schema, value } of visits) {
@@ -382,6 +392,7 @@ export function validateRuleDocument(doc: any, names: KnownNames): LanguageIssue
     const known: Record<string, Iterable<string>> = {
       component: names.componentIds,
       action: names.actionIds,
+      grantedLabel: names.grantedLabels,
     };
     const candidates = known[schema["x-ref"]];
     if (candidates && ![...candidates].includes(value)) {
