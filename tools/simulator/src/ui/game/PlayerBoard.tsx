@@ -3,6 +3,7 @@ import { CardView } from "./CardView";
 import { UnitCard } from "./UnitCard";
 import { FogDetailPopover } from "./FogDetailPopover";
 import { PlayerZoneStrip, ZoneSummaryItem } from "./PlayerZoneStrip";
+import { TrumpZone } from "./TrumpZone";
 import { PlayerBoardViewModel } from "./PlayerObservationPresenter";
 import type { UnitBattleDisplayInfo } from "./BattleRelationPresenter";
 import { formatCardDisplay, formatOfficialSuitSymbol, isJokerCard } from "../../engine/rules/cardUtils";
@@ -49,6 +50,7 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
   const graveCards = viewModel.graveCards || [];
   const graveCount = viewModel.graveCount;
   const playerFog = viewModel.fog || [];
+  const trumps = viewModel.trumps || [];
   const isViewer = viewModel.isViewer;
   const canViewFullGrave = viewModel.canViewFullGrave ?? isViewer;
   const pack = viewModel.pack;
@@ -68,7 +70,7 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
     </span>
   ) : undefined;
 
-  // ZoneStrip 用アイテム（将来の切札・Pack・Rare Card 拡張に対応）
+  // ZoneStrip 用アイテム（切札は、公式の場の図に合わせて、場の右端に出す）
   const zoneItems: ZoneSummaryItem[] = [
     {
       id: "fog",
@@ -171,6 +173,28 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
       </div>
     </div>
   ) : null;
+
+  const fieldRows = (
+    <div className={trumps.length > 0 ? "flex-1 min-w-0 flex flex-col gap-1" : "flex flex-col gap-1"} data-testid={`player-board-field-rows-${position}`}>
+      {fieldUnits.length === 0 ? (
+        <div className="flex items-center justify-center w-full text-xs text-zinc-400 italic py-1.5 rounded bg-zinc-50 border border-zinc-200">
+          ユニットなし
+        </div>
+      ) : position === "top" ? (
+        // Top (奥/相手側): 外側に防壁、中央(下)に兵士
+        <>
+          {bulwarkRow}
+          {soldierRow}
+        </>
+      ) : (
+        // Bottom (手前/操作側): 中央(上)に兵士、外側(下)に防壁
+        <>
+          {soldierRow}
+          {bulwarkRow}
+        </>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -334,25 +358,21 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
           <span>FIELD (ユニット: {fieldUnits.length}体)</span>
         </div>
 
-        <div className="flex flex-col gap-1" data-testid={`player-board-field-rows-${position}`}>
-          {fieldUnits.length === 0 ? (
-            <div className="flex items-center justify-center w-full text-xs text-zinc-400 italic py-1.5 rounded bg-zinc-50 border border-zinc-200">
-              ユニットなし
-            </div>
-          ) : position === "top" ? (
-            // Top (奥/相手側): 外側に防壁、中央(下)に兵士
-            <>
-              {bulwarkRow}
-              {soldierRow}
-            </>
-          ) : (
-            // Bottom (手前/操作側): 中央(上)に兵士、外側(下)に防壁
-            <>
-              {soldierRow}
-              {bulwarkRow}
-            </>
-          )}
-        </div>
+        {trumps.length === 0 ? (
+          fieldRows
+        ) : (
+          <div className="flex gap-1 items-stretch">
+            {fieldRows}
+            <TrumpZone
+              playerKey={playerKey}
+              playerName={name}
+              trumps={trumps}
+              fogs={allPlayersFog}
+              unitSelectionMarkers={unitSelectionMarkers}
+              onUnitClick={onUnitClick}
+            />
+          </div>
+        )}
       </div>
 
       {/* 4. 手札 (Hand) - 自分手札のみカード内容表示 (相手手札はHeader HANDカウントのみ表示) */}

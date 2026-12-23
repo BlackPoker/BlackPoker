@@ -126,6 +126,11 @@ export class GameSession {
    */
   private winLoseCheckDue = true;
 
+  /** 誘発したものの処理を待っている直接リクエスト。画面に出すために読むだけで、ここからは変えない */
+  public get waitingRequest(): Readonly<ActionRequest> | undefined {
+    return this.heldRequest;
+  }
+
   public get stateVersion(): number {
     return this.state.stateVersion ?? this.state.version ?? 1;
   }

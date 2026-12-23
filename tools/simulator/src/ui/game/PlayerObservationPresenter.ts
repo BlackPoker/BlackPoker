@@ -1,5 +1,5 @@
 import { PlayerKey } from "../../domain/decision/DecisionSource";
-import { PlayerObservation, PlayerObservationView, PackView } from "../../domain/decision/PlayerObservation";
+import { PlayerObservation, PlayerObservationView, PackView, UnitView } from "../../domain/decision/PlayerObservation";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 
 export interface PlayerBoardViewModel {
@@ -17,6 +17,8 @@ export interface PlayerBoardViewModel {
   readonly handCards: readonly any[];
   // Field
   readonly fieldUnits: readonly any[];
+  // 切札（相手の裏切札は、観測の時点で中身が隠してある）
+  readonly trumps?: readonly UnitView[];
   // Fog
   readonly fog: readonly any[];
   // Grave
@@ -92,6 +94,7 @@ export class PlayerObservationPresenter {
       handCount: obsPlayer.handCount,
       handCards: obsPlayer.handCards,
       fieldUnits: obsPlayer.field,
+      trumps: obsPlayer.trumps,
       fog: obsPlayer.fog,
       graveCount: obsPlayer.graveCount,
       graveTopCard: obsPlayer.graveTopCard,

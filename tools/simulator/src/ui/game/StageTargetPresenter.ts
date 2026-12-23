@@ -37,16 +37,18 @@ export class StageTargetPresenter {
   /**
    * Stage 上の全リクエストと battleRelationMap から、ターゲット表示情報を一括構築します。
    * Observation 基準の battleRelationMap を再利用するため、相手の裏向き防壁等の秘密情報は隠蔽されます。
+   * waitingRequest は、まだステージにない「処理待ち」のリクエスト。対象の文だけを作り、番号（TOP / STAGE #N）には数えません。
    */
   static buildStageTargetPresentation(
     requests: readonly ActionRequest[] = [],
     battleRelationMap?: ReadonlyMap<string, UnitBattleDisplayInfo> | Map<string, UnitBattleDisplayInfo>,
-    viewerPlayerId?: string
+    viewerPlayerId?: string,
+    waitingRequest?: ActionRequest
   ): StageTargetPresentation {
     const requestTargetLabels = new Map<string, string[]>();
     const targetedRequestIds = new Set<string>();
 
-    for (const req of requests) {
+    for (const req of waitingRequest ? [...requests, waitingRequest] : requests) {
       if (!req || !Array.isArray(req.targets) || req.targets.length === 0) continue;
 
       const labels: string[] = [];

@@ -13,6 +13,9 @@ import {
   PlaytestPresentationEventKind,
   createDeterministicPresentationEventId,
 } from "./PlaytestPresentationEvent";
+import { getPresentationRules } from "./PresentationRules";
+import { findLifeLosses } from "./LifeLog";
+import { describeJudgeRule, describePreventedDamage, findTrumpChanges } from "./TrumpLog";
 
 function formatCardCodeDisplay(code?: string): string {
   if (!code) return "";
@@ -33,7 +36,7 @@ function formatCardCodeDisplay(code?: string): string {
 export class ViewerAwareGameEventFormatter {
   /**
    * 前後の State と解決アクション情報から、閲覧者視点に合わせたプレゼンテーションイベント配列を生成します。
-   * viewerPlayerId が undefined の場合は従来通り全情報（Pass-and-Play用）を出力します。
+   * viewerPlayerId が undefined の場合は、2人で1つの記録を見る対戦（Pass-and-Play）用です。2人とも見てよいものだけを出力します。
    */
   static formatStateTransition(
     prevState: any,
@@ -86,6 +89,50 @@ export class ViewerAwareGameEventFormatter {
     // 1.5. 新規 Stage リクエスト積載 & コスト支払いの検知
     let paidLifePlayerKey: string | null = null;
     let paidLifeCount = 0;
+
+    /** 捨てた手札の文。見る人に見える札だけ、名前を書く */
+    const describeDiscards = (playerKey: string, cardIds: readonly string[]): string => {
+      const nameOf = (cardId: string) => {
+        const card = (prevState.players?.[playerKey]?.hand || []).find((c: any) => c.id === cardId);
+        return formatCardCodeDisplay(card?.code || (card?.suit && card?.rank ? `${card.suit}${card.rank}` : cardId));
+      };
+      const isShared = viewerPlayerId === undefined;
+      if (viewerPlayerId === playerKey || (isShared && cardIds.length === 1)) {
+        return `手札破棄: ${cardIds.map(nameOf).join(", ")} → 墓地`;
+      }
+      // 2枚以上をまとめて捨てると、相手に見えるのは墓地の一番上の1枚だけ（公開レベル：墓地の一番上のカード）
+      const top = isShared ? cardIds.find((id) => id === nextState.players?.[playerKey]?.graveTopCardId) : undefined;
+      return `手札破棄: ${cardIds.length}枚 → 墓地${top ? `（一番上は ${nameOf(top)}）` : ""}`;
+    };
+
+    // 切札操作は即時なので、ステージに積まれない。払ったコストは、対戦の記録から書く（ほかの即時のアクションのコストは、今までどおり書かない）
+    for (const created of canonicalEvents ?? []) {
+      if (created.type !== "request.created" || created.speed !== "immediate") continue;
+      if (getPresentationRules().actions.find((a) => a.id === created.actionRef)?.type !== "trumpOperation") continue;
+      const payer = created.controller;
+      const paid = (zone: string) => (canonicalEvents ?? []).flatMap((e) =>
+        e.type === "card.moved" && e.cause?.type === "cost" && e.from.kind === "zone" && e.from.playerId === payer && e.from.zone === zone ? [e.cardId] : []
+      );
+      const discards = paid("hand");
+      const lifeCount = paid("life").length;
+      const drivenCount = (nextState.players?.[payer]?.field || []).filter((u: any) =>
+        u.state === "drive" && (prevState.players?.[payer]?.field || []).some((p: any) => p.unitId === u.unitId && p.state === "charge")
+      ).length;
+      const parts = [
+        discards.length > 0 && describeDiscards(payer, discards),
+        drivenCount > 0 && `防壁 ${drivenCount}枚をdrive`,
+        lifeCount > 0 && `ライフ ${lifeCount}枚支払い`,
+      ].filter(Boolean);
+      if (parts.length === 0) continue;
+      if (lifeCount > 0) {
+        paidLifePlayerKey = payer;
+        paidLifeCount += lifeCount;
+      }
+      events.push(createEvent("COST_PAID", `[COST] ${getPlayerName(payer)} がコストを支払いました: ${parts.join(" / ")}`, "action", {
+        actorPlayerId: payer as PlayerKey, actorName: getPlayerName(payer), requestId: created.requestId, sourceRequestId: created.requestId,
+      }));
+    }
+
     const prevStageReqIds = new Set(prevState.stage?.requests?.map((r: any) => r.id) || []);
     const nextStageReqs = nextState.stage?.requests || [];
     for (const req of nextStageReqs) {
@@ -96,19 +143,7 @@ export class ViewerAwareGameEventFormatter {
           const parts: string[] = [];
 
           if (costPayment.discardedCardIds && costPayment.discardedCardIds.length > 0) {
-            const isOpponentSecret = viewerPlayerId && req.controller !== viewerPlayerId;
-            if (isOpponentSecret) {
-              // 相手の手札破棄: 非公開情報保護のため枚数のみ表示
-              parts.push(`手札破棄: ${costPayment.discardedCardIds.length}枚 → 墓地`);
-            } else {
-              // 自身の破棄またはPass-and-Play: カードコードを表示
-              const prevHand = prevState.players?.[req.controller]?.hand || [];
-              const discardedCodes = costPayment.discardedCardIds.map((cId: string) => {
-                const c = prevHand.find((card: any) => card.id === cId);
-                return formatCardCodeDisplay(c?.code || (c?.suit && c?.rank ? `${c.suit}${c.rank}` : cId));
-              });
-              parts.push(`手札破棄: ${discardedCodes.join(", ")} → 墓地`);
-            }
+            parts.push(describeDiscards(req.controller, costPayment.discardedCardIds));
           }
 
           if (costPayment.drivenBulwarkUnitIds && costPayment.drivenBulwarkUnitIds.length > 0) {
@@ -210,6 +245,10 @@ export class ViewerAwareGameEventFormatter {
           )
         );
 
+        for (const text of describePreventedDamage(res, prevState, getPlayerName)) {
+          events.push(createEvent("TRUMP_EFFECT", `[切札] ${text}`, "event", { sourceRequestId: res.id || res.requestId, trumpText: text }));
+        }
+
         const remainingCount = nextState.stage?.requests?.length || 0;
         if (remainingCount > 0) {
           const topRemaining = nextState.stage.requests[nextState.stage.requests.length - 1];
@@ -278,6 +317,14 @@ export class ViewerAwareGameEventFormatter {
                   "info"
                 )
               );
+              const judgeRule = describeJudgeRule(combat, prevState, getPlayerName);
+              if (judgeRule) {
+                events.push(createEvent("TRUMP_EFFECT", `[切札] ${judgeRule}`, "event", { sourceRequestId: res.id || res.requestId, trumpText: judgeRule }));
+              }
+              if (combat.differenceDamage) {
+                const { targetPlayerKey, amount } = combat.differenceDamage;
+                calculatedDamageByPlayer[targetPlayerKey] = (calculatedDamageByPlayer[targetPlayerKey] || 0) + amount;
+              }
 
               if (combat.attackerMovedToGrave && combat.blockersMovedToGrave.length > 0) {
                 events.push(
@@ -416,12 +463,72 @@ export class ViewerAwareGameEventFormatter {
       }
     }
 
+    // 3.5. 切札が表・裏・墓地になった
+    for (const change of findTrumpChanges(prevState, nextState, viewerPlayerId, getPlayerName, canonicalEvents)) {
+      events.push(createEvent("TRUMP_CHANGED", `[切札] ${change.text}`, "event", {
+        actorPlayerId: change.playerKey as PlayerKey, actorName: getPlayerName(change.playerKey),
+        unitId: change.unitId, unitLabel: change.label, toState: change.to, sourceRequestId: change.requestId, trumpText: change.text,
+      }));
+    }
+
     // 4. ライフ変化 (ダメージ / ドロー) の検知
     // E-2: 算出ダメージと実適用ダメージを明瞭に汎用表示
     for (const pKey of ["p1", "p2"]) {
       const prevLife = Array.isArray(prevState.players?.[pKey]?.life) ? prevState.players[pKey].life.length : 0;
       const nextLife = Array.isArray(nextState.players?.[pKey]?.life) ? nextState.players[pKey].life.length : 0;
       const pName = getPlayerName(pKey);
+
+      // 相手のライフ表示: 10以上なら "10枚以上" とし正確枚数を秘匿
+      const isOpponent = viewerPlayerId && pKey !== viewerPlayerId;
+      const displayLife = (count: number) => (isOpponent && count >= 10 ? "10枚以上" : `${count}枚`);
+      const source = (actionName?: string) => (actionName ? `「${actionName}」で ` : "");
+
+      const pushDraw = (drawCount: number, remaining: number, actionName?: string) => {
+        const remainingLifeDisplay = displayLife(remaining);
+        events.push(
+          createEvent(
+            "DRAW",
+            `[DRAW] ${source(actionName)}${pName} がライフから ${drawCount}枚 ドローしました (残りライフ: ${remainingLifeDisplay})`,
+            "event",
+            {
+              actorPlayerId: pKey as PlayerKey,
+              actorName: pName,
+              drawCount,
+              remainingLifeDisplay,
+            }
+          )
+        );
+      };
+
+      const pushDamage = (diff: number, remaining: number, calc?: number, actionName?: string) => {
+        const remainingLifeDisplay = displayLife(remaining);
+        events.push(
+          createEvent(
+            "DAMAGE",
+            calc !== undefined && calc !== diff
+              ? `[DAMAGE] ${pName} にダメージ適用 (算出ダメージ: ${calc} / 実適用: ${diff}) (残りライフ: ${remainingLifeDisplay})`
+              : `[DAMAGE] ${source(actionName)}${pName} に ${diff} ダメージ！ (残りライフ: ${remainingLifeDisplay})`,
+            "event",
+            {
+              actorPlayerId: pKey as PlayerKey,
+              actorName: pName,
+              damageAmount: diff,
+              calculatedDamage: calc ?? diff,
+              remainingLifeDisplay,
+            }
+          )
+        );
+      };
+
+      // 切札のアクション（革命ドロー、反撃など）で減った分があれば、理由ごとに分けて書く
+      const losses = findLifeLosses(canonicalEvents ?? [], pKey, prevLife);
+      if (losses.some((l) => l.actionName)) {
+        for (const { kind, count, remaining, actionName } of losses) {
+          if (kind === "draw") pushDraw(count, remaining, actionName);
+          else pushDamage(count, remaining, actionName ? undefined : calculatedDamageByPlayer[pKey], actionName);
+        }
+        continue;
+      }
 
       if (prevLife > nextLife) {
         let diff = prevLife - nextLife;
@@ -431,50 +538,8 @@ export class ViewerAwareGameEventFormatter {
         if (diff > 0) {
           const prevHand = Array.isArray(prevState.players?.[pKey]?.hand) ? prevState.players[pKey].hand.length : 0;
           const nextHand = Array.isArray(nextState.players?.[pKey]?.hand) ? nextState.players[pKey].hand.length : 0;
-
-          // 相手のライフ表示: 10以上なら "10枚以上" とし正確枚数を秘匿
-          const isOpponent = viewerPlayerId && pKey !== viewerPlayerId;
-          const remainingLifeDisplay = isOpponent && nextLife >= 10 ? "10枚以上" : `${nextLife}枚`;
-
-          if (nextHand > prevHand) {
-            const drawCount = nextHand - prevHand;
-            events.push(
-              createEvent(
-                "DRAW",
-                `[DRAW] ${pName} がライフから ${drawCount}枚 ドローしました (残りライフ: ${remainingLifeDisplay})`,
-                "event",
-                {
-                  actorPlayerId: pKey as PlayerKey,
-                  actorName: pName,
-                  drawCount,
-                  remainingLifeDisplay,
-                }
-              )
-            );
-          } else {
-            const calc = calculatedDamageByPlayer[pKey];
-            let dmgMsg: string;
-            if (calc !== undefined && calc !== diff) {
-              dmgMsg = `[DAMAGE] ${pName} にダメージ適用 (算出ダメージ: ${calc} / 実適用: ${diff}) (残りライフ: ${remainingLifeDisplay})`;
-            } else {
-              dmgMsg = `[DAMAGE] ${pName} に ${diff} ダメージ！ (残りライフ: ${remainingLifeDisplay})`;
-            }
-
-            events.push(
-              createEvent(
-                "DAMAGE",
-                dmgMsg,
-                "event",
-                {
-                  actorPlayerId: pKey as PlayerKey,
-                  actorName: pName,
-                  damageAmount: diff,
-                  calculatedDamage: calc ?? diff,
-                  remainingLifeDisplay,
-                }
-              )
-            );
-          }
+          if (nextHand > prevHand) pushDraw(nextHand - prevHand, nextLife);
+          else pushDamage(diff, nextLife, calculatedDamageByPlayer[pKey]);
         }
       }
     }
@@ -590,6 +655,8 @@ export class ViewerAwareGameEventFormatter {
     for (const cev of canonicalEvents) {
       if (cev.type === "card.revealed") {
         const rev = cev as CardRevealedEvent;
+        // 切札が表になったことは、[切札] の行に書いてある
+        if (findPlayerZone(rev.fromZone)?.key === "trumps") continue;
         const actorName = getPlayerName(rev.revealedBy);
         const suitSymbol = formatSuitSymbol(rev.suit);
         const cardDisplay = `${suitSymbol}${rev.rank}`;

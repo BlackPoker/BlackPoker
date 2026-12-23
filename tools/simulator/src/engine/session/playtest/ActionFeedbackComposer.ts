@@ -119,6 +119,22 @@ export class ActionFeedbackComposer {
 
         consumedIndices.add(i);
 
+        // このアクションで切札が動いた・切札の能力が働いたときは、それを書く（全部は記録に出るので、1つ目だけ）
+        const trumpEvents = events.flatMap((e, j) => (e.trumpText && ev.requestId && e.sourceRequestId === ev.requestId ? [j] : []));
+        if (trumpEvents.length > 0) {
+          trumpEvents.forEach((j) => consumedIndices.add(j));
+          items.push({
+            id: `flash-${ev.id}-${events[trumpEvents[0]].id}`,
+            category: "action",
+            actorName: ev.actorName,
+            actionName: ev.actionName,
+            mainText: `${ev.actorName || "プレイヤー"}「${ev.actionName || "アクション"}」`,
+            subText: `→ ${events[trumpEvents[0]].trumpText}`,
+            detailBadge: "切札",
+          });
+          continue;
+        }
+
         // 同一トランジション内の UNIT_STATE_CHANGED を探す
         // A. Causality 一意性規則:
         // 1. sourceRequestId の完全一致を最優先
@@ -258,6 +274,13 @@ export class ActionFeedbackComposer {
           subText: ev.remainingLifeDisplay ? `残ライフ: ${ev.remainingLifeDisplay}` : undefined,
           detailBadge: `+${ev.drawCount ?? 1} DRAW`,
         });
+        continue;
+      }
+
+      // 4.5. アクションと結び付かない切札の動き
+      if (ev.trumpText) {
+        consumedIndices.add(i);
+        items.push({ id: `flash-${ev.id}`, category: "state", actorName: ev.actorName, mainText: ev.trumpText, detailBadge: "切札" });
         continue;
       }
 

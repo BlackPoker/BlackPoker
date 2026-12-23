@@ -9,6 +9,17 @@ export interface StagePanelProps {
   highlightedRequestId?: string | null;
   battleRelationMap?: ReadonlyMap<string, UnitBattleDisplayInfo> | Map<string, UnitBattleDisplayInfo>;
   viewerPlayerId?: string;
+  /** 誘発したものの処理が終わるのを待っているリクエスト（waitingRequestFor で作る）。まだステージにはない */
+  waitingRequest?: ActionRequest;
+}
+
+/** 払ったコストの文。2枚以上まとめて捨てた札は、払った人のほかには枚数だけ（相手に見えるのは、墓地の一番上の1枚だけ） */
+function costText(req: any, viewerPlayerId?: string): string {
+  const discarded = req.selectedCostPayment?.discardedCardIds ?? [];
+  const summary: string | undefined = req.paidCostSummary || req.selectedCostPayment?.summary;
+  if (!summary) return req.cost ? `Cost: ${req.cost}` : "Cost: なし";
+  const isHidden = discarded.length > 1 && viewerPlayerId !== undefined && viewerPlayerId !== req.controller;
+  return `Cost: ${isHidden ? summary.replace(/(\$D \()[^)]*( 破棄\))/, `$1${discarded.length}枚$2`) : summary}`;
 }
 
 function formatCardCodeDisplay(code?: string): string {
@@ -25,27 +36,29 @@ export const StagePanel: React.FC<StagePanelProps> = ({
   highlightedRequestId,
   battleRelationMap,
   viewerPlayerId,
+  waitingRequest,
 }) => {
   const [showAllMobile, setShowAllMobile] = useState(false);
 
   // Pure StageTargetPresentation を生成 (UnitTarget, RequestTarget, targetedRequestIds)
   const stagePresentation = useMemo(() => {
-    return StageTargetPresenter.buildStageTargetPresentation(requests, battleRelationMap, viewerPlayerId);
-  }, [requests, battleRelationMap, viewerPlayerId]);
+    return StageTargetPresenter.buildStageTargetPresentation(requests, battleRelationMap, viewerPlayerId, waitingRequest);
+  }, [requests, battleRelationMap, viewerPlayerId, waitingRequest]);
 
-  // LIFO: 末尾 (TOP) から先頭 (BOTTOM) へ逆順に表示
+  // LIFO: 末尾 (TOP) から先頭 (BOTTOM) へ逆順に表示。処理待ちのリクエストは、この後で一番上に積まれるので、いちばん上に出す
   const reversedRequests = requests.slice().reverse();
+  const rows = waitingRequest ? [waitingRequest, ...reversedRequests] : reversedRequests;
 
   return (
     <div
       data-testid="stage-panel"
       className={`flex flex-col p-1.5 lg:p-2 rounded border border-zinc-200 bg-white shadow-sm font-sans ${
-        requests.length === 0 ? "lg:flex-row lg:items-center lg:justify-between lg:py-1.5" : ""
+        rows.length === 0 ? "lg:flex-row lg:items-center lg:justify-between lg:py-1.5" : ""
       }`}
     >
       <div
         className={`flex items-center justify-between border-b pb-1 lg:pb-1.5 mb-1 border-zinc-200 ${
-          requests.length === 0 ? "lg:border-b-0 lg:pb-0 lg:mb-0" : ""
+          rows.length === 0 ? "lg:border-b-0 lg:pb-0 lg:mb-0" : ""
         }`}
       >
         <div className="flex items-center gap-1.5">
@@ -55,6 +68,11 @@ export const StagePanel: React.FC<StagePanelProps> = ({
           <span className="text-[10px] px-1.5 py-0.2 rounded font-mono font-bold bg-zinc-100 text-zinc-700 border border-zinc-300">
             {requests.length} 件
           </span>
+          {waitingRequest && (
+            <span className="text-[10px] px-1.5 py-0.2 rounded font-mono font-bold bg-white text-zinc-700 border border-dashed border-zinc-500">
+              処理待ち 1 件
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-2">
           {requests.length > 1 && (
@@ -71,7 +89,7 @@ export const StagePanel: React.FC<StagePanelProps> = ({
         </div>
       </div>
 
-      {requests.length === 0 ? (
+      {rows.length === 0 ? (
         <div
           data-testid="stage-panel-empty"
           className="flex items-center justify-center py-0.5 text-xs text-zinc-400 font-mono"
@@ -83,17 +101,18 @@ export const StagePanel: React.FC<StagePanelProps> = ({
           data-testid="stage-panel-requests"
           className="flex flex-col gap-1 max-h-28 xl:max-h-36 overflow-y-auto pr-0.5"
         >
-          {reversedRequests.map((req, revIdx) => {
+          {rows.map((req, rowIdx) => {
+            const isWaiting = req === waitingRequest;
+            const revIdx = waitingRequest ? rowIdx - 1 : rowIdx;
             const origIdx = requests.length - 1 - revIdx;
-            const { isTop, label: stageBadgeLabel } = getStageRequestDisplayIndex(
-              origIdx,
-              requests.length
-            );
+            const { isTop, label: stageBadgeLabel } = isWaiting
+              ? { isTop: false, label: "処理待ち" }
+              : getStageRequestDisplayIndex(origIdx, requests.length);
             const isHighlighted = Boolean(highlightedRequestId && req.id === highlightedRequestId);
             const isTargetRelationRelevant = stagePresentation.targetedRequestIds.has(req.id);
             // Mobile では展開されていない場合、TOP、ハイライト対象、または別リクエストからのターゲット対象以外は折りたたむ
             const isHiddenOnMobile =
-              !isTop && !isHighlighted && !isTargetRelationRelevant && !showAllMobile;
+              !isWaiting && !isTop && !isHighlighted && !isTargetRelationRelevant && !showAllMobile;
 
             const actionName = req.action?.name || req.actionId;
             const controllerName = req.controller === "p1" ? "Player A" : "Player B";
@@ -104,18 +123,17 @@ export const StagePanel: React.FC<StagePanelProps> = ({
               : undefined;
 
             // コスト表示の判定
-            const costSummary = req.paidCostSummary || req.selectedCostPayment?.summary;
-            const costLabel = costSummary
-              ? `Cost: ${costSummary}`
-              : (req.cost ? `Cost: ${req.cost}` : "Cost: なし");
+            const costLabel = costText(req, viewerPlayerId);
 
             // ターゲット情報の整形 (StageTargetPresenter 由来)
             const targetLabels = stagePresentation.requestTargetLabels.get(req.id);
             const targetStr = targetLabels && targetLabels.length > 0 ? targetLabels.join(", ") : undefined;
-            const statusText = (req.status || "pending").toUpperCase();
+            const statusText = isWaiting ? "WAITING" : (req.status || "pending").toUpperCase();
 
             let borderAndBgClass = "bg-white border-zinc-200 text-zinc-800";
-            if (isHighlighted) {
+            if (isWaiting) {
+              borderAndBgClass = "bg-white border-dashed border-zinc-500 text-zinc-800";
+            } else if (isHighlighted) {
               borderAndBgClass = "bg-zinc-100 border-2 border-zinc-950 shadow-md ring-2 ring-zinc-950 text-zinc-950";
             } else if (isTop) {
               borderAndBgClass = "bg-zinc-50 border-zinc-950 shadow-sm ring-1 ring-zinc-950 text-zinc-950";
@@ -124,6 +142,7 @@ export const StagePanel: React.FC<StagePanelProps> = ({
             return (
               <div
                 key={req.id || revIdx}
+                data-testid={isWaiting ? "stage-panel-waiting" : undefined}
                 className={`flex flex-col p-1 sm:p-1.5 rounded border transition-all ${
                   isHiddenOnMobile ? "hidden lg:flex" : "flex"
                 } ${borderAndBgClass}`}
@@ -196,6 +215,9 @@ export const StagePanel: React.FC<StagePanelProps> = ({
                     </span>
                   )}
                 </div>
+                {isWaiting && (
+                  <div className="mt-0.5 text-[10px] text-zinc-600">先に誘発したものの処理が終わるのを待っています</div>
+                )}
               </div>
             );
           })}

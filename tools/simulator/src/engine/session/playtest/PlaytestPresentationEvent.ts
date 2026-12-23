@@ -17,6 +17,8 @@ export type PlaytestPresentationEventKind =
   | "STAGE_REMOVED"
   | "DAMAGE_JUDGE"
   | "BULWARK_JUDGE"
+  | "TRUMP_CHANGED"
+  | "TRUMP_EFFECT"
   | "GENERIC";
 
 /**
@@ -52,6 +54,8 @@ export interface PlaytestPresentationEvent extends FormattedLogEntry {
   readonly calculatedDamage?: number;
   readonly remainingLifeDisplay?: string;
   readonly drawCount?: number;
+  /** 切札の行（TRUMP_CHANGED、TRUMP_EFFECT）の、印を除いた文。画面の上に出す知らせに使う */
+  readonly trumpText?: string;
   readonly timestamp?: string;
 }
 

@@ -9,6 +9,11 @@ import { AttackerSelectionEditor, buildUnitSetSelectionModel } from "./AttackerS
 import { BattleRelationPresenter, type UnitBattleDisplayInfo } from "../game/BattleRelationPresenter";
 import { RichCardText } from "../common/RichCardText";
 import { CardView } from "../game/CardView";
+import { describeTrump, isTrumpUnit } from "../game/TrumpPresenter";
+import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
+import { describeDecisionKind } from "./decisionKinds";
+import type { EffectSelection } from "../../domain/decision/DecisionCatalog";
+import type { UnitView } from "../../domain/decision/PlayerObservation";
 
 export interface DecisionPanelDraftState {
   readonly decisionId: string;
@@ -40,6 +45,13 @@ export interface DecisionPanelProps {
   readonly disabled?: boolean;
 }
 
+/** 一覧で分類を書くアクションの種類。ここにない種類（今までの7形式のもの）は、分類を書かない */
+const ACTION_TYPE_LABELS: Readonly<Record<string, string>> = { trumpOperation: "切札操作" };
+
+function actionTypeLabel(actionId: string): string | undefined {
+  const type = getPresentationRules().actions.find((a) => a.id === actionId)?.type;
+  return type && ACTION_TYPE_LABELS[type];
+}
 
 /**
  * コスト支払い要素の表示用文字列を生成します。
@@ -113,6 +125,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
 
   const catalog = request.catalog;
   const patterns = request.patterns;
+  const decisionKind = describeDecisionKind(request);
+  const isChoiceLayout = decisionKind.layout === "choice";
 
   // 同一 decisionId でブレークポイント跨ぎ (1023px <-> 1024px) が発生した場合、draftStateRef から復元
   const matchingDraft =
@@ -492,6 +506,16 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     return new Map<string, UnitBattleDisplayInfo>();
   }, [battleRelationMap, request.observation]);
 
+  // 切札（unitId → 観測の切札）。対象に選ぶ切札は、カタログの targetSelection にだけ入っている
+  const trumpUnits = useMemo(
+    () => new Map<string, UnitView>((request.observation?.players ?? []).flatMap((p) => (p.trumps ?? []).map((t) => [t.unitId, t] as const))),
+    [request.observation]
+  );
+  const selectedTrumpId = (eff: EffectSelection): string | undefined => {
+    const unitId = eff.targetSelection?.targetUnitId;
+    return unitId !== undefined && trumpUnits.has(unitId) ? unitId : undefined;
+  };
+
   // EFFECT_RESOLUTION 時のアタッカー・ブロッカー情報の Observation 照合 & 番号マッピング
   // ※ 独自番号ロジックは一切作らず、BattleRelationPresenter / effectiveBattleRelationMap を SSOT として使用。
   // ※ P1/P2 双方の「①」の曖昧性を除去するため、「自分」「相手」の owner-relative プレフィックスを付与。
@@ -516,6 +540,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     const candidateUnitIds = new Set<string>();
     for (const eff of (catalog.effectSelections || [])) {
       if (eff.selectionType === "card") continue;
+      const trumpId = selectedTrumpId(eff);
+      if (trumpId) candidateUnitIds.add(trumpId);
       if (eff.selectedValues) {
         for (const uId of eff.selectedValues) {
           if (allFieldUnits.has(uId) || eff.selectionType === "unit" || eff.selectionType === "target") {
@@ -618,7 +644,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     });
 
     return map;
-  }, [catalog.effectSelections, request.observation, request.playerId, effectiveBattleRelationMap]);
+  }, [catalog.effectSelections, request.observation, request.playerId, effectiveBattleRelationMap, trumpUnits]);
 
   // EFFECT_RESOLUTION 用の人間可読パターンリスト
   const humanReadableEffectPatterns = useMemo(() => {
@@ -636,7 +662,19 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       }
 
       const eff = p.effectSelectionRef !== undefined ? catalog.effectSelections[p.effectSelectionRef] : undefined;
-      if (!eff) return { patternIndex: idx, label: "効果の選択", selectedValues: [] };
+      if (!eff) return { patternIndex: idx, label: p.kind === "PASS" ? "PASS" : "効果の選択", selectedValues: [] };
+
+      // 切札を1枚選ぶ（オープンなど）。伏せてある札は、表にしたときの名前も添える
+      const trumpId = selectedTrumpId(eff);
+      if (trumpId) {
+        const { faceUpName } = describeTrump(trumpUnits.get(trumpId)!);
+        const name = eff.targetSelection?.primaryLabel ?? eff.summary ?? "切札";
+        return {
+          patternIndex: idx,
+          label: `${unitNumberMap.get(trumpId)?.badge ?? ""} ${name}${faceUpName ? `（表にすると ${faceUpName}）` : ""}`.trim(),
+          selectedValues: [trumpId],
+        };
+      }
 
       // 0. カード選択 (selectionType === "card" / 手札破棄等)
       if (eff.selectionType === "card") {
@@ -723,7 +761,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         label: `${item.label} [${currentIndex}]`,
       };
     });
-  }, [patterns, catalog, unitNumberMap]);
+  }, [patterns, catalog, unitNumberMap, trumpUnits]);
 
   // 盤面クリック選択 (selectedUnitIdsFromBoard / lastBoardUnitClick) との連動
   useEffect(() => {
@@ -766,7 +804,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       return;
     }
 
-    if (request.source?.type === "EFFECT_RESOLUTION") {
+    if (isChoiceLayout) {
       const isBlockAssignment = isBlockAssignmentRequest(request);
       if (isBlockAssignment) {
         // BlockAssignmentEditor 側で処理
@@ -835,7 +873,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     const markers = new Map<string, { badge: string; isSelected: boolean }>();
     const NUMBER_BADGES = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫", "⑬", "⑭", "⑮", "⑯"];
 
-    if (request.source?.type === "EFFECT_RESOLUTION" || request.source?.type === "ZONE_TOP_SELECTION") {
+    if (isChoiceLayout) {
       const isBlockAssignment = isBlockAssignmentRequest(request);
       if (isBlockAssignment) {
         const assignedBlockerIds = new Set<string>();
@@ -1041,10 +1079,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       }
 
       if (e.key === "Enter") {
-        const isEffectOrZoneTop =
-          request.source?.type === "EFFECT_RESOLUTION" || request.source?.type === "ZONE_TOP_SELECTION";
-
-        if (!isEffectOrZoneTop) {
+        if (!isChoiceLayout) {
           // ACTION_REQUEST
           if (finalMatchedPatternIndex !== null && finalMatchedPatternIndex !== -1) {
             const isImmediate = selectedAction?.speed === "immediate";
@@ -1062,7 +1097,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
             }
           }
         } else {
-          // EFFECT_RESOLUTION / ZONE_TOP_SELECTION
+          // 選択肢を並べて1つ選ぶ画面
           const isBlockAssignment = isBlockAssignmentRequest(request);
           if (isBlockAssignment) {
             if (selectedBlockPatternRef !== null) {
@@ -1105,8 +1140,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     onSubmit,
   ]);
 
-  // EFFECT_RESOLUTION / ZONE_TOP_SELECTION 時の UI
-  if (request.source?.type === "EFFECT_RESOLUTION" || request.source?.type === "ZONE_TOP_SELECTION") {
+  // 選択肢を並べて1つ選ぶ画面（効果の途中の選択、墓地の一番上、知らない種類の判断）
+  if (isChoiceLayout) {
     const isZoneTopSelection = request.source?.type === "ZONE_TOP_SELECTION";
     const isBlockAssignment = isBlockAssignmentRequest(request);
     const isCardSelection = (catalog.effectSelections || []).some(
@@ -1126,16 +1161,21 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         ? buildUnitSetSelectionModel(request)
         : null;
     const isUnitSetSelection = Boolean(unitSetModel?.isUnitSetSelection);
+    const isTrumpSelection = isUnitSelection && [...unitNumberMap.keys()].length > 0 && [...unitNumberMap.keys()].every((id) => trumpUnits.has(id));
 
-    const headerTitle = isZoneTopSelection
-      ? "墓地TOPを選択"
-      : isBlockAssignment
-      ? "ブロッカー指定"
+    const headerTitle =
+      decisionKind.title ??
+      (isBlockAssignment
+        ? "ブロッカー指定"
+        : isTrumpSelection
+        ? "切札を選択"
+        : isUnitSelection
+        ? "対象ユニットを選択"
+        : "効果を選択");
+
+    const guideLabel = isTrumpSelection
+      ? "切札を選択（盤面をタップまたは下記から選択）:"
       : isUnitSelection
-      ? "対象ユニットを選択"
-      : "効果を選択";
-
-    const guideLabel = isUnitSelection
       ? "対象ユニットを選択（盤面をタップまたは下記から選択）:"
       : "選択肢（盤面をタップまたは下記から選択）:";
 
@@ -1150,7 +1190,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         >
           <div>
             <span className="inline-block rounded bg-zinc-950 text-white px-1.5 py-0.2 text-[10px] font-mono font-black uppercase tracking-wider">
-              {isZoneTopSelection ? "ZONE TOP SELECTION" : "EFFECT SELECTION"}
+              {decisionKind.badge}
             </span>
             <h2 className="text-sm font-bold text-zinc-950 mt-0.5 tracking-wide">
               {request.playerId === "p1" ? "Player A" : "Player B"} の{headerTitle}
@@ -1291,14 +1331,14 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         <div>
           <div className="flex items-center gap-1.5 font-mono">
             <span className="inline-block rounded bg-zinc-100 border border-zinc-300 px-1.5 py-0.2 text-[10px] font-bold uppercase tracking-wider text-zinc-700">
-              DECISION
+              {decisionKind.badge}
             </span>
             <span className="inline-block rounded bg-zinc-50 border border-zinc-200 text-zinc-500 px-1.5 py-0.2 text-[10px] font-bold">
               未リクエスト
             </span>
           </div>
           <h2 className="text-sm font-bold text-zinc-950 mt-0.5 tracking-wide">
-            {request.playerId === "p1" ? "Player A" : "Player B"} の行動選択
+            {request.playerId === "p1" ? "Player A" : "Player B"} の{decisionKind.title}
           </h2>
         </div>
 
@@ -1491,6 +1531,9 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
                   }`}
                 >
                   <div className="font-bold text-xs font-serif">{act.actionName || act.actionId}</div>
+                  {actionTypeLabel(act.actionId) && (
+                    <div className={`text-[10px] mt-0.5 font-bold ${isSelected ? "text-zinc-200" : "text-zinc-500"}`}>{actionTypeLabel(act.actionId)}</div>
+                  )}
                   <div className={`text-[11px] mt-0.5 font-mono ${isSelected ? "text-zinc-200" : "text-zinc-600"}`}>
                     {act.timing ? `[${act.timing}]` : ""} {act.cost ? `Cost: ${act.cost}` : ""}
                   </div>

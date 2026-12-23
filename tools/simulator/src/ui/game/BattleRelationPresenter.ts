@@ -1,4 +1,5 @@
 import { PlayerObservation } from "../../domain/decision/PlayerObservation";
+import { describeTrump } from "./TrumpPresenter";
 
 /**
  * UI Presentation 専用のバトル関係（アタッカー・ブロッカー番号マッピング）構築ユーティリティ
@@ -142,6 +143,23 @@ export class BattleRelationPresenter {
         map.set(unit.unitId, info);
         allUnitsWithPlayer.push({ unit, ownerPlayerKey: pKey });
       });
+
+      // 切札も、対象に選ぶ・対象として出すときに名前が要る。番号はユニットの続き（相手の裏切札は「裏切札」だけになる）
+      for (const unit of observation?.players?.find((p) => p.playerId === pKey)?.trumps ?? []) {
+        const badge = targetCount < this.DIGITS.length ? this.DIGITS[targetCount] : `(${targetCount + 1})`;
+        targetCount++;
+        const { name, cardText } = describeTrump(unit);
+        const humanLabel = `${name} ${cardText}`.trim();
+        map.set(unit.unitId, {
+          unitId: unit.unitId,
+          badge,
+          label: `${badge} ${humanLabel}`,
+          humanLabel,
+          ownerPlayerKey: pKey,
+          blockedByBadges: [],
+          blockedByHumanLabels: [],
+        });
+      }
     }
 
     // 4. アタッカーとブロッカーの双方向関係を解決

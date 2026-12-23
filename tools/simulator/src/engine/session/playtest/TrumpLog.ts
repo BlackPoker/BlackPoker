@@ -1,0 +1,126 @@
+import type { CanonicalGameEvent } from "../../../domain/log/CanonicalMatchLog";
+import type { CombatResult } from "../../../domain/rules/DamageJudgeResult";
+import type { ComponentDefinition } from "../../../domain/rules/RulePackage";
+import { formatCardList } from "../../rules/cardUtils";
+import { resolveTrumpComponent } from "../../rules/trumpUtils";
+import { getPresentationRules } from "./PresentationRules";
+
+/**
+ * 切札に関わる記録の文。名前と能力は、ルールの定義から引く（切札やアクションの名前を書いた分岐は作らない）。
+ * viewer は記録を見る人。undefined は、2人で1つの記録を見る対戦（Human vs Human）で、2人とも見てよいものだけを書く。
+ */
+
+type PlayerName = (playerKey: string) => string;
+
+export interface TrumpChange {
+  readonly playerKey: string;
+  readonly unitId: string;
+  readonly to: "up" | "down" | "grave";
+  /** 例: "Player A の 要塞 ♣9"。見えない札は「裏切札」 */
+  readonly label: string;
+  readonly text: string;
+  readonly requestId?: string;
+}
+
+const CHANGE_TEXT: Record<TrumpChange["to"], string> = {
+  up: "が表になりました",
+  down: "が裏になりました",
+  grave: "が墓地へ送られました",
+};
+
+const playerKeys = (state: any): string[] => Object.keys(state?.players ?? {});
+const trumpsOf = (state: any, key: string): any[] => state?.players?.[key]?.trumps ?? [];
+
+const trumpComponent = (unit: any): ComponentDefinition | undefined => resolveTrumpComponent(unit, getPresentationRules().components);
+
+/** 切札を動かしたリクエスト */
+function causeOf(trump: any, events: readonly CanonicalGameEvent[]): string | undefined {
+  for (const e of events) {
+    if (e.type === "unit.transformed" && e.sourceUnitId === trump.unitId) return e.cause?.requestId;
+    if (e.type === "card.moved" && (trump.cards ?? []).some((c: any) => c.id === e.cardId)) return e.cause?.requestId;
+  }
+  return undefined;
+}
+
+/** 前と後の盤面を比べて、表・裏・墓地になった切札を拾う */
+export function findTrumpChanges(prevState: any, nextState: any, viewer: string | undefined, playerName: PlayerName, events: readonly CanonicalGameEvent[] = []): TrumpChange[] {
+  const changes: TrumpChange[] = [];
+  for (const playerKey of playerKeys(prevState)) {
+    for (const before of trumpsOf(prevState, playerKey)) {
+      const after = trumpsOf(nextState, playerKey).find((t) => t.unitId === before.unitId);
+      if (after && after.face === before.face) continue;
+      const to = !after ? "grave" : after.face === "down" ? "down" : "up";
+      // 表だったか、表になった札は、2人とも見ている。伏せたまま動いた札の中身は、持ち主だけが知っている
+      const seen = to === "up" ? after : before;
+      const isPublic = seen.face !== "down" || viewer === playerKey;
+      const label = `${playerName(playerKey)} の ${trumpComponent(seen)?.name ?? "切札"}${isPublic ? ` ${formatCardList(seen.cards)}` : ""}`;
+      changes.push({ playerKey, unitId: before.unitId, to, label, text: `${label} ${CHANGE_TEXT[to]}`, requestId: causeOf(before, events) });
+    }
+  }
+  return changes;
+}
+
+/** 表切札のうち、能力 has を持つものの「Player A の 革命」 */
+function faceUpTrumpsWith(state: any, has: (component: ComponentDefinition) => boolean, playerName: PlayerName, keys = playerKeys(state)): string[] {
+  return keys.flatMap((key) =>
+    trumpsOf(state, key)
+      .filter((t) => t.face !== "down")
+      .map(trumpComponent)
+      .filter((c) => c !== undefined && has(c))
+      .map((c) => `${playerName(key)} の ${c!.name}`)
+  );
+}
+
+/** 判定の規則ごとの説明。規則が増えると、ここに足すまで型エラーになる */
+const JUDGE_RULE_TEXT: Record<Exclude<NonNullable<CombatResult["ruleVariant"]>, "normal">, string> = {
+  revolution: "判定が逆になりました（大きい方が墓地へ）",
+};
+
+/** ダメージ判定の規則を変えた切札の文。規則が変わっていないときと、同じ大きさで結果が変わらないときは undefined */
+export function describeJudgeRule(combat: CombatResult, state: any, playerName: PlayerName): string | undefined {
+  const { ruleVariant, differenceDamage } = combat;
+  if (!ruleVariant || ruleVariant === "normal" || combat.attackerMovedToGrave === combat.blockersMovedToGrave.length > 0) return undefined;
+  const sources = faceUpTrumpsWith(state, (c) => (c.abilities ?? []).some((a) => a.damageJudgeModifier?.rule === ruleVariant), playerName);
+  const damage = differenceDamage ? `。差の ${differenceDamage.amount} 点のダメージを ${playerName(differenceDamage.targetPlayerKey)} が受けます` : "";
+  return `${sources.length > 0 ? `${sources.join("、")} で、` : ""}${JUDGE_RULE_TEXT[ruleVariant]}${damage}`;
+}
+
+/** 効果の手順（if などの中も含む）から、dealDamage の対象を集める */
+function damageTargets(effect: any): string[] {
+  if (!effect || typeof effect !== "object") return [];
+  if (Array.isArray(effect)) return effect.flatMap(damageTargets);
+  const own = typeof effect.dealDamage?.target === "string" ? [effect.dealDamage.target] : [];
+  return [...own, ...Object.values(effect).flatMap(damageTargets)];
+}
+
+/** dealDamage の対象の言葉が、どのプレイヤーか。分からなければ undefined（防いだとは書かない） */
+function damagedPlayer(target: string, request: any, state: any): string | undefined {
+  const targets: any[] = request.targets ?? [];
+  if (target === "targetPlayer") return targets.find((t) => t.type === "player")?.targetPlayerKey;
+  if (target !== "targetOwner") return undefined;
+  const unitId = targets.find((t) => t.type === "unit")?.unitId;
+  return playerKeys(state).find((key) => [...(state.players[key].field ?? []), ...trumpsOf(state, key)].some((u) => u.unitId === unitId));
+}
+
+/**
+ * 切札が防いだダメージの文。
+ * エンジンは、ダメージのないアクションでも「防ぐ人」を決めておくので、効果にその人へのダメージがあるときだけ書く。
+ */
+export function describePreventedDamage(request: any, state: any, playerName: PlayerName): string[] {
+  const protectedPlayers: readonly string[] = request.damagePreventedFor ?? [];
+  if (protectedPlayers.length === 0) return [];
+  const hit = new Set(damageTargets(request.action?.effect).map((t) => damagedPlayer(t, request, state)));
+  return protectedPlayers
+    .filter((key) => hit.has(key))
+    .map((key) => {
+      const sources = faceUpTrumpsWith(state, (c) => (c.abilities ?? []).some((a) => a.preventDamage), playerName, [key]);
+      return `${sources.join("、") || playerName(key)} が、「${request.action?.name ?? request.actionId}」のダメージを防ぎました`;
+    });
+}
+
+/** 切札で使えるようになるアクション（革命ドロー、反撃など）なら、その名前 */
+export function trumpActionName(actionId: string | undefined): string | undefined {
+  const { components, actions } = getPresentationRules();
+  if (!actionId || !components.some((c) => c.type === "trump" && c.actions?.includes(actionId))) return undefined;
+  return actions.find((a) => a.id === actionId)?.name;
+}
