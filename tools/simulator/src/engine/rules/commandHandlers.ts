@@ -1009,10 +1009,12 @@ export function dealDamageHandler(
 
     const damageContext = { ...context, targetPlayerKey };
 
-    // 要塞などのダメージ無効化常在能力の適用チェック
-    if (abilityEvaluator.shouldPreventDamage(damageContext)) {
-      return;
-    }
+    // 要塞など、効果のダメージを受けない能力。効果を発揮する直前に決めたもの（resolveRequest）を使う
+    const { currentRequest } = context;
+    const isPrevented = currentRequest
+      ? currentRequest.damagePreventedFor?.includes(targetPlayerKey)
+      : abilityEvaluator.shouldPreventDamage(damageContext);
+    if (isPrevented) return;
 
     const resolvedAmount = expressionEvaluator.resolveBindingValue(amount, damageContext);
     if (typeof resolvedAmount !== "number" || Number.isNaN(resolvedAmount)) {

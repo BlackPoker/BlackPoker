@@ -9,6 +9,7 @@ import { ActionCostEvaluator } from "../rules/ActionCostEvaluator";
 import { resolveKeyCardSourceZone, getKeyCardsFromSource } from "../rules/keyCardUtils";
 import { PatternInstantiationError } from "../../domain/decision/PatternInstantiationError";
 import { revealUnitIds } from "./hiddenNames";
+import { findPlacedUnit } from "../rules/unitLookup";
 
 /**
  * 選択された LegalPattern の検証、復元、および ActionRequest の構築を行うクラス。
@@ -81,13 +82,15 @@ export class PatternExecutor {
 
   /**
    * LegalPattern から ActionRequest を構築してステージに積載します（解決は行いません）。
+   * placement に "none" を渡すと、ステージに積まずに返します（コアフロー[4]だけを行う）。
    */
   static createRequestFromPattern(
     pattern: LegalPattern,
     request: DecisionRequest,
     state: any,
     rulePackage: RulePackage,
-    registry: CommandRegistry
+    registry: CommandRegistry,
+    placement?: "none"
   ): { actionRequest: ActionRequest; context: CommandContext } {
     const catalog = request.catalog;
 
@@ -133,14 +136,9 @@ export class PatternExecutor {
 
     if (targetSel) {
       if (targetSel.targetType === "unit" && targetSel.targetUnitId) {
-        for (const [pKey, p] of Object.entries<any>(state.players || {})) {
-          const u = p.field?.find((unit: any) => unit.unitId === targetSel.targetUnitId);
-          if (u) {
-            targetComponent = u;
-            targetPlayerKey = pKey;
-            break;
-          }
-        }
+        const placed = findPlacedUnit(state, targetSel.targetUnitId);
+        targetComponent = placed?.unit;
+        targetPlayerKey = placed?.ownerKey;
       } else if (targetSel.targetType === "player" && targetSel.targetPlayerKey) {
         targetPlayerKey = targetSel.targetPlayerKey;
       } else if (targetSel.targetType === "request" && targetSel.targetRequestId) {
@@ -180,6 +178,7 @@ export class PatternExecutor {
       selectedCostPayment: costPayment,
       sourcePatternId,
       decisionId: request.decisionId,
+      placement,
     });
 
 

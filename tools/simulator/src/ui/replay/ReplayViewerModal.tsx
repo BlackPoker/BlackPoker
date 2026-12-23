@@ -510,7 +510,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
   let battleRelationMap: Map<string, any> = new Map();
 
   if (reconResult?.status === "SUCCESS" && reconResult.currentGameState) {
-    const obs = ObservationFactory.createObservation(reconResult.currentGameState, viewerPerspective);
+    const obs = ObservationFactory.createObservation(reconResult.currentGameState, viewerPerspective, { components: fullRulePackage.components });
     const topPlayerKey = viewerPerspective === "p1" ? "p2" : "p1";
     const bottomPlayerKey = viewerPerspective;
 

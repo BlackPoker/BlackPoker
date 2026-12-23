@@ -93,7 +93,7 @@ actions:
 
 ## 3. 効果が解決する順番
 
-1. **リクエストする。** タイミング、起動条件、キーカード、コスト、対象を確かめ、コストを払う。
+1. **リクエストする。** タイミング、起動条件、キーカード、コスト、対象を確かめ、コストを払う。コストで何かが誘発したら、先にそれを処理する。
    - `speed: normal` なら、ステージに乗る。全員がパスするたびに、ステージの一番上の1つが 2 に進む。
    - `speed: immediate` なら、すぐに 2 に進む。
 2. **対象を確かめ直す。** リクエストの後に対象がいなくなったり、条件に合わなくなったりしていたら、効果は起きない（4 に進む）。
@@ -102,7 +102,7 @@ actions:
 
 ### 誘発したアクション
 
-出来事が起きるたびに、ターンプレイヤーから順に、その人が持つアクションの `triggerCondition` を見ます。合えば誘発して、**そのアクションを持っているプレイヤーがコントローラーになります**（だれのターンでも、チャンスがなくてもよい）。2人とも同じアクションを持っているので、「自分の」「対戦相手が」「ターンプレイヤーであり」は、必ず `triggerCondition` に書きます。
+出来事が起きるたびに、ターンプレイヤーから順に、その人が持つアクションの `triggerCondition` を見ます。合えば誘発して、**そのアクションを持っているプレイヤーがコントローラーになります**（だれのターンでも、チャンスがなくてもよい）。アクションの一覧は、プレイヤーごとに持ちます。共通のアクションは2人とも持ち、切札の `actions` に書いたアクションは、その切札を持つ人だけが持ちます。共通のアクションも、2人が同じ切札を持つときの切札のアクションも、2人で持っているので、「自分の」「対戦相手が」「ターンプレイヤーであり」は、必ず `triggerCondition` に書きます。
 
 | 公式の文 | 書き方 |
 |---|---|
@@ -111,15 +111,14 @@ actions:
 | 自分の場から墓地に移った | `fromZone: field`、`toZone: grave`、`card: { owner: self }` |
 | 対戦相手が手札を捨てた | `fromZone: hand`、`toZone: grave`、`card: { owner: opponent }` |
 
-誘発したものは、たまります。たまったものは、通常のアクションがステージに乗った後と、アクションが解決した後に、次の順で1つずつ取り出します。
+誘発したものは、たまります。たまったものは、アクションをリクエストしてコストを払った後、通常のアクションがステージに乗った後、アクションが解決した後に、全部処理します（公式のコアフローの [5] 誘発チェック）。
 
-1. 即時（`immediate`）が、通常（`normal`）より先
-2. ターンプレイヤーのものが先
-3. メイン（`main`）、クイック（`quick`）、いつでも（`always`）の順
-4. 先に誘発したものが先
+1. 即時（`immediate`）を、ターンプレイヤーから順に、1人ずつ処理する。1人の中では、メイン（`main`）を全部、次にクイック（`quick`）を全部。途中で新しく誘発したものがその人のものなら、それも終えてから、次の人に移る。
+2. 即時がなくなったら、通常（`normal`）を、同じ順で処理する。
+3. 同じ人の、同じスピードとタイミングのものは、先に誘発したものが先。公式では、その人が選ぶ（[5-D-2]）が、Simulator はまだ聞かない。
 
 - 即時のものは、取り出したらすぐに解決します。
-- コストやキーカードで誘発した即時のものは、元のアクションが通常なら、それより先に解決します。元のアクションが即時なら、元のアクションが解決した後です。
+- コストやキーカードで誘発したものは、元のアクションの解決や、ステージに乗せることより先に処理します。
 - 通常のメインは、ステージが空でなければ捨てます。1つの出来事で2人のメインが誘発したら、ターンプレイヤーのものだけが乗ります。
 - そのほかの通常のものは、取り出した順に**ステージに乗せる**だけです。解決するのは、**最後に乗せたものから**です。
 
@@ -140,7 +139,7 @@ actions:
 | `id` | 文字 | **必ず書く** | アクションの名前（コードと記録が使う）。ほかと重なると、読み込むときにエラーになる。 |
 | `name` | 文字 | **必ず書く** | 画面に出る名前。 |
 | `ruby` | 文字 |  | **書いても読まれない。** 読みがな。 |
-| `type` | `basic`：基本<br>`summon`：召喚<br>`magic`：魔法<br>`triggered`：誘発魔法<br>`packOperation`：パック操作<br>`rareCardOperation`：レアカード操作 | **必ず書く** | アクションの種類。<br>`triggered` にすると、`request.trigger` が何でも誘発として扱い、プレイヤーは選べない。<br>魔術士の能力（コスト D をなくす）は、ここが `magic` のアクションにだけ効く。 |
+| `type` | `basic`：基本<br>`summon`：召喚<br>`magic`：魔法<br>`triggered`：誘発魔法<br>`packOperation`：パック操作<br>`rareCardOperation`：レアカード操作<br>`trumpOperation`：切札操作 | **必ず書く** | アクションの種類。<br>`triggered` にすると、`request.trigger` が何でも誘発として扱い、プレイヤーは選べない。<br>魔術士の能力（コスト D をなくす）は、ここが `magic` のアクションにだけ効く。 |
 | `uncounterable` | `true`・`false` | カウンターの対象になる | `true` なら、カウンターの対象にならない。 |
 | `request` | [リクエスト（`request`）](#request) | **必ず書く** | リクエストのしかた。 |
 | `cost` | 文字 | コストなし | コスト。次の記号を並べて書く（例：`BBL`）。`B`：防壁を1体ドライブする。`L`：1点ダメージを受ける。`D`：手札を1枚捨てる。`S`：キャラクター1体を墓地に移す。<br>誘発したアクションでは、即時なら払い、通常なら払わない。 |
@@ -161,7 +160,7 @@ actions:
 |---|---|---|---|
 | `trigger` | `direct`：直接。プレイヤーが選ぶ<br>`triggered`：誘発。`triggerCondition` を満たすと自動で起きる | **必ず書く** | きっかけ。 |
 | `speed` | `normal`：通常。ステージに乗る<br>`immediate`：即時。ステージに乗らず、すぐに解決する | **必ず書く** | スピード。 |
-| `timing` | `main`：メイン。自分のターンで、チャンスを持ち、ステージが空のとき<br>`quick`：クイック。チャンスを持っているとき<br>`block`：チャンスを持ち、ステージが空のとき。今は使っていない<br>`damageJudge`：`main` と同じ条件。今は使っていない<br>`always`：いつでも。誘発の世代交代が使う | **必ず書く** | タイミング。<br>誘発では、`main`・`block`・`damageJudge` をメインとして扱う。誘発した通常のメインは、ステージが空でなければ捨てる（メインが2つ誘発すると、後のものは捨てる）。 |
+| `timing` | `main`：メイン。自分のターンで、チャンスを持ち、ステージが空のとき<br>`quick`：クイック。チャンスを持っているとき<br>`block`：チャンスを持ち、ステージが空のとき。今は使っていない<br>`damageJudge`：`main` と同じ条件。今は使っていない | **必ず書く** | タイミング。<br>誘発では、`main`・`block`・`damageJudge` をメインとして扱う。誘発した通常のメインは、ステージが空でなければ捨てる（メインが2つ誘発すると、後のものは捨てる）。 |
 | `usageLimit` | [使える回数（`usageLimit`）](#usageLimit) | 何回でも | 使える回数。 |
 
 <a id="usageLimit"></a>
@@ -237,7 +236,7 @@ actions:
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
 | `id` | 文字 | **必ず書く** | 対象の名前。<br>効果の中の言葉は種類で決まる（ユニットは `target`、リクエストは `targetRequest`、プレイヤーは `targetPlayer`）。`id` を変えても、効果の中の言葉は変わらない。 |
-| `type` | `unit`：場のユニット<br>`request`：ステージのリクエスト<br>`player`：プレイヤー | `condition` から決まる（`type`、または `component`・`componentType` があるとき） | 対象の種類。新しく書くときは、必ずここに書く。 |
+| `type` | `unit`：場のユニットか、切札<br>`request`：ステージのリクエスト<br>`player`：プレイヤー | `condition` から決まる（`type`、または `component`・`componentType` があるとき） | 対象の種類。新しく書くときは、必ずここに書く。 |
 | `condition` | [対象の条件（`targets` の `condition`）](#targetCondition) | その種類なら何でもよい | 対象の条件。 |
 
 <a id="targetCondition"></a>
@@ -250,10 +249,11 @@ actions:
 |---|---|---|---|
 | `type` | `unit`・`request`・`player` |  | 対象の種類の、別の書き方。`targets` の `type` に書くほうを勧める。 |
 | `component` | 文字 |  | （`unit`）コンポーネントの `id`。 |
-| `componentType` | `character`：キャラクター |  | （`unit`）コンポーネントの種類。<br>コードが見るのは `character` だけ。 |
+| `componentType` | `character`：キャラクター<br>`trump`：切札（切札の置き場から選ぶ） |  | （`unit`）コンポーネントの種類。<br>切札を対象にするときは、必ず `trump` と書く。書かなければ、場のユニットだけが対象になる。 |
+| `face` | `up`：表向き<br>`down`：裏向き | 表裏を問わない | （`unit`）表裏。表切札は `componentType: trump` と `face: up`。 |
 | `characterType` | `soldier`：兵士（一般兵、英雄、エース、魔術士、装備兵）<br>`bulwark`：防壁 |  | （`unit`）兵士か防壁か。 |
 | `state` | `charge`：チャージ状態<br>`drive`：ドライブ状態<br>または、その並び |  | （`unit`）向き（チャージ状態かドライブ状態か）。並べて書くと、どれかでよい。 |
-| `relation` | `self`：自分<br>`opponent`：対戦相手 |  | （`unit`・`player`）だれの場のユニットか。プレイヤーのときは、だれか。 |
+| `relation` | `self`：自分<br>`opponent`：対戦相手 |  | （`unit`・`player`）だれの場のユニット（切札）か。プレイヤーのときは、だれか。 |
 | `owner` | `self`・`opponent` |  | （`unit`）`relation` の別の書き方。両方あれば `relation` を使う。 |
 | `matchSuitWithKey` | `true`・`false` |  | （`unit`）`true` なら、ユニットの1枚目のスートが、キーカードの1枚目と同じものに限る。 |
 | `status` | `pending`：まだ解決していない |  | （`request`）リクエストの状態。 |
@@ -323,8 +323,8 @@ actions:
 | `condition` | 項目の集まり | カードが動くたびに | 条件。 |
 | `condition.turnRelation` | 項目の集まり |  | だれのターンか。`relation: turnPlayer` か `relation: nonTurnPlayer` と書く。 |
 | `condition.turnRelation.relation` | `turnPlayer`：誘発するアクションのコントローラーが、ターンプレイヤーである<br>`nonTurnPlayer`：ターンプレイヤーではない | **必ず書く** | 条件。 |
-| `condition.fromZone` | `life`：ライフ<br>`hand`：手札<br>`field`：場<br>`grave`：墓地<br>`fog`：フォグ<br>`request`：リクエスト（キーカード）<br>`pack`：パック<br>`rare`：レアカード置き場 |  | 動く前の場所。 |
-| `condition.toZone` | `life`：ライフ<br>`hand`：手札<br>`field`：場<br>`grave`：墓地<br>`fog`：フォグ<br>`request`：リクエスト（キーカード）<br>`pack`：パック<br>`rare`：レアカード置き場 |  | 動いた後の場所。 |
+| `condition.fromZone` | `life`：ライフ<br>`hand`：手札<br>`field`：場<br>`grave`：墓地<br>`fog`：フォグ<br>`request`：リクエスト（キーカード）<br>`pack`：パック<br>`rare`：レアカード置き場<br>`trump`：切札の置き場（切札破壊で `trump` から `grave` に動く） |  | 動く前の場所。 |
+| `condition.toZone` | `life`：ライフ<br>`hand`：手札<br>`field`：場<br>`grave`：墓地<br>`fog`：フォグ<br>`request`：リクエスト（キーカード）<br>`pack`：パック<br>`rare`：レアカード置き場<br>`trump`：切札の置き場（切札破壊で `trump` から `grave` に動く） |  | 動いた後の場所。 |
 | `condition.characterType` | `soldier`：兵士<br>`bulwark`：防壁 |  | 動いたカードが、何のユニットだったか。<br>`moveMatchingUnitsToGraveyard`（剣の雨）で動いたユニットには、合わない。 |
 | `condition.cause` | 項目の集まり |  | 動いた原因。`actionId`（アクション）と `command`（命令の名前）で書く。<br>原因が記録されない動きもある。そのときは、書いた条件に合わず、誘発しない。 |
 | `condition.cause.actionId` | 文字 |  | 原因のアクション。<br>コストで動いたカード、キーカードとして出したカード、ダメージ判定でブロックされずに与えたダメージのカードと、`dealDamage`・`discardCards`・`createFog`・`mountUnit`・`moveUnitCardsToZoneTop` で動いたカードには、記録がない。 |
@@ -358,9 +358,13 @@ actions:
 
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
-| `path` | 文字 | **必ず書く** | 一覧の場所。使っているのは `payload.result.damageJudge.combats`（戦闘の一覧）だけ。 |
+| `path` | `payload.result.damageJudge.combats`：`action.damageJudge` が解決したときの、戦闘の一覧（アタックした兵士1体に1つ） | **必ず書く** | 一覧の場所。ほかの一覧を使うときは、`where` の項目と一緒に足す。 |
 | `as` | 文字 | `item` | 見つけたものに付ける名前。記録に残す。 |
-| `where` | 項目の集まり | 全部 | 条件。書いた項目が、全部同じものに限る。<br>`self` は、誘発するアクションのコントローラー。 |
+| `where` | 項目の集まり | 全部 | 条件。書いた項目が、全部同じものに限る。 |
+| `where.combatType` | `unblocked`：ブロックされなかった<br>`soldierVsSoldiers`：兵士がブロックした<br>`soldierVsBulwark`：防壁がブロックした |  | どんな戦闘だったか。 |
+| `where.attackerPlayerKey` | `self`：誘発するアクションのコントローラー |  | だれの兵士がアタックしたか。 |
+| `where.blockerPlayerKey` | `self`：誘発するアクションのコントローラー |  | だれのユニットがブロックしたか。 |
+| `where.attackerCharacterType` | `soldier`：兵士 |  | アタックしたのが、何のユニットだったか。 |
 
 <a id="actionText"></a>
 
@@ -403,6 +407,7 @@ effect:
 | [`selectCards`](#selectCards) | カードを選ぶ |
 | [`selectDiscardCards`](#selectDiscardCards) | 手札の上限を超えた分を選ぶ |
 | [`selectUnitCardOrder`](#selectUnitCardOrder) | ユニットのカードの順番を決める |
+| [`selectTrump`](#selectTrump) | 自分の切札を1枚選ぶ |
 | [`selectActionTarget`](#selectActionTarget) | リクエストの新しい対象を選ぶ |
 | [`drawFromLife`](#drawFromLife) | ライフから引く |
 | [`dealDamage`](#dealDamage) | ダメージを与える |
@@ -418,6 +423,7 @@ effect:
 | [`deploySelectedCardsAsUnits`](#deploySelectedCardsAsUnits) | 墓地から選んだカードを、キャラクターとして出す |
 | [`recruitUnitsFromLife`](#recruitUnitsFromLife) | 徴募 |
 | [`moveToGraveyard`](#moveToGraveyard) | 対象のユニットを墓地に移す |
+| [`moveTrumpToGrave`](#moveTrumpToGrave) | 切札を墓地に移す |
 | [`moveMatchingUnitsToGraveyard`](#moveMatchingUnitsToGraveyard) | 当てはまるユニットを全部、墓地に移す |
 | [`moveUnitToHand`](#moveUnitToHand) | ユニットを手札に戻す |
 | [`moveUnitCardsToZoneTop`](#moveUnitCardsToZoneTop) | ユニットのカードを、ライフの一番上に置く |
@@ -426,6 +432,7 @@ effect:
 | [`toggleUnitState`](#toggleUnitState) | 対象のユニットの向きを逆にする |
 | [`setUnitState`](#setUnitState) | 対象のキャラクターの向きを決める |
 | [`setAllUnitState`](#setAllUnitState) | 当てはまるユニットの向きを全部決める |
+| [`setTrumpFace`](#setTrumpFace) | 切札を表か裏にする |
 | [`setZoneState`](#setZoneState) | 置き場の状態を変える |
 | [`createFog`](#createFog) | フォグを置く |
 | [`removeFog`](#removeFog) | フォグを取り除く |
@@ -472,7 +479,7 @@ effect:
 | `then` | [命令の並び](#effect) | **必ず書く** | 合ったときの命令。 |
 | `else` | [命令の並び](#effect) | 何もしない | 合わなかったときの命令。 |
 
-使っているアクション：カウンター、ダウン
+使っているアクション：カウンター、ダウン、切札破壊
 
 <a id="ifSelection"></a>
 
@@ -631,6 +638,19 @@ effect:
 | `decisionPlayer` | [プレイヤーを指す言葉](#playerRef) |  | 決めるプレイヤー。`chooser` の後に見る（ほかの命令と順番が逆）。 |
 
 使っているアクション：死の槍
+
+<a id="selectTrump"></a>
+
+#### `selectTrump`：自分の切札を1枚選ぶ
+
+自分の切札のうち、`turnTo` の向きに変えられるものから、1枚を選ばせる。1枚だけなら、聞かずにそれを選ぶ。1枚もなければ、何も選ばずに進む。
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `id` | 文字 | **必ず書く** | 選んだ結果の名前。 |
+| `turnTo` | `up`：裏切札のうち、表向きにできるもの（クローズの付いたものを除く）<br>`down`：表切札 | **必ず書く** | 変える向き。 |
+
+使っているアクション：クイックオープン、メインオープン
 
 <a id="selectActionTarget"></a>
 
@@ -888,6 +908,18 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 
 使っているアクション：防壁破壊、ダウン、キル、リアニメイト
 
+<a id="moveTrumpToGrave"></a>
+
+#### `moveTrumpToGrave`：切札を墓地に移す
+
+切札1枚を、表裏を問わず、オーナーの墓地に移す。もう切札の置き場になければ、何もしない。
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `target` | `target`：対象のユニット<br>または [選んだ結果（`selection.名前`）](#selectionRef) | **必ず書く** | 切札。 |
+
+使っているアクション：切札破壊
+
 <a id="moveMatchingUnitsToGraveyard"></a>
 
 #### `moveMatchingUnitsToGraveyard`：当てはまるユニットを全部、墓地に移す
@@ -1009,6 +1041,19 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 
 使っているアクション：チャージ、奇襲
 
+<a id="setTrumpFace"></a>
+
+#### `setTrumpFace`：切札を表か裏にする
+
+切札1枚を、`face` の向きにする。選んだものがないときと、表向きにできないとき（クローズが付いている）は、何もしない。
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `target` | `target`：対象のユニット<br>または [選んだ結果（`selection.名前`）](#selectionRef) | **必ず書く** | 切札。 |
+| `face` | `up`：表向き<br>`down`：裏向き | **必ず書く** | 表裏。 |
+
+使っているアクション：クイックオープン、メインオープン、クローズ
+
 <a id="setZoneState"></a>
 
 #### `setZoneState`：置き場の状態を変える
@@ -1028,17 +1073,17 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 
 #### `createFog`：フォグを置く
 
-キーカードを全部フォグに置き、サイズを変える。フォグは、ターンの終わり（`cleanupFogs`）に墓地に行く。
+キーカードを全部フォグに置き、対象に付ける。フォグは、ターンの終わり（`cleanupFogs`）に墓地に行く。
 
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
 | `component` | 文字 | **必ず書く** | フォグの `id`。 |
 | `card` | `key` |  | **書いても読まれない。** 置くカード。いつもキーカード全部。 |
-| `bindings` | 項目の集まり | **必ず書く** | `target`（だれのサイズを）と `amount`（いくつ変えるか）を書く。`target` は `target`（対象のユニット）か `self.soldiers`（自分の兵士全部。後から場に出た兵士にも効く）。 |
-| `bindings.target` | `target`：対象のユニット<br>`self.soldiers`：自分の兵士全部 | **必ず書く** | だれのサイズを変えるか。 |
-| `bindings.amount` | [数（`amount`・`maxSize`）](#amount) | **必ず書く** | いくつ変えるか。 |
+| `bindings` | 項目の集まり | **必ず書く** | `target`（何に付けるか）と `amount`（サイズをいくつ変えるか）を書く。`target` は `target`（対象のユニットか切札）か `self.soldiers`（自分の兵士全部。後から場に出た兵士にも効く）。 |
+| `bindings.target` | `target`：対象のユニットか切札<br>`self.soldiers`：自分の兵士全部 | **必ず書く** | 何に付けるか。 |
+| `bindings.amount` | [数（`amount`・`maxSize`）](#amount) | サイズを変えない（切札に付けるフォグ） | サイズをいくつ変えるか。 |
 
-使っているアクション：ダウン、フォース、アップ
+使っているアクション：ダウン、フォース、クローズ、アップ
 
 <a id="removeFog"></a>
 
@@ -1248,6 +1293,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `keyCards.sumRankValue` | `keyCards.totalRankValue` と同じ |
 | `keyCards.spade.rankValue` | ♠のキーカードの数字 |
 | `keyCards.diamond.rankValue` | ♢のキーカードの数字 |
+| `keyCards.sameAsTarget.count` | キーカードのうち、対象のユニット（切札）のカードと、スートと数字が同じものの枚数 |
 | `targetRequest.keyCards.count` | 対象のリクエストの、キーカードの枚数 |
 | `targetRequest.keyCards.first.rankValue` | 対象のリクエストの、キーカード（1枚目）の数字 |
 | `targetRequest.keyCard.rankValue` | `targetRequest.keyCards.first.rankValue` と同じ |
@@ -1314,11 +1360,10 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `type` | `character`：キャラクター<br>`fog`：フォグ<br>`trump`：切札 | **必ず書く** | 種類。 |
 | `zone` | `field`：場<br>`fog`：フォグ<br>`trump`：切札の置き場 | **必ず書く** | 置き場。 |
 | `display` | [画面での見せ方（`display`）](#componentDisplay) |  | 画面での見せ方。 |
-| `unitCondition` | [キャラクターになる条件（`unitCondition`）](#unitCondition) | カードから自動では決まらない | どのカードをどう置くと、このキャラクターになるか。 |
+| `unitCondition` | [キャラクターや切札になる条件（`unitCondition`）](#unitCondition) | カードから自動では決まらない | どのカードをどう置くと、このキャラクターや切札になるか。 |
 | `properties` | [性質（`properties`）](#componentProperties) |  | 性質。 |
 | `abilities` | [能力（`abilities` の中の1つ）](#ability) の並び |  | 能力。 |
-| `card` | 項目の集まり |  | **書いても読まれない。** 切札のカード。`suit` と `rank` を書く。 |
-| `face` | `up`・`down` |  | **書いても読まれない。** 切札の表裏。 |
+| `actions` | 文字 の並び | この切札だけのアクションはない | 切札だけに書く。この切札を持つプレイヤーだけが使えるアクションの `id`。<br>裏向きでも、持ち主の一覧に入る。表向きのときだけ使えるようにするには、アクションの条件に `activeComponent` を書く。<br>フレームに切札を足すときは、ここに書いたアクションも全部フレームに書く。足りないと、始めるときにエラーになる。 |
 | `text` | 項目の集まり |  | **書いても読まれない。** 人が読むための文。`summary`（短い説明）と `ability`（能力の文）。対戦の動きには使わない。 |
 
 <a id="componentDisplay"></a>
@@ -1334,9 +1379,9 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 
 <a id="unitCondition"></a>
 
-### キャラクターになる条件（`unitCondition`）
+### キャラクターや切札になる条件（`unitCondition`）
 
-カードと表裏から、どのキャラクターかを決める条件。1つの置き方が、2つのキャラクターに当てはまるとエラーになる。
+カードと表裏から、どのキャラクターか、どの切札かを決める条件。1つの置き方が、2つに当てはまるとエラーになる。
 
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
@@ -1347,6 +1392,8 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `cards.rank` | `A`・`2`・`3`・`4`・`5`・`6`・`7`・`8`・`9`・`10`・`J`・`Q`・`K`・`Joker`<br>または 文字 |  | 数字。 |
 | `cards.suit` | [スートの条件（`suit`）](#suitCondition) | どのスートでもよい | スート。並べて書くと、どれかに当てはまればよい。 |
 | `face` | `up`：表向き<br>`down`：裏向き | 問わない | 表裏。 |
+
+- 切札には必ず書く。何の切札かは、表裏とカードから毎回決める。表向きの切札が、どれにも当てはまらないとエラーになる。
 
 <a id="componentProperties"></a>
 
@@ -1371,8 +1418,8 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 |---|---|---|---|
 | `costModifier` | 項目の集まり |  | 自分の場にいる間、自分のアクションのコストを減らす。`filter` の `actionType`（アクションの種類）と `timing`（タイミング）に合うアクションから、`remove.symbol` のコストを全部なくす。 |
 | `costModifier.filter` | 項目の集まり | 全部のアクション | 対象のアクション。 |
-| `costModifier.filter.actionType` | `basic`・`summon`・`magic`・`triggered`・`packOperation`・`rareCardOperation` |  | アクションの種類。 |
-| `costModifier.filter.timing` | `main`・`quick`・`block`・`damageJudge`・`always` |  | タイミング。 |
+| `costModifier.filter.actionType` | `basic`・`summon`・`magic`・`triggered`・`packOperation`・`rareCardOperation`・`trumpOperation` |  | アクションの種類。 |
+| `costModifier.filter.timing` | `main`・`quick`・`block`・`damageJudge` |  | タイミング。 |
 | `costModifier.remove` | 項目の集まり | **必ず書く** | なくすコスト。 |
 | `costModifier.remove.symbol` | `B`・`L`・`D`・`S` | **必ず書く** | コストの記号。 |
 | `preventDamage` | 項目の集まり |  | `dealDamage` のダメージを、0点にする。 |
@@ -1388,6 +1435,8 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `damageJudgeModifier` | 項目の集まり |  | ダメージ判定のルールを変える。使えるのは、次の2つの組み合わせだけ。<br>- `matchup: soldierVsSoldiers` と `rule: revolution`：革命。どちらかの場にあれば、両方のプレイヤーに効く。<br>- `matchup: soldierVsBulwark` と `rule: preserveAttackerOnMatchedBulwark`：防壁と数字が合っても、このアタッカーは墓地に行かない。 |
 | `damageJudgeModifier.matchup` | `soldierVsSoldiers`・`soldierVsBulwark` | **必ず書く** | 戦う組み合わせ。 |
 | `damageJudgeModifier.rule` | `revolution`・`preserveAttackerOnMatchedBulwark` | **必ず書く** | 変えるルール。 |
+| `preventFaceUp` | 項目の集まり |  | フォグだけに書く。フォグが付いている切札は、表向きにできない。 |
+| `preventFaceUp.target` | `binding.target`：`createFog` の `bindings.target` | **必ず書く** | 表向きにできない切札。 |
 | `sizeModifier` | 項目の集まり |  | **書いても読まれない。** サイズを変えるフォグの説明。<br>ここを変えても、動きは変わらない。サイズを変えるのは、`createFog` の `bindings`。 |
 | `grantAbility` | 項目の集まり |  | **書いても読まれない。** 能力を与えることの説明。<br>ここを変えても、動きは変わらない。革命のドローは、誘発アクション `action.revolutionDraw` で書いてある。 |
 
@@ -1408,7 +1457,9 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | B・J の進め方と点数の数え方 | `rules/commandHandlers.ts` の `playBlackjackHandler` |
 | ブロッカーの組み合わせ。1体のアタッカーに、どれか1体か、兵士だけで2体以上。防壁は、ほかのブロッカーと組めない | `decision/LegalPatternGenerator.ts` の `iterateBlockAssignments` |
 | 出来事が起きたとき、ターンプレイヤーから順に、その人のアクションを見る | `rules/TriggerResolver.ts` の `resolveTriggers` |
-| だれが、どのアクションを持っているか。今は、2人とも同じ | `rules/playerActions.ts` の `getPlayerActions` |
+| だれが、どのアクションを持っているか。共通のアクションと、自分の切札の `actions` | `rules/playerActions.ts` の `getPlayerActions` |
+| 切札が、今は何の切札か。表裏とカードから、`unitCondition` で決める | `rules/trumpUtils.ts` の `resolveTrumpComponent` |
+| ダメージを受けない能力（要塞）。効果を発揮する直前に1回だけ決め、効果の途中では変えない | `rules/CommandRegistry.ts` の `resolveRequest` |
 | 誘発した通常のメインは、ステージが空でなければ捨てる | `rules/requestBufferUtils.ts` の `discardIfStageIsOccupied` |
 | 誘発したアクションを処理する順番 | `rules/TriggerProcessingCoordinator.ts` の `compareRequests` |
 | 解決した後に、キーカードを墓地に移す | `rules/CommandRegistry.ts` の `finalizeRequestKeyCards` |
@@ -1437,8 +1488,6 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 - アクションの `text`
 - キーカード（`key`）の `id`
 - コンポーネントの `ruby`
-- コンポーネントの `card`
-- コンポーネントの `face`
 - コンポーネントの `text`
 - 性質（`properties`）の `size`
 - 能力（`abilities` の中の1つ）の `sizeModifier`
@@ -1469,6 +1518,6 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 - 命令の順番が正しいか。
 - 誘発条件に、「自分の」「対戦相手が」を書き忘れていないか。書き忘れると、2人とも誘発する。「ターンプレイヤーであり」だけは、公式の YAML と比べて調べる（`officialYamlParity.test.ts`）。
 - 選んだものの使い方が合っているか。調べるのは、同じ名前を選ぶ命令が前にあるかだけ。`then` の中で選んだものを外で使う、手札から選んだものを墓地から動かす、などは通る。
-- 出来事の中の場所（`forEach` の `path`、`sourceEvent.` の後）が、本当にあるか。
+- 出来事の中の場所（`sourceEvent.` の後）が、本当にあるか。
 - コンポーネントの種類が、命令に合っているか（`summonUnit` にフォグを書くなど）。
 - キーカードを使う命令（`createFog`、`card` を書かない `summonUnit`）があるのに、`key` を書き忘れていないか。

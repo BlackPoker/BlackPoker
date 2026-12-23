@@ -109,7 +109,7 @@ describe("action.search (サーチ) & Immediate Life Selection Tests [BP-SIM-REG
 
     // Master format (Full RulePackage: 41 actions)
     expect(rulePackage.actions.some((a) => a.id === "action.search")).toBe(true);
-    expect(rulePackage.actions.length).toBe(43);
+    expect(rulePackage.actions.length).toBe(47); // エクストラ（#734）で、act-frame.yaml の「切札操作」の4つを足した
   });
 
   // ===========================================================================

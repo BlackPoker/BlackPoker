@@ -4,10 +4,16 @@ components:
     ruby: ようさい
     type: trump
     zone: trump
-    card:
-      suit: club
-      rank: "9"
-    face: up
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: club
+        rank: "9"
+      face: up
+
+    actions:
+      - action.counterattack
 
     abilities:
       - preventDamage:

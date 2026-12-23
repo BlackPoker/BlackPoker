@@ -23,8 +23,8 @@
         "name": { "type": "string", "description": "画面に出る名前。" },
         "ruby": { "type": "string", "x-unread": true, "description": "読みがな。" },
         "type": {
-          "enum": ["basic", "summon", "magic", "triggered", "packOperation", "rareCardOperation"],
-          "enumDescriptions": ["基本", "召喚", "魔法", "誘発魔法", "パック操作", "レアカード操作"],
+          "enum": ["basic", "summon", "magic", "triggered", "packOperation", "rareCardOperation", "trumpOperation"],
+          "enumDescriptions": ["基本", "召喚", "魔法", "誘発魔法", "パック操作", "レアカード操作", "切札操作"],
           "description": "アクションの種類。",
           "x-notes": ["`triggered` にすると、`request.trigger` が何でも誘発として扱い、プレイヤーは選べない。", "魔術士の能力（コスト D をなくす）は、ここが `magic` のアクションにだけ効く。"]
         },
@@ -67,13 +67,12 @@
         "trigger": { "enum": ["direct", "triggered"], "enumDescriptions": ["直接。プレイヤーが選ぶ", "誘発。`triggerCondition` を満たすと自動で起きる"], "description": "きっかけ。" },
         "speed": { "enum": ["normal", "immediate"], "enumDescriptions": ["通常。ステージに乗る", "即時。ステージに乗らず、すぐに解決する"], "description": "スピード。" },
         "timing": {
-          "enum": ["main", "quick", "block", "damageJudge", "always"],
+          "enum": ["main", "quick", "block", "damageJudge"],
           "enumDescriptions": [
             "メイン。自分のターンで、チャンスを持ち、ステージが空のとき",
             "クイック。チャンスを持っているとき",
             "チャンスを持ち、ステージが空のとき。今は使っていない",
-            "`main` と同じ条件。今は使っていない",
-            "いつでも。誘発の世代交代が使う"
+            "`main` と同じ条件。今は使っていない"
           ],
           "description": "タイミング。",
           "x-notes": ["誘発では、`main`・`block`・`damageJudge` をメインとして扱う。誘発した通常のメインは、ステージが空でなければ捨てる（メインが2つ誘発すると、後のものは捨てる）。"]
@@ -175,7 +174,7 @@
         },
         "type": {
           "enum": ["unit", "request", "player"],
-          "enumDescriptions": ["場のユニット", "ステージのリクエスト", "プレイヤー"],
+          "enumDescriptions": ["場のユニットか、切札", "ステージのリクエスト", "プレイヤー"],
           "x-omit": "`condition` から決まる（`type`、または `component`・`componentType` があるとき）",
           "description": "対象の種類。新しく書くときは、必ずここに書く。"
         },
@@ -190,14 +189,15 @@
       "properties": {
         "type": { "enum": ["unit", "request", "player"], "description": "対象の種類の、別の書き方。`targets` の `type` に書くほうを勧める。" },
         "component": { "type": "string", "x-ref": "component", "x-for": "unit", "description": "コンポーネントの `id`。" },
-        "componentType": { "enum": ["character"], "enumDescriptions": ["キャラクター"], "x-for": "unit", "description": "コンポーネントの種類。", "x-notes": ["コードが見るのは `character` だけ。"] },
+        "componentType": { "enum": ["character", "trump"], "enumDescriptions": ["キャラクター", "切札（切札の置き場から選ぶ）"], "x-for": "unit", "description": "コンポーネントの種類。", "x-notes": ["切札を対象にするときは、必ず `trump` と書く。書かなければ、場のユニットだけが対象になる。"] },
+        "face": { "$ref": "#/definitions/face", "x-for": "unit", "x-omit": "表裏を問わない", "description": "表裏。表切札は `componentType: trump` と `face: up`。" },
         "characterType": { "enum": ["soldier", "bulwark"], "enumDescriptions": ["兵士（一般兵、英雄、エース、魔術士、装備兵）", "防壁"], "x-for": "unit", "description": "兵士か防壁か。" },
         "state": {
           "x-for": "unit",
           "description": "向き（チャージ状態かドライブ状態か）。並べて書くと、どれかでよい。",
           "anyOf": [{ "$ref": "#/definitions/unitState" }, { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/unitState" } }]
         },
-        "relation": { "enum": ["self", "opponent"], "enumDescriptions": ["自分", "対戦相手"], "x-for": "unit player", "description": "だれの場のユニットか。プレイヤーのときは、だれか。" },
+        "relation": { "enum": ["self", "opponent"], "enumDescriptions": ["自分", "対戦相手"], "x-for": "unit player", "description": "だれの場のユニット（切札）か。プレイヤーのときは、だれか。" },
         "owner": { "enum": ["self", "opponent"], "x-for": "unit", "description": "`relation` の別の書き方。両方あれば `relation` を使う。" },
         "matchSuitWithKey": { "type": "boolean", "x-for": "unit", "description": "`true` なら、ユニットの1枚目のスートが、キーカードの1枚目と同じものに限る。" },
         "status": { "enum": ["pending"], "enumDescriptions": ["まだ解決していない"], "x-for": "request", "description": "リクエストの状態。" },
@@ -362,8 +362,8 @@
       ]
     },
     "eventZone": {
-      "enum": ["life", "hand", "field", "grave", "fog", "request", "pack", "rare"],
-      "enumDescriptions": ["ライフ", "手札", "場", "墓地", "フォグ", "リクエスト（キーカード）", "パック", "レアカード置き場"],
+      "enum": ["life", "hand", "field", "grave", "fog", "request", "pack", "rare", "trump"],
+      "enumDescriptions": ["ライフ", "手札", "場", "墓地", "フォグ", "リクエスト（キーカード）", "パック", "レアカード置き場", "切札の置き場（切札破壊で `trump` から `grave` に動く）"],
       "description": "カードの場所。"
     },
     "triggerTurnRelation": {
@@ -395,13 +395,24 @@
       "additionalProperties": false,
       "required": ["path"],
       "properties": {
-        "path": { "type": "string", "pattern": "^payload(\\.[A-Za-z]+)+$", "description": "一覧の場所。使っているのは `payload.result.damageJudge.combats`（戦闘の一覧）だけ。" },
+        "path": { "enum": ["payload.result.damageJudge.combats"], "enumDescriptions": ["`action.damageJudge` が解決したときの、戦闘の一覧（アタックした兵士1体に1つ）"], "description": "一覧の場所。ほかの一覧を使うときは、`where` の項目と一緒に足す。" },
         "as": { "type": "string", "default": "item", "description": "見つけたものに付ける名前。記録に残す。" },
         "where": {
           "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
           "x-omit": "全部",
           "description": "条件。書いた項目が、全部同じものに限る。",
-          "x-notes": ["`self` は、誘発するアクションのコントローラー。"]
+          "properties": {
+            "combatType": {
+              "enum": ["unblocked", "soldierVsSoldiers", "soldierVsBulwark"],
+              "enumDescriptions": ["ブロックされなかった", "兵士がブロックした", "防壁がブロックした"],
+              "description": "どんな戦闘だったか。"
+            },
+            "attackerPlayerKey": { "enum": ["self"], "enumDescriptions": ["誘発するアクションのコントローラー"], "description": "だれの兵士がアタックしたか。" },
+            "blockerPlayerKey": { "enum": ["self"], "enumDescriptions": ["誘発するアクションのコントローラー"], "description": "だれのユニットがブロックしたか。" },
+            "attackerCharacterType": { "enum": ["soldier"], "enumDescriptions": ["兵士"], "description": "アタックしたのが、何のユニットだったか。" }
+          }
         }
       }
     },
@@ -418,17 +429,17 @@
         "type": { "enum": ["character", "fog", "trump"], "enumDescriptions": ["キャラクター", "フォグ", "切札"], "description": "種類。" },
         "zone": { "enum": ["field", "fog", "trump"], "enumDescriptions": ["場", "フォグ", "切札の置き場"], "description": "置き場。" },
         "display": { "$ref": "#/definitions/componentDisplay", "description": "画面での見せ方。" },
-        "unitCondition": { "$ref": "#/definitions/unitCondition", "x-omit": "カードから自動では決まらない", "description": "どのカードをどう置くと、このキャラクターになるか。" },
+        "unitCondition": { "$ref": "#/definitions/unitCondition", "x-omit": "カードから自動では決まらない", "description": "どのカードをどう置くと、このキャラクターや切札になるか。" },
         "properties": { "$ref": "#/definitions/componentProperties", "description": "性質。" },
         "abilities": { "type": "array", "items": { "$ref": "#/definitions/ability" }, "description": "能力。" },
-        "card": {
-          "type": "object",
-          "additionalProperties": false,
-          "x-unread": true,
-          "description": "切札のカード。`suit` と `rank` を書く。",
-          "properties": { "suit": { "$ref": "#/definitions/suitCondition" }, "rank": { "$ref": "#/definitions/singleRank" } }
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "x-ref": "action" },
+          "x-omit": "この切札だけのアクションはない",
+          "description": "切札だけに書く。この切札を持つプレイヤーだけが使えるアクションの `id`。",
+          "x-notes": ["裏向きでも、持ち主の一覧に入る。表向きのときだけ使えるようにするには、アクションの条件に `activeComponent` を書く。", "フレームに切札を足すときは、ここに書いたアクションも全部フレームに書く。足りないと、始めるときにエラーになる。"]
         },
-        "face": { "enum": ["up", "down"], "x-unread": true, "description": "切札の表裏。" },
         "text": {
           "type": "object",
           "x-unread": true,
@@ -457,8 +468,9 @@
       "description": "ラベル。"
     },
     "unitCondition": {
-      "title": "キャラクターになる条件（`unitCondition`）",
-      "description": "カードと表裏から、どのキャラクターかを決める条件。1つの置き方が、2つのキャラクターに当てはまるとエラーになる。",
+      "title": "キャラクターや切札になる条件（`unitCondition`）",
+      "description": "カードと表裏から、どのキャラクターか、どの切札かを決める条件。1つの置き方が、2つに当てはまるとエラーになる。",
+      "x-notes": ["切札には必ず書く。何の切札かは、表裏とカードから毎回決める。表向きの切札が、どれにも当てはまらないとエラーになる。"],
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -515,8 +527,8 @@
               "x-omit": "全部のアクション",
               "description": "対象のアクション。",
               "properties": {
-                "actionType": { "enum": ["basic", "summon", "magic", "triggered", "packOperation", "rareCardOperation"], "description": "アクションの種類。" },
-                "timing": { "enum": ["main", "quick", "block", "damageJudge", "always"], "description": "タイミング。" }
+                "actionType": { "enum": ["basic", "summon", "magic", "triggered", "packOperation", "rareCardOperation", "trumpOperation"], "description": "アクションの種類。" },
+                "timing": { "enum": ["main", "quick", "block", "damageJudge"], "description": "タイミング。" }
               }
             },
             "remove": { "type": "object", "additionalProperties": false, "required": ["symbol"], "description": "なくすコスト。", "properties": { "symbol": { "enum": ["B", "L", "D", "S"], "description": "コストの記号。" } } }
@@ -568,6 +580,13 @@
             "matchup": { "enum": ["soldierVsSoldiers", "soldierVsBulwark"], "description": "戦う組み合わせ。" },
             "rule": { "enum": ["revolution", "preserveAttackerOnMatchedBulwark"], "description": "変えるルール。" }
           }
+        },
+        "preventFaceUp": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["target"],
+          "description": "フォグだけに書く。フォグが付いている切札は、表向きにできない。",
+          "properties": { "target": { "enum": ["binding.target"], "enumDescriptions": ["`createFog` の `bindings.target`"], "description": "表向きにできない切札。" } }
         },
         "sizeModifier": {
           "type": "object",
@@ -659,6 +678,7 @@
         "keyCards.sumRankValue": "`keyCards.totalRankValue` と同じ",
         "keyCards.spade.rankValue": "♠のキーカードの数字",
         "keyCards.diamond.rankValue": "♢のキーカードの数字",
+        "keyCards.sameAsTarget.count": "キーカードのうち、対象のユニット（切札）のカードと、スートと数字が同じものの枚数",
         "targetRequest.keyCards.count": "対象のリクエストの、キーカードの枚数",
         "targetRequest.keyCards.first.rankValue": "対象のリクエストの、キーカード（1枚目）の数字",
         "targetRequest.keyCard.rankValue": "`targetRequest.keyCards.first.rankValue` と同じ"
@@ -838,6 +858,18 @@
             "target": { "$ref": "#/definitions/unitWord", "description": "ユニット。" },
             "chooser": { "$ref": "#/definitions/playerRef", "default": "targetOwner", "description": "決めるプレイヤー。" },
             "decisionPlayer": { "$ref": "#/definitions/playerRef", "description": "決めるプレイヤー。`chooser` の後に見る（ほかの命令と順番が逆）。" }
+          }
+        },
+        "selectTrump": {
+          "x-group": "select",
+          "title": "自分の切札を1枚選ぶ",
+          "description": "自分の切札のうち、`turnTo` の向きに変えられるものから、1枚を選ばせる。1枚だけなら、聞かずにそれを選ぶ。1枚もなければ、何も選ばずに進む。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "turnTo"],
+          "properties": {
+            "id": { "type": "string", "x-ref": "selectionDecl", "description": "選んだ結果の名前。" },
+            "turnTo": { "enum": ["up", "down"], "enumDescriptions": ["裏切札のうち、表向きにできるもの（クローズの付いたものを除く）", "表切札"], "description": "変える向き。" }
           }
         },
         "selectActionTarget": {
@@ -1062,6 +1094,17 @@
             "resultId": { "type": "string", "x-ref": "resultDecl", "x-omit": "結果を残さない", "description": "移せたか（`true`・`false`）を残す名前。`ifResult` で使う。" }
           }
         },
+        "moveTrumpToGrave": {
+          "x-group": "unit",
+          "title": "切札を墓地に移す",
+          "description": "切札1枚を、表裏を問わず、オーナーの墓地に移す。もう切札の置き場になければ、何もしない。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["target"],
+          "properties": {
+            "target": { "description": "切札。", "anyOf": [{ "$ref": "#/definitions/unitWord" }, { "$ref": "#/definitions/selectionRef" }] }
+          }
+        },
         "moveMatchingUnitsToGraveyard": {
           "x-group": "unit",
           "title": "当てはまるユニットを全部、墓地に移す",
@@ -1166,6 +1209,18 @@
             "state": { "$ref": "#/definitions/unitState" }
           }
         },
+        "setTrumpFace": {
+          "x-group": "state",
+          "title": "切札を表か裏にする",
+          "description": "切札1枚を、`face` の向きにする。選んだものがないときと、表向きにできないとき（クローズが付いている）は、何もしない。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["target", "face"],
+          "properties": {
+            "target": { "description": "切札。", "anyOf": [{ "$ref": "#/definitions/unitWord" }, { "$ref": "#/definitions/selectionRef" }] },
+            "face": { "$ref": "#/definitions/face" }
+          }
+        },
         "setZoneState": {
           "x-group": "state",
           "title": "置き場の状態を変える",
@@ -1183,7 +1238,7 @@
         "createFog": {
           "x-group": "state",
           "title": "フォグを置く",
-          "description": "キーカードを全部フォグに置き、サイズを変える。フォグは、ターンの終わり（`cleanupFogs`）に墓地に行く。",
+          "description": "キーカードを全部フォグに置き、対象に付ける。フォグは、ターンの終わり（`cleanupFogs`）に墓地に行く。",
           "type": "object",
           "additionalProperties": false,
           "required": ["component", "bindings"],
@@ -1193,11 +1248,11 @@
             "bindings": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["target", "amount"],
-              "description": "`target`（だれのサイズを）と `amount`（いくつ変えるか）を書く。`target` は `target`（対象のユニット）か `self.soldiers`（自分の兵士全部。後から場に出た兵士にも効く）。",
+              "required": ["target"],
+              "description": "`target`（何に付けるか）と `amount`（サイズをいくつ変えるか）を書く。`target` は `target`（対象のユニットか切札）か `self.soldiers`（自分の兵士全部。後から場に出た兵士にも効く）。",
               "properties": {
-                "target": { "enum": ["target", "self.soldiers"], "enumDescriptions": ["対象のユニット", "自分の兵士全部"], "x-ref": "word", "description": "だれのサイズを変えるか。" },
-                "amount": { "$ref": "#/definitions/amount", "description": "いくつ変えるか。" }
+                "target": { "enum": ["target", "self.soldiers"], "enumDescriptions": ["対象のユニットか切札", "自分の兵士全部"], "x-ref": "word", "description": "何に付けるか。" },
+                "amount": { "$ref": "#/definitions/amount", "x-omit": "サイズを変えない（切札に付けるフォグ）", "description": "サイズをいくつ変えるか。" }
               }
             }
           }

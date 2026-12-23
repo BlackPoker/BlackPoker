@@ -7,7 +7,9 @@ import {
   evaluateUnitTargetCondition,
   evaluateRequestTargetCondition,
   evaluatePlayerTargetCondition,
+  resolveTargetType,
 } from "./targetConditionUtils";
+import { findPlacedUnit } from "./unitLookup";
 import { ActionActivationConditionEvaluator } from "./ActionActivationConditionEvaluator";
 import { ActionCostEvaluator, InvalidActionCostError } from "./ActionCostEvaluator";
 import { resolveKeyCardSourceZone, validateKeyCardsInSource, resolveCanonicalKeyCardsInSource } from "./keyCardUtils";
@@ -253,10 +255,7 @@ export class ActionRequestValidator {
     if (!context.triggered && action.targets && Array.isArray(action.targets)) {
       for (const targetDef of action.targets) {
         const cond = targetDef.condition;
-        let targetType = targetDef.type || (cond ? cond.type : undefined);
-        if (!targetType && (cond?.component || cond?.componentType || targetDef.id === "target")) {
-          targetType = "unit";
-        }
+        const targetType = resolveTargetType(targetDef);
 
         if (targetType === "player") {
           if (!cond) continue;
@@ -340,15 +339,7 @@ export class ActionRequestValidator {
               }
             }
 
-            let unitOwnerKey: string | undefined;
-            if (context.state?.players) {
-              for (const [pKey, p] of Object.entries<any>(context.state.players)) {
-                if (p.field?.some((u: any) => u.unitId === context.targetComponent.unitId)) {
-                  unitOwnerKey = pKey;
-                  break;
-                }
-              }
-            }
+            const placed = findPlacedUnit(context.state, context.targetComponent.unitId);
 
             const keyCardForTarget =
               canonicalKeyCards.length > 0
@@ -359,7 +350,8 @@ export class ActionRequestValidator {
               components: context.components,
               keyCard: keyCardForTarget,
               playerKey: context.playerKey,
-              unitOwnerKey,
+              unitOwnerKey: placed?.ownerKey,
+              unitZone: placed?.zone,
             });
             if (!res.isValid) {
               throw new ValidationError(res.detail || "ターゲットユニットの条件が不適合です。");

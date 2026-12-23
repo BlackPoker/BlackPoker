@@ -47,6 +47,8 @@ export interface GameSessionSnapshotSessionData {
   readonly matchStartedRecorded: boolean;
   readonly lastRecordedTurnPlayer?: string;
   readonly pendingDirectFocusPlayer?: string;
+  /** コストで誘発したものの処理を待っている、直接リクエスト（action は除く。復元のときに引き直す） */
+  readonly heldRequest?: any;
   readonly winLoseCheckDue?: boolean;
 }
 

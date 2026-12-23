@@ -227,9 +227,8 @@ describe("DecisionPanel 7 Decision Types Component Evidence Tests [BP-SIM-REG-5.
     expect(keyCard2).toBeDefined();
     const keyCard2Ref = request.catalog.cardSelections.indexOf(keyCard2!);
 
-    const keyCardBtn = findButton(renderer.root, (text) =>
-      text.includes("6") || text.includes("♦") || text.includes("D")
-    );
+    // （「D」だけで探すと、コスト DD のクイックオープン〔#734〕のボタンに当たる）
+    const keyCardBtn = findButton(renderer.root, (text) => text.includes("♦6"));
     act(() => {
       keyCardBtn.props.onClick();
     });
@@ -621,7 +620,8 @@ describe("DecisionPanel 7 Decision Types Component Evidence Tests [BP-SIM-REG-5.
     const { request } = LegalPatternGenerator.generateActionRequestDecision(state, "p1", rulePackage);
     expect(request.catalog.costPayments.length).toBeGreaterThanOrEqual(2);
 
-    const cost2 = request.catalog.costPayments.find((c) => c.discardedCardIds.includes("d2"));
+    // アップのコスト（D）。d2 を含む2枚捨て（DD。クイックオープン〔#734〕）ではない
+    const cost2 = request.catalog.costPayments.find((c) => c.discardedCardIds.join() === "d2");
     expect(cost2).toBeDefined();
     const cost2Ref = request.catalog.costPayments.indexOf(cost2!);
 

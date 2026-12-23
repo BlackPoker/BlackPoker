@@ -62,9 +62,10 @@ describe("RuleLoader Node & Browser Consistency Tests (Phase 21B)", () => {
     expect(nodeActionIds).toContain("action.reverse");
     expect(browserActionIds).toContain("action.reverse");
 
-    // 実総数の確認 (全43アクション、全12コンポーネント)
-    expect(browserActionIds.length).toBe(43);
-    expect(browserCompIds.length).toBe(12);
+    // 実総数の確認 (全47アクション、全14コンポーネント)
+    // エクストラ（#734）で、act-frame.yaml の「切札操作」の4つと、裏切札、フォグのクローズを足した
+    expect(browserActionIds.length).toBe(47);
+    expect(browserCompIds.length).toBe(14);
   });
 
   it("should extract valid Playtest RulePackage with supported action list", () => {
@@ -85,7 +86,7 @@ describe("RuleLoader Node & Browser Consistency Tests (Phase 21B)", () => {
 
     // 全コンポーネント定義が維持されていること
     expect(playtestPackage.components.length).toBe(browserPackage.components.length);
-    expect(playtestPackage.components.length).toBe(12);
+    expect(playtestPackage.components.length).toBe(14);
   });
 
   it("should return deepFrozen RulePackage that strictly prevents runtime mutation", async () => {

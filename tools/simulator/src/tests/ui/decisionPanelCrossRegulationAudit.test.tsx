@@ -1495,7 +1495,8 @@ describe("DecisionPanel Cross-Regulation Comprehensive Audit (Standard, Pro, Mas
     expect(summary.enterBlockedPassCount).toBe(summary.totalActions);
     expect(summary.shiftEnterBlockedPassCount).toBe(summary.totalActions);
     expect(summary.resolvedSubmitPassCount).toBe(summary.totalActions);
-    expect(summary.realCount).toBe(28);
-    expect(summary.mockOnlyCount).toBe(15);
+    // エクストラ（#734。act-frame.yaml の「切札操作」）：オープン2種は、切札がなくても選べる。クローズと切札破壊は、この盤面に表切札がないので選べない
+    expect(summary.realCount).toBe(30);
+    expect(summary.mockOnlyCount).toBe(17);
   });
 });

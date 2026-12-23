@@ -115,8 +115,8 @@ describe("BP-SIM-REG-5.0-F-R1-PRO-CHANGE-TARGET: Pro Action Change Target & Hard
       expect(proFormat.actions).toHaveLength(31);
     });
 
-    it("1.4: Total actions count is 43 including action.changeTarget and action.reverse", () => {
-      expect(rulePackage.actions).toHaveLength(43);
+    it("1.4: Total actions count is 47 including action.changeTarget and action.reverse", () => {
+      expect(rulePackage.actions).toHaveLength(47); // エクストラ（#734）で、act-frame.yaml の「切札操作」の4つを足した
       expect(rulePackage.actions.map((a) => a.id)).toContain("action.changeTarget");
       expect(rulePackage.actions.map((a) => a.id)).toContain("action.reverse");
     });

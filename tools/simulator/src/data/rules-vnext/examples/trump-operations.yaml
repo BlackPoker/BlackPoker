@@ -1,0 +1,142 @@
+# どの切札にも関わるもの：裏切札と、切札操作のアクション
+components:
+  - id: trump.secretTrump
+    name: 裏切札
+    ruby: うらきりふだ
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+      face: down
+
+  - id: fog.closeFog
+    name: クローズ
+    type: fog
+    zone: fog
+
+    text:
+      ability: 対象とした切札はこのターンが終わるまで表向きにできない。
+
+    abilities:
+      - preventFaceUp:
+          target: binding.target
+
+actions:
+  - id: action.quickOpen
+    name: クイックオープン
+    type: trumpOperation
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: quick
+
+    cost: DD
+
+    text:
+      effect: 自分の裏切札を1枚表にし表切札とする。
+
+    effect:
+      - selectTrump:
+          id: trump
+          turnTo: up
+      - setTrumpFace:
+          target: selection.trump
+          face: up
+
+  - id: action.open
+    name: メインオープン
+    type: trumpOperation
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: main
+
+    cost: BBL
+
+    text:
+      effect: 自分の裏切札を1枚表にし表切札とする。
+
+    effect:
+      - selectTrump:
+          id: trump
+          turnTo: up
+      - setTrumpFace:
+          target: selection.trump
+          face: up
+
+  - id: action.close
+    name: クローズ
+    type: trumpOperation
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: quick
+
+    cost: D
+
+    key:
+      id: key
+      condition:
+        card:
+          rank: "Q"
+          zone: hand
+
+    targets:
+      - id: target
+        type: unit
+        condition:
+          componentType: trump
+          face: up
+
+    text:
+      effect: 対象の表切札を裏向きにする。このターンが終わるまで、それは表切札にならない。その印としてフォグにキーカードを置く。
+
+    effect:
+      - setTrumpFace:
+          target: target
+          face: down
+      - createFog:
+          component: fog.closeFog
+          card: key
+          bindings:
+            target: target
+
+  - id: action.trumpDestroy
+    name: 切札破壊
+    type: trumpOperation
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: quick
+
+    cost: B
+
+    key:
+      id: key
+      condition:
+        card:
+          rank: "A..K"
+          zone: hand
+
+    targets:
+      - id: target
+        type: unit
+        condition:
+          componentType: trump
+          face: up
+
+    text:
+      effect: 対象の表切札とキーカードのスートと数字が同じ場合、対象の表切札を墓地に移す。
+
+    effect:
+      - if:
+          condition: keyCards.sameAsTarget.count >= 1
+          then:
+            - moveTrumpToGrave:
+                target: target

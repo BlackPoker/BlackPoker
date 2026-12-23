@@ -102,9 +102,9 @@ describe("BP-SIM-REG-5.0-E-PRO-TRUCE: Pro Action Truce (停戦) Specification & 
       expect(proFormat.actions).toContain("action.truce");
       expect(proFormat.actions).toHaveLength(31);
 
-      // Full RulePackage action count: 43 (includes action.changeTarget and action.reverse)
-      expect(rulePackage.actions).toHaveLength(43);
-      expect(proRulePackage.actions).toHaveLength(43);
+      // Full RulePackage action count: 47 (includes action.changeTarget, action.reverse, and the 4 trump operations of the extra frame, #734 act-frame.yaml)
+      expect(rulePackage.actions).toHaveLength(47);
+      expect(proRulePackage.actions).toHaveLength(47);
     });
   });
 

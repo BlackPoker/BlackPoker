@@ -1,0 +1,43 @@
+id: extra
+name: エクストラ
+description: 公式BlackPoker エクストラフレーム（作っている途中。まだ足していないものは src/cli/support/officialYamlParity.ts の PARITY_UNSUPPORTED）
+recommendedFormatIds:
+  - mast
+# 公式の inherits（ストラテジー）の分も、省かずに全部書く。切札は、そのアクションが全部そろってから足す
+actions:
+  # ストラテジー
+  - action.packOpen
+  - action.rareDraw
+  - action.rareSummon
+  - action.trapCounter
+  # 切札操作（どの切札でも使う）
+  - action.quickOpen
+  - action.open
+  - action.close
+  - action.trumpDestroy
+  # ♠A 革命
+  - action.revolutionDraw
+  # ♣9 要塞
+  - action.counterattack
+# フォグと切札。切札に選べる札は、ここにある表切札の札だけ
+components:
+  - fog.closeFog
+  - trump.secretTrump
+  - trump.revolution
+  - trump.fortress
+deck:
+  type: constructed
+  minCards: 40
+setup:
+  initialHandCount: 7
+  scenarioHandCount: 3
+  rareCardCount: 1
+  packCount: 14
+  # 切札は2枚とも伏せて置き、先攻が決まった後に、先攻から順に1枚ずつ表にする
+  trumpCount: 2
+  openTrumpCount: 1
+  preset:
+    bulwarkCount: 1
+    soldierCount: 1
+    # 兵士は裏向きで出し、先攻が決まった後に、先攻から順に表にする
+    soldierFace: down

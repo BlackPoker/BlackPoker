@@ -6,6 +6,7 @@ import {
   evaluatePlayerTargetCondition,
 } from "./targetConditionUtils";
 import { getRequestKeyCards } from "./keyCardUtils";
+import { findPlacedUnit } from "./unitLookup";
 
 export type ResolutionTargetValidationResult = {
   readonly isValid: boolean;
@@ -91,20 +92,11 @@ export function validateTargetsAtResolution(
 
       targetRequest = req;
     } else if (t.type === "unit") {
-      // 対象ユニットはプレイヤーのいずれかのフィールドに存在すること
-      let foundUnit: any = null;
-      let foundOwnerKey: string | undefined;
+      // 対象ユニットは、どちらかのプレイヤーの場か、切札の置き場にあること
       const targetUnitId = t.unitId || (t as any).targetUnitId;
-      for (const [pKey, p] of Object.entries<any>(context.state.players || {})) {
-        const u = p.field?.find((unit: any) => unit.unitId === targetUnitId);
-        if (u) {
-          foundUnit = u;
-          foundOwnerKey = pKey;
-          break;
-        }
-      }
+      const found = findPlacedUnit(context.state, targetUnitId);
 
-      if (!foundUnit) {
+      if (!found) {
         return {
           isValid: false,
           reason: "TARGET_INVALID_AT_RESOLUTION",
@@ -113,11 +105,12 @@ export function validateTargetsAtResolution(
       }
 
       // DSL Target Condition の評価
-      const conditionResult = evaluateUnitTargetCondition(foundUnit, tDef?.condition, {
+      const conditionResult = evaluateUnitTargetCondition(found.unit, tDef?.condition, {
         components: context.components,
         keyCard: getRequestKeyCards(request, action)[0] ?? (request.triggered ? undefined : context.keyCard),
         playerKey: request.controller,
-        unitOwnerKey: foundOwnerKey,
+        unitOwnerKey: found.ownerKey,
+        unitZone: found.zone,
       });
       if (!conditionResult.isValid) {
         return {
@@ -127,8 +120,8 @@ export function validateTargetsAtResolution(
         };
       }
 
-      targetComponent = foundUnit;
-      targetPlayerKey = foundOwnerKey;
+      targetComponent = found.unit;
+      targetPlayerKey = found.ownerKey;
     } else if (t.type === "player") {
       const playerKey = t.targetPlayerKey || (t as any).playerId || (t as any).playerKey;
       if (!context.state.players?.[playerKey]) {

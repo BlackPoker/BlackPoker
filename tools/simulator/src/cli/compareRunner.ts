@@ -16,11 +16,16 @@ async function main() {
   for (const e of PARITY_EXCEPTIONS) {
     console.log(`例外: ${e.target} の ${e.item}（公式=${e.official} / シミュレーター=${e.simulator}）理由: ${e.reason}`);
   }
-  const { frames, actions, characters, fogs, trumps } = PARITY_UNSUPPORTED;
-  console.log(
-    `未対応: フレーム ${frames.join(", ")}（アクション ${actions.length}、キャラクター ${characters.length}、` +
-      `フォグ ${fogs.length}、切札 ${trumps.length}）`
-  );
+  const { frames, partialFrames, ...rest } = PARITY_UNSUPPORTED;
+  console.log(`未対応のフレーム: ${frames.join(", ")}／作っている途中のフレーム: ${partialFrames.join(", ")}`);
+  for (const [label, ids] of [
+    ["アクション", rest.actions],
+    ["キャラクター", rest.characters],
+    ["フォグ", rest.fogs],
+    ["切札", rest.trumps],
+  ] as const) {
+    console.log(`  まだ足していない${label} ${ids.length}: ${ids.join(", ")}`);
+  }
 
   if (lines.length > 0) {
     console.error(`公式の定義との違いが ${lines.length} 件あります。`);

@@ -333,9 +333,10 @@ describe("プレイヤーの置き場の一覧（#719）", () => {
       const outcome = startMatchAttempt({
         environmentId: `${OFFICIAL_ENV_PREFIX}${regulationId}`,
         seedInput: "42",
-        scenarioHandSelections: regulationId.includes("strategy") ? { p1: hand, p2: hand } : undefined,
+        scenarioHandSelections: /strategy|extra/.test(regulationId) ? { p1: hand, p2: hand } : undefined,
         catalog,
         fullRulePackage: rulePackage,
+        allowUnimplemented: true, // mast-extra は、作っている途中（#734）
       });
       if (outcome.type !== "READY") throw new Error(`${outcome.type}: ${outcome.setupNotice.message}`);
       check(outcome.session.state);

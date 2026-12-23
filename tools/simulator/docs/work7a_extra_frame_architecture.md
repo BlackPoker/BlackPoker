@@ -59,19 +59,19 @@
 
 ## 3. 今のコードで直す所（G-01〜G-11）
 
-11月の番号のまま、`c32bd508f` で確かめ直しました。「直した（#718 の2）」は、その後に直したものです。
+11月の番号のまま、`c32bd508f` で確かめ直しました。「直した（#718 の2）」「直した（#734）」は、その後に直したものです。
 
 | 番号 | 何が起きるか | 場所 | 今 | 直す段 |
 |---|---|---|---|---|
 | G-01 | 切札の置き場の名前が2つある。始めるときは `trump: []`、使う側の多くは `trumps`。空の `trump` があると、`trumps` の切札の**能力が効かない**（要塞で確かめた。0点のはずが5点） | 書く側：`OfficialRegulationMatchSetup.setupDraftZones`、`ScenarioCompiler`、`createCoreBattlePlaytest`。両方見る側：`AbilityEvaluator.findActiveAbilities`、`TriggerResolver.evaluateActiveComponent` | 残っている | 1（[#719](https://github.com/BlackPoker/BlackPoker/issues/719) の1。`trumps` にそろえる） |
 | G-02 | 枚数の確かめに切札が入っていない。切札を2枚置くと、すぐ「枚数が合わない」で止まる | `OfficialRegulationMatchSetup.ts` の `verifyCardConservation` | 残っている | 1（#719 の1） |
-| G-03 | 相手の裏向きのカードの `kind`・`componentId`・`labels` が、そのまま見える。今は裏向きが防壁だけなので困らないが、切札では正体が分かる | `ObservationFactory` の `mapUnit` | 残っている | 2。裏向きの切札は、だれが見ても `trump.secretTrump` にする |
-| G-04 | 裏向きの切札の仮の ID が、盤面の指紋に残る | `SemanticFingerprintCalculator` の `registerObservationIds` | 残っている | 2（段1の [#718](https://github.com/BlackPoker/BlackPoker/issues/718) の1と同じ種類） |
-| G-05 | ステージの表示に、隠す前のリクエストを渡している | `CoreBattlePlaytest.tsx`、`ReplayViewerModal.tsx` から `StagePanel` | 残っている | 2。隠した後の `stageRequests` を渡す |
+| G-03 | 相手の裏向きのカードの `kind`・`componentId`・`labels` が、そのまま見える。今は裏向きが防壁だけなので困らないが、切札では正体が分かる | `ObservationFactory` の `mapUnit` | **直した**（#734。裏向きの切札は、だれが見ても `trump.secretTrump`。相手の裏向きのユニットは、防壁のほかは種類を渡さない） | — |
+| G-04 | 裏向きの切札の仮の ID が、盤面の指紋に残る | `SemanticFingerprintCalculator` の `registerObservationIds` | **直した**（#734） | —（段1の [#718](https://github.com/BlackPoker/BlackPoker/issues/718) の1と同じ種類） |
+| G-05 | ステージの表示に、隠す前のリクエストを渡している | `CoreBattlePlaytest.tsx`、`ReplayViewerModal.tsx` から `StagePanel` | ユニットの ID は隠してから渡している（#718）。DD で捨てた札の名前は、リクエストに書かない（#734） | — |
 | G-06 | 記録に `trump` という置き場がない。読む人に合わせて隠す処理もない | `CanonicalMatchLog.ts` の `CardZoneName`、`MatchLogRecorder.ts` の `validZones`、`ViewerAwareGameEventFormatter.formatCanonicalEvents`（`_viewerPlayerId` を使っていない） | 残っている | 1（置き場の名前。#719 の2）、2（読む人に合わせる） |
-| G-07 | 部品の一覧を渡さないので、新しい兵士を兵士と見ない | `createObservation` を呼ぶ `GraveTopCoordinator`、`LegalPatternGenerator`、`PlayerObservationPresenter`、`CoreBattlePlaytest.tsx`、`ReplayViewerModal.tsx` | 残っている | 2（兵士が増えるのは7だが、切札も同じ引数で渡る） |
+| G-07 | 部品の一覧を渡さないので、新しい兵士を兵士と見ない | `createObservation` を呼ぶ `GraveTopCoordinator`、`LegalPatternGenerator`、`PlayerObservationPresenter`、`CoreBattlePlaytest.tsx`、`ReplayViewerModal.tsx` | **直した**（#734。全部の呼び出しで渡す） | — |
 | G-08 | 盤面のハッシュに、パックとレアカードが入っていない | `StateHasher.ts` | **直した**（#718 の2。フォグの2枚目からも入れた。循環の検出と AI の指紋も同じ） | — |
-| G-09 | 対象に切札を選べない。知らない種類の対象を書くと、**確かめずに通る** | `ActionTargetService.enumerateCandidatesForDefinition`、`ActionRequestValidator.validateActionRequest` | 残っている | 2。知らない種類は止める |
+| G-09 | 対象に切札を選べない。知らない種類の対象を書くと、**確かめずに通る** | `ActionTargetService.enumerateCandidatesForDefinition`、`ActionRequestValidator.validateActionRequest` | **直した**（#734。探す所は `unitLookup.ts`、種類を決める所は `targetConditionUtils.ts` の `resolveTargetType` の1つずつ。知らない種類はエラーで止める） | — |
 | G-10 | コスト S と C が、画面の支払いの説明に出ない | `DecisionPanel.tsx` の `formatCostPaymentDisplay` | 残っている | 4（C）、8（S） |
 | G-11 | ① 2枚以上を同時に墓地に移すとき、1枚ずつ動き、最後の1枚が一番上に決まる。公式は「同時なら、移すカードから1枚を選んで一番上に置く」（`common-etc.rst`）。当たるのは2つ。<br>・手札を捨てる効果。**今遊べるエンドの7枚調整も同じ**<br>・コスト DD（クイックオープン）と SS（魔王召喚、巨人召喚）の支払い | `commandHandlers.ts` の `discardCardsHandler`、`CostResolver.ts` の `paySelection` と `pay` | **直した**（#718 の2） | — |
 | | ② 世代交代で墓地に移したカードが、記録に出ない | `takeUntilLegacyCardHandler` | **直した**（#718 の2。1枚ごとに `card.moved` を出す） | —。「まとめて移す」には変えない（[理由](./work7a_extra_frame_rule_questions.md#6-決まらないが今の動きに合わせるもの)） |
@@ -81,18 +81,18 @@ G-11① の、コストの決め方（#718 の2で、このとおりに直した
 
 - 1回で払う DD の2枚と、SS の2体は、同時に墓地に移すとみる。**これは AI の読み**で、作者の回答ではない。作者の回答は「コスト D・DD でも暴動が誘発する」「同時に捨てた分で1回」まで（Q-010）。
 - 選ぶのは、払ったとき（効果より先）。公式の文が「カードを墓地へ移すとき」に選ぶと言っているため。
-- 今遊べるアクションに、DD と SS はない。試験用のアクションで確かめてある（`graveTopOnSimultaneousMove.test.ts`）。
-- DD で捨てた2枚の名前は、ステージの Cost 欄（`paidCostSummary`）で相手にも出る。一番上に置かなかった札も出るので、クイックオープンを入れる段で隠す（G-05 と同じ所）。
+- 公開しているレギュレーションのアクションに、DD と SS はない。試験用のアクションで確かめてある（`graveTopOnSimultaneousMove.test.ts`）。
+- DD で捨てた2枚の名前は、ステージの Cost 欄（`paidCostSummary`）に出さない（#734。「手札2枚 破棄」とだけ書く）。一番上に置かなかった札は、相手に見えないため。
 
 ### 今回、新しく見つけたもの
 
 | 何が起きるか | 場所 | 直す段 |
 |---|---|---|
-| 要塞が、死の槍を防げないことがある（Q-011）。公式は「効果を発揮する直前に」場を見るが、ダメージのときに見ている | `AbilityEvaluator.shouldPreventDamage` | 2 |
+| 要塞が、死の槍を防げないことがある（Q-011）。公式は「効果を発揮する直前に」場を見るが、ダメージのときに見ている | `AbilityEvaluator.shouldPreventDamage` | **直した**（#734。`CommandRegistry.resolveRequest` で、効果の直前に1回だけ決める） |
 | J の兵士のサイズが11にならず、カードの合計になる | `AbilityEvaluator.calculateUnitSize` | 7 |
 | 装備兵の条件が「2枚以上」だけで、「同じスート」がない。J の兵士や魔王・巨人も当てはまり、「2つに当てはまる」エラーになる | `official-base.yaml` の `character.armedSoldier`、`characterUtils.ts` の `resolveComponentForUnit` | 7（公式の文は「同じスートを2枚以上」） |
-| フレームに部品を足す場所がない。`inherits` と書いても、黙って無視される | `RegulationDefinition.ts` の `FrameDefinition`、`RegulationRulePackageSelector.selectRulePackage` | 2 |
-| 1つでもエクストラの定義を入れると、公式との突き合わせの試験が、残り全部（約280件）で落ちる | `officialYamlParity.ts` の `PARITY_UNSUPPORTED` | 2（10章） |
+| フレームに部品を足す場所がない。`inherits` と書いても、黙って無視される | `RegulationDefinition.ts` の `FrameDefinition`、`RegulationRulePackageSelector.selectRulePackage` | **直した**（#734。`components` に書く） |
+| 1つでもエクストラの定義を入れると、公式との突き合わせの試験が、残り全部（約280件）で落ちる | `officialYamlParity.ts` の `PARITY_UNSUPPORTED` | **直した**（#734。まだ足していないものを、一覧に1つずつ書く。10章） |
 
 ## 4. 共通の機構（M1〜M8）
 
@@ -136,7 +136,7 @@ G-11① の、コストの決め方（#718 の2で、このとおりに直した
    - 特殊兵士が場から墓地に移った（再生4種）：段7。**1体で1回**。今の `cardMoved` は、カード1枚ごとに起きる
 2. **だれの誘発か**：段1の [#722](https://github.com/BlackPoker/BlackPoker/issues/722) の1で、「ターンプレイヤーから順に、1人ずつ条件を見る」形に変わる。`controller` は YAML に書かず、「自分の」「対戦相手が」を条件に書く。書き方は、段1の後の `bp-language.md` を見る。
 3. **即時の誘発の途中で選ぶ**：`TriggerProcessingCoordinator.processPendingTriggers` は、即時の誘発を自分で解決していて、途中の選択で `NonInterruptibleEffectExecutionError` を出す。段1の [#719](https://github.com/BlackPoker/BlackPoker/issues/719) の4で、直接の即時と同じ `CommandRegistry.resolveRequest` に渡す。当たるのは幻影と再生4種。
-4. **順番**は変えない。即時 → ターンプレイヤー → メイン → 先に誘発した順。
+4. **順番**：即時 → ターンプレイヤー → メイン → 先に誘発した順。途中で新しく誘発しても、今の人の分を全部終えてから次の人に移る（公式の [5-4]〜[5-7]。#734 で直した）。コストで誘発したものは、もとのアクションの解決より先（[4] → [5] → [7]。同じ）。
 
 即時の誘発が途中で止まったときに確かめること：①続きから再開する ②後ろで待つ誘発の順が変わらない ③途中で起きた誘発が、後から足される ④その間、ステージとフォーカスが動かない ⑤保存して戻しても同じ ⑥1つ戻して、別の手を選べる ⑦再生しても同じ ⑧相手の画面に、選んでいる中身が出ない ⑨キーカードの片づけが1回だけ。
 
@@ -175,8 +175,9 @@ G-11① の、コストの決め方（#718 の2で、このとおりに直した
 
 | 命令 | すること | 使う切札 | 段 |
 |---|---|---|---|
-| `setTrumpFace` | 切札を表か裏にする（1枚を選ぶ、この切札、両者の全部）。クローズの付いたものは表にできない | オープン2種、クローズ、休戦、リセット、追撃 | 2 |
-| `moveTrumpToGrave` | 切札を、持ち主の墓地に移す | 切札破壊、リセット、悪あがき、K の召喚 | 2 |
+| `selectTrump`（済み #734） | 自分の切札から、表にできる（裏にできる）ものを1枚選ぶ。1枚だけなら聞かない | オープン2種 | 2 |
+| `setTrumpFace`（1枚は済み #734） | 切札を表か裏にする（1枚、この切札、両者の全部）。フォグの能力 `preventFaceUp`（クローズ）が付いたものは表にできない | オープン2種、クローズ、休戦、リセット、追撃 | 2 |
+| `moveTrumpToGrave`（1枚は済み #734） | 切札を、持ち主の墓地に移す | 切札破壊、リセット、悪あがき、K の召喚 | 2 |
 | `moveSelectedUnitsToGraveyard` | 選んだ何体かを、まとめて墓地に移し、サイズの合計を残す | 瞬殺 | 5 |
 | `transformSelectedUnits`、`reorderFieldUnits` | 選んだ兵士を防壁にする。自分の防壁を並べ替える | 幻影 | 5 |
 | `requestSubAction` | 効果の中で、別のアクションをリクエストする。コストなし、キーカードを指定できる。ステージに乗り、無効にもされる | 修繕（装備）、追撃（アタック） | 6 |

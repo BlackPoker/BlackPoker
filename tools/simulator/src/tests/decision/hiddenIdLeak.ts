@@ -150,7 +150,7 @@ export function requestText(request: DecisionRequest): string {
 }
 
 /**
- * viewer から見えない相手の札を入れ替えた写しを作る。入れ替えるのは、手札・伏せたユニット・ライフの下の3枚・開けていないパック・レアカード。
+ * viewer から見えない相手の札を入れ替えた写しを作る。入れ替えるのは、手札・伏せたユニット（場と切札）・ライフの下の3枚・開けていないパック・レアカード。
  * 伏せたユニットの ID も、並べたときの順が逆になる別の ID に付け替える。viewer に渡すものが、どちらかに頼っていれば、写しで変わる。
  * 相手のキーカードは入れ替えない（見せるかどうかは、もりくまの判断待ち。#718）。
  */
@@ -158,13 +158,14 @@ export function withOtherHiddenCards(session: GameSession, viewer: string): { co
   const snapshot = JSON.parse(JSON.stringify(session.createSnapshot()));
   const { players } = snapshot.gameState;
   const foe = players[Object.keys(players).find((k) => k !== viewer)!];
-  const down = foe.field.filter((u: any) => u.face === "down");
+  const down = [...foe.field, ...foe.trumps].filter((u: any) => u.face === "down");
   const own = [foe.hand, down.flatMap((u: any) => u.cards), foe.life.slice(-3), foe.pack?.opened ? [] : foe.pack?.cards ?? [], foe.rareCards ?? []].flat() as any[];
   const faces = own.map(({ face: _face, ...card }) => card);
   const byId = new Map(own.map((card, i) => [card.id, faces[(i + 1) % faces.length]]));
   const unitIds = new Map<string, string>(down.map((u: any, i: number) => [u.unitId, `unit-swapped-${99 - i}`]));
   const walk = (value: any): any => {
-    if (typeof value === "string") return [...unitIds].reduce((text, [from, to]) => text.split(from).join(to), value);
+    // unit-p1-2 を付け替えるときに、unit-p1-23 を書き換えない
+    if (typeof value === "string") return [...unitIds].reduce((text, [from, to]) => text.replace(new RegExp(`${escape(from)}(?![0-9])`, "g"), to), value);
     if (!value || typeof value !== "object") return value;
     if (Array.isArray(value)) return value.map(walk);
     const copy = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, walk(v)]));

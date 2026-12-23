@@ -16,6 +16,7 @@ import { AbilityEvaluator } from "../rules/AbilityEvaluator";
 import { findPhysicalCardInGrave } from "../rules/graveCardUtils";
 import { resolveKeyCardVisibilityOnRequest } from "../rules/keyCardUtils";
 import { rankToValue } from "../rules/cardUtils";
+import { resolveTrumpComponent } from "../rules/trumpUtils";
 import { hiddenName, hideUnitIdsInObservation } from "./hiddenNames";
 
 const abilityEvaluator = new AbilityEvaluator();
@@ -79,7 +80,11 @@ export class ObservationFactory {
 
         // 5. 切札の処理
         const trumps: UnitView[] = Array.isArray(p.trumps)
-          ? p.trumps.map((t: any, i: number) => this.mapUnit(t, hiddenName(pKey, "trumps", i), isViewer, state, options?.components))
+          ? p.trumps.map((t: any, i: number) => ({
+              ...this.mapUnit(t, hiddenName(pKey, "trumps", i), isViewer, state, options?.components),
+              ...this.trumpKind(t, options?.components),
+              currentSize: undefined, // 切札にサイズはない
+            }))
           : [];
 
         // 6. 墓地の処理
@@ -306,6 +311,15 @@ export class ObservationFactory {
     };
   }
 
+  /** 切札の種類・名前・ラベル。ユニットに書いてあっても使わず、表裏とカードから決める。裏向きなら、だれが見ても同じ */
+  private static trumpKind(unit: any, components?: readonly any[]): Pick<UnitView, "kind" | "componentId" | "labels"> {
+    const component = resolveTrumpComponent(unit, components);
+    if (!component && unit.face !== "down") {
+      return { kind: unit.kind || unit.name || "切札", componentId: unit.componentId, labels: unit.labels || [] };
+    }
+    return { kind: component?.name ?? "切札", componentId: component?.id, labels: component?.properties?.labels ?? [] };
+  }
+
   private static mapUnit(
     unit: any,
     hiddenUnitName: string,
@@ -334,15 +348,17 @@ export class ObservationFactory {
     const currentSize = !shouldHideSize && state
       ? abilityEvaluator.calculateUnitSize(unit, state, components)
       : undefined;
+    // 相手が伏せたユニットは、防壁のほかは何か分からない（種類・部品の名前・ラベルを出さない）
+    const isUnknown = !isViewerOwner && isFaceDown && !isBulwark;
 
     return {
       unitId: unit.unitId || "",
-      kind: unit.kind || unit.componentId || "ユニット",
-      componentId: unit.componentId,
+      kind: isUnknown ? "裏向きのユニット" : unit.kind || unit.componentId || "ユニット",
+      componentId: isUnknown ? undefined : unit.componentId,
       state: unit.state || "charge",
       face: unit.face || "up",
       cards,
-      labels: unit.labels || [],
+      labels: isUnknown ? [] : unit.labels || [],
       currentSize,
       battle: unit.battle
         ? {

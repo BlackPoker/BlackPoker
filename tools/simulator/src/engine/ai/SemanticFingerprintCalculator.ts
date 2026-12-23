@@ -761,6 +761,7 @@ export class SemanticFingerprintCalculator {
             if (Array.isArray(t.cards)) {
               t.cards.forEach((c) => {
                 if (c.visibility === "KNOWN") registerId(c.cardInstanceId, "card");
+                else if (c.opaqueCardId) registerId(c.opaqueCardId, "card");
               });
             }
           });

@@ -620,6 +620,30 @@ export class EffectInterpreter {
         };
       }
 
+      if (name === "selectTrump") {
+        const selectionId = args.id;
+        if (context.selections && context.selections[selectionId] !== undefined) continue;
+        const candidates = ActionTargetService.enumerateTrumpsToTurn(
+          args.turnTo, context.state, context.playerKey as PlayerKey, this.abilityEvaluator, context.components
+        );
+        if (candidates.length <= 1) {
+          // 選びようがないときは聞かない。1枚もなければ、続きの命令は何もしない
+          if (!context.selections) context.selections = {};
+          context.selections[selectionId] = candidates[0] ?? null;
+          continue;
+        }
+        return {
+          interrupted: true,
+          effectIndex: i,
+          effectStepId: name,
+          selectionId,
+          selectionType: "target",
+          candidates,
+          decisionPlayerKey: context.playerKey as PlayerKey,
+          effectPath: EffectPathCodec.createTopLevelPath(i),
+        };
+      }
+
       if (name === "selectActionTarget") {
         const selectionId = args.id || "replacementTarget";
         if (context.selections && context.selections[selectionId] !== undefined) {

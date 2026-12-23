@@ -1847,8 +1847,8 @@ export const CoreBattlePlaytest: React.FC = () => {
   // 通常盤面表示用 Observation (常に uiViewerPlayerId 視点から生成し、AI の秘密情報を完全秘匿)
   const boardObservation = useMemo(() => {
     if (!gameState) return undefined;
-    return ObservationFactory.createObservation(gameState, uiViewerPlayerId);
-  }, [gameState, uiViewerPlayerId]);
+    return ObservationFactory.createObservation(gameState, uiViewerPlayerId, { components: activeMatch?.rulePackage.components });
+  }, [gameState, uiViewerPlayerId, activeMatch]);
 
   // ステージのリクエスト。対象のユニットの ID を、boardObservation と同じ名前にそろえる（見えないユニットの ID は出さない）
   const stageRequests = useMemo(

@@ -3,7 +3,7 @@ import { DecisionResponse } from "../../domain/decision/DecisionResponse";
 import { TargetSelection, EffectSelection } from "../../domain/decision/DecisionCatalog";
 import { LegalPattern } from "../../domain/decision/LegalPattern";
 import { PlayerKey, RequestRef, RULE_SYSTEM_CHANCE } from "../../domain/decision/DecisionSource";
-import { RulePackage } from "../../domain/rules/RulePackage";
+import { ActionRequest, RulePackage } from "../../domain/rules/RulePackage";
 import { CommandRegistry } from "../rules/CommandRegistry";
 import { LegalPatternGenerator } from "../decision/LegalPatternGenerator";
 import { PatternExecutor } from "../decision/PatternExecutor";
@@ -18,6 +18,7 @@ import {
 } from "../../domain/session/GameSessionSnapshot";
 import { GameSessionSnapshotCodec } from "./GameSessionSnapshotCodec";
 import { GraveTopCoordinator } from "../rules/GraveTopCoordinator";
+import { findPlacedUnit } from "../rules/unitLookup";
 import { hasUnitLabel, isLegalBlockerCandidate } from "../rules/characterUtils";
 import { PatternInstantiationError } from "../../domain/decision/PatternInstantiationError";
 
@@ -112,6 +113,11 @@ export class GameSession {
    * フォーカスを設定すべきリクエスト実行プレイヤー。
    */
   private pendingDirectFocusPlayer?: PlayerKey;
+  /**
+   * コアフロー[4]の後、コストで誘発したものの処理[5]が終わるのを待っている、直接リクエスト。
+   * 終わったら、解決[7]か、ステージへの追加[9]をする。
+   */
+  private heldRequest?: ActionRequest;
   /**
    * アクションの解決が終わり、勝敗判定[8]がまだかどうか。解決[7][13]が終わった所で立て、判定したら下ろす。
    * コストの支払い[4]では立てないので、最後のライフを払っても、解決が終わるまで負けにならない。
@@ -230,6 +236,7 @@ export class GameSession {
       matchStartedRecorded: this.matchStartedRecorded,
       lastRecordedTurnPlayer: this.lastRecordedTurnPlayer,
       pendingDirectFocusPlayer: this.pendingDirectFocusPlayer,
+      heldRequest: this.heldRequest ? JSON.parse(JSON.stringify({ ...this.heldRequest, action: undefined })) : undefined,
       winLoseCheckDue: this.winLoseCheckDue,
     };
   }
@@ -241,6 +248,11 @@ export class GameSession {
     this.matchStartedRecorded = data.matchStartedRecorded;
     this.lastRecordedTurnPlayer = data.lastRecordedTurnPlayer;
     this.pendingDirectFocusPlayer = data.pendingDirectFocusPlayer as PlayerKey | undefined;
+    const { heldRequest } = data;
+    this.heldRequest = heldRequest && {
+      ...JSON.parse(JSON.stringify(heldRequest)),
+      action: this.rulePackage.actions.find((a) => a.id === heldRequest.actionId),
+    };
     // この項目のない前の版の保存では、いつでも判定していた
     this.winLoseCheckDue = data.winLoseCheckDue ?? true;
 
@@ -289,11 +301,7 @@ export class GameSession {
       // もう盤面にない対象だけは、写しを使う
       const { targetRequest, targetComponent } = ctxData;
       const liveTargetRequest = targetRequest && this.state.stage?.requests?.find((r: any) => r.id === targetRequest.id);
-      const liveTargetUnit =
-        targetComponent?.unitId &&
-        Object.values<any>(this.state.players || {})
-          .flatMap((p) => p?.field ?? [])
-          .find((u: any) => u.unitId === targetComponent.unitId);
+      const liveTargetUnit = findPlacedUnit(this.state, targetComponent?.unitId)?.unit;
 
       this.resolvingContext = {
         state: this.state,
@@ -539,6 +547,7 @@ export class GameSession {
         {
           stateVersion: this.stateVersion,
           matchId: this.matchId,
+          components: this.rulePackage.components,
         }
       );
       this.recordDecisionRequested(this.pendingDecision);
@@ -592,6 +601,7 @@ export class GameSession {
           {
             stateVersion: this.stateVersion,
             matchId: this.matchId,
+            components: this.rulePackage.components,
           }
         );
         this.recordDecisionRequested(this.pendingDecision);
@@ -635,6 +645,13 @@ export class GameSession {
       this.winLoseCheckDue = true;
       const finishedAfterTrigger = this.judgeWinLose();
       if (finishedAfterTrigger) return finishedAfterTrigger;
+    }
+
+    // 3.15. コアフロー[6]・[7]・[9]: コストで誘発したものの処理を待っていた直接リクエストを進め、もう一度[8]・[5]へ
+    if (this.heldRequest) {
+      const held = this.heldRequest;
+      this.heldRequest = undefined;
+      return this.applyFlowEvent(CoreFlowCoordinator.performRequest(held, this.state, this.rulePackage, this.registry), held.controller as PlayerKey);
     }
 
     // 3.2. コアフロー[10]: 直接リクエストおよびその誘発チェック[5]が完了した時点で、
@@ -808,6 +825,7 @@ export class GameSession {
           {
             stateVersion: this.stateVersion,
             matchId: this.matchId,
+            components: this.rulePackage.components,
           }
         );
         this.recordDecisionRequested(this.pendingDecision);
@@ -930,10 +948,17 @@ export class GameSession {
       this.registry,
       this.passTracker
     );
+    return this.applyFlowEvent(flowEvent, requestingPlayerId);
+  }
 
+  /** 行動の結果を受けて、次に何をするかを決め、進める */
+  private applyFlowEvent(flowEvent: CoreFlowEvent, requestingPlayerId: PlayerKey): GameSessionStep {
     if (flowEvent.type === "ALL_PASSED") {
       // [11] 全員パス成立 -> [12] チャンスは "system" へ移動済み -> [13] ステージ最上段1件解決を予約
       this.stageTopResolutionPending = true;
+    } else if (flowEvent.type === "REQUEST_HELD") {
+      // [5] コストで誘発したものを先に処理する。リクエストは advance() が続ける
+      this.heldRequest = flowEvent.actionRequest;
     } else if (
       flowEvent.type === "NORMAL_ACTION_QUEUED" ||
       flowEvent.type === "IMMEDIATE_ACTION_RESOLVED"

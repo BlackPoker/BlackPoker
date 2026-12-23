@@ -12,6 +12,7 @@ import { hideUnitIds, revealUnitIds } from "../../engine/decision/hiddenNames";
 import { BattleRelationPresenter } from "../../ui/game/BattleRelationPresenter";
 import { FogDetailPopover } from "../../ui/game/FogDetailPopover";
 import { StageTargetPresenter } from "../../ui/game/StageTargetPresenter";
+import { extraGame } from "../rules-vnext/extraGame";
 import { allCardIds, cardIds, cardNamesIn, findLeaks, idsIn, requestText, shownByEffect, visibleCardIds, withOtherHiddenCards } from "./hiddenIdLeak";
 
 const catalog = loadRegulationCatalogForBrowser();
@@ -20,6 +21,10 @@ const JOKER = (occurrence: number) => [{ suit: "J", rank: "Joker", occurrence }]
 const SCENARIO_HAND = [["D", "5"], ["C", "6"], ["J", "Joker"]].map(([suit, rank]) => ({ suit, rank, occurrence: 0 }));
 
 function start(regulationId: string, seed: number): GameSession {
+  // 切札は、2人とも革命と要塞。どちらを表にするかは、種で変える
+  if (regulationId === "mast-extra") {
+    return extraGame(seed, { p1: seed % 2 ? ["SA", "-C9"] : ["-SA", "C9"], p2: seed % 4 < 2 ? ["SA", "-C9"] : ["-SA", "C9"] });
+  }
   const outcome = startMatchAttempt({
     environmentId: `official:${regulationId}`,
     seedInput: String(seed),
@@ -58,6 +63,7 @@ describe("見えない札の ID は、AI と画面に渡すデータに出ない
     ["light-pack", 6],
     ["standard-rarePack", 6],
     ["mast-strategy", 6],
+    ["mast-extra", 8],
   ])("%s の対戦を進め、両方の席で、依頼の全部と観測を調べる", (regulationId, matches) => {
     const leaks = new Set<string>();
     const seen = new Set<string>();
@@ -82,12 +88,15 @@ describe("見えない札の ID は、AI と画面に渡すデータに出ない
         mark("相手の伏せたキーカードがステージにある", session.state.stage.requests.some((r: any) => r.controller !== me && r.keyCards?.length > 0));
         mark("サーチの途中", session.resolvingRequest?.actionId === "action.search" && !!session.continuation);
         mark("相手のパックを開けた後", opponent.pack?.opened === true);
+        mark("相手の裏切札がある", opponent.trumps.some(down));
+        mark("相手の表切札がある", opponent.trumps.some((u: any) => !down(u)));
         step = session.submitDecision({ decisionId: request.decisionId, stateVersion: request.stateVersion, selectedPatternRef: choose(request, random) });
       }
     }
     expect([...leaks]).toEqual([]);
     const scenes = ["相手の手札がある", "相手の伏せた防壁がある", "相手のライフが10枚以上", "相手の伏せたキーカードがステージにある", "サーチの途中",
-      ...(/pack/i.test(regulationId) ? ["相手のパックを開けた後"] : [])];
+      ...(/pack/i.test(regulationId) ? ["相手のパックを開けた後"] : []),
+      ...(/extra/.test(regulationId) ? ["相手の裏切札がある", "相手の表切札がある"] : [])];
     expect(["p1", "p2"].flatMap((p) => scenes.map((s) => `${p} ${s}`)).filter((s) => !seen.has(s))).toEqual([]);
   }, 60000);
 });
@@ -116,7 +125,7 @@ function submitBoth(session: GameSession, selectedPatternRef: number): { step: R
 }
 
 describe("相手の見えない札を入れ替えても、選ぶ人に渡す依頼の全部が1文字も変わらない (#718)", () => {
-  it.each([["pro-rarePack", 4], ["standard-pack", 4], ["mast-strategy", 4]])("%s の対戦を進め、1手ごとに入れ替えて比べる", (regulationId, matches) => {
+  it.each([["pro-rarePack", 4], ["standard-pack", 4], ["mast-strategy", 4], ["mast-extra", 4]])("%s の対戦を進め、1手ごとに入れ替えて比べる", (regulationId, matches) => {
     const compared: Record<string, number> = {};
     const different: string[] = [];
     for (let seed = 21; seed < 21 + matches; seed++) {

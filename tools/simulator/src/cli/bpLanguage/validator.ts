@@ -302,7 +302,7 @@ function checkActionLinks(action: any, visits: readonly Visit[]): LanguageIssue[
     }
     const head = word.split(".")[0];
     const problem =
-      (head === "target" && !has("unit") && "ユニット") ||
+      ((head === "target" || word === "keyCards.sameAsTarget.count") && !has("unit") && "ユニット") ||
       (head === "targetRequest" && !has("request") && "リクエスト") ||
       ((head === "targetPlayer" || head === "targetOwner") && !has("unit", "player") && "ユニットかプレイヤー") ||
       ((head === "key" || head === "-key" || head === "keyCards") && !key && "キーカード");

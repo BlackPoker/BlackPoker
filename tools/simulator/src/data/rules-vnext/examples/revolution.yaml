@@ -5,9 +5,15 @@ components:
     type: trump
     zone: trump
 
-    card:
-      suit: spade
-      rank: A
+    unitCondition:
+      cards:
+        count: 1
+        suit: spade
+        rank: "A"
+      face: up
+
+    actions:
+      - action.revolutionDraw
 
     abilities:
       - damageJudgeModifier:

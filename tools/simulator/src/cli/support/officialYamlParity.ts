@@ -33,7 +33,12 @@ export interface SimulatorDefinitions {
   actions: RulePackage["actions"];
   componentIds: readonly string[];
   formats: readonly { id: string; actions: readonly string[]; components?: readonly string[] }[];
-  frames: readonly { id: string; actions?: readonly string[]; recommendedFormatIds: readonly string[] }[];
+  frames: readonly {
+    id: string;
+    actions?: readonly string[];
+    components?: readonly string[];
+    recommendedFormatIds: readonly string[];
+  }[];
   regulations: readonly { formatId: string; frameId: string }[];
 }
 
@@ -55,7 +60,12 @@ type Kind = "actions" | "characters" | "fogs" | "trumps";
 export interface UnsupportedList {
   /** Simulator にないフレーム（公式の frameId） */
   frames: readonly string[];
-  /** 対応しているフォーマット・フレームのどれにも入らないもの（公式の id） */
+  /**
+   * 作っている途中のフレーム。Simulator にあるが、まだ足していないものがある。
+   * 足していないものは、下の一覧に書く。一覧にあるものを除いて、顔ぶれを比べる
+   */
+  partialFrames: readonly string[];
+  /** まだ足していないもの（公式の id）。フォーマットと、全部そろったフレームに入るものは書けない */
   actions: readonly string[];
   characters: readonly string[];
   fogs: readonly string[];
@@ -63,43 +73,37 @@ export interface UnsupportedList {
 }
 
 /** わざと違えている所。今は違わなくなった項目が残っていると失敗する */
-export const PARITY_EXCEPTIONS: readonly ParityException[] = [
-  {
-    target: "action.nextGeneration",
-    item: "タイミング",
-    official: "クイック",
-    simulator: "always",
-    reason:
-      "always は公式にない Simulator 独自の値。起こせるかの判定は quick と同じ（LegalPatternGenerator.ts）。" +
-      "誘発の順番では quick より後になる（TriggerProcessingCoordinator.ts）。公式の文面に根拠はないので、直すかは別に決める。",
-  },
-];
+export const PARITY_EXCEPTIONS: readonly ParityException[] = [];
 
 /**
- * 未対応の一覧（エクストラ・ドラフトのフレーム）。
- * counterattack、revolutionDraw、giant、切札の革命（sA）と要塞（c9）は定義だけがあり、
- * 対応フォーマット・フレームには入っていない。定義があるアクションは、項目も比べる。
+ * 未対応の一覧。エクストラは作っている途中なので、足したものからここを消す（段の順番は docs/work7a_extra_frame_implementation_plan.md）。
+ * giant のように、定義だけがあってフレームに入っていないものも書く。定義があるアクションは、項目も比べる。
  */
 export const PARITY_UNSUPPORTED: UnsupportedList = {
-  frames: ["extra", "draft"],
+  frames: ["draft"],
+  partialFrames: ["extra"],
   actions: [
-    "quickOpen", "open", "close", "trumpDestroy", "revolutionDraw", "slash", "quickSoldierSummonS",
+    "slash", "quickSoldierSummonS",
     "drain", "intimidate", "quickIntimidate", "resurrection", "instantKill", "summonReanimator",
     "quickSummonReanimator", "reincarnationSummon", "reanimatorRevive", "summonDarkLord",
-    "darkWhisper", "summonReinforcement", "allure", "quickSoldierSummonH", "retreat", "pursuit",
+    "darkWhisper", "allure", "quickSoldierSummonH",
     "phantomReverse", "illusion", "salvation", "summonWallBreaker", "quickSummonWallBreaker",
-    "pulverize", "wallBreakerRevive", "summonGiant", "putBulwark", "quickSetBulwark", "negotiate",
-    "quickSoldierSummonD", "reckoning", "lethargy", "repair", "rest", "satisfaction",
-    "summonStrategist", "quickSummonStrategist", "counterSummonStrategist", "strategistPredict",
+    "pulverize", "wallBreakerRevive", "putBulwark", "quickSetBulwark", "negotiate",
+    "quickSoldierSummonD", "lethargy", "repair", "rest", "satisfaction",
+    "summonStrategist", "quickSummonStrategist", "strategistPredict",
     "strategistRevive", "switch", "quickSoldierSummonC", "civilWar", "riot", "handRefill", "reset",
-    "counterattack", "lastDitch", "summonKnight", "quickSummonKnight", "knightSweep", "knightRevive",
+    "summonKnight", "quickSummonKnight", "knightSweep", "knightRevive",
+    // 公式の文面を待つもの（docs/work7a_extra_frame_rule_questions.md の2章）
+    "pursuit", // 追撃：#671
+    "retreat", "reckoning", "counterSummonStrategist", "lastDitch", // 休戦、相殺、カウンター策士召喚、悪あがき：#673
+    "summonReinforcement", // 援軍：#674
+    "summonGiant", // 巨人召喚：#675
   ],
   characters: ["reanimator", "darklord", "wallBreaker", "giant", "strategist", "knight"],
-  fogs: ["closeFog"],
+  fogs: [],
   trumps: [
-    "sA", "s2", "s3", "s4", "s5", "s7", "sJ", "sK", "h2", "h3", "h4", "h5", "h7", "h8", "hJ", "hK",
-    "dA", "d3", "d4", "d5", "d8", "d9", "dJ", "c4", "c5", "c7", "c8", "c9", "c10", "cJ",
-    "secretTrump",
+    "s2", "s3", "s4", "s5", "s7", "sJ", "sK", "h2", "h3", "h4", "h5", "h7", "h8", "hJ", "hK",
+    "dA", "d3", "d4", "d5", "d8", "d9", "dJ", "c4", "c5", "c7", "c8", "c10", "cJ",
   ],
 };
 
@@ -123,6 +127,7 @@ const TYPE_LABEL: Record<string, string> = {
   basic: "基本",
   summon: "召喚",
   magic: "魔法",
+  trumpOperation: "切札操作",
   triggered: "誘発魔法",
   packOperation: "パック操作",
   rareCardOperation: "レアカード操作",
@@ -298,7 +303,9 @@ function findDifferences(official: OfficialDefinitions, simulator: SimulatorDefi
     }
   }
 
-  // フォーマットとフレームごとの顔ぶれ
+  // フォーマットとフレームごとの顔ぶれ。作っている途中のフレームは、まだ足していないものを除いて比べる
+  const isListed = (i: OfficialItem) => unsupported[i.kind].includes(i.officialId);
+  const isPartial = (frameId: string) => unsupported.partialFrames.includes(frameId);
   const containers = [
     ...simulator.formats.map((f) => ({
       target: `フォーマット ${f.id}`,
@@ -307,10 +314,15 @@ function findDifferences(official: OfficialDefinitions, simulator: SimulatorDefi
     })),
     ...simulator.frames.map((f) => ({
       target: `フレーム ${f.id}`,
-      ids: [...(f.actions ?? [])],
-      includes: (i: OfficialItem) => i.frames.includes(f.id),
+      ids: [...(f.actions ?? []), ...(f.components ?? [])],
+      includes: (i: OfficialItem) => i.frames.includes(f.id) && !(isPartial(f.id) && isListed(i)),
     })),
   ];
+  for (const id of unsupported.partialFrames) {
+    if (!officialFrameIds.includes(id) || !simFrameIds.includes(id) || !items.some((i) => i.frames.includes(id) && isListed(i))) {
+      stale.push(`古い未対応: 作っている途中のフレーム ${id} は、公式か Simulator にないか、もう全部足してあります`);
+    }
+  }
   for (const c of containers) {
     for (const k of KINDS) {
       diffs.push(
@@ -344,15 +356,17 @@ function findDifferences(official: OfficialDefinitions, simulator: SimulatorDefi
 
   // 定義の有無と、未対応の一覧
   const definedIds = new Set([...simulator.actions.map((a) => a.id), ...simulator.componentIds]);
+  const isComplete = (i: OfficialItem) =>
+    i.formats.some((f) => simFormatIds.includes(f)) || i.frames.some((f) => simFrameIds.includes(f) && !isPartial(f));
   const isSupported = (i: OfficialItem) =>
-    i.formats.some((f) => simFormatIds.includes(f)) || i.frames.some((f) => simFrameIds.includes(f));
+    isComplete(i) || (i.frames.some((f) => simFrameIds.includes(f)) && !isListed(i));
   for (const item of items) {
     const label = KINDS.find((k) => k.kind === item.kind)!.label;
     if (isSupported(item)) {
       if (!definedIds.has(item.simId)) {
         diffs.push({ target: item.simId, item: `${label}の定義（${item.name}）`, official: "あり", simulator: "なし" });
       }
-    } else if (!unsupported[item.kind].includes(item.officialId)) {
+    } else if (!isListed(item)) {
       diffs.push({ target: item.simId, item: `${label}（${item.name}、未対応の一覧にない）`, official: "あり", simulator: "なし" });
     }
   }
@@ -360,7 +374,7 @@ function findDifferences(official: OfficialDefinitions, simulator: SimulatorDefi
   for (const k of KINDS) {
     for (const id of unsupported[k.kind]) {
       const item = items.find((i) => i.kind === k.kind && i.officialId === id);
-      if (!item || isSupported(item) || listedInContainers.has(item.simId)) {
+      if (!item || isComplete(item) || listedInContainers.has(item.simId)) {
         stale.push(`古い未対応: ${k.label} ${id} は、公式にないか、もう対応フォーマット・フレームに入っています`);
       }
     }

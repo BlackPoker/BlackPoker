@@ -1,12 +1,29 @@
-import { ActionDefinition, TriggeredActionRequest } from "../../domain/rules/RulePackage";
+import { ActionDefinition, ActionRequest, TriggeredActionRequest } from "../../domain/rules/RulePackage";
 
 /**
  * タイミングがメインのアクションかどうかを判定します。
  * block / damageJudge はフェーズではなく、メインアクションの起動条件を表す内部タイミング種別です。
  */
-function isMainTiming(action: ActionDefinition): boolean {
+export function isMainTiming(action: ActionDefinition): boolean {
   const timing = action.request?.timing;
   return timing === "main" || timing === "block" || timing === "damageJudge";
+}
+
+/** リクエストをステージの一番上に積み、記録します */
+export function pushRequestToStage(state: any, request: ActionRequest, logRecorder?: any): void {
+  if (!state.stage) state.stage = { requests: [], history: [] };
+  if (!state.stage.requests) state.stage.requests = [];
+  const depthBefore = state.stage.requests.length;
+  state.stage.requests.push(request);
+  logRecorder?.record({
+    type: "stage.pushed",
+    stateVersion: state.stateVersion ?? state.version ?? 1,
+    requestId: request.id,
+    actionRef: request.actionId,
+    depthBefore,
+    depthAfter: state.stage.requests.length,
+    topRequestId: request.id,
+  });
 }
 
 /**

@@ -39,6 +39,7 @@ export interface ActionTargetCondition {
   readonly componentType?: "character" | "fog" | "trump" | string;
   readonly characterType?: string;
   readonly state?: "charge" | "drive" | string | string[];
+  readonly face?: "up" | "down" | string;
   readonly matchSuitWithKey?: boolean;
   readonly [key: string]: any;
 }
@@ -96,6 +97,8 @@ export type ComponentDefinition = {
   unitCondition?: Record<string, any>;
   properties?: Record<string, any>;
   abilities?: Array<Record<string, any>>;
+  /** 切札だけ：この切札を持つプレイヤーの一覧に入れるアクション */
+  actions?: readonly string[];
   text?: Record<string, string>;
 };
 
@@ -155,6 +158,8 @@ export type ActionRequest = {
   definitionOwner?: string;
   selectedCostPayment?: CostPayment;
   paidCostSummary?: string;
+  /** 効果を発揮する直前に決めた、この効果のダメージを受けないプレイヤー（要塞）。いなければ書かない */
+  damagePreventedFor?: readonly string[];
   sourcePatternId?: string;
   result?: ActionResolutionResult;
   triggerBindings?: Record<string, any>;
@@ -231,7 +236,16 @@ export type TriggerHistory = {
   sourceEvent?: unknown; // anyを徹底排除
 };
 
+/** 誘発チェックで、まとめて処理する組：だれの、どのスピード・タイミングの分か */
+export interface TriggerGroup {
+  readonly speed: "immediate" | "normal";
+  readonly controller: string;
+  readonly timing: "main" | "quick";
+}
+
 export type RequestBuffer = {
   requests: TriggeredActionRequest[];
   history: TriggerHistory[];
+  /** 誘発チェックの途中のとき、今処理している組。選択で止まっても、ここから続ける */
+  current?: TriggerGroup;
 };

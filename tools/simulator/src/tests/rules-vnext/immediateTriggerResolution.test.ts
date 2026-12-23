@@ -660,9 +660,12 @@ describe("即時の誘発の解決（#719）", () => {
 
     it("ステージに乗る通常の誘発", () => {
       const { state, session, step: first } = playSpadeKey("action.testOnKeyDamageNormal", "imm-13");
-      expect(state.stage.requests.map((r: any) => r.actionId)).toEqual(["action.testKey", "action.testOnKeyDamageNormal"]);
-      const step = choose(session, first, refOf(first, "PASS"));
-      choose(session, step, refOf(step, "PASS"));
+      // リクエストで誘発したものは、もとのリクエストより先に積む：coreflow.puml の [4] → [5] → [9]（#734）
+      expect(state.stage.requests.map((r: any) => r.actionId)).toEqual(["action.testOnKeyDamageNormal", "action.testKey"]);
+      let step = first;
+      while (state.stage.requests.length > 0) {
+        step = choose(session, step, step.type === "WAITING_FOR_DECISION" && step.request.source.type === "ACTION_REQUEST" ? refOf(step, "PASS") : 0);
+      }
       expect(state.players.p2.life.length).toBe(4);
     });
   });

@@ -12,12 +12,22 @@ import { ActionActivationConditionEvaluator } from "../rules/ActionActivationCon
 import { ActionCostEvaluator, InvalidActionCostError } from "../rules/ActionCostEvaluator";
 import { CommandContext } from "../rules/CommandRegistry";
 import { getPlayerActions } from "../rules/playerActions";
+import { findPlacedUnit } from "../rules/unitLookup";
 import { isSoldierType } from "../rules/characterUtils";
 import { formatSuitSymbol, matchesSuit, matchesRank, rankToValue, formatCardCodeShort, formatCardDisplay, normalizeSuit } from "../rules/cardUtils";
 import { validateOptionSelectionDefinition } from "../rules/OptionSelectionValidator";
 import { resolveKeyCardSourceZone, getKeyCardsFromSource } from "../rules/keyCardUtils";
 import { matchesKeyGroupConstraints } from "../rules/keyCardGroupUtils";
 
+
+/** 効果の途中の選択の依頼を作るときの、共通の指定。components は、観測に切札の名前などを入れるために渡す */
+interface EffectDecisionOptions {
+  stateVersion?: number;
+  matchId?: string;
+  decisionId?: string;
+  selectionId?: string;
+  components?: readonly ComponentDefinition[];
+}
 
 export interface DecisionGenerationMetrics {
   actionCount: number;
@@ -50,12 +60,12 @@ export class LegalPatternGenerator {
     const matchId = options?.matchId ?? (state.matchId || "match-1");
     const decisionId = options?.decisionId ?? `dec-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-    const observation = ObservationFactory.createObservation(state, playerId);
+    const observation = ObservationFactory.createObservation(state, playerId, { components: rulePackage.components });
 
     // 1. タイミングとチャンスに基づく候補アクションの抽出
     const player = state.players?.[playerId];
     const candidateActions = this.filterCandidateActions(
-      getPlayerActions(playerId, { state, actions: rulePackage.actions }),
+      getPlayerActions(playerId, { state, actions: rulePackage.actions, components: rulePackage.components }),
       state,
       playerId
     );
@@ -126,13 +136,7 @@ export class LegalPatternGenerator {
             let targetRequest: any = undefined;
 
             if (targetSel.targetType === "unit" && targetSel.targetUnitId) {
-              for (const p of Object.values<any>(state.players || {})) {
-                const u = p.field?.find((unit: any) => unit.unitId === targetSel.targetUnitId);
-                if (u) {
-                  targetComponent = u;
-                  break;
-                }
-              }
+              targetComponent = findPlacedUnit(state, targetSel.targetUnitId)?.unit;
             } else if (targetSel.targetType === "request" && targetSel.targetRequestId) {
               targetRequest = state.stage?.requests?.find(
                 (r: any) => r.id === targetSel.targetRequestId
@@ -375,8 +379,6 @@ export class LegalPatternGenerator {
         return isChancePlayer && isStageEmpty;
       } else if (timing === "damageJudge") {
         return isTurnPlayer && isChancePlayer && isStageEmpty;
-      } else if (timing === "always") {
-        return isChancePlayer;
       }
       return false;
     });
@@ -464,13 +466,13 @@ export class LegalPatternGenerator {
     sourceRequest: any,
     effectStepId: string,
     candidates: any[],
-    options?: { stateVersion?: number; matchId?: string; decisionId?: string; selectionId?: string }
+    options?: EffectDecisionOptions
   ): DecisionRequest {
     const stateVersion = options?.stateVersion ?? (state.stateVersion || 1);
     const matchId = options?.matchId ?? (state.matchId || "match-1");
     const decisionId = options?.decisionId ?? `dec-eff-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest });
+    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components: options?.components });
 
     // 候補ユニット群から空集合を含む 2^N 通りの組み合わせ（全部分集合）を列挙
     const powerSet = this.getPowerSet(candidates);
@@ -540,13 +542,13 @@ export class LegalPatternGenerator {
     sourceRequest: any,
     effectStepId: string,
     candidates: TargetSelection[],
-    options?: { stateVersion?: number; matchId?: string; decisionId?: string; selectionId?: string }
+    options?: EffectDecisionOptions
   ): DecisionRequest {
     const stateVersion = options?.stateVersion ?? (state.stateVersion || 1);
     const matchId = options?.matchId ?? (state.matchId || "match-1");
     const decisionId = options?.decisionId ?? `dec-tgt-eff-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest });
+    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components: options?.components });
 
     const effectSelections: EffectSelection[] = [];
     const targetSelections: TargetSelection[] = [];
@@ -626,13 +628,13 @@ export class LegalPatternGenerator {
     effectStepId: string,
     candidates: any[],
     requiredCount: number = 1,
-    options?: { stateVersion?: number; matchId?: string; decisionId?: string; selectionId?: string }
+    options?: EffectDecisionOptions
   ): DecisionRequest {
     const stateVersion = options?.stateVersion ?? (state.stateVersion || 1);
     const matchId = options?.matchId ?? (state.matchId || "match-1");
     const decisionId = options?.decisionId ?? `dec-card-eff-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest });
+    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components: options?.components });
 
     // candidates から requiredCount 枚の組み合わせ（k-combinations）を生成
     const combos = this.getCombinations(candidates, Math.min(requiredCount, candidates.length));
@@ -728,7 +730,7 @@ export class LegalPatternGenerator {
     sourceRequest: any,
     effectStepId: string,
     options: Array<{ value: string; label?: string }>,
-    extraOptions?: { stateVersion?: number; matchId?: string; decisionId?: string; selectionId?: string }
+    extraOptions?: EffectDecisionOptions
   ): DecisionRequest {
     const stateVersion = extraOptions?.stateVersion ?? (state.stateVersion || 1);
     const matchId = extraOptions?.matchId ?? (state.matchId || "match-1");
@@ -738,7 +740,7 @@ export class LegalPatternGenerator {
     const selectionId = extraOptions?.selectionId || effectStepId || "option";
     const validated = validateOptionSelectionDefinition({ id: selectionId, options });
 
-    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest });
+    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components: extraOptions?.components });
 
     const effectSelections: any[] = [];
     const patterns: LegalPattern[] = [];
@@ -804,13 +806,7 @@ export class LegalPatternGenerator {
     sourceRequest: any,
     effectStepId: string,
     candidates: any[],
-    options?: {
-      stateVersion?: number;
-      matchId?: string;
-      decisionId?: string;
-      selectionId?: string;
-      currentSelections?: Record<string, any>;
-    }
+    options?: EffectDecisionOptions & { currentSelections?: Record<string, any> }
   ): DecisionRequest {
     const stateVersion = options?.stateVersion ?? (state.stateVersion || 1);
     const matchId = options?.matchId ?? (state.matchId || "match-1");
@@ -821,7 +817,7 @@ export class LegalPatternGenerator {
       ? options!.currentSelections![selectionId]
       : [];
 
-    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest });
+    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components: options?.components });
 
     // 未決定の候補カード群
     const remainingCards = candidates.filter((c) => !partialOrder.includes(c.id));
@@ -1120,7 +1116,7 @@ export class LegalPatternGenerator {
     const decisionId = `dec-eff-${sourceRequest.id}-${effectStepId}-${Date.now()}`;
     const stateVersion = state?.stateVersion ?? state?.version ?? 1;
     const matchId = state?.matchId ?? "match-local";
-    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest });
+    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components });
 
     const maxLimit = options?.maxFullPatternLimit ?? 256;
     const streamProvider = this.createBlockAssignmentStreamProvider(attackers, candidateBlockers, components);

@@ -5,6 +5,7 @@ import { ActionActivationConditionEvaluator } from "./ActionActivationConditionE
 import { getPlayerActions } from "./playerActions";
 import { getOpponentPlayerKey, getPlayerKeysInTurnOrder } from "./playerUtils";
 import { findPlayerZone, getZoneEntries } from "../../domain/rules/PlayerZones";
+import { resolveTrumpComponent } from "./trumpUtils";
 
 function isEventLike(event: unknown): event is { type: string; payload?: any } {
   return (
@@ -347,9 +348,10 @@ export class TriggerResolver {
     const expectedFace = actCond.face || "up";
 
     return componentList.some((comp: any) => {
-      const matchId = targetCompId ? comp.componentId === targetCompId || comp.id === targetCompId : true;
-      const matchFace = expectedFace ? comp.face === expectedFace : true;
-      return matchId && matchFace;
+      if (comp.face !== expectedFace) return false;
+      if (!targetCompId) return true;
+      const actualId = zone?.key === "trumps" ? resolveTrumpComponent(comp, context.components)?.id : undefined;
+      return (actualId ?? comp.componentId) === targetCompId || comp.id === targetCompId;
     });
   }
 }

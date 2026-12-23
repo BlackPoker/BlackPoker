@@ -552,7 +552,7 @@ export class GraveTopCoordinator {
   static createDecisionRequest(
     state: any,
     pending: PendingGraveTopSelection,
-    options?: { stateVersion?: number; matchId?: string; decisionId?: string }
+    options?: { stateVersion?: number; matchId?: string; decisionId?: string; components?: readonly any[] }
   ): DecisionRequest {
     const stateVersion = options?.stateVersion ?? (state.stateVersion || 1);
     const matchId = options?.matchId ?? (state.matchId || "match-1");
@@ -591,7 +591,7 @@ export class GraveTopCoordinator {
       orderSelections: [],
     };
 
-    const observation = ObservationFactory.createObservation(state, pending.playerId);
+    const observation = ObservationFactory.createObservation(state, pending.playerId, { components: options?.components });
 
     return {
       protocolVersion: "1.0.0",

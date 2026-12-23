@@ -259,7 +259,7 @@ describe("Core Flow Integration Tests (Phase: Core Flow & Decision Integration)"
           id: "action.test_imm",
           name: "テスト即時",
           type: "normal",
-          request: { trigger: "direct", speed: "immediate", timing: "always" },
+          request: { trigger: "direct", speed: "immediate", timing: "quick" }, // always は公式にない値なので、なくした（#734）
           effect: [],
         },
       ],

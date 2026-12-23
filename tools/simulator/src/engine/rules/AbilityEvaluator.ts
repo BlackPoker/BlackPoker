@@ -1,6 +1,7 @@
 import { CommandContext } from "./CommandRegistry";
 import { getOpponentPlayerKey } from "./playerUtils";
 import { isSoldierType } from "./characterUtils";
+import { resolveTrumpComponent } from "./trumpUtils";
 
 export interface PreventDamageAbility {
   target?: string;
@@ -71,7 +72,15 @@ export class AbilityEvaluator {
   }
 
   /**
-   * ダメージを受ける側がダメージを無効化できるかを判定します。
+   * 効果のダメージを受けないプレイヤーを返す。効果を発揮する直前に1回だけ呼ぶ（要塞）。
+   * 効果の途中で場や切札が変わっても、この結果は変わらない。
+   */
+  findDamagePreventedPlayers(context: CommandContext): string[] {
+    return Object.keys(context.state?.players ?? {}).filter((key) => this.shouldPreventDamage({ ...context, targetPlayerKey: key }));
+  }
+
+  /**
+   * ダメージを受ける側がダメージを無効化できるかを、今の盤面で判定します。
    */
   shouldPreventDamage(context: CommandContext): boolean {
     const action = context.currentAction;
@@ -147,6 +156,16 @@ export class AbilityEvaluator {
     return false;
   }
 
+  /** ユニットを表向きにできないか（クローズのフォグなど）。付いているフォグが、能力 preventFaceUp を持っているかで決まる */
+  isFaceUpPrevented(unit: any, state: any, components: readonly any[] = []): boolean {
+    const fogs = Object.values<any>(state?.players ?? {}).flatMap((player) => player?.fog ?? []);
+    return fogs.some(
+      (fog) =>
+        fog.bindings?.target === unit.unitId &&
+        components.find((c) => c.id === fog.componentId)?.abilities?.some((a: any) => a.preventFaceUp?.target === "binding.target")
+    );
+  }
+
   /**
    * 盤面上の全プレイヤーまたは特定プレイヤーの有効な表向きコンポーネントから、
    * 指定した能力キー（例: "damageJudgeModifier" や "grantAbility"）を持つ能力定義リストを取得します。
@@ -172,26 +191,22 @@ export class AbilityEvaluator {
       const player = state.players[pKey];
       if (!player) continue;
 
-      const activeInstances: any[] = [];
+      const active: { inst: any; compDef: any }[] = [];
       if (checkTrump) {
-        if (Array.isArray(player.trumps)) {
-          activeInstances.push(...player.trumps.filter((t: any) => t.face === "up"));
+        for (const inst of player.trumps ?? []) {
+          if (inst.face === "up") active.push({ inst, compDef: resolveTrumpComponent(inst, components) });
         }
       }
       if (checkField) {
-        if (Array.isArray(player.field)) {
-          activeInstances.push(...player.field.filter((u: any) => u.face === undefined || u.face === "up"));
+        for (const inst of player.field ?? []) {
+          if (inst.face !== undefined && inst.face !== "up") continue;
+          const compId = inst.componentId || inst.id;
+          if (compId) active.push({ inst, compDef: components.find((c: any) => c.id === compId) });
         }
       }
 
-      for (const inst of activeInstances) {
-        const compId = inst.componentId || inst.id;
-        if (!compId) continue;
-
-        const compDef = components.find((c: any) => c.id === compId);
-        if (!compDef || !compDef.abilities) continue;
-
-        for (const abilityDef of compDef.abilities) {
+      for (const { inst, compDef } of active) {
+        for (const abilityDef of compDef?.abilities ?? []) {
           if (abilityDef[abilityKey]) {
             results.push({
               playerKey: pKey,

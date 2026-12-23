@@ -40,6 +40,11 @@ import {
   recruitUnitsFromLifeHandler,
   playBlackjackHandler,
 } from "./commandHandlers";
+import { moveTrumpToGraveHandler, setTrumpFaceHandler } from "./trumpCommandHandlers";
+import { describeTargetUnit } from "./trumpUtils";
+import { findPlacedUnit } from "./unitLookup";
+import { pushRequestToStage } from "./requestBufferUtils";
+import { resolveTargetType } from "./targetConditionUtils";
 import { ComponentDefinition, ActionDefinition, EffectCommand, ActionRequest, ActionRequestTarget } from "../../domain/rules/RulePackage";
 import { CostResolver } from "./CostResolver";
 import { TriggerResolver } from "./TriggerResolver";
@@ -67,6 +72,15 @@ import {
   resolveCanonicalKeyCardsInSource,
   KeyCardSourceZone,
 } from "./keyCardUtils";
+
+/**
+ * 払ったコストの、ステージの欄に出す文。相手にも見えるので、手札を2枚以上捨てたときは、札の名前を書かない
+ * （墓地で相手に見えるのは、一番上の1枚だけ。source/common/public-level.csv）。
+ */
+function toPublicCostSummary(payment?: CostPayment): string | undefined {
+  const discarded = payment?.discardedCardIds?.length ?? 0;
+  return discarded < 2 ? payment?.summary : payment?.summary?.replace(/\$D \([^)]*\)/, () => `$D (手札${discarded}枚 破棄)`);
+}
 
 export interface CreateRequestOptions {
   readonly selectedCostPayment?: CostPayment;
@@ -439,9 +453,11 @@ export class CommandRegistry {
     let targets: ActionRequestTarget[] | undefined = undefined;
     if (context.targetRequest || context.targetComponent || context.targetPlayerKey) {
       targets = [];
+      const placedTarget = findPlacedUnit(context.state, context.targetComponent?.unitId);
+      const unitNames = placedTarget ? describeTargetUnit(placedTarget, context.components) : context.targetComponent;
       if (action.targets && Array.isArray(action.targets)) {
         for (const tDef of action.targets) {
-          const tType = tDef.type || (tDef.condition ? tDef.condition.type : undefined);
+          const tType = resolveTargetType(tDef);
           if (tType === "request" && context.targetRequest) {
             targets.push({
               type: "request",
@@ -458,19 +474,12 @@ export class CommandRegistry {
               targetDefinitionId: tDef.id,
               id: tDef.id,
             } as any);
-          } else if (
-            (tType === "unit" ||
-              tDef.condition?.component ||
-              tDef.condition?.componentType ||
-              tDef.condition?.characterType ||
-              tDef.type === "unit") &&
-            context.targetComponent
-          ) {
+          } else if (tType === "unit" && context.targetComponent) {
             targets.push({
               type: "unit",
               unitId: context.targetComponent.unitId,
-              kind: context.targetComponent.kind || "ユニット",
-              componentId: context.targetComponent.componentId,
+              kind: unitNames.kind || "ユニット",
+              componentId: unitNames.componentId,
               targetDefinitionId: tDef.id,
               id: tDef.id,
             });
@@ -481,8 +490,8 @@ export class CommandRegistry {
           targets.push({
             type: "unit",
             unitId: context.targetComponent.unitId,
-            kind: context.targetComponent.kind || "ユニット",
-            componentId: context.targetComponent.componentId,
+            kind: unitNames.kind || "ユニット",
+            componentId: unitNames.componentId,
           });
         } else if (context.targetPlayerKey) {
           targets.push({
@@ -513,7 +522,7 @@ export class CommandRegistry {
       targets,
       cost: action.cost,
       selectedCostPayment: options?.selectedCostPayment,
-      paidCostSummary: options?.selectedCostPayment?.summary,
+      paidCostSummary: toPublicCostSummary(options?.selectedCostPayment),
       sourcePatternId: options?.sourcePatternId,
       status: "pending",
       sequence: seq,
@@ -542,22 +551,7 @@ export class CommandRegistry {
     // 7. ステージに積載（即時アクションまたは明示的 none の場合は積載しない）
     const shouldPlaceOnStage = options?.placement !== "none" && !isImmediate;
     if (shouldPlaceOnStage) {
-      if (!context.state.stage.requests) context.state.stage.requests = [];
-      const depthBefore = context.state.stage.requests.length;
-      context.state.stage.requests.push(request);
-      const depthAfter = context.state.stage.requests.length;
-
-      if (logRecorder) {
-        logRecorder.record({
-          type: "stage.pushed",
-          stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
-          requestId: request.id,
-          actionRef: action.id,
-          depthBefore,
-          depthAfter,
-          topRequestId: request.id,
-        });
-      }
+      pushRequestToStage(context.state, request, logRecorder);
     }
 
     return request;
@@ -659,6 +653,7 @@ export class CommandRegistry {
         {
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
+          components: context.components,
         }
       );
       return {
@@ -800,6 +795,7 @@ export class CommandRegistry {
           {
             stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
             matchId: context.state.matchId,
+            components: context.components,
           }
         );
         return {
@@ -869,6 +865,9 @@ export class CommandRegistry {
           logRecorder,
         };
 
+        const damagePreventedFor = this.abilityEvaluator.findDamagePreventedPlayers(resolveContext);
+        if (damagePreventedFor.length > 0) request.damagePreventedFor = damagePreventedFor;
+
         const execResult = this.effectInterpreter.executeEffectsWithInterruption(
           action.effect,
           resolveContext,
@@ -891,6 +890,7 @@ export class CommandRegistry {
               {
                 stateVersion: context.state.stateVersion,
                 matchId: context.state.matchId,
+                components: context.components,
               }
             );
 
@@ -991,6 +991,7 @@ export class CommandRegistry {
           {
             stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
             matchId: context.state.matchId,
+            components: context.components,
           }
         );
         return {
@@ -1025,6 +1026,7 @@ export class CommandRegistry {
           {
             stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
             matchId: context.state.matchId,
+            components: context.components,
           }
         );
         return {
@@ -1074,7 +1076,6 @@ export class CommandRegistry {
       };
     }
 
-    const player = context.state.players?.[request.controller];
     let targetComponent = context.targetComponent;
     let targetRequest = context.targetRequest;
     let targetPlayerKey = context.targetPlayerKey;
@@ -1082,16 +1083,7 @@ export class CommandRegistry {
     if (request.targets && request.targets.length > 0) {
       for (const t of request.targets) {
         if (t.type === "unit") {
-          if (!targetComponent) {
-            let found: any = player?.field ? player.field.find((u: any) => u.unitId === t.unitId) : undefined;
-            if (!found && context.state.players) {
-              for (const p of Object.values<any>(context.state.players)) {
-                found = p?.field ? p.field.find((u: any) => u.unitId === t.unitId) : undefined;
-                if (found) break;
-              }
-            }
-            targetComponent = found || t;
-          }
+          targetComponent ??= findPlacedUnit(context.state, t.unitId)?.unit ?? t;
         } else if (t.type === "player") {
           if (!targetPlayerKey) {
             targetPlayerKey = (t as any).targetPlayerKey || (t as any).playerId || (t as any).playerKey;
@@ -1158,6 +1150,7 @@ export class CommandRegistry {
           {
             stateVersion: context.state.stateVersion,
             matchId: context.state.matchId,
+            components: context.components,
           }
         );
 
@@ -1252,6 +1245,7 @@ export class CommandRegistry {
           selectionId: execResult.selectionId,
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
+          components: context.components,
         }
       );
     } else if (execResult.selectionType === "option") {
@@ -1265,6 +1259,7 @@ export class CommandRegistry {
           selectionId: execResult.selectionId,
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
+          components: context.components,
         }
       );
     } else if (execResult.selectionType === "order") {
@@ -1279,6 +1274,7 @@ export class CommandRegistry {
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
           currentSelections: context.selections,
+          components: context.components,
         }
       );
     } else if (execResult.selectionType === "target") {
@@ -1292,6 +1288,7 @@ export class CommandRegistry {
           selectionId: execResult.selectionId,
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
+          components: context.components,
         }
       );
     } else if (execResult.selectionType !== undefined && execResult.selectionType !== "unit") {
@@ -1307,6 +1304,7 @@ export class CommandRegistry {
           selectionId: execResult.selectionId,
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
+          components: context.components,
         }
       );
     }
@@ -1425,6 +1423,8 @@ export class CommandRegistry {
    */
   private registerDefaults() {
     this.register("createFog", createFogHandler(this.expressionEvaluator, this.effectInterpreter));
+    this.register("setTrumpFace", setTrumpFaceHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter));
+    this.register("moveTrumpToGrave", moveTrumpToGraveHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("summonUnit", summonUnitHandler(this.effectInterpreter));
     this.register("removeFog", removeFogHandler());
     this.register("moveToGraveyard", moveToGraveyardHandler(this.effectInterpreter));

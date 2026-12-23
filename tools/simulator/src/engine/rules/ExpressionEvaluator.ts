@@ -1,6 +1,6 @@
 import { CommandContext } from "./CommandRegistry";
 import { AbilityEvaluator } from "./AbilityEvaluator";
-import { normalizeSuit, rankToValue } from "./cardUtils";
+import { isSamePrintedCard, normalizeSuit, rankToValue } from "./cardUtils";
 import { findUnitOwnerPlayerKey } from "./playerUtils";
 
 /**
@@ -126,6 +126,12 @@ export class ExpressionEvaluator {
 
     if (token === "keyCards.diamond.rankValue") {
       return resolveKeyCardRankValueBySuit(context, "diamond");
+    }
+
+    if (token === "keyCards.sameAsTarget.count") {
+      const targetCards: any[] = context.targetComponent?.cards ?? [];
+      const keyCards = context.keyCards ?? (context.keyCard ? [context.keyCard] : []);
+      return keyCards.filter((key) => targetCards.some((card) => isSamePrintedCard(card, key))).length;
     }
 
     if (token === "targetRequest.keyCards.count") {

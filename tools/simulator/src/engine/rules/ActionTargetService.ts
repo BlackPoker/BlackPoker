@@ -11,7 +11,11 @@ import {
   evaluateUnitTargetCondition,
   evaluateRequestTargetCondition,
   evaluatePlayerTargetCondition,
+  resolveTargetType,
 } from "./targetConditionUtils";
+import type { AbilityEvaluator } from "./AbilityEvaluator";
+import { describeTargetUnit } from "./trumpUtils";
+import { listPlacedUnits } from "./unitLookup";
 
 export type TargetDefinition = NonNullable<ActionDefinition["targets"]>[number];
 
@@ -239,10 +243,7 @@ export class ActionTargetService {
   ): TargetSelection[] {
     const viewer = (contextOptions?.viewerPlayerKey ?? requesterPlayerKey) as PlayerKey;
     const cond = targetDef.condition;
-    let targetType = targetDef.type || (targetDef as any).targetType || (cond ? cond.type : undefined);
-    if (!targetType && (cond?.component || cond?.componentType || cond?.characterType || targetDef.id === "target" || targetDef.id === "targetUnit")) {
-      targetType = "unit";
-    }
+    const targetType = resolveTargetType(targetDef);
 
     const results: TargetSelection[] = [];
 
@@ -303,40 +304,47 @@ export class ActionTargetService {
         });
       }
     } else if (targetType === "unit") {
-      const players = state.players || {};
-      for (const [pKey, player] of Object.entries<any>(players)) {
-        if (!player?.field) continue;
-        for (const unit of player.field) {
-          const evalResult = evaluateUnitTargetCondition(unit, cond, {
-            components,
-            keyCards: contextOptions?.keyCards,
-            playerKey: requesterPlayerKey,
-            unitOwnerKey: pKey,
-          });
-          if (!evalResult.isValid) continue;
-
-          const candidate: TargetSelection = {
-            targetType: "unit",
-            targetPlayerKey: pKey,
-            targetUnitId: unit.unitId,
-            targetDefinitionId: targetDef.id,
-          };
-          const labels = PlaytestTargetPresenter.formatTarget(
-            candidate,
-            state,
-            viewer
-          );
-          results.push({
-            ...candidate,
-            displayName: labels.displayName,
-            primaryLabel: labels.primaryLabel,
-            secondaryLabel: labels.secondaryLabel,
-          });
-        }
+      for (const { unit, ownerKey, zone } of listPlacedUnits(state)) {
+        const evalResult = evaluateUnitTargetCondition(unit, cond, {
+          components,
+          keyCards: contextOptions?.keyCards,
+          playerKey: requesterPlayerKey,
+          unitOwnerKey: ownerKey,
+          unitZone: zone,
+        });
+        if (!evalResult.isValid) continue;
+        results.push(this.describeUnitCandidate(unit.unitId, ownerKey, targetDef.id, state, viewer, components));
       }
     }
 
     return results;
+  }
+
+  private static describeUnitCandidate(
+    targetUnitId: string,
+    targetPlayerKey: PlayerKey,
+    targetDefinitionId: string | undefined,
+    state: any,
+    viewer: PlayerKey,
+    components: readonly ComponentDefinition[]
+  ): TargetSelection {
+    const candidate: TargetSelection = { targetType: "unit", targetPlayerKey, targetUnitId, targetDefinitionId };
+    const { displayName, primaryLabel, secondaryLabel } = PlaytestTargetPresenter.formatTarget(candidate, state, viewer, components);
+    return { ...candidate, displayName, primaryLabel, secondaryLabel };
+  }
+
+  /** selectTrump の候補：playerKey の切札のうち、turnTo の向きに変えられるもの。並びは、切札の置き場の並び */
+  static enumerateTrumpsToTurn(
+    turnTo: "up" | "down",
+    state: any,
+    playerKey: PlayerKey,
+    abilityEvaluator: AbilityEvaluator,
+    components: readonly ComponentDefinition[] = []
+  ): TargetSelection[] {
+    return listPlacedUnits(state)
+      .filter(({ unit, ownerKey, zone }) => zone === "trump" && ownerKey === playerKey && unit.face !== turnTo)
+      .filter(({ unit }) => turnTo === "down" || !abilityEvaluator.isFaceUpPrevented(unit, state, components))
+      .map(({ unit }) => this.describeUnitCandidate(unit.unitId, playerKey, undefined, state, playerKey, components));
   }
 
   /**
@@ -392,10 +400,7 @@ export class ActionTargetService {
   ): { canonicalTarget: ActionRequestTarget; matchedEntity: any } {
     const defId = targetDef.id;
     const cond = targetDef.condition;
-    let expectedType = targetDef.type || (targetDef as any).targetType || (cond ? cond.type : undefined);
-    if (!expectedType && (cond?.component || cond?.componentType || cond?.characterType || targetDef.id === "target" || targetDef.id === "targetUnit")) {
-      expectedType = "unit";
-    }
+    const expectedType = resolveTargetType(targetDef);
 
     if (selection.targetDefinitionId && selection.targetDefinitionId !== targetDef.id) {
       throw new Error(
@@ -412,16 +417,8 @@ export class ActionTargetService {
         throw new Error("ユニットIDが指定されていません。");
       }
 
-      // 全プレイヤーのフィールドを走査
-      const matches: Array<{ unit: any; ownerKey: string }> = [];
-      for (const [pKey, p] of Object.entries<any>(state.players || {})) {
-        if (!p?.field) continue;
-        for (const u of p.field) {
-          if (u.unitId === unitId) {
-            matches.push({ unit: u, ownerKey: pKey });
-          }
-        }
-      }
+      // 全プレイヤーの場と、切札の置き場を走査
+      const matches = listPlacedUnits(state).filter(({ unit }) => unit.unitId === unitId);
 
       if (matches.length === 0) {
         throw new Error(`ユニット [${unitId}] はフィールド上に存在しません。`);
@@ -432,7 +429,8 @@ export class ActionTargetService {
 
       const match = matches[0];
       const matchedUnit = match.unit;
-      if (!matchedUnit.componentId) {
+      const { kind, componentId } = describeTargetUnit(match, components);
+      if (!componentId) {
         throw new Error(`ユニット [${unitId}] の componentId が無効です。`);
       }
 
@@ -442,6 +440,7 @@ export class ActionTargetService {
         keyCards: targetRequest.keyCards,
         playerKey: targetRequest.controller,
         unitOwnerKey: match.ownerKey,
+        unitZone: match.zone,
       });
 
       if (!evalResult.isValid) {
@@ -451,8 +450,8 @@ export class ActionTargetService {
       const canonicalTarget: ActionRequestTarget = {
         type: "unit",
         unitId: matchedUnit.unitId,
-        kind: matchedUnit.kind || "character",
-        componentId: matchedUnit.componentId,
+        kind: kind || "character",
+        componentId,
         targetDefinitionId: defId,
         id: defId,
       };
