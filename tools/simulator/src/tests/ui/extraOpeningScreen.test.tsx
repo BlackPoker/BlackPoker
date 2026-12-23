@@ -1,9 +1,7 @@
 /**
  * マスター＋エクストラを、画面から始めて1ターン目に入るまで（#734 段2の順4・7・9）。
- * 切札は、両者が違う組を選べるように、試験用の表切札を定義として足してある（`moreTrumps.ts`）。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { GameLog } from "../../ui/game/GameLog";
 import { GameStatusBar } from "../../ui/game/GameStatusBar";
 import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
@@ -12,11 +10,9 @@ import { StagePanel } from "../../ui/game/StagePanel";
 import { ReplayViewerModal } from "../../ui/replay/ReplayViewerModal";
 import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { idsIn } from "../decision/hiddenIdLeak";
-import { openPlaytest, textOf, useMoreTrumpsOnScreen } from "../fixtures/extraOpening/playtestScreen";
+import { openPlaytest, textOf, useStoppedClock } from "../fixtures/extraOpening/playtestScreen";
 
-// 試験のファイルは1つのプロセスで続けて動くので、先のファイルが、試験用の切札のないルールを読み込んだ後のこともある。いつもその順にする
-getPresentationRules();
-useMoreTrumpsOnScreen();
+useStoppedClock();
 
 async function open(search: string, isDesktop = true) {
   const { root, buttons, press, call, screen, lastUrl } = await openPlaytest(search, isDesktop);
@@ -58,15 +54,15 @@ async function open(search: string, isDesktop = true) {
 type Screen = Awaited<ReturnType<typeof open>>;
 
 const PICKS: Record<"p1" | "p2", { trump: [string, string]; scenario: string[]; rare: string }> = {
-  p1: { trump: ["♠A", "♥2"], scenario: ["♦K", "♦7", "♥8"], rare: "Joker" },
-  p2: { trump: ["♣9", "♦3"], scenario: ["♣K", "♣7", "♠8"], rare: "Joker" },
+  p1: { trump: ["♠A", "♠5"], scenario: ["♦K", "♦7", "♥8"], rare: "Joker" },
+  p2: { trump: ["♣9", "♦5"], scenario: ["♣K", "♣7", "♠8"], rare: "Joker" },
 };
 /** 表にする切札と、伏せたままにする切札 */
 const OPENED = { p1: "革命", p2: "要塞" };
 const NAME = { p1: "Player A", p2: "Player B" };
 const SECRET = {
-  p1: { id: "p1-c-H2", name: "こだま", suit: "H", rank: "2", label: /♥\s*2(?!\d)|\bH[-.]?2\b/ },
-  p2: { id: "p2-c-D3", name: "いなずま", suit: "D", rank: "3", label: /♦\s*3(?!\d)|\bD[-.]?3\b/ },
+  p1: { id: "p1-c-S5", name: "蘇生", suit: "S", rank: "5", label: /♠\s*5(?!\d)|\bS[-.]?5\b/ },
+  p2: { id: "p2-c-D5", name: "喪失", suit: "D", rank: "5", label: /♦\s*5(?!\d)|\bD[-.]?5\b/ },
 };
 /** holder に見えている札（自分の手札・表の札・自分の場と切札、相手の表の札）に、その札と同じものがあるか */
 const canSee = (players: any, holder: "p1" | "p2", { suit, rank }: { suit: string; rank: string }) =>
@@ -123,13 +119,13 @@ describe("画面から始めて、1ターン目に入る", () => {
   it("選べる切札は、フレームにある表切札だけ。選び終わるまで始められず、理由が出る。先に選んだ札は、後の欄で選べない", async () => {
     const s = await open("?preview=mast");
     await s.call(() => s.setup().onSelectEnvironment("official:mast-extra"));
-    expect(s.candidates("trump").sort()).toEqual(["♠A", "♣9", "♥2", "♦3", "♣4", "♠5"].sort());
+    expect(s.candidates("trump").sort()).toEqual(["♠A", "♠4", "♠5", "♦A", "♦5", "♣9"].sort());
     expect(s.canStart()).toBe(false);
     expect(textOf(s.root.findByProps({ "data-testid": "setup-warning-text" }))).toMatch(/切札の選択を完了してください/);
     // 公式の順：切札 → 手札 → レアカード
     expect([s.candidates("scenario"), s.candidates("rare")]).toEqual([[], []]);
     await s.pick("trump", "♠A");
-    await s.pick("trump", "♥2");
+    await s.pick("trump", "♠5");
     await s.confirm("trump");
     expect(s.candidates("scenario")).not.toContain("♠A");
     expect(s.candidates("scenario")).toContain("♣9");
@@ -145,7 +141,7 @@ describe("画面から始めて、1ターン目に入る", () => {
         const check = (holder: "p1" | "p2", where: string) => {
           const foe = holder === "p1" ? "p2" : "p1";
           const text = s.screen();
-          // 「♥2」という表記は、同じ札が自分に見えているときだけは、出ていてよい
+          // 「♠5」という表記は、同じ札が自分に見えているときだけは、出ていてよい
           const labelLeaks = !canSee(s.players(), holder, SECRET[foe]) && SECRET[foe].label.test(text);
           if (labelLeaks || text.includes(SECRET[foe].name) || idsIn(text, [SECRET[foe].id]).length > 0) seen.push(`${where}: ${holder} の画面に ${foe} の伏せた切札`);
           return text;
@@ -236,13 +232,13 @@ describe("共有 URL と、再生", () => {
     const s = await startFromScreen(7);
     const url = await s.share();
     const params = new URL(url).searchParams;
-    expect([params.get("env"), params.get("tr1"), params.get("tr2")]).toEqual(["official:mast-extra", "S.A.0,H.2.0", "C.9.0,D.3.0"]);
+    expect([params.get("env"), params.get("tr1"), params.get("tr2")]).toEqual(["official:mast-extra", "S.A.0,S.5.0", "C.9.0,D.5.0"]);
     expect(url).not.toMatch(/D\.7|H\.8|S\.8|C\.7/);
     expect(params.get("preview")).toBe("mast"); // ないと、開いた人の画面に形式が出ない
 
     const opened = await open(`?${params}`);
     expect(opened.setup().confirmedTrumpSelections).toMatchObject({
-      p1: [{ suit: "S", rank: "A" }, { suit: "H", rank: "2" }], p2: [{ suit: "C", rank: "9" }, { suit: "D", rank: "3" }],
+      p1: [{ suit: "S", rank: "A" }, { suit: "S", rank: "5" }], p2: [{ suit: "C", rank: "9" }, { suit: "D", rank: "5" }],
     });
     expect(opened.setup().confirmedScenarioHandSelections).toEqual({});
     expect(opened.canStart()).toBe(false);

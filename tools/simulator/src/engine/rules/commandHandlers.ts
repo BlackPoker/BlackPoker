@@ -866,12 +866,13 @@ export function discardCardsHandler(
  * setAllUnitState: 指定領域のすべてのユニットの状態 (state: charge / drive) を一括更新
  */
 export function setAllUnitStateHandler(
-  expressionEvaluator: ExpressionEvaluator,
+  abilityEvaluator: AbilityEvaluator,
   effectInterpreter: EffectInterpreter
 ): CommandHandler {
   return (args, context) => {
     const { relation = "self", zone = "field", componentType = "character", state: targetState } = args;
     if (!targetState) return;
+    if (abilityEvaluator.isStateChangePrevented(targetState, context)) return;
 
     let targetPlayerKey = context.playerKey;
     if (relation === "opponent") {

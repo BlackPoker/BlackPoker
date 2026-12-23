@@ -1,11 +1,9 @@
 import { CommandContext } from "./CommandRegistry";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
-import { ActionDefinition, RequestBuffer, TriggeredActionRequest, TriggerMatch } from "../../domain/rules/RulePackage";
+import { ActionDefinition, ActiveComponentCondition, RequestBuffer, TriggeredActionRequest, TriggerMatch } from "../../domain/rules/RulePackage";
 import { ActionActivationConditionEvaluator } from "./ActionActivationConditionEvaluator";
 import { getPlayerActions } from "./playerActions";
 import { getOpponentPlayerKey, getPlayerKeysInTurnOrder } from "./playerUtils";
-import { findPlayerZone, getZoneEntries } from "../../domain/rules/PlayerZones";
-import { resolveTrumpComponent } from "./trumpUtils";
 
 function isEventLike(event: unknown): event is { type: string; payload?: any } {
   return (
@@ -331,27 +329,7 @@ export class TriggerResolver {
     return true;
   }
 
-  private evaluateActiveComponent(
-    actCond: any,
-    selfPlayerKey: string,
-    context: CommandContext
-  ): boolean {
-    const targetPlayerKey = actCond.relation === "self"
-      ? selfPlayerKey
-      : getOpponentPlayerKey(selfPlayerKey, context.state);
-    const targetPlayer = context.state.players?.[targetPlayerKey];
-    if (!targetPlayer) return false;
-
-    const zone = findPlayerZone(actCond.zone || "trump");
-    const componentList = zone ? getZoneEntries(targetPlayer, zone) : [];
-    const targetCompId = actCond.component || actCond.componentId;
-    const expectedFace = actCond.face || "up";
-
-    return componentList.some((comp: any) => {
-      if (comp.face !== expectedFace) return false;
-      if (!targetCompId) return true;
-      const actualId = zone?.key === "trumps" ? resolveTrumpComponent(comp, context.components)?.id : undefined;
-      return (actualId ?? comp.componentId) === targetCompId || comp.id === targetCompId;
-    });
+  private evaluateActiveComponent(activeComponent: ActiveComponentCondition, controller: string, { state, components }: CommandContext): boolean {
+    return ActionActivationConditionEvaluator.evaluate({ activeComponent }, { state, playerKey: controller as PlayerKey, components }).isLegal;
   }
 }

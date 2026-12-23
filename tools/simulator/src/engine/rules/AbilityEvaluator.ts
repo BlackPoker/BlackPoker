@@ -156,6 +156,16 @@ export class AbilityEvaluator {
     return false;
   }
 
+  /**
+   * 今のアクションの効果で、キャラクターをこの向きにできないか（喪失）。どちらのプレイヤーの能力でも、全てのプレイヤーに効く。
+   * どのアクションの、どの向きを止めるかは、能力 preventStateChange に書いてある。
+   */
+  isStateChangePrevented(targetState: string, { state, components, currentAction }: CommandContext): boolean {
+    return this.findActiveAbilities("preventStateChange", state, components).some(
+      ({ ability }) => ability.actionId === currentAction?.id && ability.state === targetState
+    );
+  }
+
   /** ユニットを表向きにできないか（クローズのフォグなど）。付いているフォグが、能力 preventFaceUp を持っているかで決まる */
   isFaceUpPrevented(unit: any, state: any, components: readonly any[] = []): boolean {
     const fogs = Object.values<any>(state?.players ?? {}).flatMap((player) => player?.fog ?? []);

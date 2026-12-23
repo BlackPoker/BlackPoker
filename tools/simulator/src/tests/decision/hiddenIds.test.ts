@@ -20,11 +20,11 @@ const fullRulePackage = loadRulePackageForBrowser();
 const JOKER = (occurrence: number) => [{ suit: "J", rank: "Joker", occurrence }];
 const SCENARIO_HAND = [["D", "5"], ["C", "6"], ["J", "Joker"]].map(([suit, rank]) => ({ suit, rank, occurrence: 0 }));
 
+const TRUMP_PAIRS = [["SA", "-C9"], ["-SA", "C9"], ["S4", "-DA"], ["DA", "-S5"], ["S5", "-D5"], ["D5", "-S4"], ["DA", "-SA"], ["S4", "-C9"]];
+
 function start(regulationId: string, seed: number): GameSession {
-  // 切札は、2人とも革命と要塞。どちらを表にするかは、種で変える
-  if (regulationId === "mast-extra") {
-    return extraGame(seed, { p1: seed % 2 ? ["SA", "-C9"] : ["-SA", "C9"], p2: seed % 4 < 2 ? ["SA", "-C9"] : ["-SA", "C9"] });
-  }
+  // 切札の組と、どちらを表にするかは、種で変える
+  if (regulationId === "mast-extra") return extraGame(seed, { p1: TRUMP_PAIRS[seed % TRUMP_PAIRS.length], p2: TRUMP_PAIRS[(seed * 3 + 1) % TRUMP_PAIRS.length] });
   const outcome = startMatchAttempt({
     environmentId: `official:${regulationId}`,
     seedInput: String(seed),

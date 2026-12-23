@@ -5,12 +5,11 @@
 import { describe, expect, it } from "vitest";
 import { GameSession } from "../../engine/session/GameSession";
 import { SemanticFingerprintCalculator } from "../../engine/ai/SemanticFingerprintCalculator";
-import { attempt, card, chooseCards, startWithFirst, submit, waiting, withMoreTrumps } from "../fixtures/extraOpening/extraMatch";
+import { attempt, card, chooseCards, startWithFirst, submit, waiting } from "../fixtures/extraOpening/extraMatch";
 import { allCardIds, cardNamesIn, findLeaks, requestText, withOtherHiddenCards } from "./hiddenIdLeak";
 
-const more = withMoreTrumps();
 const game = (first: "p1" | "p2") =>
-  startWithFirst(first, { ...more, ...chooseCards([card("S", "A"), card("H", "2")], [card("C", "9"), card("D", "3")]) });
+  startWithFirst(first, chooseCards([card("S", "A"), card("S", "5")], [card("C", "9"), card("D", "5")]));
 
 /** seat が伏せたままにした切札を、seat のライフの札と入れ替えた写し。選択肢は作り直す */
 function withUnopenedSwapped(session: GameSession, seat: "p1" | "p2"): GameSession {
@@ -68,8 +67,8 @@ describe.each([["p1", "p2"], ["p2", "p1"]] as const)("先攻が %s", (first, sec
       const secret = session.state.players[seat].trumps.find((u: any) => u.face === "down").cards[0].id;
       expect(log).not.toContain(secret);
     }
-    const wrong = attempt({ ...more, ...chooseCards([card("S", "A"), card("H", "2")], [card("C", "9"), card("C", "9")]) });
+    const wrong = attempt(chooseCards([card("S", "A"), card("S", "5")], [card("C", "9"), card("C", "9")]));
     expect(wrong.setupNotice!.message).toMatch(/Player B/);
-    expect(JSON.stringify([wrong.setupNotice, wrong.logs])).not.toMatch(/♥2|H-2|p1-c-H2|こだま/);
+    expect(JSON.stringify([wrong.setupNotice, wrong.logs])).not.toMatch(/♠5|S-5|p1-c-S5|蘇生/);
   });
 });

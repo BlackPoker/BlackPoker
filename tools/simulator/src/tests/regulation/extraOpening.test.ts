@@ -22,8 +22,9 @@ import { reconstructMatch } from "../../engine/replay/ReplayReconstructionServic
 import { PLAYTEST_POLICY_OPTIONS } from "../../engine/playtest/PlaytestSeatController";
 import { PlaytestPolicyFactory } from "../../engine/playtest/PlaytestPolicyFactory";
 import {
-  attempt, BOTH, card, catalog, chooseCards, extraFrame, fullRulePackage, startExtra, startWithFirst, submit, waiting, withMoreTrumps,
+  attempt, BOTH, card, catalog, chooseCards, extraFrame, fullRulePackage, startExtra, startWithFirst, submit, waiting,
 } from "../fixtures/extraOpening/extraMatch";
+import { addTrumps } from "../fixtures/extraOpening/moreTrumps";
 
 const messageOf = (overrides: any) => attempt(overrides).setupNotice?.message;
 const other = (seat: string) => (seat === "p1" ? "p2" : "p1");
@@ -48,10 +49,13 @@ describe("対戦の前に選ぶ切札", () => {
     expect(messageOf(p1("rareCardSelections", [card("C", "9")]))).toMatch(/切札.*重複して選択されています: ♣9/);
   });
 
+  // act-frame.yaml の切札のうち、今ある分（#734・#736）
+  const OFFICIAL = ["♠A", "♠4", "♠5", "♦A", "♦5", "♣9"];
+
   it("選べるのは、フレームに入っている表切札だけ。定義を足せば、コードを直さずに選べる", () => {
-    expect(selectable()).toEqual(["♠A", "♣9"].sort());
-    const more = withMoreTrumps();
-    expect(selectable(rulesFor(more.fullRulePackage, more.frame))).toEqual(["♠5", "♠A", "♣4", "♣9", "♥2", "♦3"].sort());
+    expect(selectable()).toEqual(OFFICIAL.sort());
+    const more = addTrumps(catalog, fullRulePackage);
+    expect(selectable(rulesFor(more.fullRulePackage, more.frame))).toEqual([...OFFICIAL, "♠6", "♣4", "♥2", "♦3"].sort());
     const withHeart2 = chooseCards([card("S", "A"), card("H", "2")], BOTH);
     expect(messageOf(withHeart2)).toMatch(/切札に使えないカードが指定されています: ♥2/);
     expect(attempt({ ...more, ...withHeart2 }).type).toBe("READY");

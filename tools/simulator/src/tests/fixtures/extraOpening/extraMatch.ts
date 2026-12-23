@@ -1,24 +1,17 @@
 /**
  * マスター＋エクストラの対戦を、公式の始め方（切札を選ぶ → 先攻から順に表にする）で始める、試験だけの部品。
- *
- * 今フレームに入っている表切札は2枚だけなので、両者が同じ組になり、「相手の裏切札が文に出た」ことを見分けられない。
- * 漏れを調べる試験では、`withMoreTrumps` で、能力のない表切札を定義として足す（コードは直さない）。
  */
 import { DecisionRequest } from "../../../domain/decision/DecisionRequest";
 import { loadRegulationCatalogForBrowser } from "../../../engine/regulation/BrowserRegulationLoader";
 import { startMatchAttempt } from "../../../engine/playtest/PlaytestEnvironmentController";
 import { loadRulePackageForBrowser } from "../../../engine/rules/BrowserRuleLoader";
 import { GameSession, GameSessionStep } from "../../../engine/session/GameSession";
-import { addTrumps } from "./moreTrumps";
 
 export const catalog = loadRegulationCatalogForBrowser();
 export const fullRulePackage = loadRulePackageForBrowser();
 export const extraFrame = catalog.frames.get("extra")!;
 
 export const card = (suit: string, rank: string, occurrence = 0) => ({ suit, rank, occurrence }) as any;
-
-/** 表切札を4枚足した、カタログとルール */
-export const withMoreTrumps = () => addTrumps(catalog, fullRulePackage);
 
 /** 両者が選ぶ札。切札のほかは、重ならない決まった札 */
 export const chooseCards = (p1: readonly any[], p2: readonly any[]) => ({

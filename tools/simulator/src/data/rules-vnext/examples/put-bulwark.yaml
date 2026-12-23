@@ -1,0 +1,86 @@
+components:
+  - id: trump.dA
+    name: 防壁追加
+    ruby: ぼうへきついか
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: diamond
+        rank: "A"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.putBulwark
+      - action.quickSetBulwark
+
+actions:
+  - id: action.putBulwark
+    name: 防壁追加
+    ruby: ぼうへきついか
+    type: magic
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: main
+      usageLimit:
+        scope: turn
+        max: 1
+
+    cost: L
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.dA
+
+    text:
+      effect: 自分のライフの一番上から1枚を防壁として裏向きかつチャージ状態で場に出す。
+
+    effect:
+      - deployTopCardsAsUnits:
+          sourceZone: life
+          player: self
+          count: 1
+          component: character.bulwark
+          face: down
+          state: charge
+
+  - id: action.quickSetBulwark
+    name: クイック防壁設置
+    ruby: クイックぼうへきせっち
+    type: summon
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: quick
+
+    cost: DL
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.dA
+
+    text:
+      effect: 手札からカード1枚を防壁として裏向きかつチャージ状態で場に出す。防壁の置き方は「防壁の置き方」参照。
+
+    effect:
+      - selectCards:
+          id: bulwarkCard
+          count: 1
+          zone: hand
+          condition:
+            component: character.bulwark
+      - summonUnit:
+          card: selection.bulwarkCard
+          component: character.bulwark
+          face: down
+          state: charge

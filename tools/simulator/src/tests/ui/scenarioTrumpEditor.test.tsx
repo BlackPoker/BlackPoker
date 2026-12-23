@@ -52,6 +52,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** act-frame.yaml の切札のうち、♠A のほかの、今ある分（#734・#736） */
+const REST = ["♠4 威圧", "♠5 蘇生", "♦A 防壁追加", "♦5 喪失", "♣9 要塞"];
+
 describe("切札を置く欄", () => {
   it("切札のない形式は7つ", () => expect(WITHOUT_TRUMPS).toHaveLength(7));
 
@@ -72,12 +75,12 @@ describe("切札を置く欄", () => {
     const screen = await openBuilder("official:mast-extra");
     await press(screen, P1);
     expect(textOf(editors(screen)[0])).toContain("切札 (Trump: 0 / 2枚)");
-    expect(options(selects(screen)[0])).toEqual(["♠A 革命", "♣9 要塞"]);
+    expect(options(selects(screen)[0])).toEqual(["♠A 革命", ...REST]);
     expect(options(selects(screen)[1])).toEqual(["表 (Up)", "裏 (Down)"]);
 
     await place(screen, "♠A 革命", "表 (Up)");
     // もう置いた切札は、選べる札から外れる
-    expect(options(selects(screen)[0])).toEqual(["♣9 要塞"]);
+    expect(options(selects(screen)[0])).toEqual(REST);
     await press(screen, P2);
     await place(screen, "♣9 要塞", "裏 (Down)");
     await place(screen, "♠A 革命", "表 (Up)");

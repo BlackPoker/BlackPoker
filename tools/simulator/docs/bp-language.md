@@ -289,6 +289,7 @@ actions:
 | `zoneCount.atLeast` | 整数 |  | この数以上。 |
 | `zoneCount.equals` | 整数 |  | この数と同じ。 |
 | `zoneCount.notEquals` | 整数 |  | この数と違う。 |
+| `activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では出来事が起きたときに見る。その後で裏向きになっても、効果はふつうに行う。 |
 
 - `activationCondition` の中で書き間違えると、そのアクションは使えなくなる。
 
@@ -312,7 +313,7 @@ actions:
 | `condition.sourceController` | `self`：誘発するアクションのコントローラー<br>`opponent`：その対戦相手<br>`turnPlayer`：ターンプレイヤー<br>`nonTurnPlayer`：非ターンプレイヤー |  | 解決したアクションのコントローラー。 |
 | `condition.hasAttacker` | `true`・`false` |  | `true` なら、場にアタッカーがいるときに限る。 |
 | `condition.hasAttackerAndBlocker` | `true`・`false` |  | `true` なら、場のアタッカー（最初に見つかった1体）がブロックされているときに限る。 |
-| `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。 |
+| `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では出来事が起きたときに見る。その後で裏向きになっても、効果はふつうに行う。 |
 | `condition.forEach` | [当てはまる数だけ誘発する（`forEach`）](#triggerForEach) |  | 出来事の中の一覧を1つずつ見て、`where` に合うものの数だけ誘発する。 |
 
 **`event: cardMoved`（カードが動いた）**
@@ -325,7 +326,7 @@ actions:
 | `condition.turnRelation.relation` | `turnPlayer`：誘発するアクションのコントローラーが、ターンプレイヤーである<br>`nonTurnPlayer`：ターンプレイヤーではない | **必ず書く** | 条件。 |
 | `condition.fromZone` | `life`：ライフ<br>`hand`：手札<br>`field`：場<br>`grave`：墓地<br>`fog`：フォグ<br>`request`：リクエスト（キーカード）<br>`pack`：パック<br>`rare`：レアカード置き場<br>`trump`：切札の置き場（切札破壊で `trump` から `grave` に動く） |  | 動く前の場所。 |
 | `condition.toZone` | `life`：ライフ<br>`hand`：手札<br>`field`：場<br>`grave`：墓地<br>`fog`：フォグ<br>`request`：リクエスト（キーカード）<br>`pack`：パック<br>`rare`：レアカード置き場<br>`trump`：切札の置き場（切札破壊で `trump` から `grave` に動く） |  | 動いた後の場所。 |
-| `condition.characterType` | `soldier`：兵士<br>`bulwark`：防壁 |  | 動いたカードが、何のユニットだったか。<br>`moveMatchingUnitsToGraveyard`（剣の雨）で動いたユニットには、合わない。 |
+| `condition.characterType` | `soldier`：兵士<br>`bulwark`：防壁 |  | 動いたカードが、何のユニットだったか。<br>`moveMatchingUnitsToGraveyard`（剣の雨、威圧）で動いたユニットには、合わない。 |
 | `condition.cause` | 項目の集まり |  | 動いた原因。`actionId`（アクション）と `command`（命令の名前）で書く。<br>原因が記録されない動きもある。そのときは、書いた条件に合わず、誘発しない。 |
 | `condition.cause.actionId` | 文字 |  | 原因のアクション。<br>コストで動いたカード、キーカードとして出したカード、ダメージ判定でブロックされずに与えたダメージのカードと、`dealDamage`・`discardCards`・`createFog`・`mountUnit`・`moveUnitCardsToZoneTop` で動いたカードには、記録がない。 |
 | `condition.cause.command` | `judgeDamage`・`summonUnit`・`deployTopCardsAsUnits`・`deploySelectedCardsAsUnits`・`mountUnit`・`recruitUnitsFromLife`・`playBlackjack`・`takeUntilLegacyCard` |  | 原因の命令。記録があるのは、この8つだけ。 |
@@ -334,18 +335,18 @@ actions:
 | `condition.card` | 項目の集まり |  | 動いたカード。`rank` に数字か、その並びを書く。`owner` に、だれのカードかを書く。<br>`rank` に範囲（`J..K`）は書けない。1つずつ並べる。 |
 | `condition.card.rank` | `A`・`2`・`3`・`4`・`5`・`6`・`7`・`8`・`9`・`10`・`J`・`Q`・`K`・`Joker`<br>または、その並び |  | 数字。並べて書くと、どれかでよい。 |
 | `condition.card.owner` | `self`：誘発するアクションのコントローラー<br>`opponent`：その対戦相手 |  | だれのカードか。「自分の場から」「自分の防壁が」は `self`、「対戦相手が手札を捨てた」は `opponent` と書く。 |
-| `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。 |
+| `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では出来事が起きたときに見る。その後で裏向きになっても、効果はふつうに行う。 |
 | `condition.forEach` | [当てはまる数だけ誘発する（`forEach`）](#triggerForEach) |  | 出来事の中の一覧を1つずつ見て、`where` に合うものの数だけ誘発する。 |
 
 <a id="activeComponent"></a>
 
 ### 表向きの切札などの条件（`activeComponent`）
 
-指定したコンポーネントが、表向きで置かれているときに限る。
+指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では出来事が起きたときに見る。その後で裏向きになっても、効果はふつうに行う。
 
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
-| `relation` | `self`：誘発するアクションのコントローラー<br>`opponent`：その対戦相手 | **必ず書く** | だれの場か。 |
+| `relation` | `self`：このアクションのコントローラー<br>`opponent`：その対戦相手 | **必ず書く** | だれの場か。 |
 | `zone` | `trump`：切札の置き場<br>`field`：場 | `trump` | 置き場。 |
 | `component` | 文字 | **必ず書く** | コンポーネントの `id`。 |
 | `face` | `up`：表向き<br>`down`：裏向き | `up` | 表裏。 |
@@ -603,7 +604,7 @@ effect:
 
 別名：`selectCard`（同じ動き）
 
-使っているアクション：ハンデス、パック開封、リアニメイト、再会、サーチ、防壁設置
+使っているアクション：ハンデス、パック開封、クイック防壁設置、リアニメイト、蘇生、再会、サーチ、防壁設置
 
 <a id="selectDiscardCards"></a>
 
@@ -824,7 +825,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 - 選んだものがなければ、何もしない。
 - カードが `component` の条件に合うかは、確かめない（♠5を英雄として出せてしまう）。
 
-使っているアクション：クイック召喚、レア召喚、防壁設置、エース召喚、英雄召喚、魔術士召喚、兵士召喚
+使っているアクション：クイック防壁設置、クイック召喚、レア召喚、防壁設置、エース召喚、英雄召喚、魔術士召喚、兵士召喚
 
 <a id="mountUnit"></a>
 
@@ -860,7 +861,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 
 - カードが `component` の条件に合うかは、確かめない。
 
-使っているアクション：防壁補充
+使っているアクション：防壁補充、防壁追加
 
 <a id="deploySelectedCardsAsUnits"></a>
 
@@ -880,7 +881,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `expectedCount` | 整数 | `1` | 枚数の上限。超えるとエラーになる。<br>名前と違い、「ちょうど」ではない。少なくてもエラーにならない。 |
 | `maxCount` | 整数 |  | `expectedCount` の別の書き方。 |
 
-使っているアクション：リアニメイト
+使っているアクション：リアニメイト、蘇生
 
 <a id="recruitUnitsFromLife"></a>
 
@@ -906,7 +907,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `target` | `target`：対象のユニット | **必ず書く** | 移すユニット。 |
 | `resultId` | 文字 | 結果を残さない | 移せたか（`true`・`false`）を残す名前。`ifResult` で使う。 |
 
-使っているアクション：防壁破壊、ダウン、キル、リアニメイト
+使っているアクション：防壁破壊、ダウン、キル、虚脱、リアニメイト
 
 <a id="moveTrumpToGrave"></a>
 
@@ -931,7 +932,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `componentType` | `soldier`：兵士<br>`bulwark`：防壁 | **必ず書く** | 移すユニットの種類。<br>`character`（キャラクター全部）と書くと、エラーが出ずに**1体も動かない**ので、検査で止める。 |
 | `maxSize` | [数（`amount`・`maxSize`）](#amount) | サイズを問わない | サイズの上限。 |
 
-使っているアクション：剣の雨
+使っているアクション：威圧、クイック威圧、剣の雨
 
 <a id="moveUnitToHand"></a>
 
@@ -1437,6 +1438,9 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `damageJudgeModifier.rule` | `revolution`・`preserveAttackerOnMatchedBulwark` | **必ず書く** | 変えるルール。 |
 | `preventFaceUp` | 項目の集まり |  | フォグだけに書く。フォグが付いている切札は、表向きにできない。 |
 | `preventFaceUp.target` | `binding.target`：`createFog` の `bindings.target` | **必ず書く** | 表向きにできない切札。 |
+| `preventStateChange` | 項目の集まり |  | 指定したアクションの効果で、キャラクターをこの向きにできなくする。どちらかの場にあれば、両方のプレイヤーに効く。アクションは解決するので、その後の誘発は止まらない。<br>コードが見る命令は `setAllUnitState` だけ。`setUnitState` と `toggleUnitState` で向きを変えるアクションは、止まらない。 |
+| `preventStateChange.actionId` | 文字 | **必ず書く** | 止めるアクション。 |
+| `preventStateChange.state` | `charge`：チャージ状態<br>`drive`：ドライブ状態 | **必ず書く** | 向き（チャージ状態かドライブ状態か）。 |
 | `sizeModifier` | 項目の集まり |  | **書いても読まれない。** サイズを変えるフォグの説明。<br>ここを変えても、動きは変わらない。サイズを変えるのは、`createFog` の `bindings`。 |
 | `grantAbility` | 項目の集まり |  | **書いても読まれない。** 能力を与えることの説明。<br>ここを変えても、動きは変わらない。革命のドローは、誘発アクション `action.revolutionDraw` で書いてある。 |
 

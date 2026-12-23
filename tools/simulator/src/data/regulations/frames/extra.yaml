@@ -17,6 +17,16 @@ actions:
   - action.trumpDestroy
   # ♠A 革命
   - action.revolutionDraw
+  # ♠4 威圧
+  - action.intimidate
+  - action.quickIntimidate
+  # ♠5 蘇生
+  - action.resurrection
+  # ♢A 防壁追加
+  - action.putBulwark
+  - action.quickSetBulwark
+  # ♢5 喪失
+  - action.lethargy
   # ♣9 要塞
   - action.counterattack
 # フォグと切札。切札に選べる札は、ここにある表切札の札だけ
@@ -24,6 +34,10 @@ components:
   - fog.closeFog
   - trump.secretTrump
   - trump.revolution
+  - trump.s4
+  - trump.s5
+  - trump.dA
+  - trump.d5
   - trump.fortress
 deck:
   type: constructed

@@ -270,7 +270,8 @@
             "equals": { "type": "integer", "description": "この数と同じ。" },
             "notEquals": { "type": "integer", "description": "この数と違う。" }
           }
-        }
+        },
+        "activeComponent": { "$ref": "#/definitions/activeComponent" }
       }
     },
     "conditionPlayer": {
@@ -326,7 +327,7 @@
                 "turnRelation": { "$ref": "#/definitions/triggerTurnRelation" },
                 "fromZone": { "$ref": "#/definitions/eventZone", "description": "動く前の場所。" },
                 "toZone": { "$ref": "#/definitions/eventZone", "description": "動いた後の場所。" },
-                "characterType": { "enum": ["soldier", "bulwark"], "enumDescriptions": ["兵士", "防壁"], "description": "動いたカードが、何のユニットだったか。", "x-notes": ["`moveMatchingUnitsToGraveyard`（剣の雨）で動いたユニットには、合わない。"] },
+                "characterType": { "enum": ["soldier", "bulwark"], "enumDescriptions": ["兵士", "防壁"], "description": "動いたカードが、何のユニットだったか。", "x-notes": ["`moveMatchingUnitsToGraveyard`（剣の雨、威圧）で動いたユニットには、合わない。"] },
                 "cause": {
                   "type": "object",
                   "additionalProperties": false,
@@ -377,12 +378,12 @@
     },
     "activeComponent": {
       "title": "表向きの切札などの条件（`activeComponent`）",
-      "description": "指定したコンポーネントが、表向きで置かれているときに限る。",
+      "description": "指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では出来事が起きたときに見る。その後で裏向きになっても、効果はふつうに行う。",
       "type": "object",
       "additionalProperties": false,
       "required": ["relation", "component"],
       "properties": {
-        "relation": { "enum": ["self", "opponent"], "enumDescriptions": ["誘発するアクションのコントローラー", "その対戦相手"], "description": "だれの場か。" },
+        "relation": { "enum": ["self", "opponent"], "enumDescriptions": ["このアクションのコントローラー", "その対戦相手"], "description": "だれの場か。" },
         "zone": { "enum": ["trump", "field"], "enumDescriptions": ["切札の置き場", "場"], "default": "trump", "description": "置き場。" },
         "component": { "type": "string", "x-ref": "component", "description": "コンポーネントの `id`。" },
         "face": { "enum": ["up", "down"], "enumDescriptions": ["表向き", "裏向き"], "default": "up", "description": "表裏。" }
@@ -587,6 +588,17 @@
           "required": ["target"],
           "description": "フォグだけに書く。フォグが付いている切札は、表向きにできない。",
           "properties": { "target": { "enum": ["binding.target"], "enumDescriptions": ["`createFog` の `bindings.target`"], "description": "表向きにできない切札。" } }
+        },
+        "preventStateChange": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["actionId", "state"],
+          "description": "指定したアクションの効果で、キャラクターをこの向きにできなくする。どちらかの場にあれば、両方のプレイヤーに効く。アクションは解決するので、その後の誘発は止まらない。",
+          "x-notes": ["コードが見る命令は `setAllUnitState` だけ。`setUnitState` と `toggleUnitState` で向きを変えるアクションは、止まらない。"],
+          "properties": {
+            "actionId": { "type": "string", "x-ref": "action", "description": "止めるアクション。" },
+            "state": { "$ref": "#/definitions/unitState" }
+          }
         },
         "sizeModifier": {
           "type": "object",

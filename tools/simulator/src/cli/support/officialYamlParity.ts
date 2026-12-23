@@ -84,12 +84,12 @@ export const PARITY_UNSUPPORTED: UnsupportedList = {
   partialFrames: ["extra"],
   actions: [
     "slash", "quickSoldierSummonS",
-    "drain", "intimidate", "quickIntimidate", "resurrection", "instantKill", "summonReanimator",
+    "drain", "instantKill", "summonReanimator",
     "quickSummonReanimator", "reincarnationSummon", "reanimatorRevive", "summonDarkLord",
     "darkWhisper", "allure", "quickSoldierSummonH",
     "phantomReverse", "illusion", "salvation", "summonWallBreaker", "quickSummonWallBreaker",
-    "pulverize", "wallBreakerRevive", "putBulwark", "quickSetBulwark", "negotiate",
-    "quickSoldierSummonD", "lethargy", "repair", "rest", "satisfaction",
+    "pulverize", "wallBreakerRevive", "negotiate",
+    "quickSoldierSummonD", "repair", "rest", "satisfaction",
     "summonStrategist", "quickSummonStrategist", "strategistPredict",
     "strategistRevive", "switch", "quickSoldierSummonC", "civilWar", "riot", "handRefill", "reset",
     "summonKnight", "quickSummonKnight", "knightSweep", "knightRevive",
@@ -102,8 +102,8 @@ export const PARITY_UNSUPPORTED: UnsupportedList = {
   characters: ["reanimator", "darklord", "wallBreaker", "giant", "strategist", "knight"],
   fogs: [],
   trumps: [
-    "s2", "s3", "s4", "s5", "s7", "sJ", "sK", "h2", "h3", "h4", "h5", "h7", "h8", "hJ", "hK",
-    "dA", "d3", "d4", "d5", "d8", "d9", "dJ", "c4", "c5", "c7", "c8", "c10", "cJ",
+    "s2", "s3", "s7", "sJ", "sK", "h2", "h3", "h4", "h5", "h7", "h8", "hJ", "hK",
+    "d3", "d4", "d8", "d9", "dJ", "c4", "c5", "c7", "c8", "c10", "cJ",
   ],
 };
 

@@ -1495,8 +1495,9 @@ describe("DecisionPanel Cross-Regulation Comprehensive Audit (Standard, Pro, Mas
     expect(summary.enterBlockedPassCount).toBe(summary.totalActions);
     expect(summary.shiftEnterBlockedPassCount).toBe(summary.totalActions);
     expect(summary.resolvedSubmitPassCount).toBe(summary.totalActions);
-    // エクストラ（#734。act-frame.yaml の「切札操作」）：オープン2種は、切札がなくても選べる。クローズと切札破壊は、この盤面に表切札がないので選べない
+    // エクストラ（#734。act-frame.yaml の「切札操作」）：オープン2種は、切札がなくても選べる。クローズと切札破壊は、この盤面に表切札がないので選べない。
+    // 切札 ♠4・♠5・♢A・♢5 のアクション6つ（#736）も、起動条件が「自分の表切札に…がある」なので、この盤面では選べない
     expect(summary.realCount).toBe(30);
-    expect(summary.mockOnlyCount).toBe(17);
+    expect(summary.mockOnlyCount).toBe(23);
   });
 });

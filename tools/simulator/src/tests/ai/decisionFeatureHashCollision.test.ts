@@ -79,9 +79,9 @@ describe("StableIdentityEncoder & Hash Collision Diagnostics (Feature Schema v4)
     expect(attackVec).not.toEqual(blockVec);
 
     // 全体の衝突率が非常に低い（衝突件数 0 または 許容範囲内）ことを確認
-    // メインオープン（#734 のエクストラ。公式の id は open）だけ、奇襲と同じ番号になる。番号の付け方を変えると、
-    // 今ある AI（7つのレギュレーションで育てたもの）の入力が変わるので、変えずに、ぶつかる組をここに書く
-    expect(collisions.map(({ actions }) => actions)).toEqual([["action.surprise", "action.open"]]);
+    // エクストラの2つだけ、ほかのアクションと同じ番号になる。メインオープン（#734。公式の id は open）は奇襲と、虚脱（#736。公式の id は lethargy）は剣の雨と。
+    // 番号の付け方を変えると、今ある AI（7つのレギュレーションで育てたもの）の入力が変わるので、変えずに、ぶつかる組をここに書く
+    expect(collisions.map(({ actions }) => actions)).toEqual([["action.lethargy", "action.swordRain"], ["action.surprise", "action.open"]]);
   });
 
   it("diagnoses Effect Step ID collision across comprehensive real-code step IDs", () => {

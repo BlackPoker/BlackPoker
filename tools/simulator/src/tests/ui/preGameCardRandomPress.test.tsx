@@ -12,9 +12,9 @@ import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { ScenarioBuilderModal } from "../../ui/scenario/ScenarioBuilderModal";
 import { loadRegulationCatalogForBrowser } from "../../engine/regulation/BrowserRegulationLoader";
 import { buildPlaytestShareUrl } from "../../ui/playtest/PlaytestShareUrl";
-import { Node, openPlaytest, passTime, textOf, useMoreTrumpsOnScreen } from "../fixtures/extraOpening/playtestScreen";
+import { Node, openPlaytest, passTime, textOf, useStoppedClock } from "../fixtures/extraOpening/playtestScreen";
 
-useMoreTrumpsOnScreen();
+useStoppedClock();
 
 type World = Awaited<ReturnType<typeof openPlaytest>>;
 type Phase = "A" | "B" | "渡す画面" | "選ぶ欄なし" | "AI";
@@ -47,7 +47,7 @@ const trumps = (x: any[]) => ({ trumpSelections: x }) as any, rares = (x: any) =
 const STARTS: { environment: string; a: [any, any]; b: [any, any] }[] = [
   { environment: "official:mast-extra", a: [{}, {}], b: [{}, {}] },
   { environment: "official:mast-extra", a: [rares(card("C", "8")), rares(card("H", "J"))], b: [rares(card("D", "K")), rares(card("S", "6"))] },
-  { environment: "official:mast-extra", a: [trumps([card("S", "A"), card("H", "2")]), trumps([card("C", "4"), card("S", "5")])], b: [trumps([card("C", "9"), card("D", "3")]), trumps([card("S", "5"), card("H", "2")])] },
+  { environment: "official:mast-extra", a: [trumps([card("S", "A"), card("S", "4")]), trumps([card("D", "A"), card("S", "5")])], b: [trumps([card("C", "9"), card("D", "5")]), trumps([card("S", "5"), card("S", "4")])] },
 ];
 const urlFor = ({ environment, a, b }: (typeof STARTS)[number], index: number) => {
   const [p1, p2] = [a[index === 1 ? 1 : 0], b[index === 2 ? 1 : 0]];
@@ -192,7 +192,7 @@ describe("対戦の前に札を選ぶ画面で、でたらめにボタンを押�
   it(`${seeds.length} 回、${PRESS_COUNT} 個ずつ押しても、相手の選んだ札（切札を含む）は、相手の見る画面に出ない`, async () => {
     const leaks: string[] = [];
     const visited: Record<string, number> = {};
-    // 切札が足してある（足りないと、違う札を選べず、調べたことにならない）
+    // 切札が6枚ある（足りないと、違う札を選べず、調べたことにならない）
     const trial = await openPlaytest("?preview=mast");
     await trial.call(() => (setup(trial).props as any).onSelectEnvironment("official:mast-extra"));
     expect(buttons(trial, (id, n) => id === "trump-candidate-card" && !n.props.disabled)).toHaveLength(6);

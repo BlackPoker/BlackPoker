@@ -67,7 +67,8 @@ export class LegalPatternGenerator {
     const candidateActions = this.filterCandidateActions(
       getPlayerActions(playerId, { state, actions: rulePackage.actions, components: rulePackage.components }),
       state,
-      playerId
+      playerId,
+      rulePackage.components
     );
 
     let totalKeyCards = 0;
@@ -332,7 +333,12 @@ export class LegalPatternGenerator {
   /**
    * 現在のタイミングとチャンスから候補となり得るアクションを抽出
    */
-  private static filterCandidateActions(actions: readonly ActionDefinition[], state: any, playerId: PlayerKey): ActionDefinition[] {
+  private static filterCandidateActions(
+    actions: readonly ActionDefinition[],
+    state: any,
+    playerId: PlayerKey,
+    components: RulePackage["components"]
+  ): ActionDefinition[] {
     if (!playerId || playerId === RULE_SYSTEM_CHANCE || state.chancePlayer === RULE_SYSTEM_CHANCE) {
       return [];
     }
@@ -362,7 +368,7 @@ export class LegalPatternGenerator {
       if (action.activationCondition) {
         const condResult = ActionActivationConditionEvaluator.evaluate(
           action.activationCondition,
-          { state, playerKey: playerId }
+          { state, playerKey: playerId, components }
         );
         if (!condResult.isLegal) {
           return false;

@@ -8,6 +8,15 @@ export type RulePackage = {
   components: ComponentDefinition[];
 };
 
+/** 指定した切札などが置いてあること。起動条件と誘発条件の両方で使う */
+export interface ActiveComponentCondition {
+  readonly relation?: "self" | "opponent";
+  readonly zone?: string;
+  readonly component?: string;
+  readonly componentId?: string;
+  readonly face?: "up" | "down";
+}
+
 export interface ActionActivationCondition {
   readonly all?: readonly ActionActivationCondition[];
   readonly any?: readonly ActionActivationCondition[];
@@ -30,6 +39,7 @@ export interface ActionActivationCondition {
     readonly equals?: number;
     readonly notEquals?: number;
   };
+  readonly activeComponent?: ActiveComponentCondition;
 }
 
 export interface ActionTargetCondition {
@@ -192,13 +202,7 @@ export type TriggerCondition = {
       role?: string;
       [key: string]: any;
     };
-    activeComponent?: {
-      relation?: "self" | "opponent";
-      zone?: string;
-      component?: string;
-      componentId?: string;
-      face?: "up" | "down";
-    };
+    activeComponent?: ActiveComponentCondition;
     card?: {
       rank?: string | string[];
       owner?: "self" | "opponent";
