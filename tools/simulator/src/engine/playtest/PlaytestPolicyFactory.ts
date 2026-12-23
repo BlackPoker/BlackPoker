@@ -22,6 +22,7 @@ import { GenericTacticalEvaluator } from "../rules/GenericTacticalEvaluator";
 import { RulePackage } from "../../domain/rules/RulePackage";
 import { COST_DIAGNOSTIC_WEIGHTS } from "../ai/CostFeatureDiagnosticEngine";
 import { BatchSimulationRunner } from "../simulation/BatchSimulationRunner";
+import { withoutRepeats } from "../simulation/withoutRepeats";
 import { PlaytestPolicyId, PlaytestSeatControllers } from "./PlaytestSeatController";
 
 export const GEN9_R4_V72_SUPPORTED_REGULATION_ID = "standard-pack";
@@ -48,9 +49,19 @@ export class PlaytestPolicyFactory {
   }
 
   /**
-   * Policy ID に応じた DecisionPolicy インスタンスを生成
+   * Policy ID に応じた DecisionPolicy インスタンスを生成。同じターンに同じ手を繰り返さないようにして返す
    */
   public static createPolicy(
+    policyId: PlaytestPolicyId,
+    matchSeed: number | undefined,
+    seat: string,
+    regulationId?: string,
+    rulePackage?: RulePackage
+  ): DecisionPolicy {
+    return withoutRepeats(this.createBasePolicy(policyId, matchSeed, seat, regulationId, rulePackage));
+  }
+
+  private static createBasePolicy(
     policyId: PlaytestPolicyId,
     matchSeed: number | undefined,
     seat: string,

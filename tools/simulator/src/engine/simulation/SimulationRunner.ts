@@ -4,6 +4,7 @@ import { DecisionPolicy, PolicyDescriptor } from "./DecisionPolicy";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { CanonicalMatchLog } from "../../domain/log/CanonicalMatchLog";
 import { StateHasher } from "./StateHasher";
+import { withoutRepeats } from "./withoutRepeats";
 import {
   SemanticDiagnosticOptions,
   SemanticDiagnosticResult,
@@ -138,6 +139,7 @@ export class SimulationRunner {
     const maxDecisions = options?.maxDecisions ?? 500;
     let totalDecisions = 0;
     const decisionTrace: DecisionTraceRecord[] = [];
+    const players: Record<string, DecisionPolicy> = {};
 
     // 受動的診断検出器 (options?.enableSemanticDiagnostics === true の場合のみインスタンス化)
     const detector = options?.enableSemanticDiagnostics
@@ -167,10 +169,10 @@ export class SimulationRunner {
 
       if (step.type === "WAITING_FOR_DECISION") {
         const playerId = step.request.playerId as PlayerKey;
-        const policy = policies[playerId];
-        if (!policy) {
+        if (!policies[playerId]) {
           throw new Error(`プレイヤー '${playerId}' に対する DecisionPolicy が設定されていません。`);
         }
+        const policy = (players[playerId] ??= withoutRepeats(policies[playerId]));
 
         // =======================================================================
         // ★ CANONICAL DECISION SNAPSHOT (PRE_DECISION / DECISION_BOUNDARY) ★
