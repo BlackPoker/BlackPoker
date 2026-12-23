@@ -86,5 +86,7 @@ export function describeEmptyChoice(
   if (!areAllSkipped(id, rest)) return missing;
   // 場のユニットは、解決までに増えることもある
   const costOnly = units ? "このままでは、コストだけを払います。" : "コストだけを払います。";
-  return `${missing}${action?.cost ? costOnly : "このままでは、何も起きません。"}`;
+  // 1ターンの回数が決まっているアクション（アタック）は、選ぶものがなくても、その1回を使う
+  const nothing = action?.request?.usageLimit ? `このままでは、このターンの${action.name}を使うだけになります。` : "このままでは、何も起きません。";
+  return `${missing}${action?.cost ? costOnly : nothing}`;
 }

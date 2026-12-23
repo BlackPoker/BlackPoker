@@ -55,7 +55,7 @@ describe("知らせと、本当に起きることが合う", () => {
     ["防壁がいるドレイン", "action.drain", { trumps: ["S3"], field: ["-H2"] }, {}, undefined],
     ["相手のキャラクターがいない薙払", "action.knightSweep", { field: ["CJ+S5"] }, {}, "対戦相手のキャラクターがいません。このままでは、コストだけを払います。", "対戦相手のキャラクターがいないため"],
     ["相手の防壁がいる薙払", "action.knightSweep", { field: ["CJ+S5"] }, { field: ["-H2"] }, undefined],
-    ["兵士がいないアタック", "action.attack", { field: ["-H2"] }, { field: ["C9"] }, `自分の場に選べるキャラクターがいません。${NOTHING}`, "発動者の場に選べるキャラクターがいないため"],
+    ["兵士がいないアタック", "action.attack", { field: ["-H2"] }, { field: ["C9"] }, "自分の場に選べるキャラクターがいません。このままでは、このターンのアタックを使うだけになります。", "発動者の場に選べるキャラクターがいないため"],
     ["兵士がいるアタック", "action.attack", { field: ["H2"] }, {}, undefined],
   ])("場から選ぶもの：%s", (_, action, mine, theirs, expected, reason) => {
     const b = pairBoard(mine, theirs);
