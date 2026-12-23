@@ -23,4 +23,10 @@ export type DecisionSource =
       readonly zone: "grave";
       readonly playerId: PlayerKey;
       readonly reason?: "MULTI_CARD_GRAVE_MOVE" | "TOP_REMOVED";
+    }
+  | {
+      /** ゲームが始まる前の準備で、選ぶことがあるとき。何を選ぶかは stepId（エクストラで表にする切札は "openTrump"） */
+      readonly type: "SETUP_SELECTION";
+      readonly playerId: PlayerKey;
+      readonly stepId: string;
     };

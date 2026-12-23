@@ -42,6 +42,7 @@ import { PlayerBoard } from "../game/PlayerBoard";
 import { StagePanel } from "../game/StagePanel";
 import { MatchSetupScreen } from "./MatchSetupScreen";
 import { DecisionPanel, DecisionPanelDraftState } from "../decision/DecisionPanel";
+import { SetupSelectionPanel } from "../decision/SetupSelectionPanel";
 import { GameLog, LogEntry } from "../game/GameLog";
 import { PassAndPlayOverlay } from "../game/PassAndPlayOverlay";
 import { GameOverOverlay } from "../game/GameOverOverlay";
@@ -1828,9 +1829,10 @@ export const CoreBattlePlaytest: React.FC = () => {
         currentBuildSha,
         catalog,
         fullRulePackage,
+        allowUnimplemented: isPreviewMode,
       });
     },
-    [currentBuildSha, catalog, fullRulePackage]
+    [currentBuildSha, catalog, fullRulePackage, isPreviewMode]
   );
 
   // UI 閲覧者視点 ID (bottomPlayerKey & topPlayerKey):
@@ -1904,7 +1906,8 @@ export const CoreBattlePlaytest: React.FC = () => {
       isHumanTurnWaiting &&
       currentStep?.type === "WAITING_FOR_DECISION" &&
       (currentStep.request.source?.type === "EFFECT_RESOLUTION" ||
-        currentStep.request.source?.type === "ZONE_TOP_SELECTION")
+        currentStep.request.source?.type === "ZONE_TOP_SELECTION" ||
+        currentStep.request.source?.type === "SETUP_SELECTION")
     ) {
       if (lastAutoOpenedDecisionIdRef.current !== currentStep.request.decisionId) {
         lastAutoOpenedDecisionIdRef.current = currentStep.request.decisionId;
@@ -2007,7 +2010,16 @@ export const CoreBattlePlaytest: React.FC = () => {
   const p2ViewModel = bottomPlayerKey === "p2" ? bottomViewModel : topViewModel;
 
   // DecisionPanel のコンテンツ生成 (人間待機中のみ表示し、AI Step の patterns は非表示)
-  const decisionPanelContent = isHumanTurnWaiting ? (
+  const decisionPanelContent = isHumanTurnWaiting && currentStep.request.source?.type === "SETUP_SELECTION" ? (
+    <SetupSelectionPanel
+      key={currentStep.request.decisionId}
+      request={currentStep.request}
+      onSubmit={handleDecisionSubmit}
+      onUndo={handleUndo}
+      canUndo={canUndo}
+      disabled={isModalOpen}
+    />
+  ) : isHumanTurnWaiting ? (
     <DecisionPanel
       key={currentStep.request.decisionId}
       request={currentStep.request}
@@ -2566,6 +2578,8 @@ export const CoreBattlePlaytest: React.FC = () => {
                     ? "墓地TOP選択"
                     : currentStep.request.source.type === "EFFECT_RESOLUTION"
                     ? "効果・対象選択"
+                    : currentStep.request.source.type === "SETUP_SELECTION"
+                    ? "始める前の選択"
                     : "行動選択"
                 }`
               : "行動選択"
@@ -2784,6 +2798,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         catalog={catalog}
         fullRulePackage={fullRulePackage}
         currentBuildSha={currentBuildSha}
+        allowUnimplemented={isPreviewMode}
         initialBundle={replayViewerInitialBundle}
         initialSource={replayViewerInitialSource ?? undefined}
       />

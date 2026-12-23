@@ -123,11 +123,13 @@ export function findLeaks(session: GameSession, request: DecisionRequest, known:
  * 相手のキーカードは調べない。ステージの対象の文に出る「Key: ♠9」を相手に見せるかどうかは、もりくまの判断待ち（#718）。
  */
 export function cardNamesIn(session: GameSession, request: DecisionRequest): string[] {
-  const { state, resolvingRequest } = session;
+  const { state, resolvingRequest, resolvingContext } = session;
   const requests = [...(state.stage?.requests ?? []), ...(resolvingRequest ? [resolvingRequest] : [])];
   const visible = new Set([...visibleCardIds(state, request.playerId, resolvingRequest), ...shownByEffect(session)]);
   const name = (card: any) => `${({ S: "[♠♤]", H: "[♥♡]", D: "[♦♢]", C: "[♣♧]" } as any)[card.suit]}${card.rank}`;
-  const all = Object.values<any>(state.players).flatMap(cards).filter((c) => "SHDC".includes(c.suit));
+  // 効果の途中で、どの置き場からも離れている札（徴募でめくった札）も調べる。見てよいかは、置き場の札と同じく visible で決める
+  const held = cards(resolvingContext?.selections?._recruitExcessCards);
+  const all = [...Object.values<any>(state.players).flatMap(cards), ...held].filter((c) => "SHDC".includes(c.suit));
   const known = new Set([...all.filter((c) => visible.has(c.id)), ...requests.flatMap((r) => r.keyCards ?? [])].map(name));
   const text = requestText(request);
   return [...new Set(all.map(name))].filter((n) => !known.has(n) && new RegExp(`${n}(?![0-9])`).test(text));

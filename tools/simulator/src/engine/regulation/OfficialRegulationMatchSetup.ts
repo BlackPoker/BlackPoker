@@ -12,6 +12,7 @@ import {
   isFirstPlayerDeterminationExhausted,
   isGameStartDrawLifeExhausted,
 } from "../session/setup/commonSetupProcedures";
+import { hasOpening, prepareOpening, presetSoldierUnitId } from "../session/setup/OpeningCoordinator";
 import { SeededRandom, RandomSource } from "../random/RandomSource";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import { getOpponentPlayerKey } from "../rules/playerUtils";
@@ -254,7 +255,7 @@ export class OfficialRegulationMatchSetup {
         player.hand.push(player.life.shift());
       }
       for (const { kind, cards } of reserved) {
-        player[kind.zone].push(...cards.map((card) => kind.toZoneEntry?.(card, seat) ?? card));
+        player[kind.zone].push(...cards.map((card, index) => kind.toZoneEntry?.(card, seat, index) ?? card));
       }
     }
 
@@ -335,11 +336,11 @@ export class OfficialRegulationMatchSetup {
           const labels = matchedComp.properties?.labels || matchedComp.display?.labels || ["攻撃", "防御"];
 
           player.field.push({
-            unitId: `soldier-${playerKey}-preset`,
+            unitId: presetSoldierUnitId(playerKey),
             kind,
             componentId: matchedComp.id,
             state: "charge",
-            face: "up",
+            face: frame.setup.preset?.soldierFace ?? "up",
             cards: [candidateCard],
             labels: [...labels],
             enteredFieldBeforeGame: true,
@@ -377,8 +378,11 @@ export class OfficialRegulationMatchSetup {
     }
 
     // 7. ゲーム開始 (3.9.3 共通プロシージャ)
-    const gameStart = applyGameStart(state, determination.firstPlayer);
-    if (isGameStartDrawLifeExhausted(gameStart)) {
+    // 先攻から順に表にするものがあるフレームでは、始める前で止め、続きは GameSession が進める。先攻のライフが足りないときは、ここで止まる
+    const opens = hasOpening(frame.setup) && state.players[determination.firstPlayer].life.length > 0;
+    if (opens) prepareOpening(state, determination.firstPlayer, frame.setup);
+    const gameStart = opens ? undefined : applyGameStart(state, determination.firstPlayer);
+    if (gameStart && isGameStartDrawLifeExhausted(gameStart)) {
       return {
         type: "RULE_UNSPECIFIED",
         reasonCode: gameStart.reasonCode,
@@ -394,7 +398,7 @@ export class OfficialRegulationMatchSetup {
 
     return {
       type: "READY",
-      state: gameStart.state,
+      state,
       firstPlayer: determination.firstPlayer,
     };
   }

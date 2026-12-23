@@ -127,6 +127,8 @@ export function runDeterministicReplay(
   dependencies: {
     catalog: RegulationCatalog;
     fullRulePackage: RulePackage;
+    /** 作っている途中の形式（`?preview=` で始めた対戦）も再生してよいか */
+    allowUnimplemented?: boolean;
   }
 ): DeterministicReplayResultV1 {
   try {
@@ -145,6 +147,7 @@ export function runDeterministicReplay(
       catalog: dependencies.catalog,
       fullRulePackage: dependencies.fullRulePackage,
       expectedRulePackage: plan.sourceRulePackage,
+      allowUnimplemented: dependencies.allowUnimplemented,
     });
 
     if (recon.status === "DIVERGED") {

@@ -10,6 +10,7 @@ import { RegulationValidator } from "./RegulationValidator";
 import { RegulationRulePackageSelector } from "./RegulationRulePackageSelector";
 import { loadRulePackageFromDirectory } from "../rules/RuleLoader";
 import { GameSession } from "../session/GameSession";
+import { isAllowedPreviewRegulation } from "../playtest/PlaytestEnvironmentController";
 import { BatchMatchContext } from "../../domain/simulation/BatchSimulationTypes";
 import { OfficialRegulationMatchSetup, InGameCard } from "./OfficialRegulationMatchSetup";
 import { PreGameSelections } from "./PreGameCardKinds";
@@ -32,6 +33,8 @@ export interface OfficialMatchFactoryOptions {
    * 渡さなければ、既定のあるレアカードだけを補い、シナリオ手札などが要る形式では、選ばずに止まる。
    */
   readonly preGameSelections?: PreGameSelections | ((context: PreGameSelectionContext) => PreGameSelections);
+  /** 作っている途中の形式も始めてよいか。よいのは、画面の `?preview=` で出るものだけ（`PREVIEW_ALLOWED_REGULATION_IDS`） */
+  readonly allowPreview?: boolean;
 }
 
 /**
@@ -53,7 +56,7 @@ export class OfficialRegulationMatchFactory {
   ): Promise<GameSession> {
     const catalog = options?.catalog || (await loadRegulationCatalog());
     const validation = RegulationValidator.validateRegulation(catalog, regulationId, {
-      assertImplemented: true,
+      assertImplemented: !(options?.allowPreview && isAllowedPreviewRegulation(regulationId)),
     });
 
     const regulation = validation.regulation!;
@@ -161,7 +164,7 @@ export class OfficialRegulationMatchFactory {
       }
 
       const validation = RegulationValidator.validateRegulation(preloaded.catalog, regulationId, {
-        assertImplemented: true,
+        assertImplemented: !(options?.allowPreview && isAllowedPreviewRegulation(regulationId)),
       });
 
       const officialRulePackage = RegulationRulePackageSelector.selectRulePackage(

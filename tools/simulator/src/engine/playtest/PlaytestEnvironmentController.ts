@@ -1,6 +1,7 @@
 import { RegulationCatalog } from "../../domain/regulation/RegulationDefinition";
 import { RulePackage } from "../../domain/rules/RulePackage";
 import { GameSession, GameSessionStep } from "../session/GameSession";
+import { ViewerAwareGameEventFormatter } from "../session/playtest/ViewerAwareGameEventFormatter";
 import { validatePlaytestPreset } from "../session/playtest/validatePlaytestPreset";
 import { RegulationValidator } from "../regulation/RegulationValidator";
 import { RegulationRulePackageSelector } from "../regulation/RegulationRulePackageSelector";
@@ -581,9 +582,19 @@ export function startMatchAttempt(request: MatchStartRequest): MatchStartOutcome
 
       const firstPlayerName = outcome.firstPlayer === "p1" ? "Player A" : "Player B";
       logs.push({ message: `[FIRST_PLAYER] 先攻決定により ${firstPlayerName} (${outcome.firstPlayer.toUpperCase()}) が先攻に決定しました`, level: "action", state: outcome.state });
-      logs.push({ message: `[GAME_START] 先攻プレイヤーがライフから1枚引いてゲームを開始します`, level: "info", state: outcome.state });
+      const startMessage = outcome.state.pendingOpening
+        ? `[OPENING] 先攻から順に、伏せた兵士と切札を表にします。後攻が終わると、先攻がライフから1枚引いてゲームを開始します`
+        : `[GAME_START] 先攻プレイヤーがライフから1枚引いてゲームを開始します`;
+      logs.push({ message: startMessage, level: "info", state: outcome.state });
 
+      const hadOpening = Boolean(outcome.state.pendingOpening);
       const initialStep = session.advance();
+      // 先攻の兵士は、画面が記録を取り始める前に表になるので、ここで履歴に足す
+      if (hadOpening) {
+        for (const event of ViewerAwareGameEventFormatter.formatCanonicalEvents(session.getMatchLog().events, session.state)) {
+          logs.push({ message: event.message, level: "action", state: session.state });
+        }
+      }
 
       return {
         type: "READY",

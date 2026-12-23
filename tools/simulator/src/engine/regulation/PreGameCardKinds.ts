@@ -24,8 +24,9 @@
 import type { FrameSetupDefinition } from "../../domain/regulation/RegulationDefinition";
 import type { ComponentDefinition } from "../../domain/rules/RulePackage";
 import type { InGameCard } from "./OfficialRegulationMatchSetup";
+import { getTrumpFaceUpComponent } from "../rules/trumpUtils";
 import { SCENARIO_HAND_ERROR_TEXTS } from "./PhysicalCardReservation";
-import type { AutomaticPickArgs, PreGameCardCandidate, SelectionErrorTexts } from "./PreGameCardSelection";
+import { AutomaticPickArgs, pickBySeed, PreGameCardCandidate, SelectionErrorTexts } from "./PreGameCardSelection";
 import { RareCardSelectionService } from "./RareCardSelectionService";
 import { ScenarioHandSelectionService } from "./ScenarioHandSelectionService";
 import type { CardOccurrenceSelection, SimulatorDeckProfile } from "./SimulatorDeckProfileResolver";
@@ -40,8 +41,8 @@ export interface PreGameCardKind {
   readonly countField: keyof FrameSetupDefinition;
   /** 置き場 */
   readonly zone: "hand" | "rareCards" | "trumps";
-  /** 置き場に並べる形。書かなければ、カードのまま */
-  readonly toZoneEntry?: (card: InGameCard, seat: PreGameSeat) => unknown;
+  /** 置き場に並べる形。書かなければ、カードのまま。index は、その種類の何枚目か（0から） */
+  readonly toZoneEntry?: (card: InGameCard, seat: PreGameSeat, index?: number) => unknown;
   /** 使ってよい札。書かなければ、デッキのどの札でもよい */
   readonly isSelectable?: (candidate: PreGameCardCandidate, components: readonly ComponentDefinition[]) => boolean;
   /** 選ばずに始めたときに使う札。書かなければ、選ばずに始めると止まる */
@@ -57,6 +58,20 @@ export interface PreGameCardKind {
 }
 
 export const PRE_GAME_CARD_KINDS = [
+  {
+    field: "trumpSelections",
+    label: "切札",
+    englishLabel: "Trump",
+    countField: "trumpCount",
+    zone: "trumps",
+    // 2枚とも伏せて置く。ID は相手に渡ることもあるので、札の名前を入れない
+    toZoneEntry: (card, seat, index = 0) => ({ unitId: `trump-${seat}-${index + 1}`, face: "down", cards: [card] }),
+    // 表にしたときに、フレームに入っている切札になる札だけ。札の一覧は、ここに書かない
+    isSelectable: (candidate, components) => getTrumpFaceUpComponent({ cards: [candidate] }, components) !== undefined,
+    pickAutomatically: (args) => pickBySeed({ ...args, label: "切札", seedLabel: "trump-auto" }),
+    usedInScenario: false,
+    shareUrlKeys: { p1: "tr1", p2: "tr2" },
+  },
   {
     field: "rareCardSelections",
     label: "レアカード",

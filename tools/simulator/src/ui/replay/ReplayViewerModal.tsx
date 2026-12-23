@@ -33,6 +33,7 @@ export function initializeReplayViewerBundle(
     readonly currentBuildSha: string;
     readonly catalog: RegulationCatalog;
     readonly fullRulePackage: RulePackage;
+    readonly allowUnimplemented?: boolean;
   }
 ): {
   readonly plan: ReplayPlanV1 | null;
@@ -57,6 +58,7 @@ export function initializeReplayViewerBundle(
     currentBuildSha: options.currentBuildSha,
     catalog: options.catalog,
     fullRulePackage: options.fullRulePackage,
+    allowUnimplemented: options.allowUnimplemented,
   });
 
   return {
@@ -91,6 +93,7 @@ export function buildReplayViewerReconstructParams(args: {
   readonly decisionCount: number;
   readonly catalog: RegulationCatalog;
   readonly fullRulePackage: RulePackage;
+  readonly allowUnimplemented?: boolean;
 }): ReconstructMatchParams {
   const trailingNormalization = resolveReplayViewerTrailingNormalization(
     args.plan,
@@ -106,6 +109,7 @@ export function buildReplayViewerReconstructParams(args: {
     catalog: args.catalog,
     fullRulePackage: args.fullRulePackage,
     expectedRulePackage: args.plan.sourceRulePackage,
+    allowUnimplemented: args.allowUnimplemented,
   };
 }
 
@@ -115,6 +119,8 @@ export interface ReplayViewerModalProps {
   readonly catalog: RegulationCatalog;
   readonly fullRulePackage: RulePackage;
   readonly currentBuildSha: string;
+  /** 作っている途中の形式（`?preview=` で始めた対戦）も再生してよいか */
+  readonly allowUnimplemented?: boolean;
   readonly initialBundle?: unknown;
   readonly initialSource?: ReplayViewerSource;
 }
@@ -167,6 +173,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
   catalog,
   fullRulePackage,
   currentBuildSha,
+  allowUnimplemented,
   initialBundle,
   initialSource,
 }) => {
@@ -235,6 +242,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
       currentBuildSha,
       catalog,
       fullRulePackage,
+      allowUnimplemented,
     });
     setVerificationOutcome(outcome);
   };
@@ -328,6 +336,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
           decisionCount: clampedIndex,
           catalog,
           fullRulePackage,
+          allowUnimplemented,
         });
         const result = reconstructMatch(params);
         setCurrentIndex(clampedIndex);
@@ -404,6 +413,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
         decisionCount: currentIndex,
         catalog,
         fullRulePackage,
+        allowUnimplemented,
       });
       const result = reconstructMatch(params);
       if (!cancelled) {

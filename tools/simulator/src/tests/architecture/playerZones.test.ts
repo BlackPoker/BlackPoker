@@ -326,14 +326,20 @@ describe("プレイヤーの置き場の一覧（#719）", () => {
 
     it.each([...catalog.regulations.keys()])("公式の準備：%s（始めと、40手進めた後）", (regulationId) => {
       const hand: CardOccurrenceSelection[] = [
-        { suit: "S", rank: "A", occurrence: 0 },
+        { suit: "S", rank: "4", occurrence: 0 },
         { suit: "S", rank: "2", occurrence: 0 },
         { suit: "S", rank: "3", occurrence: 0 },
+      ];
+      const trumps: CardOccurrenceSelection[] = [
+        { suit: "S", rank: "A", occurrence: 0 },
+        { suit: "C", rank: "9", occurrence: 0 },
       ];
       const outcome = startMatchAttempt({
         environmentId: `${OFFICIAL_ENV_PREFIX}${regulationId}`,
         seedInput: "42",
         scenarioHandSelections: /strategy|extra/.test(regulationId) ? { p1: hand, p2: hand } : undefined,
+        // エクストラは、切札2枚を選ばないと始まらない（#734。公式 frame.yaml のエクストラの始め方の1）
+        trumpSelections: regulationId.includes("extra") ? { p1: trumps, p2: trumps } : undefined,
         catalog,
         fullRulePackage: rulePackage,
         allowUnimplemented: true, // mast-extra は、作っている途中（#734）

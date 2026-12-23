@@ -7,6 +7,7 @@
  * 盤面系（Zone, Unit, Card, Component）を明確に分離した設計。
  */
 
+import type { DecisionSource } from "../decision/DecisionSource";
 import type { PlayerZone } from "../rules/PlayerZones";
 
 export type CanonicalGameEventType =
@@ -86,7 +87,7 @@ export interface DecisionRequestedEvent extends CanonicalGameEventBase {
   readonly type: "decision.requested";
   readonly decisionId: string;
   readonly playerId: string;
-  readonly source: "ACTION_REQUEST" | "EFFECT_RESOLUTION" | "ZONE_TOP_SELECTION";
+  readonly source: DecisionSource["type"];
   readonly requestId?: string;
   readonly legalPatternCount: number;
   readonly legalPatternRefs?: readonly number[];
@@ -97,7 +98,7 @@ export interface DecisionRespondedEvent extends CanonicalGameEventBase {
   readonly type: "decision.responded";
   readonly decisionId: string;
   readonly playerId: string;
-  readonly source: "ACTION_REQUEST" | "EFFECT_RESOLUTION" | "ZONE_TOP_SELECTION";
+  readonly source: DecisionSource["type"];
   readonly selectedPatternRef: number;
 }
 

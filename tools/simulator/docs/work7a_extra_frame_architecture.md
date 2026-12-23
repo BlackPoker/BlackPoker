@@ -25,21 +25,24 @@
 
 | 順 | すること | 今 |
 |---|---|---|
-| 1 | デッキ（40枚以上、Joker は2枚まで。最大54枚）から切札2枚を選び、裏向きで置く。同じスートどうし、同じ数字どうしでもよい | **なし** |
+| 1 | デッキ（40枚以上、Joker は2枚まで。最大54枚）から切札2枚を選び、裏向きで置く。同じスートどうし、同じ数字どうしでもよい | ある（`PreGameCardKinds.ts` の `trumpSelections`） |
 | 2 | 残りから、最初の手札3枚を選ぶ | ある |
 | 3 | 残りから、レアカード1枚を選び、裏向きで置く | ある |
 | 4〜6 | 残りをシャッフルし、パック14枚、ライフ、手札4枚 | ある |
-| 7 | ライフの上から、防壁（裏向き）と兵士（**裏向き**）を置く | 兵士は表で置く決め打ち |
+| 7 | ライフの上から、防壁（裏向き）と兵士（**裏向き**）を置く | ある（`preset.soldierFace`） |
 | 8 | 先攻・後攻を決める | ある |
-| 9 | 先攻が、兵士と切札1枚を表にする | **なし** |
-| 10 | 後攻が、それを見てから、兵士と切札1枚を表にする | **なし** |
+| 9 | 先攻が、兵士と切札1枚を表にする | ある（`OpeningCoordinator.ts`） |
+| 10 | 後攻が、それを見てから、兵士と切札1枚を表にする | ある（同じ） |
 | 11 | 始める（先攻が1枚引く） | ある（`applyGameStart`） |
 
 決まったことは Q-001・Q-002 にあります。
 
-### 2.2 9と10の作り方（提案）
+### 2.2 9と10の作り方
 
-**`GameSession` の中で、始まる前の選択を2回出します。** 先攻の選択 → 後攻の選択 → `applyGameStart` の順です。ほかの選択と同じ `DecisionRequest` にし、種類は今ある `EFFECT_RESOLUTION` を使います（新しい種類を足すと、AI の入力と再生に広がるため）。
+**`GameSession` の中で、始まる前の選択を2回出します。** 先攻の選択 → 後攻の選択 → `applyGameStart` の順です。ほかの選択と同じ `DecisionRequest` にし、種類は `SETUP_SELECTION` です。何を選ぶかは `stepId`（今は `openTrump`）で分けるので、始まる前の選択が増えても、種類は増えません。兵士は選ぶ余地がないので、自動で表にします。
+
+- 始めの案では、今ある `EFFECT_RESOLUTION` を使うことにしていました。これは解決中のリクエストを指す種類で、始まる前には指すものがないため、分けました。AI の入力の形は変わらず（知らない種類は0で入る）、再生は判断の種類を見ないので、広がりはありません。
+- ここで表にしても、何も誘発しません。
 
 - 良い所：再生、1つ戻す、AI どうしの対戦、画面のない対戦が、今の仕組みのまま動く。後攻が先攻の切札を見て選ぶことも、自然に書ける。
 - 使わなかった案：対戦の前の画面で全部決める。先攻・後攻が対戦の前に決まってしまい、再生と AI と画面のそれぞれに、専用の作りが要る。
@@ -264,14 +267,14 @@ abilities:
 | 所 | すること | 段 |
 |---|---|---|
 | 対戦の前の画面（`MatchSetupScreen.tsx`） | 切札を選ぶ欄を足す（欄は `PreGameCardSetupPanel.tsx` が共通。文と色の表 `preGameCardPanels.ts` に1行足す）。先に選んだ札は、後の欄で選べない。人どうしのときは、1人が全部の種類を選んでから、画面を1回だけ渡す（順は `usePreGameCardSetup.ts` が決める。種類ごとに渡すと、先に選んだ札が相手に見える） | 2 |
-| 選んだ札の受け渡し | 切札・手札3枚・レアカードを、1つの値にまとめて運ぶ（[#719](https://github.com/BlackPoker/BlackPoker/issues/719) の3）。手札3枚とレアカードは、まとめ終わった。種類の表 `engine/regulation/PreGameCardKinds.ts` に、切札の行を足す（足し方は、そのファイルの先頭）。共有の URL と診断データの形は変えない | 2 |
+| 選んだ札の受け渡し | 切札・手札3枚・レアカードを、1つの値にまとめて運ぶ（[#719](https://github.com/BlackPoker/BlackPoker/issues/719) の3）。まとめ終わり、種類の表 `engine/regulation/PreGameCardKinds.ts` に、切札の行も足した。共有の URL は、切札の `tr1`・`tr2` が増えただけ | 2 |
 | 盤面（`PlayerBoard.tsx`、`PlayerZoneStrip.tsx`） | 切札の置き場。名前、表裏、能力、付いたクローズ | 2 |
-| 選ぶ画面（`DecisionPanel.tsx`） | 切札を選ぶ（2）、キーユニットと C（4）、何体か選ぶ（5）、並べる（5、6）、S（8） | 2〜8 |
+| 選ぶ画面（`DecisionPanel.tsx`） | 表にする切札を選ぶ（2。始まる前の選択は `SetupSelectionPanel.tsx`）、キーユニットと C（4）、何体か選ぶ（5）、並べる（5、6）、S（8） | 2〜8 |
 | 記録 | 切札の表裏は、今ある `unit.transformed` と `card.revealed` で書く。切札だけの種類は作らない | 2 |
 | シナリオビルダー（`ScenarioBuilderModal.tsx`） | 切札を置けるようにする。前に作った共有 URL は、そのまま読めるようにする | 2 |
 | 再生、1つ戻す | 対戦の前に選んだ札を、再生の材料に足す。始め方の9・10は、ふつうの選択として残るので、足すものはない | 2 |
 | シナリオ | 途中の盤面から始まるので、始め方の9・10（兵士と切札を表にする選択）は出さない | 2 |
-| 大量の対戦（`OfficialRegulationMatchFactory.ts`） | 選んだ札は、`preGameSelections` で渡せる。**選ばずに始めたら、勝手に選ばず止める**（レアカードだけは、前からの既定の札）。自動で選ぶときは、`selectPreGameCardsAutomatically` を渡す（[#721](https://github.com/BlackPoker/BlackPoker/issues/721) の4） | 2 |
+| 大量の対戦（`OfficialRegulationMatchFactory.ts`） | 選んだ札は、`preGameSelections` で渡せる。**選ばずに始めたら、勝手に選ばず止める**（レアカードだけは、前からの既定の札）。自動で選ぶときは、`selectPreGameCardsAutomatically` を渡す（[#721](https://github.com/BlackPoker/BlackPoker/issues/721) の4）。作っている途中の形式は、`allowPreview`（コマンドは `npm run simulate:official -- mast-extra --preview`）を付けたときだけ動く | 2 |
 | AI | 学習した AI（gen8、gen9）は `standard-pack` だけ。エクストラでは、今ある簡単な方針（`playtestConservative`、`firstLegal`、`seededRandom`）を使う。学習はしない。**AI の入力の形（特徴量）は変えない** | 2 |
 
 アクションの一覧をプレイヤーごとに持つこと（[#722](https://github.com/BlackPoker/BlackPoker/issues/722) の2）も段2です。切札で、2人の使えるアクションが違うようになるためです。

@@ -18,6 +18,7 @@ import {
 } from "../../domain/session/GameSessionSnapshot";
 import { GameSessionSnapshotCodec } from "./GameSessionSnapshotCodec";
 import { GraveTopCoordinator } from "../rules/GraveTopCoordinator";
+import { advanceOpening, applyOpeningSelection } from "./setup/OpeningCoordinator";
 import { findPlacedUnit } from "../rules/unitLookup";
 import { hasUnitLabel, isLegalBlockerCandidate } from "../rules/characterUtils";
 import { PatternInstantiationError } from "../../domain/decision/PatternInstantiationError";
@@ -538,6 +539,16 @@ export class GameSession {
       };
     }
 
+    // 0.55. まだ始まっていない（エクストラで、先攻から順に兵士と切札を表にしている途中）。全員が終わると、ゲームが始まる
+    if (this.state.pendingOpening) {
+      const request = advanceOpening(this.state, this.openingContext());
+      if (request) {
+        this.pendingDecision = request;
+        this.recordDecisionRequested(request);
+        return { type: "WAITING_FOR_DECISION", request };
+      }
+    }
+
     // 0.6. 保留中のGrave TOP選択がある場合はそれを要求（勝敗判定より優先）
     if (this.state.pendingGraveTopSelections && this.state.pendingGraveTopSelections.length > 0) {
       const nextPending = this.state.pendingGraveTopSelections[0];
@@ -794,6 +805,15 @@ export class GameSession {
     // 判断回答が受理されたため、盤面バージョンを進める
     this.stateVersion++;
 
+    // 始まる前の選択 (SETUP_SELECTION) の場合
+    if (this.pendingDecision.source.type === "SETUP_SELECTION") {
+      const { playerId, catalog, patterns } = this.pendingDecision;
+      const { effectSelectionRef } = patterns[response.selectedPatternRef];
+      applyOpeningSelection(this.state, playerId, catalog.effectSelections[effectSelectionRef!].selectedValues!, this.openingContext());
+      this.pendingDecision = undefined;
+      return this.advance();
+    }
+
     // 0. 墓地TOP選択 (ZONE_TOP_SELECTION) の場合
     if (this.pendingDecision.source.type === "ZONE_TOP_SELECTION") {
       const pattern = this.pendingDecision.patterns[response.selectedPatternRef];
@@ -949,6 +969,10 @@ export class GameSession {
       this.passTracker
     );
     return this.applyFlowEvent(flowEvent, requestingPlayerId);
+  }
+
+  private openingContext() {
+    return { components: this.rulePackage.components, logRecorder: this.logRecorder, matchId: this.matchId };
   }
 
   /** 行動の結果を受けて、次に何をするかを決め、進める */

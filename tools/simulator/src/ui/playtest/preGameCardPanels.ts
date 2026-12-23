@@ -36,6 +36,24 @@ export interface PreGameCardPanelStyle {
  * 順は、公式の始め方の順（エクストラなら、切札 → シナリオ手札 → レアカード。`tools/actionlist/original/frame.yaml`）。
  */
 export const PRE_GAME_CARD_PANELS: Record<PreGameSelectionField, PreGameCardPanelStyle> = {
+  trumpSelections: {
+    testId: "trump",
+    proceedTestId: "proceed-p2-trump-button",
+    icon: "👑",
+    purpose: "切札として伏せるカード",
+    afterConfirmed: "2枚とも伏せて始まり、先攻が決まった後に1枚を選んで表にします",
+    protectedName: "切札",
+    hint: (selected, required) => (selected < required ? `（あと ${required - selected} 枚選択してください）` : undefined),
+    colors: {
+      card: "border-amber-300 bg-amber-50",
+      line: "border-amber-200",
+      row: "bg-white border border-amber-200",
+      heading: "text-amber-950",
+      strong: "text-amber-700",
+      sub: "text-amber-700",
+      note: "text-amber-900",
+    },
+  },
   scenarioHandSelections: {
     testId: "scenario",
     proceedTestId: "proceed-p2-scenario-button",

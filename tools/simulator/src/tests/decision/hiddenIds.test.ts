@@ -12,7 +12,7 @@ import { hideUnitIds, revealUnitIds } from "../../engine/decision/hiddenNames";
 import { BattleRelationPresenter } from "../../ui/game/BattleRelationPresenter";
 import { FogDetailPopover } from "../../ui/game/FogDetailPopover";
 import { StageTargetPresenter } from "../../ui/game/StageTargetPresenter";
-import { extraGame } from "../rules-vnext/extraGame";
+import { extraGame, putUnit, setHand, takeCard } from "../rules-vnext/extraGame";
 import { allCardIds, cardIds, cardNamesIn, findLeaks, idsIn, requestText, shownByEffect, visibleCardIds, withOtherHiddenCards } from "./hiddenIdLeak";
 
 const catalog = loadRegulationCatalogForBrowser();
@@ -388,5 +388,35 @@ describe("フォースのフォグの対象は「自分の兵士全て」で、�
     const html = renderToString(createElement(FogDetailPopover, { playerKey: owner, playerName: player.name, fogs: player.fog, onClose: () => {} }));
     expect(html).toContain("自分の兵士全て");
     expect(html).not.toContain("#iers");
+  });
+});
+
+describe("漏れを調べる道具の見まちがい (#734)", () => {
+  it("徴募：めくった札は、どの置き場にもない間も「見えている札」。相手の伏せた札と同じ名前でも、漏れと数えない", () => {
+    const session = extraGame(1);
+    const me = (session.advance() as any).request.playerId as string;
+    const foe = me === "p1" ? "p2" : "p1";
+    const { players } = session.state;
+    setHand(players[me], ["D2", "D3", "C5", "C6"]);
+    players[me].life.unshift(...["SK", "HK", "SQ", "HQ"].map((code) => takeCard(players[me], code)));
+    setHand(players[foe], ["SK", "DK"]);
+    putUnit(players[me], "-S7"); // コスト BB の2体目
+    session.pendingDecision = undefined; // 手札とライフを変えたので、選択肢を作り直す
+    play(session, "action.recruit");
+    let request = (session.advance() as any).request as DecisionRequest;
+    while (request.source.type === "ACTION_REQUEST") {
+      play(session, "PASS");
+      request = (session.advance() as any).request;
+    }
+
+    // 本人が、めくった4枚（♠K など）をライフの一番下へ戻す順を選んでいる。相手の手札にも♠K がある
+    expect([request.playerId, (request.source as any).effectStepId]).toEqual([me, "recruitUnitsFromLife"]);
+    expect(requestText(request)).toMatch(/[♠♤]K/);
+    expect(cardNamesIn(session, request)).toEqual([]);
+    expect(findLeaks(session, request, allCardIds(session.state))).toEqual([]);
+
+    // 本当の漏れは、今までどおり見つける（めくっていない、相手の手札の♦K）
+    const leaking = { ...request, catalog: { ...request.catalog, targetSelections: [{ targetType: "unit", displayName: "相手の [♦K]" }] } } as any;
+    expect(cardNamesIn(session, leaking)).toEqual(["[♦♢]K"]);
   });
 });

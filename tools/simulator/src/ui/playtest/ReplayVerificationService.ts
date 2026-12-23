@@ -138,6 +138,7 @@ export function verifyDiagnosticReplayBundleV1(
     currentBuildSha: string;
     catalog: RegulationCatalog;
     fullRulePackage: RulePackage;
+    allowUnimplemented?: boolean;
   }
 ): ReplayVerificationOutcome {
   // BUILD_MISMATCH などの表示用として、安全に sourceBuildSha を事前抽出
@@ -166,6 +167,7 @@ export function verifyDiagnosticReplayBundleV1(
   const replayResult = runDeterministicReplay(planResult.plan, {
     catalog: options.catalog,
     fullRulePackage: options.fullRulePackage,
+    allowUnimplemented: options.allowUnimplemented,
   });
 
   return mapReplayResultToVerificationOutcome(replayResult, {

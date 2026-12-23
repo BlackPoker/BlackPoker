@@ -390,6 +390,9 @@ export class StateHasher {
       turnUsage: normalizeTurnUsage(state.turnUsage),
     };
 
+    // 始まる前の、表にする順。始まった後はないので、始まった後の Hash は変わらない
+    if (state.pendingOpening) logical.pendingOpening = state.pendingOpening;
+
     // 1. Players (※ player.name は表示用のため Hash から除外)
     if (state.players && typeof state.players === "object") {
       const players: Record<string, any> = {};
