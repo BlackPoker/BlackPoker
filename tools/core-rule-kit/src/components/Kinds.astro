@@ -1,0 +1,61 @@
+---
+import { actionList, base } from "../lib/catalog";
+
+/** アクションの種類の見方。公式のアクションリストと同じ、トリガー、スピード、タイミングの順。lanes は、マットに置ける所（下、上）。 */
+const kinds: { ask: string; when?: string; pair: { name: string; lanes?: number; flow?: "stage" | "straight"; text: string; like: string }[] }[] = [
+  { ask: "だれが起こす？", pair: [
+    { name: "直接", text: "自分でリクエストする。即時でも、フォーカスは、その人を指す。", like: "兵士召喚、カウンター、サーチ" },
+    { name: "誘発", text: "条件を満たすと、自動で起こる。起こっただけでは、フォーカスは動かない。", like: "チャージ、ドロー、世代交代" },
+  ] },
+  { ask: "どう解決する？", pair: [
+    { name: "通常", flow: "stage", text: "ステージに置き、2人ともパスしてから解決する。", like: "兵士召喚、カウンター、ドロー" },
+    { name: "即時", flow: "straight", text: "ステージに置かずに、すぐ解決する。相手は割り込めない。", like: "サーチ、防壁設置、チャージ" },
+  ] },
+  { ask: "いつ起こせる？", when: "（直接のとき）", pair: [
+    { name: "クイック", lanes: 2, text: "チャンスがあれば、いつでも。一番下にも、その上にも置けるので、割り込める。", like: "カウンター、ダウン、アップ" },
+    { name: "メイン", lanes: 1, text: "自分のターンで、ステージが空のときだけ。だから、いつも一番下。", like: "兵士召喚、アタック、エンド" },
+  ] },
+];
+---
+<section id="kinds">
+  <h2>アクションの種類の見方</h2>
+  <p>公式のアクションリストには、サーチなら<span class="type">「直接-即時-クイック」</span>のように、種類が書いてあります。3つの言葉が分かれば、動き方が分かります。</p>
+  <div class="kinds">
+    {kinds.map(({ ask, when, pair }) => <div class="kind">
+      <h3>{ask}{when && <small>{when}</small>}</h3>
+      {pair.map(({ name, lanes, flow, text, like }) => <div class="card">
+        <b>{name}</b>
+        {lanes && <svg viewBox="0 0 150 34" aria-hidden="true">
+          <rect class="mat" x="1" y="4" width="148" height="26" /><path class="line" d="M52 7v20" stroke-dasharray="3 3" />
+          <rect class="slot on" x="22" y="2" width="22" height="30" rx="3" /><rect class:list={["slot", lanes > 1 && "on"]} x="60" y="2" width="22" height="30" rx="3" />
+        </svg>}
+        {flow && <svg viewBox="0 0 150 34" aria-hidden="true">
+          <rect class="slot on" x="3" y="2" width="22" height="30" rx="3" />
+          {flow === "stage" && <><rect class="mat" x="48" y="4" width="50" height="26" /><rect class="slot on" x="62" y="2" width="22" height="30" rx="3" /></>}
+          <path class="go" d={flow === "stage" ? "M30 17h12m-5-5l5 5-5 5M103 17h12m-5-5l5 5-5 5" : "M32 17h83m-5-5l5 5-5 5"} />
+          <circle class="done" cx="134" cy="17" r="13" /><path class="tick" d="M128 17l5 5 8-10" />
+        </svg>}
+        <span>{text}</span>
+        <small>例：{like}</small>
+      </div>)}
+    </div>)}
+  </div>
+  <p class="fine">種類は、<a href={base + "hand/"}>手札から探す</a>（「公式の文」を開いた「種類」）か、公式の<a href={actionList}>アクションリスト</a>で確かめられます。</p>
+</section>
+<style>
+  section { margin-top: 2.5rem; scroll-margin-top: 1rem; }
+  h2 { font-size: 1.25rem; }
+  section > p { max-width: 60ch; }
+  .kinds { max-width: 60rem; margin: 1rem 0; }
+  .kind { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem .6rem; margin-bottom: 1rem; }
+  h3 { grid-column: 1 / -1; margin: 0; font-size: 1.05rem; } h3 small { font-weight: normal; }
+  .card { display: flex; flex-direction: column; gap: .3rem; margin: 0; padding: .55rem .65rem; border: 1px solid #bdc6bb; border-radius: .5rem; background: #fff; line-height: 1.5; font-size: .95rem; }
+  .card b { font-size: 1.05rem; color: #31483c; }
+  .card small { margin-top: auto; color: #55605a; font-size: .85rem; font-weight: normal; letter-spacing: 0; }
+  svg { display: block; width: 100%; max-width: 190px; height: auto; }
+  .mat { fill: #edf1e9; stroke: #bdc6bb; } .line { stroke: #69736b; fill: none; }
+  .slot { fill: #fff; stroke: #8b9a8e; stroke-dasharray: 3 2; } .slot.on { fill: #ffd968; stroke: #d98200; stroke-width: 2.5; stroke-dasharray: none; }
+  .go { stroke: #69736b; stroke-width: 2.5; fill: none; } .done { fill: #31483c; } .tick { stroke: #fff; stroke-width: 3; fill: none; }
+  .type { white-space: nowrap; }
+  .fine { font-size: .9rem; }
+</style>

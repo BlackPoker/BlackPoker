@@ -40,6 +40,8 @@ export interface Step {
   /** 言葉の吹き出し。reply は、もう1人の言葉 */
   say?: { by: Player; text: string; reply?: string };
   instant?: string;
+  /** 1件を解決した後、誘発を確かめている間。ルールシステムがチャンスを持ったままで、ステージの残りは、まだ解決しない */
+  checking?: boolean;
   moves?: Record<string, Place>;
   /** 動く物に付ける吹き出しを、自動の文から変えるとき。動かない物を書くと、最後に指して説明する。2つ以上は、配列で書く。 */
   notes?: Record<string, string | string[]>;

@@ -138,7 +138,7 @@ export function act(board: HTMLElement, frame: Frame, { set, text, at, note }: B
       // 山札の裏と空の枠には、読む所がない。
       ...weigh(".pile, .spot, .system", 0.3),
       // マットの印字を指すときは、マットの外に置く。
-      ...weigh(at === "mat" || at === "system" ? ".mat" : ".none", 9),
+      ...weigh(at === "mat" || at === "system" || at.startsWith("lane-") ? ".mat" : ".none", 9),
     ];
     // 同じくらいなら、近い所に、折らずに置く。広さは、盤面の大きさに合わせて比べる。
     const unit = (wide / 390) ** 2, step = wide / 50;

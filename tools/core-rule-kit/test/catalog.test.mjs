@@ -152,8 +152,12 @@ test("使ってみる：盤面に食い違いがなく、1本の対戦として�
   const flow = (steps) => steps.map((s) => [s.turn, s.chance, s.focus, ...s.stage].join(" "));
   const all = flow(story.steps);
   assert.deepEqual(all.slice(24, 29), flow(find("soldier").steps));
-  assert.deepEqual(all.slice(28, 35), flow(find("counter").steps));
-  assert.deepEqual(all.slice(34), flow(find("turn").steps));
+  // 「割り込めるのはクイックだけ」の手順は、説明だけで、盤面は変わらない。
+  assert.equal(all[31], all[30]);
+  assert.deepEqual([...all.slice(28, 31), ...all.slice(32, 36)], flow(find("counter").steps));
+  assert.deepEqual(all.slice(35, 45), flow(find("turn").steps));
+  // 即時は、ステージに置かず、解決した後に、フォーカスがリクエストした人へ移る。誘発では、済むまで何も移らない。
+  assert.deepEqual(all.slice(45), ["B B B 兵士召喚", "B A B 兵士召喚", "B A B 兵士召喚", "B A B 兵士召喚", "B A A 兵士召喚", "B A A ダウン 兵士召喚", "B B A ダウン 兵士召喚", "B ルールシステム A ダウン 兵士召喚", "B ルールシステム A 兵士召喚", "B ルールシステム A 兵士召喚", "B B B 兵士召喚"]);
   // 1つ目のまとまりは、始めのやり取り。次の2つは、カードを出さずに、3つの札と、仮想のリクエストだけを動かす。
   assert.deepEqual(story.steps.map((s) => Boolean(s.talk)), story.steps.map((s) => s.chapter < 1));
   assert.deepEqual(story.steps.map((s) => Boolean(s.empty)), story.steps.map((s) => s.chapter < 3));
@@ -172,7 +176,12 @@ test("使ってみる：盤面に食い違いがなく、1本の対戦として�
   assert.deepEqual(told[20], ["focus AもBもパス＝1周した", "chance だから、チャンスはルールシステムへ", "ask-2 残りの1件を解決"]);
   assert.deepEqual(told[21], ["ask-2 残りも、実行して消える", "turn ターンを持つのはA", "chance だから、チャンスはAに戻る"]);
   const last = frames(story).at(-1);
-  assert.deepEqual([last.text["ライフA"], last.text["ライフB"], last.text["手札B"], places(last).five, places(last).four], ["ライフ 6", "ライフ 5", "手札 2", "チャージ", "墓地"]);
+  assert.deepEqual([last.text["ライフA"], last.text["ライフB"], last.text["手札B"], places(last).five, places(last).four], ["ライフ 5", "ライフ 6", "手札 2", "チャージ", "墓地"]);
+  // 残りのリクエストは、誘発が済むまで解決しない。世代交代は、A・J・Q・K・Jokerが場から墓地へ移ったときに起こり、次の1枚が出るまで墓地へ移す。
+  assert.deepEqual([52, 53, 54, 55].map((n) => frames(story)[n].cards[n === 52 ? "eight" : "draw-1"]["data-resolving"]), ["1", "", "", ""]);
+  const { cards } = story.table, character = (id) => /[AJQK]/.test(cards[id].face);
+  assert.ok(character("b-soldier") && !character("heir-1") && !character("heir-2"));
+  assert.ok(1 - cards.eight.face.slice(1) <= 0);
 });
 
 test("始めのやり取り：公式ルールの会話と同じ順に重なり、後から出したほうから実行する", () => {
