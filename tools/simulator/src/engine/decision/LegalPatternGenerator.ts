@@ -682,11 +682,11 @@ export class LegalPatternGenerator {
         .map((c) => (rareCardIds.has(c.id) ? `レアカード ${formatCardDisplay(c)}` : formatCardDisplay(c)))
         .join(", ");
 
-      let summary = combo.length === 0 ? "選ばない" : `カード選択 (${requiredCount}枚): [${cardNames}]`;
+      let summary = combo.length === 0 ? "選ばない" : `カード選択 (${combo.length}枚): [${cardNames}]`;
       if (options?.selectionId === "bulwarkCard" || sourceRequest?.actionId === "action.setBulwark" || sourceRequest?.action?.id === "action.setBulwark") {
         summary = `防壁カード選択: [${cardNames}]`;
       } else if (effectStepId === "discardDownTo" || options?.selectionId === "discardCards") {
-        summary = `手札破棄 (${requiredCount}枚): [${cardNames}]`;
+        summary = `手札破棄 (${combo.length}枚): [${cardNames}]`;
       }
 
 

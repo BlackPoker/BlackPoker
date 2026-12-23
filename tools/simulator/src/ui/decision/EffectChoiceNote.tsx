@@ -2,8 +2,8 @@ import React from "react";
 import type { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import type { UnitView } from "../../domain/decision/PlayerObservation";
 import { formatCardDisplay } from "../../engine/rules/cardUtils";
-import { getUnitDisplayName } from "../../engine/rules/characterUtils";
-import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
+import { getUnitDisplayName, isBulwarkType } from "../../engine/rules/characterUtils";
+import { effectStepsOf, getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { RichCardText } from "../common/RichCardText";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 
@@ -30,16 +30,36 @@ export const nameOwnUnit = (unit: UnitView, field: readonly UnitView[]): string 
 /** 場のユニットを並べる順を選んでいるか（幻影） */
 export const isUnitOrderRequest = ({ source }: Request): boolean => source?.type === "EFFECT_RESOLUTION" && source.effectStepId === "selectUnitOrder";
 
+/** 並べる順を選ぶユニット（場の順） */
+const orderedUnitsOf = (request: Request): readonly UnitView[] => {
+  const ids = new Set((request.catalog.orderSelections ?? []).flatMap((o) => o.orderedIds));
+  return fieldsOf(request).filter((u) => ids.has(u.unitId));
+};
+
+/** 選んだ札を、この効果で捨てるか */
+function isDiscarding({ source }: Request): boolean {
+  if (source.type !== "EFFECT_RESOLUTION" || !source.sourceActionId) return false;
+  const steps = effectStepsOf(source.sourceActionId);
+  const selectionIds = steps.filter(([name]) => name === source.effectStepId).map(([, args]) => args.id ?? "discardCards");
+  return selectionIds.length > 0 && selectionIds.every((id) => steps.some(([name, args]) => name === "discardCards" && args.cards === `selection.${id}`));
+}
+
 /** 何をいくつ選ぶか。書くことがなければ undefined */
 function describeWhatToChoose(request: Request): string | undefined {
-  if (isUnitOrderRequest(request)) return "場の並びを、ライフ側の1番目から1つずつ選びます。盤面をタップしても選べます。";
+  if (isUnitOrderRequest(request)) {
+    const { components } = getPresentationRules();
+    const what = orderedUnitsOf(request).every((u) => isBulwarkType(u, components)) ? "防壁の順番" : "場の並び";
+    return `${what}を、ライフ側の1番目から1つずつ選びます。盤面をタップしても選べます。`;
+  }
   const cards = (request.catalog.effectSelections ?? []).filter((e) => e.selectionType === "card");
   if (cards.length === 0) return undefined;
   const counts = cards.map((e) => e.selectedValues?.length ?? 0);
   const hand = request.observation?.players.find((p) => p.playerId === request.playerId)?.handCards ?? [];
   const handIds = new Set(hand.flatMap((c) => (c.visibility === "KNOWN" ? [c.cardInstanceId] : [])));
   const isFromHand = cards.every((e) => (e.selectedValues ?? []).every((id) => handIds.has(id)));
-  return `${isFromHand ? "自分の手札から、" : ""}カードを${Math.max(...counts)}枚選びます${counts.includes(0) ? "。選ばなくてもかまいません" : ""}。`;
+  const count = Math.max(...counts);
+  const what = isFromHand && isDiscarding(request) ? `自分の手札を${count}枚捨てます` : `${isFromHand ? "自分の手札から、" : ""}カードを${count}枚選びます`;
+  return `${what}${counts.includes(0) ? "。選ばなくてもかまいません" : ""}。`;
 }
 
 /** 効果の途中で選ぶ画面の上に出す、どのアクションの効果で、何をいくつ選ぶのか。文は公式の効果の文 */

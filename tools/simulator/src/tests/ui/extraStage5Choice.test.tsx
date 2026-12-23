@@ -48,6 +48,7 @@ describe("瞬殺の、兵士を選ぶ画面", () => {
 
   it("だれの何の効果か、公式の文、選んだ数とサイズの合計、対象のサイズが出る", () => {
     const { screen, me } = start();
+    expect(screen.part("decision-panel-header")).toContain(`${me.name} のユニットを選択`);
     expect(screen.part("effect-choice-note")).toBe(`${me.name} の「瞬殺」の効果公式の文${officialActs.find((a) => a.actId === "instantKill").actEffect}`);
     expect(screen.part("unit-choice-total")).toBe("選んだ 0体のサイズの合計: 0対象のサイズ: 9");
     screen.click("♠5");
@@ -100,6 +101,7 @@ describe("幻影の画面", () => {
 
   it("並べ替えは、今の並びと、ここまでの新しい並びが出る", () => {
     const { session, screen } = start(["-S5", "-S6", "-S8"]);
+    expect(screen.part("effect-choice-what")).toContain("防壁の順番を、ライフ側の1番目から1つずつ選びます。");
     expect(screen.part("unit-order-before")).toMatch(/^今の並び1\. .*♠52\. .*♠63\. .*♠8$/);
     expect(screen.part("unit-order-after")).toBe("新しい並び1. ？2. ？3. ？");
     expect(screen.names().join()).toContain("並べ替えない");
@@ -122,17 +124,43 @@ describe("ファントムリバースの、キーユニットを選ぶ画面", (
   });
 });
 
-describe("相手が選ぶ画面（内乱、リセット）", () => {
-  it("内乱：選ぶのは相手。だれのアクションで、手札から何枚か、公式の文が出る。使った人の手札は出ない", () => {
-    const { session, me, foe } = board({ trumps: ["C5"], field: ["-S6"], hand: ["C9", "S9"] }, { hand: ["H2", "H3", "H4"] });
-    play(session, me, "action.civilWar", ["C9"]);
-    while (waiting(session).source.type === "ACTION_REQUEST") pass(session);
-    const screen = open(session);
+describe("手札を捨てる画面（内乱、リセット、エンド）", () => {
+  const civilWar = (theirs: string[]) => {
+    const b = board({ trumps: ["C5"], field: ["-S6"], hand: ["C9", "S9"] }, { hand: theirs });
+    play(b.session, b.me, "action.civilWar", ["C9"]);
+    while (waiting(b.session).source.type === "ACTION_REQUEST") pass(b.session);
+    return { ...b, screen: open(b.session) };
+  };
+
+  it("内乱：選ぶのは相手。だれのアクションで、手札を何枚捨てるか、公式の文が出る。使った人の手札は出ない", () => {
+    const { screen, me, foe } = civilWar(["H2", "H3", "H4"]);
     expect(screen.part("decision-panel-header")).toContain(`${foe.name} の`);
     expect(screen.part("effect-choice-note")).toContain(`${me.name} の「内乱」の効果相手のアクション`);
-    expect(screen.part("effect-choice-what")).toBe("自分の手札から、カードを2枚選びます。");
+    expect(screen.part("effect-choice-what")).toBe("自分の手札を2枚捨てます。");
+    expect(screen.names()[0]).toContain("カード選択 (2枚): ");
     expect(screen.part("effect-choice-note")).toContain("対象の対戦相手は手札を2枚捨てる。");
     expect(screen.text()).not.toContain("♠9");
+  });
+
+  it("内乱：手札が1枚なら、説明も選択肢も1枚", () => {
+    const { screen } = civilWar(["H4"]);
+    expect(screen.part("effect-choice-what")).toBe("自分の手札を1枚捨てます。");
+    expect(screen.names()[0]).toMatch(/カード選択 \(1枚\): \[[♥♡]4\]/);
+  });
+
+  it("エンドの、7枚への調整", () => {
+    const { session } = board({ hand: ["S2", "S3", "S4", "S5", "S6", "S8", "S9", "S10", "H2"] });
+    act(session, { action: "action.end" });
+    while (waiting(session).source.type === "ACTION_REQUEST") pass(session);
+    const screen = open(session);
+    expect(screen.part("effect-choice-what")).toBe("自分の手札を2枚捨てます。");
+    expect(screen.names()[0]).toContain("手札破棄 (2枚): ");
+  });
+
+  it("手札から選んで場に出す効果（スイッチ）には、捨てるとは書かない", () => {
+    const { session } = board({ trumps: ["C4"], field: ["C5"], hand: ["H3", "S9"] });
+    act(session, { action: "action.switch" });
+    expect(open(session).part("effect-choice-what")).toBe("自分の手札から、カードを1枚選びます。");
   });
 
   it("リセット：選ばなくてもよいことが分かる", () => {
@@ -140,7 +168,7 @@ describe("相手が選ぶ画面（内乱、リセット）", () => {
     act(session, { action: "action.reset" });
     skipGraveTop(session);
     const screen = open(session);
-    expect(screen.part("effect-choice-what")).toBe("自分の手札から、カードを2枚選びます。選ばなくてもかまいません。");
+    expect(screen.part("effect-choice-what")).toBe("自分の手札を2枚捨てます。選ばなくてもかまいません。");
     expect(screen.names().slice(0, 2)).toEqual(["✓選ばない", expect.stringContaining("2枚")]);
   });
 });

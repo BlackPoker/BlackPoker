@@ -1210,7 +1210,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         : isUnitOrder
         ? "並べる順番を選択"
         : isUnitSetSelection && !isBattleSelection
-        ? "好きな数だけ選択"
+        ? "ユニットを選択"
         : isUnitSelection
         ? "対象ユニットを選択"
         : "効果を選択");

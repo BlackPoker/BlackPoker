@@ -10,3 +10,10 @@ let loaded: RulePackage | undefined;
 export function getPresentationRules(): RulePackage {
   return (loaded ??= loadRulePackageForBrowser());
 }
+
+/** アクションの効果の命令を、[名前, 引数] で順に並べる。if などの枝の中も入れる */
+export function effectStepsOf(actionId: string): readonly [string, any][] {
+  const walk = (steps: any[] = []): [string, any][] =>
+    steps.flatMap((step) => Object.entries<any>(step).flatMap(([name, args]) => [[name, args] as [string, any], ...walk(args?.then), ...walk(args?.else)]));
+  return walk(getPresentationRules().actions.find((a) => a.id === actionId)?.effect);
+}
