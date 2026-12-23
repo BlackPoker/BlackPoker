@@ -321,7 +321,7 @@ describe("修繕", () => {
 
   it("魔術士は装備できないので、条件に合わなかったことを書く", () => {
     const { log, names, me } = repair("JJoker", ["H3", "C4"]);
-    expect(lines(log.both, "STATE", "DEFEATED", "RESOLVE")).toEqual([`[RESOLVE] 「修繕」は条件に合わず、効果を発揮せずに解決されました (発動者: ${names.me}、対象: ${names.me} の 魔術士 ★Joker)`]);
+    expect(lines(log.both, "STATE", "DEFEATED", "RESOLVE")).toEqual([`[RESOLVE] 「修繕」は装備の対象にできず、効果を発揮せずに解決されました (発動者: ${names.me}、対象: ${names.me} の 魔術士 ★Joker)`]);
     expect(unitOf(me, "JJoker")).toBeDefined();
   });
 });

@@ -81,13 +81,13 @@ describe("魔王召喚・巨人召喚", () => {
     for (const code of secret) expect(added).not.toContain(`${{ S: "♠", H: "♡", D: "♢", C: "♣", J: "★" }[code[0]]}${code.slice(1)}`);
   });
 
-  it("解決する前に切札が裏になったら、条件に合わず、と書く。何も見たとは書かない", () => {
+  it("解決する前に切札が裏になったら、そう書く。何も見たとは書かない", () => {
     const b = start({ trumps: ["HK"], field: ["C2", "C3"], hand: ["DK"] });
     act(b.session, { action: "action.summonGiant" });
     b.me.trumps[0].face = "down";
     refresh(b.session);
     passAll(b.session);
-    expect(lines(b.log.both, "RESOLVE")).toEqual([`[RESOLVE] 「巨人召喚」は条件に合わず、効果を発揮せずに解決されました (発動者: ${b.names.me})`]);
+    expect(lines(b.log.both, "RESOLVE")).toEqual([`[RESOLVE] 「巨人召喚」は切札が裏になり、効果を発揮せずに解決されました (発動者: ${b.names.me})`]);
     expect(b.log.both.join("\n")).not.toMatch(/見つけました|見ましたが/);
   });
 

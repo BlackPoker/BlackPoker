@@ -28,13 +28,13 @@ describe.each(PAIRS.map((p) => [p.title, p] as const))("%sの召喚と再生", (
     }
   });
 
-  it("解決する前に切札が裏になったら、条件に合わず、と書く", () => {
+  it("解決する前に切札が裏になったら、そう書く", () => {
     const { session, me, log, names } = start({ trumps: [pair.trump], hand: [pair.key], field: ["-C2"] });
     play(session, me, `action.${pair.summon}`, [pair.key]);
     me.trumps[0].face = "down";
     refresh(session);
     passToChoice(session);
-    expect(lines(log.both, "RESOLVE")).toEqual([`[RESOLVE] 「${title}召喚」は条件に合わず、効果を発揮せずに解決されました (発動者: ${names.me})`]);
+    expect(lines(log.both, "RESOLVE")).toEqual([`[RESOLVE] 「${title}召喚」は切札が裏になり、効果を発揮せずに解決されました (発動者: ${names.me})`]);
   });
 
   it("墓地へ移った2枚と、切札に戻った札を、起きた順に書く。対象だったときの名前にも、札を2枚とも書く", () => {

@@ -17,7 +17,7 @@ import {
 } from "./PlaytestPresentationEvent";
 import { getPresentationRules } from "./PresentationRules";
 import { findLifeLosses, LifeLoss } from "./LifeLog";
-import { actionNameOf, describeTargetChange, effectEvents, isTargetSpared, noEffectReason } from "./ResolutionLog";
+import { actionNameOf, describeTargetChange, effectEvents, noEffectReason, targetSparedReason } from "./ResolutionLog";
 import { describeJudgeRule, describePreventedDamage, describePreventedStateChange, findTrumpChanges, trumpActionName } from "./TrumpLog";
 
 function formatCardCodeDisplay(code?: string): string {
@@ -345,7 +345,8 @@ export class ViewerAwareGameEventFormatter {
 
         const resolvedEvent = canonicalEvents?.find((e): e is RequestResolvedEvent => e.type === "request.resolved" && e.requestId === (res.id || res.requestId));
         const noEffect = resolvedEvent && noEffectReason(resolvedEvent, matchEvents, res, nextState);
-        const failure = noEffect ? `${noEffect}、効果を発揮せずに` : isTargetSpared(res, nextState) ? "条件に合わず、対象を墓地へ移せずに" : "";
+        const spared = noEffect ? undefined : targetSparedReason(res, nextState);
+        const failure = noEffect ? `${noEffect}、効果を発揮せずに` : spared ? `${spared}、対象を墓地へ移せずに` : "";
         const resolvedText = `${failure}解決されました`;
         const target = targetName(res, [prevState, nextState], matchEvents, getPlayerName);
         events.push(

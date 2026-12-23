@@ -40,9 +40,9 @@ describe("瞬殺", () => {
     for (const l of [log.both, log.p1, log.p2]) expect(lines(l, "DEFEATED", "RESOLVE")).toEqual([
       `[DEFEATED] ${names.me} の 一般兵 ♠5 が墓地へ送られました`,
       `[DEFEATED] ${names.me} の 一般兵 ♡3 が墓地へ送られました`,
-      `[RESOLVE] 「瞬殺」は条件に合わず、対象を墓地へ移せずに解決されました (発動者: ${names.me}、対象: ${names.foe} の 一般兵 ♣9)`,
+      `[RESOLVE] 「瞬殺」はサイズの合計が足りず、対象を墓地へ移せずに解決されました (発動者: ${names.me}、対象: ${names.foe} の 一般兵 ♣9)`,
     ]);
-    expect(log.flashes.map((f) => [f.detailBadge, f.mainText, f.subText])).toContainEqual(["不発", `${names.me}「瞬殺」`, "条件に合わず、対象を墓地へ移せずに解決されました"]);
+    expect(log.flashes.map((f) => [f.detailBadge, f.mainText, f.subText])).toContainEqual(["不発", `${names.me}「瞬殺」`, "サイズの合計が足りず、対象を墓地へ移せずに解決されました"]);
   });
 
   it("自分の場に兵士がいなければ、理由を書く", () => {
@@ -121,8 +121,8 @@ describe("手札を捨てた", () => {
   });
 
   it.each([
-    ["相手の手札のほうが少ない", ["H2"], ["C9", "S2", "S3"], "条件に合わず"],
-    ["相手だけ手札がない", [], ["C9", "S2"], "条件に合わず"],
+    ["相手の手札のほうが少ない", ["H2"], ["C9", "S2", "S3"], "対戦相手の手札のほうが少なく"],
+    ["相手だけ手札がない", [], ["C9", "S2"], "対戦相手の手札のほうが少なく"],
     ["2人とも手札がない", [], ["C9"], "選べるものがなく"],
   ])("内乱が効果を発揮しなかった理由：%s", (_, theirs, mine, reason) => {
     const { log, names } = civilWar(theirs, mine);

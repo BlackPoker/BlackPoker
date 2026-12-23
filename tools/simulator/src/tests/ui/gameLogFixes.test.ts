@@ -82,9 +82,9 @@ describe("対戦の記録の不具合（#734、実装計画の順7）", () => {
       passAll(g.session);
       // キーカードが2枚なので、効果の後で墓地の一番上を選び、それから解決が終わる。理由は、解決が終わったときに書く
       expect(g.log.both.filter((l) => l.startsWith("[RESOLVE]"))).toEqual([
-        `[RESOLVE] 「死の槍」${isSkipped ? "は条件に合わず、効果を発揮せずに解決されました" : "が解決されました"} (発動者: ${g.name[g.me]}、対象: ${g.name[g.foe]} の 一般兵 ♣${body[1]})`,
+        `[RESOLVE] 「死の槍」${isSkipped ? "は対象のサイズを♢の数字で割り切れず、効果を発揮せずに解決されました" : "が解決されました"} (発動者: ${g.name[g.me]}、対象: ${g.name[g.foe]} の 一般兵 ♣${body[1]})`,
       ]);
-      expect(flashes(g).includes("条件に合わず")).toBe(isSkipped);
+      expect(flashes(g).includes("割り切れず")).toBe(isSkipped);
     });
 
     it.each([["数字が足りないカウンター", "C5", true], ["数字が足りるカウンター", "C9", false]] as const)("%s", (_, key, isSkipped) => {
@@ -98,7 +98,7 @@ describe("対戦の記録の不具合（#734、実装計画の順7）", () => {
       pass(g.session);
       act(g.session, { action: "action.counter" });
       passAll(g.session);
-      expect(g.log.both.includes(`[RESOLVE] 「カウンター」は条件に合わず、効果を発揮せずに解決されました (発動者: ${g.name[g.foe]}、対象: ${g.name[g.me]} の「ダウン」)`)).toBe(isSkipped);
+      expect(g.log.both.includes(`[RESOLVE] 「カウンター」はキーカードの数字が足りず、効果を発揮せずに解決されました (発動者: ${g.name[g.foe]}、対象: ${g.name[g.me]} の「ダウン」)`)).toBe(isSkipped);
       expect(g.log.both.includes(`[CANCELLED] ${g.name[g.me]} の「ダウン」が無効化されました`)).toBe(!isSkipped);
     });
   });

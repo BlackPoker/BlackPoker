@@ -44,7 +44,7 @@ describe("死の槍と要塞：防いだときだけ「防ぎました」と書�
     expect(g.life).toBe(life);
     expect(linesOf(g, "[切札]")).toEqual(isPrevented ? [`[切札] ${g.name[g.foe]} の 要塞 が、「死の槍」のダメージを防ぎました`] : []);
     expect(linesOf(g, "[RESOLVE]")).toEqual([
-      `[RESOLVE] 「死の槍」${isPrevented ? "が解決されました" : "は条件に合わず、効果を発揮せずに解決されました"} (発動者: ${g.name[g.me]}、対象: ${g.name[g.foe]} の ${target})`,
+      `[RESOLVE] 「死の槍」${isPrevented ? "が解決されました" : "は対象のサイズを♢の数字で割り切れず、効果を発揮せずに解決されました"} (発動者: ${g.name[g.me]}、対象: ${g.name[g.foe]} の ${target})`,
     ]);
     expect(linesOf(g, "[DAMAGE]")).toEqual([]);
   });

@@ -73,7 +73,7 @@ describe("対象に何も起きなかったとき", () => {
   it("スラッシュ：対象のほうが大きければ、理由を書く", () => {
     const { session, log, names, foe } = start({ trumps: ["S2"], field: ["S5"] }, { field: ["D9"] });
     act(session, { action: "action.slash", target: foe.field[0].unitId });
-    expect(lines(log, "RESOLVE")).toEqual([`[RESOLVE] 「スラッシュ」は条件に合わず、効果を発揮せずに解決されました (発動者: ${names.me}、対象: ${names.foe} の 一般兵 ♢9)`]);
+    expect(lines(log, "RESOLVE")).toEqual([`[RESOLVE] 「スラッシュ」は対象のサイズのほうが大きく、効果を発揮せずに解決されました (発動者: ${names.me}、対象: ${names.foe} の 一般兵 ♢9)`]);
   });
 
   it("交渉：対象がもうドライブ状態なら、向きが変わったとは書かない", () => {
