@@ -1,7 +1,8 @@
 import React from "react";
 import type { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import type { CardView, UnitView } from "../../domain/decision/PlayerObservation";
-import { formatCardDisplay } from "../../engine/rules/cardUtils";
+import { findPlayerZone } from "../../domain/rules/PlayerZones";
+import { formatCardDisplay, formatOfficialSuitSymbol } from "../../engine/rules/cardUtils";
 import { getUnitDisplayName, isBulwarkType } from "../../engine/rules/characterUtils";
 import { effectStepsOf, effectTextOf, getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { RichCardText } from "../common/RichCardText";
@@ -63,6 +64,19 @@ function describeChoiceFields(request: Request): string {
 /** ユニットを1体だけ選んでいるか（ドレイン、破砕士召喚）。数を選ぶ画面（AttackerSelectionEditor）でなく、ふつうの一覧から選ぶ */
 export const isOneUnitRequest = ({ source }: Request): boolean => source?.type === "EFFECT_RESOLUTION" && source.unitChoice?.max === 1;
 
+/** 札を1枚探していて、次に見る領域を選んでいるか（魔王召喚、巨人召喚） */
+export const cardSearchOf = ({ source }: Request) => (source?.type === "EFFECT_RESOLUTION" ? source.search : undefined);
+
+const zoneLabel = (zone: string): string => findPlayerZone(zone)?.label ?? zone;
+const searchedCard = (request: Request): string => { const { suit, rank } = cardSearchOf(request)!.card; return `${formatOfficialSuitSymbol(suit)}${rank}`; };
+
+/** 見る領域の選択肢の文。中が見えない領域は、見たらシャッフルする。ほかの領域は、その札があるときだけ選べる */
+export function nameSearchZone(request: Request, zone: string): string {
+  const me = request.observation?.players.find((p) => p.playerId === request.playerId);
+  const isUnseen = zone === "life" || (zone === "pack" && me?.pack?.opened !== true);
+  return `${zoneLabel(zone)}（${isUnseen ? "見たら、シャッフルします" : `${searchedCard(request)} があります`}）`;
+}
+
 /** 選んだものを使う命令ごとの、選んだものがどうなるか。書いていない命令では、何も書かない */
 const USES: Readonly<Record<string, (args: any) => string | undefined>> = {
   discardCards: () => "捨てる",
@@ -85,6 +99,11 @@ function useOfSelection({ source }: Request): string | undefined {
 
 /** 何をいくつ選ぶか。書くことがなければ undefined */
 function describeWhatToChoose(request: Request): string | undefined {
+  const search = cardSearchOf(request);
+  if (search) {
+    const looked = search.lookedZones.length > 0 ? `${search.lookedZones.map(zoneLabel).join("と")}には、ありませんでした。` : "";
+    return `${looked}${searchedCard(request)} を探す領域を、1つ選びます。見つけたら、残りは見ません。`;
+  }
   const use = useOfSelection(request);
   if (isOneUnitRequest(request)) return `${use ?? ""}1体を、${describeChoiceFields(request)}の場から選びます。盤面をタップしても選べます。`;
   const position = request.source.type === "EFFECT_RESOLUTION" ? request.source.lifePosition : undefined;
@@ -137,6 +156,22 @@ export const EffectChoiceNote: React.FC<{ request: Request }> = ({ request }) =>
           <div className="whitespace-pre-line text-zinc-600 leading-snug"><RichCardText text={effectText} /></div>
         </details>
       )}
+    </div>
+  );
+};
+
+/** ほかのアクションを先にリクエストしなければならないので、今は選べないアクションがあるときの説明（巨人がいるときの、エンドの前のアタック） */
+export const RequiredFirstNote: React.FC<{ request: Request }> = ({ request }) => {
+  const required = request.source?.type === "ACTION_REQUEST" ? request.source.requiredFirst ?? [] : [];
+  if (required.length === 0) return null;
+  const nameAction = (id: string) => `「${getPresentationRules().actions.find((a) => a.id === id)?.name ?? id}」`;
+  return (
+    <div data-testid="required-first-note" className="rounded border border-zinc-950 bg-white p-2 text-[11px] font-bold text-zinc-950 leading-snug">
+      {required.map(({ actionId, before, unitIds }) => (
+        <div key={`${actionId} ${before}`}>
+          <RichCardText text={`${unitIds.map((id) => nameChoiceUnit(request, id)).join("、")} の能力で、${nameAction(before)}の前に${nameAction(actionId)}をリクエストします。`} />
+        </div>
+      ))}
     </div>
   );
 };

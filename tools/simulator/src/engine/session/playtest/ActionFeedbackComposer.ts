@@ -119,11 +119,11 @@ export class ActionFeedbackComposer {
 
         consumedIndices.add(i);
 
-        // このアクションで起きた、知らせる文のあること（切札が動いた、対象が変わったなど）を書く。全部は記録に出るので、1つ目だけ
+        // このアクションで起きた、知らせる文のあること（切札が動いた、対象が変わったなど）を書く。全部は記録に出るので、1つだけ。ユニットが場に出たことがあれば、それにする
         const noted = events.flatMap((e, j) => (e.flash && ev.requestId && e.sourceRequestId === ev.requestId ? [j] : []));
         if (noted.length > 0) {
           noted.forEach((j) => consumedIndices.add(j));
-          const { flash, id } = events[noted[0]];
+          const { flash, id } = events[noted.find((j) => events[j].flash!.isMain) ?? noted[0]];
           items.push({
             id: `flash-${ev.id}-${id}`,
             category: "action",

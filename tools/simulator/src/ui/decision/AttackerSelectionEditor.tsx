@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { RichCardText } from "../common/RichCardText";
 import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
-import { isOneUnitRequest, nameOwnUnit, targetUnitOf } from "./EffectChoiceNote";
+import { isOneUnitRequest, nameChoiceUnit, nameOwnUnit, targetUnitOf } from "./EffectChoiceNote";
 
 export interface AttackerSelectionEditorProps {
   request: DecisionRequest;
@@ -91,6 +91,9 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
 
   const unitChoice = request.source.type === "EFFECT_RESOLUTION" ? request.source.unitChoice : undefined;
 
+  // 必ず選ぶユニット（アタックするときの巨人）。最初の合法パターンはこれだけの組なので、初めから選んである。外せない
+  const requiredIds = (request.source.type === "EFFECT_RESOLUTION" && request.source.requiredUnitIds) || [];
+
   // 初期選択: 空集合が合法なら空集合、そうでなければ最初の合法パターン。数を選ぶ画面では、勝手に選んでおかない
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
     if (patternMap.has("") || unitChoice) return [];
@@ -114,7 +117,7 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
     if (!lastBoardUnitClick || lastBoardUnitClick.seq === lastProcessedSeqRef.current) return;
     lastProcessedSeqRef.current = lastBoardUnitClick.seq;
     const clickedId = lastBoardUnitClick.unitId;
-    if (!candidateUnitIds.includes(clickedId)) return;
+    if (!candidateUnitIds.includes(clickedId) || requiredIds.includes(clickedId)) return;
 
     setSelectedIds((prev) =>
       prev.includes(clickedId) ? prev.filter((id) => id !== clickedId) : [...prev, clickedId]
@@ -122,13 +125,14 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
   }, [lastBoardUnitClick, candidateUnitIds]);
 
   const toggleUnit = (unitId: string) => {
+    if (requiredIds.includes(unitId)) return;
     setSelectedIds((prev) =>
       prev.includes(unitId) ? prev.filter((id) => id !== unitId) : [...prev, unitId]
     );
   };
 
   const canSelectAll = patternMap.has(makeSetKey(candidateUnitIds));
-  const canClearAll = patternMap.has("") || (unitChoice !== undefined && selectedIds.length > 0);
+  const canClearAll = requiredIds.length > 0 ? selectedIds.length > requiredIds.length : patternMap.has("") || (unitChoice !== undefined && selectedIds.length > 0);
 
   const handleSelectAll = () => {
     if (canSelectAll) {
@@ -138,7 +142,7 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
 
   const handleClearAll = () => {
     if (canClearAll) {
-      setSelectedIds([]);
+      setSelectedIds([...requiredIds]);
     }
   };
 
@@ -197,6 +201,12 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
         </div>
       )}
 
+      {requiredIds.length > 0 && (
+        <div data-testid="required-units-note" className="text-[11px] font-mono font-bold text-zinc-950">
+          <RichCardText text={`${requiredIds.map((id) => nameChoiceUnit(request, id)).join("、")} は、能力で必ず選びます。外せません。`} />
+        </div>
+      )}
+
       <div className="text-[10px] font-mono text-zinc-500">
         盤面の兵士または下記をタップして選択・解除してください
       </div>
@@ -205,9 +215,10 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
         {candidateUnitIds.map((unitId) => {
           const info = unitNumberMap.get(unitId);
           const isSelected = selectedIds.includes(unitId);
-          // 数を選ぶ画面は、自分のユニットだけなので、「自分 Player A の」を付けず、サイズを出す
+          const isRequired = requiredIds.includes(unitId);
+          // 数を選ぶ画面は、自分のユニットだけなので、「自分 Player A の」を付けず、サイズを出す。必ず選ぶものも、印が入るので短く書く
           const unit = unitChoice && units.find((u) => u.unitId === unitId);
-          const label = unit ? nameOwnUnit(unit, units) : info?.label || unitId;
+          const label = unit ? nameOwnUnit(unit, units) : isRequired ? nameChoiceUnit(request, unitId) : info?.label || unitId;
 
           return (
             <button
@@ -216,6 +227,7 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
               onClick={() => toggleUnit(unitId)}
               data-testid={`attacker-unit-btn-${unitId}`}
               aria-pressed={isSelected}
+              disabled={isRequired}
               className={`rounded border p-2 text-left transition flex items-center justify-between gap-2 min-h-[42px] ${
                 isSelected
                   ? "border-zinc-950 bg-zinc-950 text-white shadow ring-1 ring-zinc-950"
@@ -245,6 +257,7 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
                   <RichCardText text={label} />
                 </span>
               </div>
+              {isRequired && <span className="shrink-0 rounded bg-white px-1 text-[10px] font-bold text-zinc-950">必ず選ぶ</span>}
               {unit && <span className="shrink-0 text-[10px] font-mono">サイズ {unit.currentSize ?? "?"}</span>}
             </button>
           );

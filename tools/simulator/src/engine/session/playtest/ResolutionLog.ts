@@ -11,7 +11,7 @@ const SHARED_VIEWER = "shared" as PlayerKey;
 
 /** 効果があったと分かる記録。キーカードの移動は、置き場からではないので数えない */
 function isTrace(event: CanonicalGameEvent): boolean {
-  return ["unit.transformed", "units.reordered", "request.cancelled", "request.target.changed", "zone.shuffled", "card.revealed"].includes(event.type) ||
+  return ["unit.transformed", "units.reordered", "request.cancelled", "request.target.changed", "zone.searched", "zone.shuffled", "card.revealed"].includes(event.type) ||
     (event.type === "card.moved" && event.from.kind === "zone");
 }
 

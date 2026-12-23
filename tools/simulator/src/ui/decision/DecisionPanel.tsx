@@ -7,7 +7,7 @@ import { formatCardCode, formatCardDisplay, formatCardList, formatSuitSymbol, fo
 import { BlockAssignmentEditor } from "./BlockAssignmentEditor";
 import { isBlockAssignmentRequest } from "./blockAssignmentUtils";
 import { AttackerSelectionEditor, buildUnitSetSelectionModel } from "./AttackerSelectionEditor";
-import { EffectChoiceNote, isOneUnitRequest, isUnitOrderRequest, nameChoiceUnit, nameOwnUnit, UnitOrderProgress } from "./EffectChoiceNote";
+import { cardSearchOf, EffectChoiceNote, isOneUnitRequest, isUnitOrderRequest, nameChoiceUnit, nameOwnUnit, nameSearchZone, RequiredFirstNote, UnitOrderProgress } from "./EffectChoiceNote";
 import { BattleRelationPresenter, type UnitBattleDisplayInfo } from "../game/BattleRelationPresenter";
 import { RichCardText } from "../common/RichCardText";
 import { CardView } from "../game/CardView";
@@ -742,6 +742,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           return { patternIndex: idx, label, selectedValues: eff.selectedValues };
         }
 
+        if (cardSearchOf(request)) return { patternIndex: idx, label: nameSearchZone(request, eff.selectedValues[0]), selectedValues: eff.selectedValues };
+
         // ユニットIDではないオプション選択 (例: ["charge"], ["drive"] 等)
         const optLabel = eff.summary || eff.selectedValues.join(", ");
         return { patternIndex: idx, label: optLabel, selectedValues: eff.selectedValues };
@@ -1215,13 +1217,17 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         ? "並べる順番を選択"
         : isOneUnitRequest(request)
         ? "1体を選択"
+        : cardSearchOf(request)
+        ? "見る領域を選択"
         : isUnitSetSelection && !isBattleSelection
         ? "ユニットを選択"
         : isUnitSelection
         ? "対象ユニットを選択"
         : "効果を選択");
 
-    const guideLabel = isTrumpSelection
+    const guideLabel = cardSearchOf(request)
+      ? "見る領域:"
+      : isTrumpSelection
       ? "切札を選択（盤面をタップまたは下記から選択）:"
       : isUnitSelection && !isOneUnitRequest(request)
       ? "対象ユニットを選択（盤面をタップまたは下記から選択）:"
@@ -1506,6 +1512,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
             )}
           </div>
         )}
+
+        {selectedActionRef === null && <RequiredFirstNote request={request} />}
 
         {/* ステップ1: アクション選択 */}
         <div>

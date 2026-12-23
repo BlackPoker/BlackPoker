@@ -6,7 +6,7 @@ import type { UnitBattleDisplayInfo } from "./BattleRelationPresenter";
 import { getUnitDisplayName } from "../../engine/rules/characterUtils";
 import { formatCardCode, formatOfficialSuitSymbol, isJokerCard, isRedSuit } from "../../engine/rules/cardUtils";
 import { RichCardText } from "../common/RichCardText";
-import { cardsText, unitActionNames } from "./TrumpPresenter";
+import { cardsText, unitMarks } from "./TrumpPresenter";
 
 
 export interface UnitCardProps {
@@ -87,8 +87,8 @@ export const UnitCard: React.FC<UnitCardProps> = ({
     primaryCardRank = isJoker ? "J" : (primaryCard.rank !== undefined ? String(primaryCard.rank) : "");
     isPrimaryCardRed = !isJoker && isRedSuit(primaryCard.suit);
   }
-  // 表切札などから与えられているラベル（<スラッシュ> など）と、この兵士だけのアクション（転生召喚など）
-  const abilityMarks: string[] = [...(unit.grantedLabels ?? []).map((label: string) => `<${label}>`), ...(isBulwark || isHiddenFromViewer ? [] : unitActionNames(unit))];
+  // 表切札などから与えられているラベル（<スラッシュ> など）、対象にできないこと、この兵士だけのアクション（転生召喚など）
+  const abilityMarks: string[] = [...(unit.grantedLabels ?? []).map((label: string) => `<${label}>`), ...(isBulwark || isHiddenFromViewer ? [] : unitMarks(unit))];
   const grantedLabels = abilityMarks.length > 0 && (
     <div data-testid="unit-granted-labels" className="w-full my-0.5 flex flex-wrap items-center justify-center gap-0.5">
       {abilityMarks.map((mark) => (
@@ -328,7 +328,7 @@ export const UnitCard: React.FC<UnitCardProps> = ({
 
         {/* 2行目: カードスート/数字 + SIZE (相手の伏せ防壁は非表示にして1行に圧縮) */}
         {!(isBulwark && isHiddenFromViewer) && (
-          <div className="flex items-center justify-between w-full mt-0.5 pt-0.5 border-t border-zinc-200 text-[10.5px] font-mono">
+          <div className={`flex items-center justify-between w-full mt-0.5 pt-0.5 border-t border-zinc-200 text-[10.5px] font-mono${otherSuitCards ? " gap-1" : ""}`}>
             <div className="flex items-center gap-0.5">
               {primaryCardSuit && primaryCardRank ? (
                 <span className="text-zinc-950 text-[14px] inline-flex items-center bp-card-board">

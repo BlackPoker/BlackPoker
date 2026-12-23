@@ -55,13 +55,24 @@ function rulesOf(component: ComponentDefinition | undefined): RuleText[] {
 /** この種類の兵士をキーユニットにして使うアクション（転生召喚など）。「♠の兵士」のように、種類で決まらないものは、切札からの能力（grantedLabels）で分かる */
 const findUnitActions = (unit: Pick<UnitView, "componentId">) => getPresentationRules().actions.filter((a) => a.keyUnit?.component !== undefined && a.keyUnit.component === unit.componentId);
 
-/** この兵士だけのアクションの名前。盤面のユニットに付ける印 */
-export const unitActionNames = (unit: Pick<UnitView, "componentId">): string[] => findUnitActions(unit).map((a) => a.name);
+/** 盤面のユニットに付ける印：どのアクションの対象にもできない兵士（魔王、巨人）と、この兵士だけのアクションの名前 */
+export function unitMarks(unit: Pick<UnitView, "componentId">): string[] {
+  const { abilities } = getPresentationRules().components.find((c) => c.type === "character" && c.id === unit.componentId) ?? {};
+  const isUntargetable = abilities?.some(({ preventTargeting: p }) => p && p.actionId === undefined);
+  return [...(isUntargetable ? ["対象にできない"] : []), ...findUnitActions(unit).map((a) => a.name)];
+}
 
-/** 兵士の能力の文と、この兵士だけのアクションの文 */
+/** この種類の兵士が自分の場にいると誘発するアクション（魔王の囁き）。もとの切札は場に出ていて、切札の詳細では読めない */
+const findTriggeredActions = (unit: Pick<UnitView, "componentId">) =>
+  getPresentationRules().actions.filter((a) => unit.componentId !== undefined && a.triggerCondition?.condition?.activeComponent?.component === unit.componentId);
+
+/** 兵士の能力の文と、この兵士だけのアクション・誘発の文 */
 export function unitRules(unit: Pick<UnitView, "componentId">): RuleText[] {
   const component = getPresentationRules().components.find((c) => c.type === "character" && c.id === unit.componentId);
-  const own = component?.text?.ability ? [{ name: component.name, text: component.text.ability }] : [];
+  const own = [
+    ...(component?.text?.ability ? [{ name: component.name, text: component.text.ability }] : []),
+    ...findTriggeredActions(unit).map((a) => ({ name: `${a.name}（誘発）`, text: a.text?.effect })),
+  ];
   return [...own, ...findUnitActions(unit).map((a) => ({ name: `${a.name}（コスト: ${a.cost ?? "なし"}。この兵士をドライブして使う）`, text: a.text?.effect }))];
 }
 

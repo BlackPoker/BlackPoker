@@ -57,7 +57,12 @@ export interface PlaytestPresentationEvent extends FormattedLogEntry {
   readonly remainingLifeDisplay?: string;
   readonly drawCount?: number;
   /** 画面の上に出す知らせの、右の印と文。切札の動き、対象の変更、効果を発揮しなかったことなど、記録の行だけでは気づきにくいもの */
-  readonly flash?: { readonly badge: string; readonly text: string };
+  readonly flash?: {
+    readonly badge: string;
+    readonly text: string;
+    /** 1つのアクションに知らせがいくつもあるとき、これを先に出す（ユニットが場に出たこと） */
+    readonly isMain?: boolean;
+  };
   readonly timestamp?: string;
 }
 

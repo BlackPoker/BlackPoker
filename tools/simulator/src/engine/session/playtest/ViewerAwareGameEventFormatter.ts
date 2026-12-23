@@ -624,6 +624,9 @@ export class ViewerAwareGameEventFormatter {
       }));
     }
 
+    /** 今、場に出たユニットか。前から場にいたユニットに重ねた札（装備）は、場に出たユニットではない */
+    const isNewUnit = (unit: any, playerId: string): boolean => !prevState.players?.[playerId]?.field?.some((u: any) => u.unitId === unit.unitId);
+
     // 4. ライフ変化 (ダメージ / ドロー / 効果で動いた札) の検知。コストの分は 1.5 に書いた
     // E-2: 算出ダメージと実適用ダメージを明瞭に汎用表示
     for (const pKey of ["p1", "p2"]) {
@@ -674,9 +677,19 @@ export class ViewerAwareGameEventFormatter {
       const pushMoved = (kind: keyof typeof LIFE_MOVED, cardIds: readonly string[], remaining: number, actionName?: string) => {
         const count = cardIds.length;
         const field: readonly any[] = nextState.players?.[pKey]?.field ?? [];
-        const names = kind === "toField" ? field.filter((u) => u.face !== "down" && u.cards?.some((c: any) => cardIds.includes(c.id))).map((u) => unitName(u, field)) : [];
-        const text = `${pName} のライフから ${count}枚${names.length > 0 ? ` (${names.join(", ")}) ` : ""}が${LIFE_MOVED[kind]}`;
         const remainingLifeDisplay = displayLife(remaining);
+        const placed = kind === "toField" ? field.filter((u) => u.face !== "down" && u.cards?.some((c: any) => cardIds.includes(c.id))) : [];
+        // ほかの所の札と合わせて1体になったとき（魔王召喚など）、場に出たことは 5.5 に1回だけ書く。ここは、ライフから減った札だけ
+        const combined = placed.flatMap((u) => (isNewUnit(u, pKey) && u.cards.some((c: any) => !cardIds.includes(c.id)) ? u.cards.filter((c: any) => cardIds.includes(c.id)) : []));
+        if (combined.length === count) {
+          const names = combined.map((c: any) => formatCardCodeDisplay(`${c.suit}${c.rank}`)).join(", ");
+          events.push(createEvent("LIFE_MOVED", `[LIFE] ${source(actionName)}${pName} のライフから ${count}枚 (${names}) を使いました (残りライフ: ${remainingLifeDisplay})`, "event", {
+            actorPlayerId: pKey as PlayerKey, actorName: pName, remainingLifeDisplay,
+          }));
+          return;
+        }
+        const names = placed.map((u) => unitName(u, field));
+        const text = `${pName} のライフから ${count}枚${names.length > 0 ? ` (${names.join(", ")}) ` : ""}が${LIFE_MOVED[kind]}`;
         events.push(createEvent("LIFE_MOVED", `[LIFE] ${source(actionName)}${text} (残りライフ: ${remainingLifeDisplay})`, "event", {
           actorPlayerId: pKey as PlayerKey, actorName: pName, remainingLifeDisplay, flash: { badge: `-${count} LIFE`, text },
         }));
@@ -797,9 +810,7 @@ export class ViewerAwareGameEventFormatter {
       const { playerId } = moved.to;
       const field: readonly any[] = nextState.players?.[playerId]?.field ?? [];
       const unit = field.find((u) => u.cards?.some((c: any) => c.id === moved.cardId));
-      // 前から場にいたユニットに重ねた札（装備）は、場に出たユニットではない
-      const isNew = unit && !prevState.players?.[playerId]?.field?.some((u: any) => u.unitId === unit.unitId);
-      if (from === "life" || !isNew || unit.face === "down" || entered.has(unit.unitId)) continue;
+      if (from === "life" || !unit || !isNewUnit(unit, playerId) || unit.face === "down" || entered.has(unit.unitId)) continue;
       entered.add(unit.unitId);
       const origins = new Set((canonicalEvents ?? []).flatMap((e) =>
         e.type === "card.moved" && e.to.kind === "zone" && e.to.zone === "field" && unit.cards.some((c: any) => c.id === e.cardId)
@@ -811,7 +822,7 @@ export class ViewerAwareGameEventFormatter {
       const unitLabel = `${pName} の ${unitName(unit, field)}`;
       const text = `${unitLabel} が${origins.size > 1 ? `、${[...origins].join("と")}を合わせて` : from ? `${findPlayerZone(from)?.label ?? from}から` : ""}場に出ました`;
       events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", {
-        actorPlayerId: playerId as PlayerKey, actorName: pName, unitId: unit.unitId, unitLabel, sourceRequestId: moved.cause?.requestId, flash: { badge: "場へ", text },
+        actorPlayerId: playerId as PlayerKey, actorName: pName, unitId: unit.unitId, unitLabel, sourceRequestId: moved.cause?.requestId, flash: { badge: "場へ", text, isMain: true },
       }));
     }
 
@@ -917,14 +928,16 @@ export class ViewerAwareGameEventFormatter {
         const actorName = getPlayerName(cev.playerId);
         const text = `${actorName} が、場の${cev.characterType === "bulwark" ? "防壁" : "キャラクター"}${cev.unitCount}体を並べ替えました`;
         events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", { actorPlayerId: cev.playerId as PlayerKey, actorName, flash: { badge: "並べ替え", text } }));
+      } else if (cev.type === "zone.searched") {
+        // 探している札は、アクションの文に書いてあるので、相手にも見せる。見た領域のほかの札は、記録にもない
+        const actorName = getPlayerName(cev.playerId);
+        const [zone, card] = [findPlayerZone(cev.zone)?.label ?? cev.zone, `${formatSuitSymbol(cev.card.suit)}${cev.card.rank}`];
+        const text = cev.found ? `${actorName} が${zone}から ${card} を見つけました` : `${actorName} が${zone}を見ましたが、${card} はありませんでした`;
+        events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", { actorPlayerId: cev.playerId as PlayerKey, actorName, flash: { badge: "探す", text } }));
       } else if (cev.type === "zone.shuffled") {
         const shuf = cev as ZoneShuffledEvent;
         const actorName = getPlayerName(shuf.playerId);
-        const zoneNames: Record<string, string> = {
-          life: "ライフ",
-          deck: "デッキ",
-        };
-        const zoneDisplay = zoneNames[shuf.zone] || shuf.zone;
+        const zoneDisplay = findPlayerZone(shuf.zone)?.label ?? shuf.zone;
         const count = shuf.zone === "life" ? formatLifeCount(shuf.cardCount, shuf.playerId, viewerPlayerId) : `${shuf.cardCount}枚`;
         events.push(
           createEvent(
