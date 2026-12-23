@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { RichCardText } from "../common/RichCardText";
 import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
-import { isOneUnitRequest, nameChoiceUnit, nameOwnUnit, targetUnitOf } from "./EffectChoiceNote";
+import { isOneUnitRequest, nameChoiceUnit, targetUnitOf } from "./EffectChoiceNote";
 
 export interface AttackerSelectionEditorProps {
   request: DecisionRequest;
@@ -216,9 +216,10 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
           const info = unitNumberMap.get(unitId);
           const isSelected = selectedIds.includes(unitId);
           const isRequired = requiredIds.includes(unitId);
-          // 数を選ぶ画面は、自分のユニットだけなので、「自分 Player A の」を付けず、番号もなしで、サイズを出す。必ず選ぶものも、印が入るので短く書く
-          const unit = unitChoice && units.find((u) => u.unitId === unitId);
-          const label = unit ? nameOwnUnit(unit, units) : isRequired ? nameChoiceUnit(request, unitId) : info?.label || unitId;
+          // 自分のユニットだけなので、「自分 Player A の」を付けず、種類と札だけを書く。数を選ぶ画面は、番号の代わりにサイズを出す
+          const found = units.find((u) => u.unitId === unitId);
+          const unit = unitChoice && found;
+          const label = found ? nameChoiceUnit(request, unitId) : info?.label || unitId;
 
           return (
             <button

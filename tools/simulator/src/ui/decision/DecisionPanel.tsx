@@ -679,6 +679,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
 
   // EFFECT_RESOLUTION 用の人間可読パターンリスト
   const humanReadableEffectPatterns = useMemo(() => {
+    const isAttackerSet = buildUnitSetSelectionModel(request).isUnitSetSelection;
     const rawPatterns = patterns.map((p, idx) => {
       // 順序選択 (p.orderSelectionRef)
       if (p.orderSelectionRef !== undefined && catalog.orderSelections) {
@@ -733,6 +734,10 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         if (isUnitSelection && request.source.type === "EFFECT_RESOLUTION" && request.source.unitChoice) {
           // 自分のユニットには、持ち主の名前を付けない。自分の伏せた防壁は、札の名前まで出す。印に番号がないので、番号も書かない
           return { patternIndex: idx, label: eff.selectedValues.map((id) => nameChoiceUnit(request, id)).join(" + "), selectedValues: eff.selectedValues };
+        }
+        if (isUnitSelection && isAttackerSet) {
+          // アタッカーは、一覧と同じ番号と短い名前で書く
+          return { patternIndex: idx, label: eff.selectedValues.map((id) => `${unitNumberMap.get(id)?.badge ?? ""} ${nameChoiceUnit(request, id)}`.trim()).join(" + "), selectedValues: eff.selectedValues };
         }
         if (isUnitSelection) {
           const unitLabels = eff.selectedValues.map((uId: string) => {
@@ -1354,10 +1359,16 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         >
           {!isBlockAssignment && selectedEffectPatternRef !== null && (
             <div className="pb-1.5 mb-1.5 border-b border-zinc-200 flex items-center justify-between gap-2">
-              <div className="text-xs text-zinc-600 font-mono truncate">
+              <div className="min-w-0 max-h-16 lg:max-h-24 overflow-y-auto text-xs text-zinc-600 font-mono">
                 選択中:{" "}
                 <span className="font-bold text-zinc-950">
-                  <RichCardText text={humanReadableEffectPatterns[selectedEffectPatternRef]?.label || ""} />
+                  {/* 長ければ、選んだものの間で折り返す */}
+                  {(humanReadableEffectPatterns[selectedEffectPatternRef]?.label || "").split(" + ").map((part, i) => (
+                    <React.Fragment key={i}>
+                      {i > 0 && " + "}
+                      <span className="inline-block"><RichCardText text={part} /></span>
+                    </React.Fragment>
+                  ))}
                 </span>
               </div>
               <button

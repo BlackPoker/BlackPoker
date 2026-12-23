@@ -24,7 +24,7 @@ import { TrumpZone } from "../../ui/game/TrumpZone";
 import { UnitCard } from "../../ui/game/UnitCard";
 import { UnitDetailModal } from "../../ui/game/UnitDetailModal";
 import { useStoppedClock } from "../fixtures/extraOpening/playtestScreen";
-import { act, Board, code, findPattern, submit, waiting } from "../rules-vnext/extraGame";
+import { act, Board, code, findPattern, refresh, submit, waiting } from "../rules-vnext/extraGame";
 import { pairBoard, passToChoice, strategistRules } from "../rules-vnext/extraPairs";
 import { card, openScene, soldier } from "./extraStage9Play";
 
@@ -406,6 +406,70 @@ it("数を選ぶ画面（瞬殺）は、下の「選択中」にも、どこに�
   TestRenderer.act(() => { screen = TestRenderer.create(<DecisionPanel request={waiting(b.session)} onSubmit={() => {}} />); });
   for (const { unitId } of b.me.field) TestRenderer.act(() => screen.root.findByProps({ "data-testid": `attacker-unit-btn-${unitId}` }).props.onClick());
   expect(textOf(screen.root.findByProps({ "data-testid": "decision-panel-sticky-footer" }))).toContain("選択中: リアニメーター ♠J+♥5 + 一般兵 ♠9決定");
+});
+
+describe("アタッカーを選ぶ画面の、兵士の書き方", () => {
+  const open = (field: string[], prepare?: (b: Board) => void) => {
+    const b = pairBoard({ field }, { field: ["C9"] });
+    prepare?.(b);
+    refresh(b.session);
+    act(b.session, { action: "action.attack" });
+    passToChoice(b.session);
+    const request = waiting(b.session);
+    const sent: any[] = [];
+    let screen!: TestRenderer.ReactTestRenderer;
+    TestRenderer.act(() => { screen = TestRenderer.create(<DecisionPanel request={request} onSubmit={(r) => sent.push(r)} />); });
+    const buttons = () => screen.root.findAll((n) => n.type === "button");
+    const rows = () => buttons().filter((n) => String(n.props["data-testid"]).startsWith("attacker-unit-btn-"));
+    const footer = () => screen.root.findByProps({ "data-testid": "decision-panel-sticky-footer" });
+    return {
+      ...b, request, sent, footer,
+      rows: () => rows().map((n) => textOf(n).replace("✓", "")),
+      tap: (i: number) => TestRenderer.act(() => rows()[i].props.onClick()),
+      decide: () => TestRenderer.act(() => buttons().find((n) => textOf(n) === "決定して解決する")!.props.onClick()),
+      chosen: () => /選択中: (.*?)決定して解決する/.exec(textOf(footer()))?.[1],
+    };
+  };
+
+  it("どの行も、番号1つと、種類と、札だけ。札は全部、1回ずつ。だれの兵士かは書かない（自分の兵士だけなので）", () => {
+    const s = open(["CJ+S5", "SJ+H5", "S9"]);
+    expect(s.rows()).toEqual(["①騎士 ♣J+♠5", "②リアニメーター ♠J+♥5", "③一般兵 ♠9"]);
+  });
+
+  it("巨人（必ず選ぶ）の行も、同じ形", () => {
+    const s = open(["HK+DK", "S9"]);
+    expect(s.rows()).toEqual(["①巨人 ♥K+♦K必ず選ぶ", "②一般兵 ♠9"]);
+    expect(s.chosen()).toBe("① 巨人 ♥K+♦K");
+  });
+
+  it("下の「選択中」も、同じ短い形で、3体を全部書く。長ければ折り返し、切らない", () => {
+    const s = open(["CJ+S5", "SJ+H5", "S9", "C2"]);
+    expect(s.chosen()).toBe("なし (0体)");
+    s.tap(2);
+    expect(s.chosen()).toBe("③ 一般兵 ♠9");
+    s.tap(0);
+    s.tap(1);
+    expect(s.chosen()).toBe("① 騎士 ♣J+♠5 + ② リアニメーター ♠J+♥5 + ③ 一般兵 ♠9");
+    expect(s.footer().findAll(() => true).map((n) => String(n.props.className)).filter((c) => /truncate|overflow-hidden|whitespace-nowrap/.test(c))).toEqual([]);
+  });
+
+  it("名前と札が同じ兵士が2体いても、番号で見分けられる", () => {
+    const s = open(["S9", "C8"], ({ me }) => { me.field[1].cards = me.field[0].cards.map((c: any) => ({ ...c, id: "same" })); });
+    expect(s.rows()).toEqual(["①一般兵 ♠9", "②一般兵 ♠9"]);
+    s.tap(1);
+    expect(s.chosen()).toBe("② 一般兵 ♠9");
+  });
+
+  it("エンジンに渡す答えは、選んだ兵士の組のまま", () => {
+    const s = open(["CJ+S5", "SJ+H5", "S9"]);
+    s.tap(2);
+    s.tap(0);
+    s.decide();
+    const { decisionId, stateVersion, patterns, catalog } = s.request;
+    expect(s.sent).toEqual([{ decisionId, stateVersion, selectedPatternRef: expect.any(Number) }]);
+    const ids = catalog.effectSelections[patterns[s.sent[0].selectedPatternRef].effectSelectionRef!].selectedValues!;
+    expect([...ids].sort()).toEqual([s.me.field[0].unitId, s.me.field[2].unitId].sort());
+  });
 });
 
 describe("リクエスト＆PASS の、自動の PASS", () => {
