@@ -244,6 +244,15 @@ export class TriggerResolver {
       return true;
     }
 
+    // ユニットが場から墓地へ移った。カードが何枚でも、1体で1回
+    if (event.type === "unitMoved") {
+      const { component, fromZone, toZone, owner } = cond.condition ?? {};
+      if (component && component !== payload.componentId) return false;
+      if (fromZone && fromZone !== payload.fromZone) return false;
+      if (toZone && toZone !== payload.toZone) return false;
+      return !owner || payload.playerKey === (owner === "opponent" ? getOpponentPlayerKey(controller, state) : controller);
+    }
+
     // どれも、payload の actionId（あれば）と playerKey を持つ。playerKey は、解決・リクエストしたプレイヤーか、手札を捨てたプレイヤー
     if (event.type === "actionResolved" || event.type === "actionRequested" || event.type === "handDiscarded") {
       const targetActionId = payload.actionId;

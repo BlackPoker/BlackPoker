@@ -115,8 +115,8 @@ describe("BP-SIM-REG-5.0-F-R1-PRO-CHANGE-TARGET: Pro Action Change Target & Hard
       expect(proFormat.actions).toHaveLength(31);
     });
 
-    it("1.4: Total actions count is 73 including action.changeTarget and action.reverse", () => {
-      expect(rulePackage.actions).toHaveLength(73); // エクストラで、act-frame.yaml の「切札操作」の4つ（#734）と、切札 ♠4・♠5・♢A・♢5 の6つ（#736）、切札 ♠2・♡3・♢3・♣4 の8つ（#739）、切札 ♠7・♡7・♢9・♣5・♣7・♣8 の9つ（#741）と、切札 ♠3・♡8・♢8 の3つ（#743）を足した
+    it("1.4: Total actions count is 89 including action.changeTarget and action.reverse", () => {
+      expect(rulePackage.actions).toHaveLength(89); // エクストラで、act-frame.yaml の「切札操作」の4つ（#734）と、切札 ♠4・♠5・♢A・♢5 の6つ（#736）、切札 ♠2・♡3・♢3・♣4 の8つ（#739）、切札 ♠7・♡7・♢9・♣5・♣7・♣8 の9つ（#741）、切札 ♠3・♡8・♢8 の3つ（#743）と、2枚組の兵士の切札 ♠J・♡J・♢J・♣J の4つずつ（#746。♢J はまだフレームに入れていない）を足した
       expect(rulePackage.actions.map((a) => a.id)).toContain("action.changeTarget");
       expect(rulePackage.actions.map((a) => a.id)).toContain("action.reverse");
     });

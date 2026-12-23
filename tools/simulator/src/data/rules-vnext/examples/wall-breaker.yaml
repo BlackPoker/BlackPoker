@@ -1,0 +1,220 @@
+components:
+  - id: trump.hJ
+    name: 破砕士
+    ruby: はさいし
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: heart
+        rank: "J"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.summonWallBreaker
+      - action.quickSummonWallBreaker
+      - action.pulverize
+      - action.wallBreakerRevive
+
+  - id: character.wallBreaker
+    name: 破砕士
+    ruby: はさいし
+    type: character
+    zone: field
+    display:
+      kind: 破砕士
+
+    unitCondition:
+      cards:
+        each:
+          - suit: heart
+            rank: "J"
+          - suit: diamond
+            rank: "2..10"
+      face: up
+
+    properties:
+      characterType: soldier
+      size: 11
+      labels: [attack, defense]
+      eligibleAsPresetSoldier: false
+
+    # 「♡兵士としても♢兵士としても扱う。」は、スートを見る所が、いつも全部のカードを見るので、書くことはない
+    abilities:
+      - preventTargeting:
+          actionId: action.mountSoldier
+
+    text:
+      ability: |-
+        ・装備アクションの対象にできない。
+        ・♡兵士としても♢兵士としても扱う。
+
+actions:
+  - id: action.summonWallBreaker
+    name: 破砕士召喚
+    ruby: はさいししょうかん
+    type: summon
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: main
+
+    cost: BL
+
+    key:
+      id: key
+      condition:
+        card:
+          suit: diamond
+          rank: "2..10"
+          zone: hand
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.hJ
+
+    text:
+      effect: |-
+        切札の♡Jが表の場合、次を行う。
+        1. 防壁1体を選び墓地に移す。
+        2. キーカードと切札の♡Jをあわせて破砕士としてチャージ状態で場に出す。
+
+    effect:
+      - checkActiveComponent:
+          relation: self
+          component: trump.hJ
+          resultId: isTrumpFaceUp
+      - ifResult:
+          id: isTrumpFaceUp
+          equals: true
+          then:
+            # どちらの場からでも選ぶ。どちらにもなければ、2 だけを行う（Q-007）
+            - selectUnits:
+                id: bulwark
+                relation: any
+                condition:
+                  characterType: bulwark
+                min: 1
+                max: 1
+            - moveSelectedUnitsToGraveyard:
+                units: selection.bulwark
+            - summonUnitWithTrump:
+                trump: trump.hJ
+                component: character.wallBreaker
+                state: charge
+
+  - id: action.quickSummonWallBreaker
+    name: クイック破砕士召喚
+    ruby: クイックはさいししょうかん
+    type: summon
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: quick
+
+    cost: D
+
+    key:
+      id: key
+      condition:
+        card:
+          suit: diamond
+          rank: "2..10"
+          zone: hand
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.hJ
+
+    text:
+      effect: 効果の内容は「破砕士召喚」を参照。
+
+    effect:
+      - checkActiveComponent:
+          relation: self
+          component: trump.hJ
+          resultId: isTrumpFaceUp
+      - ifResult:
+          id: isTrumpFaceUp
+          equals: true
+          then:
+            # どちらの場からでも選ぶ。どちらにもなければ、2 だけを行う（Q-007）
+            - selectUnits:
+                id: bulwark
+                relation: any
+                condition:
+                  characterType: bulwark
+                min: 1
+                max: 1
+            - moveSelectedUnitsToGraveyard:
+                units: selection.bulwark
+            - summonUnitWithTrump:
+                trump: trump.hJ
+                component: character.wallBreaker
+                state: charge
+
+  - id: action.pulverize
+    name: 粉砕
+    ruby: ふんさい
+    type: soldierOrigin
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: quick
+
+    cost: C
+
+    keyUnit:
+      component: character.wallBreaker
+
+    targets:
+      - id: target
+        type: unit
+        condition:
+          characterType: bulwark
+
+    text:
+      effect: 対象の防壁を場から墓地に移す。
+
+    effect:
+      - moveToGraveyard:
+          target: target
+
+  - id: action.wallBreakerRevive
+    name: 破砕士再生
+    ruby: はさいしさいせい
+    type: trumpOperation
+
+    request:
+      trigger: triggered
+      speed: immediate
+      timing: quick
+
+    triggerCondition:
+      event: unitMoved
+      condition:
+        component: character.wallBreaker
+        fromZone: field
+        toZone: grave
+        owner: self
+
+    text:
+      effect: 墓地から♡Jを1枚選び、自分の表切札として置く。
+
+    effect:
+      - moveCardToTrump:
+          from: grave
+          card:
+            suit: heart
+            rank: "J"
+          face: up

@@ -27,11 +27,13 @@ export class AbilityEvaluator {
   /**
    * ユニットに適用されているすべてのフォグ（全プレイヤーの fog 領域）の amount 累積値を反映したサイズ計算を行います。
    * Fog の所有者が誰であるかに関わらず、bindings.target === unit.unitId の Fog を合算します。
+   * もとのサイズは、部品の定義に数（properties.size。リアニメーターの 11 など）があればそれ、なければカードの数字の合計です。
    */
   calculateUnitSize(unit: any, stateOrPlayer?: any, components?: readonly any[]): number {
     if (!unit) return 0;
+    const fixedSize = components?.find((c: any) => c.id === unit.componentId)?.properties?.size;
     const cardsSum = unit.cards ? unit.cards.reduce((sum: number, c: any) => sum + (c.value || 0), 0) : 0;
-    let size = cardsSum;
+    let size = typeof fixedSize === "number" ? fixedSize : cardsSum;
 
     if (stateOrPlayer) {
       if (stateOrPlayer.players && typeof stateOrPlayer.players === "object") {

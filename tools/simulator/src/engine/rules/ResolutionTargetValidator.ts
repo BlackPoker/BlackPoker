@@ -111,6 +111,7 @@ export function validateTargetsAtResolution(
         playerKey: request.controller,
         unitOwnerKey: found.ownerKey,
         unitZone: found.zone,
+        actionId: action.id,
       });
       if (!conditionResult.isValid) {
         return {

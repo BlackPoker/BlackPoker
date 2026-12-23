@@ -257,7 +257,7 @@ export interface CardMovedEvent extends CanonicalGameEventBase {
   readonly cardId: string;
   readonly from: CardLocation;
   readonly to: CardLocation;
-  /** 場のユニットをライフに移したときの、置いた所。並べた順は、本人だけが知っているので書かない */
+  /** 場のユニットか、手札のカード（先読み）をライフに移したときの、置いた所。並べた順は、本人だけが知っているので書かない */
   readonly lifePosition?: LifePosition;
   readonly cause?: {
     readonly type: "cost" | "damage" | "keyCard" | "requestFinalize" | "effect" | "setup" | "rule";

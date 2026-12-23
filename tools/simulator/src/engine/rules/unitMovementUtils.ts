@@ -63,6 +63,16 @@ export function moveUnitToGraveyard(
   moveUnitsToGraveyard([unit], playerKey, state, effectInterpreter, context, metadata);
 }
 
+/**
+ * ユニットが場から墓地へ移ったことを、カードの枚数によらず、1体に1回だけ伝える（2枚組の兵士の再生の誘発）。
+ * 場のユニットを墓地へ移す所は、カードごとの cardMoved の後に、必ずこれを呼ぶ。
+ */
+export function announceUnitsMovedToGrave(units: readonly any[], playerKey: string, effectInterpreter: EffectInterpreter, context: any): void {
+  for (const { unitId, componentId } of units) {
+    effectInterpreter.dispatchEvent({ type: "unitMoved", payload: { unitId, componentId, fromZone: "field", toZone: "grave", playerKey } }, context);
+  }
+}
+
 /** 1人のユニットを、同時にフィールドから墓地へ移動する（カードが2枚以上なら、持ち主が墓地の一番上を選ぶ） */
 export function moveUnitsToGraveyard(
   units: any[],
@@ -110,6 +120,7 @@ export function moveUnitsToGraveyard(
       effectInterpreter.dispatchEvent(event, context);
     }
   });
+  announceUnitsMovedToGrave(units, playerKey, effectInterpreter, context);
 }
 
 /**

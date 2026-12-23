@@ -4,6 +4,7 @@
  * 切札 ♣4 スイッチは、♣の兵士と♣の手札があると、同じターンに何度でも使えて、2回で同じ盤面に戻る。
  * 切札 ♠7 瞬殺は、コストもキーカードもなく、自分の場に兵士がいなければ何も起きないので、何度でも同じ盤面に戻る（#741）。
  * ♠3 ドレインも、自分の場にキャラクターがいなければ同じ（#743）。
+ * ♠J・♡J・♣J の兵士は、墓地へ移っても切札が戻るので、同じターンに何度でも召喚できる。1回ごとに、コストとキーカードで手札が減る（#746）。
  * 公式の文に回数の制限はないので、人の操作は制限しない。
  */
 import { describe, expect, it } from "vitest";
@@ -50,6 +51,11 @@ describe("人間対 AI：AI の番が、必ず人に戻る", () => {
 
   it.each(PLAYTEST_POLICY_OPTIONS.map((o) => o.id))("%s：切札がドレインで、自分のキャラクターが0体", async (id) => {
     const { result } = await aiAnswers(id, [], ["C9"], ["S3"]);
+    expect([result.status, (result as any).reason]).toEqual(["STOPPED", "HUMAN_TURN"]);
+  });
+
+  it.each(PLAYTEST_POLICY_OPTIONS.flatMap((o) => [[o.id, "SJ", "H"], [o.id, "HJ", "D"], [o.id, "CJ", "S"]] as const))("%s：切札が%sで、手札が%sだけ（再生して、何度でも召喚できる）", async (id, trump, suit) => {
+    const { result } = await aiAnswers(id, ["-C8", "-C7", "CQ"], ["2", "3", "4", "6", "7", "8"].map((rank) => suit + rank), [trump]);
     expect([result.status, (result as any).reason]).toEqual(["STOPPED", "HUMAN_TURN"]);
   });
 

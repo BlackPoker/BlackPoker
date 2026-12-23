@@ -375,6 +375,28 @@
           }
         },
         {
+          "title": "`event: unitMoved`（ユニットが場から墓地へ移った）",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["event", "condition"],
+          "properties": {
+            "event": { "const": "unitMoved", "description": "ユニットが場から墓地へ移った。カードが何枚でも、1体で1回だけ起きる（カードの `cardMoved` の後）。手札やライフへ移ったとき、防壁になったときは起きない。" },
+            "condition": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["component", "owner"],
+              "description": "条件。",
+              "properties": {
+                "turnRelation": { "$ref": "#/definitions/triggerTurnRelation" },
+                "component": { "type": "string", "x-ref": "component", "description": "移ったユニットの種類。場にいたときのもの。" },
+                "fromZone": { "enum": ["field"], "enumDescriptions": ["場"], "x-omit": "`field` と同じ", "description": "移る前の場所。" },
+                "toZone": { "enum": ["grave"], "enumDescriptions": ["墓地"], "x-omit": "`grave` と同じ", "description": "移った後の場所。" },
+                "owner": { "enum": ["self", "opponent"], "enumDescriptions": ["誘発するアクションのコントローラー", "その対戦相手"], "description": "だれの場のユニットか。" }
+              }
+            }
+          }
+        },
+        {
           "title": "`event: cardMoved`（カードが動いた）",
           "type": "object",
           "additionalProperties": false,
@@ -398,7 +420,7 @@
                   "x-notes": ["原因が記録されない動きもある。そのときは、書いた条件に合わず、誘発しない。"],
                   "properties": {
                     "actionId": { "type": "string", "x-ref": "action", "description": "原因のアクション。", "x-notes": ["コストで動いたカード、キーカードとして出したカード、ダメージ判定でブロックされずに与えたダメージのカードと、`dealDamage`・`discardCards`・`createFog`・`mountUnit`・`moveUnitCardsToZoneTop` で動いたカードには、記録がない。"] },
-                    "command": { "enum": ["judgeDamage", "summonUnit", "deployTopCardsAsUnits", "deploySelectedCardsAsUnits", "mountUnit", "recruitUnitsFromLife", "playBlackjack", "takeUntilLegacyCard"], "description": "原因の命令。記録があるのは、この8つだけ。" }
+                    "command": { "enum": ["judgeDamage", "summonUnit", "summonUnitWithTrump", "deployTopCardsAsUnits", "deploySelectedCardsAsUnits", "mountUnit", "recruitUnitsFromLife", "moveCardToTrump", "playBlackjack", "takeUntilLegacyCard"], "description": "原因の命令。記録があるのは、この10だけ。" }
                   }
                 },
                 "combat": {
@@ -541,14 +563,31 @@
         "cards": {
           "type": "object",
           "additionalProperties": false,
-          "description": "カードの条件。`count`（ちょうど）、`minCount`（以上）、`maxCount`（以下）、`rank`、`suit` を書く。",
+          "description": "カードの条件。枚数は `count`（ちょうど）、`minCount`（以上）、`maxCount`（以下）で、全部のカードに同じ条件は `rank`・`suit` で、1枚ごとに違う条件は `each` で書く。",
           "x-notes": ["`rank` に並び（`[\"J\", \"Q\"]`）は書けない。1つか、範囲で書く。"],
           "properties": {
             "count": { "type": "integer", "minimum": 1, "description": "ちょうどの枚数。" },
             "minCount": { "type": "integer", "minimum": 1, "description": "この枚数以上。" },
             "maxCount": { "type": "integer", "minimum": 1, "description": "この枚数以下。" },
             "rank": { "description": "数字。", "anyOf": [{ "$ref": "#/definitions/singleRank" }, { "type": "string", "pattern": "^(A|[2-9]|10|J|Q|K)\\.\\.(A|[2-9]|10|J|Q|K)$", "x-ref": "rankRange" }] },
-            "suit": { "$ref": "#/definitions/suitCondition" }
+            "suit": { "$ref": "#/definitions/suitCondition" },
+            "sameSuit": { "enum": [true], "enumDescriptions": ["全部同じスートに限る"], "x-omit": "問わない", "description": "全部のカードが同じスート（装備兵）。" },
+            "each": {
+              "type": "array",
+              "minItems": 2,
+              "x-omit": "カードごとの条件はない",
+              "description": "カード1枚ごとに違う条件（「♠J と ♡2〜10」）。並べた数がカードの枚数になり、1枚ずつ、別々の条件に当てはまること。カードの順は問わない。",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "description": "カード1枚の条件。",
+                "properties": {
+                  "suit": { "$ref": "#/definitions/suitCondition" },
+                  "rank": { "description": "数字。", "anyOf": [{ "$ref": "#/definitions/singleRank" }, { "type": "string", "pattern": "^(A|[2-9]|10|J|Q|K)\\.\\.(A|[2-9]|10|J|Q|K)$", "x-ref": "rankRange" }] }
+                }
+              }
+            }
           }
         },
         "face": { "enum": ["up", "down"], "enumDescriptions": ["表向き", "裏向き"], "x-omit": "問わない", "description": "表裏。" }
@@ -564,10 +603,10 @@
         "labels": { "$ref": "#/definitions/labels", "x-omit": "攻撃と防御", "description": "ラベル。", "x-notes": ["防壁で省略しても「攻撃」が付き、アタッカーに選べるようになる。防壁には必ず書く。"] },
         "eligibleAsPresetSoldier": { "type": "boolean", "x-omit": "選べない", "description": "`true` なら、対戦の前に場に置く兵士に選べる。" },
         "size": {
-          "x-unread": true,
-          "description": "サイズの説明。",
-          "x-notes": ["ここを変えても、サイズは変わらない。サイズの計算はコードにある（「YAML の外で決まっていること」）。"],
-          "anyOf": [{ "type": "integer" }, { "type": "string" }]
+          "x-omit": "カードの数字の合計",
+          "description": "サイズ。数を書くと、カードの数字によらず、その数になる（リアニメーターの 11）。",
+          "x-notes": ["文字で書いたもの（`unit.cards[0].rankValue`）は説明だけで、サイズはカードの数字の合計になる。", "アップやダウンなどのフォグは、どちらにも足す。"],
+          "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "string" }]
         }
       }
     },
@@ -579,6 +618,13 @@
       "minProperties": 1,
       "maxProperties": 1,
       "properties": {
+        "preventTargeting": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["actionId"],
+          "description": "キャラクターに書く。このユニットを、`actionId` のアクションの対象にできない（「装備アクションの対象にできない。」）。",
+          "properties": { "actionId": { "type": "string", "x-ref": "action", "description": "対象にできないアクション。" } }
+        },
         "costModifier": {
           "type": "object",
           "additionalProperties": false,
@@ -884,7 +930,7 @@
           ],
           "properties": {
             "id": { "type": "string", "default": "attackers", "x-ref": "selectionDecl", "description": "選んだ結果の名前。" },
-            "relation": { "enum": ["self", "opponent", "decisionPlayer"], "enumDescriptions": ["コントローラーの場", "対戦相手の場", "選ぶプレイヤーの場"], "default": "self", "description": "だれの場から選ぶか。" },
+            "relation": { "enum": ["self", "opponent", "decisionPlayer", "any"], "enumDescriptions": ["コントローラーの場", "対戦相手の場", "選ぶプレイヤーの場", "両方のプレイヤーの場"], "default": "self", "description": "だれの場から選ぶか。" },
             "condition": { "$ref": "#/definitions/unitFilter", "x-omit": "全部", "description": "条件。" },
             "min": { "type": "integer", "minimum": 0, "default": 0, "description": "少なくともいくつ選ぶか。足りなければ、いるだけ全部を選ぶ。" },
             "max": { "type": "integer", "minimum": 1, "x-omit": "何体でもよい", "description": "多くてもいくつ選ぶか。" },
@@ -1074,7 +1120,6 @@
           "x-notes": [
             "2枚以上選んだときも、動くのは最初の1枚だけ。",
             "選ぶ命令を通らなかったとき（合わなかった `then` の中で選ぶなど）は、エラーになる。",
-            "`to: life` は、ライフの**一番下**に置く。",
             "`to: grave` では、墓地の一番上を選ばせない。"
           ],
           "properties": {
@@ -1085,6 +1130,7 @@
               "anyOf": [{ "$ref": "#/definitions/cardZone" }, { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/cardZone" } }]
             },
             "to": { "$ref": "#/definitions/cardZone", "description": "動かした後の場所。" },
+            "position": { "enum": ["top", "bottom"], "enumDescriptions": ["一番上", "一番下"], "default": "bottom", "description": "`to: life` のとき、ライフのどこに置くか。ほかの場所では、書いても変わらない。" },
             "player": { "$ref": "#/definitions/nearPlayer", "default": "self", "description": "だれのカードか。", "x-notes": ["`targetPlayer` などと書いても、エラーが出ずに**自分のカードが動く**ので、検査で止める。"] }
           }
         },
@@ -1249,10 +1295,44 @@
             }
           }
         },
+        "summonUnitWithTrump": {
+          "x-group": "unit",
+          "title": "自分の表切札とキーカードをあわせて、1体のユニットとして出す",
+          "description": "コントローラーの表切札 `trump` のカードと、キーカードをあわせて、`component` として表向きで場に出す。その切札が表で置かれていなければ、何もしない（キーカードは墓地へ移る）。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["trump", "component"],
+          "x-notes": ["カードが `component` の `unitCondition` に合わなければ、エラーになる。"],
+          "properties": {
+            "trump": { "type": "string", "x-ref": "component", "description": "切札の `id`。" },
+            "component": { "type": "string", "x-ref": "component", "description": "何として出すか。" },
+            "state": { "$ref": "#/definitions/unitState", "default": "charge" }
+          }
+        },
+        "moveCardToTrump": {
+          "x-group": "unit",
+          "title": "墓地のカードを、自分の切札として置く",
+          "description": "コントローラーの墓地から、`card` に合うカードを1枚、自分の切札の置き場に置く。なければ、何もしない。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "card"],
+          "x-notes": ["同じカードは1枚しかないので、どれを置くかは聞かない。", "墓地の一番上のカードを置いたときは、残りから一番上を選ばせる。"],
+          "properties": {
+            "from": { "enum": ["grave"], "enumDescriptions": ["墓地"], "description": "動かす前の場所。" },
+            "card": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["suit", "rank"],
+              "description": "置くカード。",
+              "properties": { "suit": { "$ref": "#/definitions/suitCondition" }, "rank": { "$ref": "#/definitions/singleRank" } }
+            },
+            "face": { "$ref": "#/definitions/face", "default": "up" }
+          }
+        },
         "moveSelectedUnitsToGraveyard": {
           "x-group": "unit",
-          "title": "選んだ自分のユニットを、墓地に移す",
-          "description": "`selectUnits` で選んだ自分のユニットを、同時に墓地に移す。移した数とサイズの合計は、続きの式で `movedUnits.count`・`movedUnits.totalSize` と書いて使う。",
+          "title": "選んだユニットを、墓地に移す",
+          "description": "`selectUnits` で選んだユニットを、同時に、持ち主の墓地に移す。移した数とサイズの合計は、続きの式で `movedUnits.count`・`movedUnits.totalSize` と書いて使う。",
           "type": "object",
           "additionalProperties": false,
           "required": ["units"],
@@ -1489,6 +1569,21 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {}
+        },
+        "checkActiveComponent": {
+          "x-group": "request",
+          "title": "切札が置いてあるかを調べる",
+          "description": "決まった切札が、今、置いてあるかを調べ、結果を `resultId` に残す。「切札の♠Jが表の場合」のように、解決するときに確かめると書いてあるときに使う。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["relation", "component", "resultId"],
+          "x-notes": ["起動条件の `activeComponent` は、リクエストするときに見る。リクエストした後で切札が裏になったり、墓地へ移ったりすることがある。"],
+          "properties": {
+            "relation": { "enum": ["self", "opponent"], "enumDescriptions": ["コントローラー", "その対戦相手"], "description": "だれの切札か。" },
+            "component": { "type": "string", "x-ref": "component", "description": "切札の `id`。" },
+            "face": { "$ref": "#/definitions/face", "default": "up" },
+            "resultId": { "type": "string", "x-ref": "resultDecl", "description": "置いてあるか（`true`・`false`）を残す名前。`ifResult` で使う。" }
+          }
         },
         "checkActionTarget": {
           "x-group": "request",

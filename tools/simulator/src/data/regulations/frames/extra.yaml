@@ -29,6 +29,11 @@ actions:
   - action.resurrection
   # ♠7 瞬殺
   - action.instantKill
+  # ♠J リアニメーター
+  - action.summonReanimator
+  - action.quickSummonReanimator
+  - action.reincarnationSummon
+  - action.reanimatorRevive
   # ♡3 誘惑
   - action.allure
   - action.quickSoldierSummonH
@@ -37,6 +42,11 @@ actions:
   - action.illusion
   # ♡8 救済
   - action.salvation
+  # ♡J 破砕士
+  - action.summonWallBreaker
+  - action.quickSummonWallBreaker
+  - action.pulverize
+  - action.wallBreakerRevive
   # ♢A 防壁追加
   - action.putBulwark
   - action.quickSetBulwark
@@ -62,9 +72,17 @@ actions:
   - action.reset
   # ♣9 要塞
   - action.counterattack
-# フォグと切札。切札に選べる札は、ここにある表切札の札だけ
+  # ♣J 騎士
+  - action.summonKnight
+  - action.quickSummonKnight
+  - action.knightSweep
+  - action.knightRevive
+# フォグと、2枚組の兵士と、切札。切札に選べる札は、ここにある表切札の札だけ
 components:
   - fog.closeFog
+  - character.reanimator
+  - character.wallBreaker
+  - character.knight
   - trump.secretTrump
   - trump.revolution
   - trump.s2
@@ -72,9 +90,11 @@ components:
   - trump.s4
   - trump.s5
   - trump.s7
+  - trump.sJ
   - trump.h3
   - trump.h7
   - trump.h8
+  - trump.hJ
   - trump.dA
   - trump.d3
   - trump.d5
@@ -85,6 +105,7 @@ components:
   - trump.c7
   - trump.c8
   - trump.fortress
+  - trump.cJ
 deck:
   type: constructed
   minCards: 40

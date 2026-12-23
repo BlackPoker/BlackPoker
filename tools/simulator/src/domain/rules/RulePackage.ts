@@ -211,6 +211,9 @@ export type TriggerCondition = {
     hasAttacker?: boolean;
     hasAttackerAndBlocker?: boolean;
     characterType?: string;
+    /** 出来事 unitMoved の、移ったユニットの種類と持ち主 */
+    component?: string;
+    owner?: "self" | "opponent";
     cause?: {
       actionId?: string;
       command?: string;

@@ -355,6 +355,19 @@ actions:
 | `condition.sourceController` | `self`：誘発するアクションのコントローラー<br>`opponent`：その対戦相手 |  | 捨てたプレイヤー。 |
 | `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では出来事が起きたときに見る。その後で裏向きになっても、効果はふつうに行う。 |
 
+**`event: unitMoved`（ユニットが場から墓地へ移った）**
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `event` | `unitMoved` | **必ず書く** | ユニットが場から墓地へ移った。カードが何枚でも、1体で1回だけ起きる（カードの `cardMoved` の後）。手札やライフへ移ったとき、防壁になったときは起きない。 |
+| `condition` | 項目の集まり | **必ず書く** | 条件。 |
+| `condition.turnRelation` | 項目の集まり |  | だれのターンか。`relation: turnPlayer` か `relation: nonTurnPlayer` と書く。 |
+| `condition.turnRelation.relation` | `turnPlayer`：誘発するアクションのコントローラーが、ターンプレイヤーである<br>`nonTurnPlayer`：ターンプレイヤーではない | **必ず書く** | 条件。 |
+| `condition.component` | 文字 | **必ず書く** | 移ったユニットの種類。場にいたときのもの。 |
+| `condition.fromZone` | `field`：場 | `field` と同じ | 移る前の場所。 |
+| `condition.toZone` | `grave`：墓地 | `grave` と同じ | 移った後の場所。 |
+| `condition.owner` | `self`：誘発するアクションのコントローラー<br>`opponent`：その対戦相手 | **必ず書く** | だれの場のユニットか。 |
+
 **`event: cardMoved`（カードが動いた）**
 
 | 項目 | 書く値 | 省略すると | 説明 |
@@ -368,7 +381,7 @@ actions:
 | `condition.characterType` | `soldier`：兵士<br>`bulwark`：防壁 |  | 動いたカードが、何のユニットだったか。<br>`moveMatchingUnitsToGraveyard`（剣の雨、威圧）で動いたユニットには、合わない。 |
 | `condition.cause` | 項目の集まり |  | 動いた原因。`actionId`（アクション）と `command`（命令の名前）で書く。<br>原因が記録されない動きもある。そのときは、書いた条件に合わず、誘発しない。 |
 | `condition.cause.actionId` | 文字 |  | 原因のアクション。<br>コストで動いたカード、キーカードとして出したカード、ダメージ判定でブロックされずに与えたダメージのカードと、`dealDamage`・`discardCards`・`createFog`・`mountUnit`・`moveUnitCardsToZoneTop` で動いたカードには、記録がない。 |
-| `condition.cause.command` | `judgeDamage`・`summonUnit`・`deployTopCardsAsUnits`・`deploySelectedCardsAsUnits`・`mountUnit`・`recruitUnitsFromLife`・`playBlackjack`・`takeUntilLegacyCard` |  | 原因の命令。記録があるのは、この8つだけ。 |
+| `condition.cause.command` | `judgeDamage`・`summonUnit`・`summonUnitWithTrump`・`deployTopCardsAsUnits`・`deploySelectedCardsAsUnits`・`mountUnit`・`recruitUnitsFromLife`・`moveCardToTrump`・`playBlackjack`・`takeUntilLegacyCard` |  | 原因の命令。記録があるのは、この10だけ。 |
 | `condition.combat` | 項目の集まり |  | 戦闘での役割。`role: attacker` か `role: blocker` と書く。 |
 | `condition.combat.role` | `attacker`：アタッカー<br>`blocker`：ブロッカー |  | 役割。 |
 | `condition.card` | 項目の集まり |  | 動いたカード。`rank` に数字か、その並びを書く。`owner` に、だれのカードかを書く。<br>`rank` に範囲（`J..K`）は書けない。1つずつ並べる。 |
@@ -466,7 +479,9 @@ effect:
 | [`moveToGraveyard`](#moveToGraveyard) | 対象のユニットを墓地に移す |
 | [`moveTrumpToGrave`](#moveTrumpToGrave) | 切札を墓地に移す |
 | [`moveMatchingTrumpsToGrave`](#moveMatchingTrumpsToGrave) | 当てはまる自分の切札を、墓地に移す |
-| [`moveSelectedUnitsToGraveyard`](#moveSelectedUnitsToGraveyard) | 選んだ自分のユニットを、墓地に移す |
+| [`summonUnitWithTrump`](#summonUnitWithTrump) | 自分の表切札とキーカードをあわせて、1体のユニットとして出す |
+| [`moveCardToTrump`](#moveCardToTrump) | 墓地のカードを、自分の切札として置く |
+| [`moveSelectedUnitsToGraveyard`](#moveSelectedUnitsToGraveyard) | 選んだユニットを、墓地に移す |
 | [`moveSelectedUnitsToLife`](#moveSelectedUnitsToLife) | 選んだ自分のユニットを、ライフに移す |
 | [`moveMatchingUnitsToLife`](#moveMatchingUnitsToLife) | 当てはまるユニットを全部、オーナーのライフに移す |
 | [`moveMatchingUnitsToGraveyard`](#moveMatchingUnitsToGraveyard) | 当てはまるユニットを全部、墓地に移す |
@@ -485,6 +500,7 @@ effect:
 | [`createFog`](#createFog) | フォグを置く |
 | [`removeFog`](#removeFog) | フォグを取り除く |
 | [`cleanupFogs`](#cleanupFogs) | 全員のフォグを墓地に移す |
+| [`checkActiveComponent`](#checkActiveComponent) | 切札が置いてあるかを調べる |
 | [`checkActionTarget`](#checkActionTarget) | ほかのアクションの対象にできるかを調べる |
 | [`requestAction`](#requestAction) | 効果の中で、ほかのアクションをリクエストする |
 | [`cancelRequest`](#cancelRequest) | リクエストを無効にする |
@@ -547,7 +563,7 @@ effect:
 
 - `selectOption` は、`effect` のいちばん外側に書く。`then` などの中に書いたときは、`validValues` が要る。
 
-使っているアクション：防壁補充、クイック召喚
+使っているアクション：防壁補充、クイック召喚、先読み
 
 <a id="ifResult"></a>
 
@@ -562,7 +578,7 @@ effect:
 | `then` | [命令の並び](#effect) | **必ず書く** | 同じときの命令。 |
 | `else` | [命令の並び](#effect) | 何もしない | 違うときの命令。 |
 
-使っているアクション：ドレイン、リアニメイト、修繕、リセット、罠カウンター
+使っているアクション：ドレイン、騎士召喚、クイック騎士召喚、リアニメイト、リアニメーター召喚、クイックリアニメーター召喚、転生召喚、修繕、リセット、策士召喚、クイック策士召喚、罠カウンター、破砕士召喚、クイック破砕士召喚
 
 <!-- generated:end steps-flow -->
 
@@ -589,7 +605,7 @@ effect:
 | `options[].value` | 文字 | **必ず書く** | 答え。 |
 | `options[].label` | 文字 |  | 画面に出る文。 |
 
-使っているアクション：防壁補充、クイック召喚、リバース、ツイスト
+使っているアクション：防壁補充、クイック召喚、リバース、先読み、ツイスト
 
 <a id="selectUnits"></a>
 
@@ -600,7 +616,7 @@ effect:
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
 | `id` | 文字 | `attackers` | 選んだ結果の名前。 |
-| `relation` | `self`：コントローラーの場<br>`opponent`：対戦相手の場<br>`decisionPlayer`：選ぶプレイヤーの場 | `self` | だれの場から選ぶか。 |
+| `relation` | `self`：コントローラーの場<br>`opponent`：対戦相手の場<br>`decisionPlayer`：選ぶプレイヤーの場<br>`any`：両方のプレイヤーの場 | `self` | だれの場から選ぶか。 |
 | `condition` | [ユニットの条件（`selectUnits` などの `condition`）](#unitFilter) | 全部 | 条件。 |
 | `min` | 整数 | `0` | 少なくともいくつ選ぶか。足りなければ、いるだけ全部を選ぶ。 |
 | `max` | 整数 | 何体でもよい | 多くてもいくつ選ぶか。 |
@@ -612,7 +628,7 @@ effect:
 - 選び方は、1体ふえるごとに倍になる。何体でも選べるときは、`askAtOnce: 8` を書く。
 - `id` を `attackers` にすると、このターンに場に出たキャラクターを（速攻を除いて）選べなくする。`id` を省略したときは、この制限は付かない。
 
-使っているアクション：アタック、ドレイン、瞬殺、幻影
+使っているアクション：アタック、ドレイン、瞬殺、騎士召喚、クイック騎士召喚、薙払、幻影、破砕士召喚、クイック破砕士召喚
 
 <a id="selectUnitOrder"></a>
 
@@ -670,7 +686,7 @@ effect:
 
 別名：`selectCard`（同じ動き）
 
-使っているアクション：内乱、ハンデス、パック開封、クイック防壁設置、リアニメイト、修繕、リセット、蘇生、再会、サーチ、防壁設置、スイッチ
+使っているアクション：内乱、ハンデス、パック開封、クイック防壁設置、リアニメイト、リアニメーター召喚、クイックリアニメーター召喚、転生召喚、修繕、リセット、蘇生、再会、サーチ、防壁設置、先読み、スイッチ
 
 <a id="selectDiscardCards"></a>
 
@@ -759,7 +775,7 @@ effect:
 
 別名：`drawCards`（同じ動き）
 
-使っているアクション：ドロー、手札補充、革命ドロー
+使っているアクション：ドロー、手札補充、革命ドロー、策士召喚、クイック策士召喚、先読み
 
 <a id="dealDamage"></a>
 
@@ -804,14 +820,14 @@ effect:
 | `target` | [選んだ結果（`selection.名前`）](#selectionRef) |  | `card` の別の書き方。 |
 | `from` | `hand`：手札<br>`life`：ライフ<br>`grave`：墓地<br>`pack`：パック<br>`rare`：レアカード置き場<br>または、その並び | **必ず書く** | 動かす前の場所。並べて書いたときは、カードがある場所を探す（`card` が要る）。 |
 | `to` | `hand`：手札<br>`life`：ライフ<br>`grave`：墓地<br>`pack`：パック<br>`rare`：レアカード置き場 | **必ず書く** | 動かした後の場所。 |
+| `position` | `top`：一番上<br>`bottom`：一番下 | `bottom` | `to: life` のとき、ライフのどこに置くか。ほかの場所では、書いても変わらない。 |
 | `player` | `self`：このリクエストのコントローラー<br>`controller`：`self` と同じ<br>`opponent`：対戦相手 | `self` | だれのカードか。<br>`targetPlayer` などと書いても、エラーが出ずに**自分のカードが動く**ので、検査で止める。 |
 
 - 2枚以上選んだときも、動くのは最初の1枚だけ。
 - 選ぶ命令を通らなかったとき（合わなかった `then` の中で選ぶなど）は、エラーになる。
-- `to: life` は、ライフの**一番下**に置く。
 - `to: grave` では、墓地の一番上を選ばせない。
 
-使っているアクション：パック開封、レアドロー、再会、サーチ
+使っているアクション：パック開封、レアドロー、再会、サーチ、先読み
 
 <a id="revealCard"></a>
 
@@ -949,7 +965,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `expectedCount` | 整数 | `1` | 枚数の上限。超えるとエラーになる。<br>名前と違い、「ちょうど」ではない。少なくてもエラーにならない。 |
 | `maxCount` | 整数 |  | `expectedCount` の別の書き方。 |
 
-使っているアクション：リアニメイト、蘇生
+使っているアクション：リアニメイト、リアニメーター召喚、クイックリアニメーター召喚、転生召喚、蘇生
 
 <a id="recruitUnitsFromLife"></a>
 
@@ -975,7 +991,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `target` | `target`：対象のユニット | **必ず書く** | 移すユニット。 |
 | `resultId` | 文字 | 結果を残さない | 移せたか（`true`・`false`）を残す名前。`ifResult` で使う。 |
 
-使っているアクション：防壁破壊、ダウン、瞬殺、キル、虚脱、リアニメイト、修繕、スラッシュ
+使っているアクション：防壁破壊、ダウン、瞬殺、キル、虚脱、リアニメイト、転生召喚、修繕、スラッシュ、粉砕
 
 <a id="moveTrumpToGrave"></a>
 
@@ -1004,17 +1020,52 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 
 使っているアクション：リセット
 
+<a id="summonUnitWithTrump"></a>
+
+#### `summonUnitWithTrump`：自分の表切札とキーカードをあわせて、1体のユニットとして出す
+
+コントローラーの表切札 `trump` のカードと、キーカードをあわせて、`component` として表向きで場に出す。その切札が表で置かれていなければ、何もしない（キーカードは墓地へ移る）。
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `trump` | 文字 | **必ず書く** | 切札の `id`。 |
+| `component` | 文字 | **必ず書く** | 何として出すか。 |
+| `state` | `charge`：チャージ状態<br>`drive`：ドライブ状態 | `charge` | 向き（チャージ状態かドライブ状態か）。 |
+
+- カードが `component` の `unitCondition` に合わなければ、エラーになる。
+
+使っているアクション：騎士召喚、クイック騎士召喚、リアニメーター召喚、クイックリアニメーター召喚、策士召喚、クイック策士召喚、破砕士召喚、クイック破砕士召喚
+
+<a id="moveCardToTrump"></a>
+
+#### `moveCardToTrump`：墓地のカードを、自分の切札として置く
+
+コントローラーの墓地から、`card` に合うカードを1枚、自分の切札の置き場に置く。なければ、何もしない。
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `from` | `grave`：墓地 | **必ず書く** | 動かす前の場所。 |
+| `card` | 項目の集まり | **必ず書く** | 置くカード。 |
+| `card.suit` | [スートの条件（`suit`）](#suitCondition) | **必ず書く** | スート。並べて書くと、どれかに当てはまればよい。 |
+| `card.rank` | `A`・`2`・`3`・`4`・`5`・`6`・`7`・`8`・`9`・`10`・`J`・`Q`・`K`・`Joker` | **必ず書く** | 数字1つ。 |
+| `face` | `up`：表向き<br>`down`：裏向き | `up` | 表裏。 |
+
+- 同じカードは1枚しかないので、どれを置くかは聞かない。
+- 墓地の一番上のカードを置いたときは、残りから一番上を選ばせる。
+
+使っているアクション：騎士再生、リアニメーター再生、策士再生、破砕士再生
+
 <a id="moveSelectedUnitsToGraveyard"></a>
 
-#### `moveSelectedUnitsToGraveyard`：選んだ自分のユニットを、墓地に移す
+#### `moveSelectedUnitsToGraveyard`：選んだユニットを、墓地に移す
 
-`selectUnits` で選んだ自分のユニットを、同時に墓地に移す。移した数とサイズの合計は、続きの式で `movedUnits.count`・`movedUnits.totalSize` と書いて使う。
+`selectUnits` で選んだユニットを、同時に、持ち主の墓地に移す。移した数とサイズの合計は、続きの式で `movedUnits.count`・`movedUnits.totalSize` と書いて使う。
 
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
 | `units` | [選んだ結果（`selection.名前`）](#selectionRef) | **必ず書く** | 移すユニット。 |
 
-使っているアクション：瞬殺
+使っているアクション：瞬殺、騎士召喚、クイック騎士召喚、薙払、破砕士召喚、クイック破砕士召喚
 
 <a id="moveSelectedUnitsToLife"></a>
 
@@ -1282,6 +1333,23 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 ### リクエストに働く
 
 <!-- generated:start steps-request -->
+
+<a id="checkActiveComponent"></a>
+
+#### `checkActiveComponent`：切札が置いてあるかを調べる
+
+決まった切札が、今、置いてあるかを調べ、結果を `resultId` に残す。「切札の♠Jが表の場合」のように、解決するときに確かめると書いてあるときに使う。
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `relation` | `self`：コントローラー<br>`opponent`：その対戦相手 | **必ず書く** | だれの切札か。 |
+| `component` | 文字 | **必ず書く** | 切札の `id`。 |
+| `face` | `up`：表向き<br>`down`：裏向き | `up` | 表裏。 |
+| `resultId` | 文字 | **必ず書く** | 置いてあるか（`true`・`false`）を残す名前。`ifResult` で使う。 |
+
+- 起動条件の `activeComponent` は、リクエストするときに見る。リクエストした後で切札が裏になったり、墓地へ移ったりすることがある。
+
+使っているアクション：騎士召喚、クイック騎士召喚、リアニメーター召喚、クイックリアニメーター召喚、策士召喚、クイック策士召喚、破砕士召喚、クイック破砕士召喚
 
 <a id="checkActionTarget"></a>
 
@@ -1598,12 +1666,16 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
-| `cards` | 項目の集まり |  | カードの条件。`count`（ちょうど）、`minCount`（以上）、`maxCount`（以下）、`rank`、`suit` を書く。<br>`rank` に並び（`["J", "Q"]`）は書けない。1つか、範囲で書く。 |
+| `cards` | 項目の集まり |  | カードの条件。枚数は `count`（ちょうど）、`minCount`（以上）、`maxCount`（以下）で、全部のカードに同じ条件は `rank`・`suit` で、1枚ごとに違う条件は `each` で書く。<br>`rank` に並び（`["J", "Q"]`）は書けない。1つか、範囲で書く。 |
 | `cards.count` | 整数 |  | ちょうどの枚数。 |
 | `cards.minCount` | 整数 |  | この枚数以上。 |
 | `cards.maxCount` | 整数 |  | この枚数以下。 |
 | `cards.rank` | `A`・`2`・`3`・`4`・`5`・`6`・`7`・`8`・`9`・`10`・`J`・`Q`・`K`・`Joker`<br>または 文字 |  | 数字。 |
 | `cards.suit` | [スートの条件（`suit`）](#suitCondition) | どのスートでもよい | スート。並べて書くと、どれかに当てはまればよい。 |
+| `cards.sameSuit` | `true`：全部同じスートに限る | 問わない | 全部のカードが同じスート（装備兵）。 |
+| `cards.each` | 項目の集まり の並び | カードごとの条件はない | カード1枚ごとに違う条件（「♠J と ♡2〜10」）。並べた数がカードの枚数になり、1枚ずつ、別々の条件に当てはまること。カードの順は問わない。 |
+| `cards.each[].suit` | [スートの条件（`suit`）](#suitCondition) | どのスートでもよい | スート。並べて書くと、どれかに当てはまればよい。 |
+| `cards.each[].rank` | `A`・`2`・`3`・`4`・`5`・`6`・`7`・`8`・`9`・`10`・`J`・`Q`・`K`・`Joker`<br>または 文字 |  | 数字。 |
 | `face` | `up`：表向き<br>`down`：裏向き | 問わない | 表裏。 |
 
 - 切札には必ず書く。何の切札かは、表裏とカードから毎回決める。表向きの切札が、どれにも当てはまらないとエラーになる。
@@ -1619,7 +1691,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `characterType` | `soldier`：兵士<br>`bulwark`：防壁 | 兵士でも防壁でもない | 兵士か防壁か。 |
 | `labels` | `attack`：攻撃。アタッカーになれる<br>`defense`：防御。ブロッカーになれる<br>`haste`：速攻。場に出たターンにアタッカーになれる<br>`攻撃`：`attack` と同じ<br>`防御`：`defense` と同じ<br>`速攻`：`haste` と同じ の並び | 攻撃と防御 | ラベル。<br>防壁で省略しても「攻撃」が付き、アタッカーに選べるようになる。防壁には必ず書く。 |
 | `eligibleAsPresetSoldier` | `true`・`false` | 選べない | `true` なら、対戦の前に場に置く兵士に選べる。 |
-| `size` | 整数<br>または 文字 |  | **書いても読まれない。** サイズの説明。<br>ここを変えても、サイズは変わらない。サイズの計算はコードにある（「YAML の外で決まっていること」）。 |
+| `size` | 整数<br>または 文字 | カードの数字の合計 | サイズ。数を書くと、カードの数字によらず、その数になる（リアニメーターの 11）。<br>文字で書いたもの（`unit.cards[0].rankValue`）は説明だけで、サイズはカードの数字の合計になる。<br>アップやダウンなどのフォグは、どちらにも足す。 |
 
 <a id="ability"></a>
 
@@ -1629,6 +1701,8 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
+| `preventTargeting` | 項目の集まり |  | キャラクターに書く。このユニットを、`actionId` のアクションの対象にできない（「装備アクションの対象にできない。」）。 |
+| `preventTargeting.actionId` | 文字 | **必ず書く** | 対象にできないアクション。 |
 | `costModifier` | 項目の集まり |  | 自分の場にいる間、自分のアクションのコストを減らす。`filter` の `actionType`（アクションの種類）と `timing`（タイミング）に合うアクションから、`remove.symbol` のコストを全部なくす。 |
 | `costModifier.filter` | 項目の集まり | 全部のアクション | 対象のアクション。 |
 | `costModifier.filter.actionType` | `basic`・`summon`・`magic`・`triggered`・`packOperation`・`rareCardOperation`・`trumpOperation`・`soldierOrigin` |  | アクションの種類。 |
@@ -1711,7 +1785,6 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 - キーカード（`key`）の `id`
 - コンポーネントの `ruby`
 - コンポーネントの `text`
-- 性質（`properties`）の `size`
 - 能力（`abilities` の中の1つ）の `sizeModifier`
 - 能力（`abilities` の中の1つ）の `grantAbility`
 - `selectBlockAssignments` の `attackers`

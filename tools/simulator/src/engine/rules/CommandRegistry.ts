@@ -45,6 +45,9 @@ import {
   moveTrumpToGraveHandler,
   setAllTrumpFaceHandler,
   setTrumpFaceHandler,
+  checkActiveComponentHandler,
+  moveCardToTrumpHandler,
+  summonUnitWithTrumpHandler,
 } from "./trumpCommandHandlers";
 import { checkActionTargetHandler, requestActionHandler } from "./effectRequestHandlers";
 import { moveMatchingUnitsToLifeHandler, moveSelectedUnitsToLifeHandler } from "./lifeReturnHandlers";
@@ -1503,6 +1506,9 @@ export class CommandRegistry {
     this.register("setAllTrumpFace", setAllTrumpFaceHandler(this.abilityEvaluator, this.effectInterpreter));
     this.register("moveTrumpToGrave", moveTrumpToGraveHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("moveMatchingTrumpsToGrave", moveMatchingTrumpsToGraveHandler(this.effectInterpreter));
+    this.register("checkActiveComponent", checkActiveComponentHandler());
+    this.register("moveCardToTrump", moveCardToTrumpHandler(this.effectInterpreter));
+    this.register("summonUnitWithTrump", summonUnitWithTrumpHandler(this.effectInterpreter));
     this.register("summonUnit", summonUnitHandler(this.effectInterpreter));
     this.register("removeFog", removeFogHandler());
     this.register("moveToGraveyard", moveToGraveyardHandler(this.effectInterpreter));

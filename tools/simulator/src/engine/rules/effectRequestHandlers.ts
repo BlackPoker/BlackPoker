@@ -35,7 +35,7 @@ function canTargetUnit(action: ActionDefinition, unitId: string | undefined, key
   const [target] = action.targets ?? [];
   const placed = findPlacedUnit(state, unitId);
   if (!target || !placed) return false;
-  return evaluateUnitTargetCondition(placed.unit, target.condition, { components, keyCard, playerKey, unitOwnerKey: placed.ownerKey, unitZone: placed.zone }).isValid;
+  return evaluateUnitTargetCondition(placed.unit, target.condition, { components, keyCard, playerKey, unitOwnerKey: placed.ownerKey, unitZone: placed.zone, actionId: action.id }).isValid;
 }
 
 /**

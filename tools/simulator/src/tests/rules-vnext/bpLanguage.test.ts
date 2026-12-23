@@ -157,6 +157,11 @@ describe("BP言語の検査", () => {
       ["対象のユニットがないのに、同じスート", "examples/resurrection.yaml", "            card:\n              suit: spade", "            sameSuitAsTarget: true", "ユニットの対象（targets）がない"],
       ["選ぶ数の、少ないほうが多い", "examples/drain.yaml", "          min: 1\n", "          min: 2\n", "max は、min 以上の数を書く"],
       ["ライフのどこに置くか", "examples/salvation.yaml", "position: top", "position: up", "「up」は書けない"],
+      ["対象にできないアクションの名前", "examples/knight.yaml", "actionId: action.mountSoldier", "actionId: action.mountSoldeir", "「action.mountSoldier」の間違い？"],
+      ["カードごとの条件のスート", "examples/knight.yaml", "          - suit: club", "          - suit: clubs", "「clubs」は書けない"],
+      ["移ったユニットの種類", "examples/knight.yaml", "        component: character.knight\n        fromZone", "        component: character.knigth\n        fromZone", "「character.knight」の間違い？"],
+      ["解決するときに調べる切札", "examples/knight.yaml", "を参照。\n\n    effect:\n      - checkActiveComponent:\n          relation: self\n          component: trump.cJ", "を参照。\n\n    effect:\n      - checkActiveComponent:\n          relation: self\n          component: trump.cj", "「trump.cj」がない"],
+      ["調べた結果の名前", "examples/knight.yaml", "を参照。\n\n    effect:\n      - checkActiveComponent:\n          relation: self\n          component: trump.cJ\n          resultId: isTrumpFaceUp", "を参照。\n\n    effect:\n      - checkActiveComponent:\n          relation: self\n          component: trump.cJ\n          resultId: isFaceUp", "isTrumpFaceUp"],
       ["1つの項目に命令を2つ", "examples/up.yaml", "      - createFog:", "      - cleanupFogs: {}\n        createFog:", "1 つだけ書く"],
     ];
     it.each(cases)("%s", (_label, file, before, after, expected) => {

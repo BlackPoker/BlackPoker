@@ -356,6 +356,7 @@ export class ActionRequestValidator {
               playerKey: context.playerKey,
               unitOwnerKey: placed?.ownerKey,
               unitZone: placed?.zone,
+              actionId: action.id,
             });
             if (!res.isValid) {
               throw new ValidationError(res.detail || "ターゲットユニットの条件が不適合です。");

@@ -1,5 +1,5 @@
 /**
- * 選べる切札は19枚（act-frame.yaml の切札のうち、今ある分。#734・#736・#739・#741・#743）。171通りのどの組でも、同じように始めて遊べること。
+ * 選べる切札は22枚（act-frame.yaml の切札のうち、今ある分。#734・#736・#739・#741・#743・#746）。231通りのどの組でも、同じように始めて遊べること。
  * 公式：frame.yaml のエクストラ「始め方」。切札は1人2枚。
  */
 import { describe, expect, it } from "vitest";
@@ -19,14 +19,14 @@ import { decodeScenarioDefinitionV1FromUrlParam, encodeScenarioDefinitionV1ToUrl
 import { card, catalog, chooseCards, extraFrame, fullRulePackage, startExtra, waiting } from "../fixtures/extraOpening/extraMatch";
 import { extraRules } from "../rules-vnext/extraGame";
 
-const TRUMPS = ["SA", "S2", "S3", "S4", "S5", "S7", "H3", "H7", "H8", "DA", "D3", "D5", "D8", "D9", "C4", "C5", "C7", "C8", "C9"];
+const TRUMPS = ["SA", "S2", "S3", "S4", "S5", "S7", "SJ", "H3", "H7", "H8", "HJ", "DA", "D3", "D5", "D8", "D9", "C4", "C5", "C7", "C8", "C9", "CJ"];
 const PAIRS = TRUMPS.flatMap((a, i) => TRUMPS.slice(i + 1).map((b) => [a, b] as const));
 const toCard = (code: string) => card(code[0], code.slice(1));
 /** 相手には、重ならない組を持たせる */
 const otherPair = (pair: readonly string[]) => TRUMPS.filter((t) => !pair.includes(t)).slice(0, 2);
 const codes = (session: GameSession, seat: "p1" | "p2") => session.state.players[seat].trumps.map((u: any) => `${u.cards[0].suit}${u.cards[0].rank}`);
 
-it("171通りある", () => expect(PAIRS).toHaveLength(171));
+it("231通りある", () => expect(PAIRS).toHaveLength(231));
 
 describe.each(PAIRS)("%s と %s", (...pair) => {
   const foePair = otherPair(pair);
@@ -90,10 +90,10 @@ describe.each(PAIRS)("%s と %s", (...pair) => {
   });
 });
 
-it("自動で選ぶとき（AI の席、大量の対戦）は、種によって171通りのどれにもなる", () => {
+it("自動で選ぶとき（AI の席、大量の対戦）は、種によって231通りのどれにもなる", () => {
   const context = { setup: extraFrame.setup!, deckProfile: SimulatorDeckProfileResolver.resolveDeckProfile(extraFrame, "mast-extra"), components: extraRules.components };
   const seen = { p1: new Set<string>(), p2: new Set<string>() };
-  for (let matchSeed = 1; matchSeed <= 2500; matchSeed++) {
+  for (let matchSeed = 1; matchSeed <= 3500; matchSeed++) {
     const { trumpSelections } = selectPreGameCardsAutomatically({ ...context, matchSeed });
     for (const seat of ["p1", "p2"] as const) seen[seat].add(trumpSelections![seat]!.map((c) => `${c.suit}${c.rank}`).sort().join());
   }

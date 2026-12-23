@@ -73,6 +73,7 @@ export class ActionTargetService {
         requesterPlayerKey,
         components,
         {
+          actionId: action.id,
           actions: options?.actions,
         }
       );
@@ -157,6 +158,7 @@ export class ActionTargetService {
         targetRequest.controller,
         components,
         {
+          actionId: targetRequest.actionId,
           keyCards: targetRequest.keyCards,
           currentRequestId: targetRequest.id, // 変更対象リクエスト自身へのセルフターゲット禁止
           actions: options?.actions,
@@ -235,6 +237,7 @@ export class ActionTargetService {
     requesterPlayerKey: string,
     components: ComponentDefinition[] = [],
     contextOptions?: {
+      actionId?: string;
       keyCards?: readonly any[];
       currentRequestId?: string;
       actions?: readonly any[];
@@ -311,6 +314,7 @@ export class ActionTargetService {
           playerKey: requesterPlayerKey,
           unitOwnerKey: ownerKey,
           unitZone: zone,
+          actionId: contextOptions?.actionId,
         });
         if (!evalResult.isValid) continue;
         results.push(this.describeUnitCandidate(unit.unitId, ownerKey, targetDef.id, state, viewer, components));
@@ -441,6 +445,7 @@ export class ActionTargetService {
         playerKey: targetRequest.controller,
         unitOwnerKey: match.ownerKey,
         unitZone: match.zone,
+        actionId: targetRequest.actionId,
       });
 
       if (!evalResult.isValid) {

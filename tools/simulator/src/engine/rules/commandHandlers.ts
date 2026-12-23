@@ -15,7 +15,7 @@ import {
 import { CommandContext, CommandHandler, finalizeRequestKeyCards, cancelStageRequest } from "./CommandRegistry";
 import { validateCompleteOrder, validatePartialOrder } from "./OrderSelectionValidator";
 import { findPhysicalCardInGrave, removePhysicalCardFromGrave, isCardLike, isDirectCard, hasUnitWrapperProperty } from "./graveCardUtils";
-import { moveUnitToGraveyard, moveUnitToHand, resolveUniqueFieldUnitById } from "./unitMovementUtils";
+import { announceUnitsMovedToGrave, moveUnitToGraveyard, moveUnitToHand, resolveUniqueFieldUnitById } from "./unitMovementUtils";
 import { getRequestKeyCards } from "./keyCardUtils";
 import { GraveTopCoordinator } from "./GraveTopCoordinator";
 import { TargetSelection } from "../../domain/decision/DecisionCatalog";
@@ -730,6 +730,7 @@ export function moveToGraveyardHandler(effectInterpreter: EffectInterpreter): Co
         effectInterpreter.dispatchEvent(event, context);
       }
     }
+    announceUnitsMovedToGrave([targetUnit], ownerPlayerKey, effectInterpreter, context);
   };
 }
 
@@ -1661,6 +1662,7 @@ function resolveMoveSourceZone(player: any, zones: readonly string[], cardRef: a
 /**
  * moveCard: カードのゾーン間移動
  * from に配列を指定すると、選択したカードがあるゾーンから移動します (例: パック開封の [pack, rare])。
+ * ライフへ移すときは、position で一番上か一番下か（省くと一番下）を決めます (例: 先読み)。
  */
 export function moveCardHandler(effectInterpreter?: EffectInterpreter): CommandHandler {
   return (args, context) => {
@@ -1801,7 +1803,8 @@ export function moveCardHandler(effectInterpreter?: EffectInterpreter): CommandH
       throw new Error(`moveCard: 未対応の移動先ゾーンです (${toZone})`);
     }
 
-    destCards.push(actualCard);
+    if (toZone === "life" && args.position === "top") destCards.unshift(actualCard);
+    else destCards.push(actualCard);
     if (toZone === "pack" && player.pack) {
       player.pack.count = player.pack.cards?.length ?? 0;
     }
@@ -1815,6 +1818,7 @@ export function moveCardHandler(effectInterpreter?: EffectInterpreter): CommandH
             fromZone,
             toZone,
             playerKey,
+            ...(toZone === "life" && args.position && { lifePosition: args.position }),
             cause: {
               type: "effect",
               actionId: context.currentAction?.id || context.currentRequest?.actionId,
@@ -2663,6 +2667,7 @@ export function moveMatchingUnitsToGraveyardHandler(
         effectInterpreter,
         context
       );
+      announceUnitsMovedToGrave(unitsToRemove, pKey, effectInterpreter, context);
     }
   };
 }

@@ -883,6 +883,11 @@ export class EffectInterpreter {
     const relation = args.relation || "self";
     const condition = args.condition || {};
 
+    // どちらの場からも選べるとき。自分の場、相手の場の順に並べる
+    if (relation === "any") {
+      return (["self", "opponent"] as const).flatMap((each) => this.findSelectableUnits({ ...args, relation: each }, context, decisionPlayerKey));
+    }
+
     let playerKey: PlayerKey = context.playerKey;
     if (relation === "decisionPlayer") {
       playerKey = decisionPlayerKey || context.playerKey;

@@ -3,7 +3,13 @@ import type { CommandContext, CommandHandler } from "./CommandRegistry";
 import type { AbilityEvaluator } from "./AbilityEvaluator";
 import type { ExpressionEvaluator } from "./ExpressionEvaluator";
 import { GraveTopCoordinator } from "./GraveTopCoordinator";
+import { ActionActivationConditionEvaluator } from "./ActionActivationConditionEvaluator";
 import { matchesRank, matchesSuit, rankToValue } from "./cardUtils";
+import { matchesUnitCondition } from "./characterUtils";
+import { buildFieldUnitFromComponent } from "./commandHandlers";
+import { enumeratePhysicalCardsInGrave } from "./graveCardUtils";
+import { getRequestKeyCards } from "./keyCardUtils";
+import { createUnitId } from "./unitIds";
 import { findPlacedUnit, listPlacedUnits, PlacedUnit } from "./unitLookup";
 import { resolveTrumpComponent } from "./trumpUtils";
 
@@ -102,5 +108,67 @@ export function moveMatchingTrumpsToGraveHandler(effectInterpreter: EffectInterp
       if (zone !== "trump" || ownerKey !== context.playerKey || (face && unit.face !== face)) continue;
       if (unit.cards.some((c: any) => matchesSuit(c.suit, card.suit) && matchesRank(c.rank, rankToValue(c.rank), card.rank))) discardTrump(placed, effectInterpreter, context);
     }
+  };
+}
+
+/** checkActiveComponent: 決まった切札が、今、置いてあるか（「切札の♠Jが表の場合」）を、resultId に残す */
+export function checkActiveComponentHandler(): CommandHandler {
+  return (args, context) => {
+    const { relation, component, face = "up", resultId } = args;
+    const { state, playerKey, components } = context;
+    const activeComponent = { relation, component, face };
+    (context.results ??= {})[resultId] = ActionActivationConditionEvaluator.evaluate({ activeComponent }, { state, playerKey, components }).isLegal;
+  };
+}
+
+/**
+ * summonUnitWithTrump: 自分の表切札とキーカードをあわせて、1体のユニットとして場に出す（リアニメーターなど）。
+ * その表切札がなければ、何もしない。キーカードは、ほかのアクションと同じように墓地へ移る。
+ */
+export function summonUnitWithTrumpHandler(effectInterpreter: EffectInterpreter): CommandHandler {
+  return (args, context) => {
+    const { trump: trumpId, component: componentId, state: unitState = "charge" } = args;
+    const { state, playerKey, components = [], currentRequest } = context;
+    const player = state.players[playerKey];
+    const placed = player.trumps.find((unit: any) => unit.face === "up" && resolveTrumpComponent(unit, components)?.id === trumpId);
+    if (!placed) return;
+
+    const keyCards = currentRequest ? getRequestKeyCards(currentRequest) : [];
+    const cards = [...placed.cards, ...keyCards];
+    const component = components.find((c) => c.id === componentId);
+    if (keyCards.length === 0 || !component || !matchesUnitCondition(component, { cards, face: "up" })) {
+      throw new Error(`summonUnitWithTrump: 切札とキーカードが、${componentId} の条件に合いません (fail-closed)`);
+    }
+
+    const unitId = createUnitId(state, playerKey);
+    player.trumps = player.trumps.filter((unit: any) => unit !== placed);
+    player.field.push({ ...buildFieldUnitFromComponent({ unitId, componentId, playerKey, face: "up", state: unitState, components, turnCount: state.turnCount ?? 1 }), cards });
+
+    for (const card of cards) {
+      const fromZone = placed.cards.includes(card) ? "trump" : "request";
+      effectInterpreter.dispatchEvent(
+        { type: "cardMoved", payload: { card, fromZone, toZone: "field", playerKey, targetUnitId: unitId, cause: { type: "effect", command: "summonUnitWithTrump", ...causeOf(context) } } },
+        context
+      );
+    }
+  };
+}
+
+/** moveCardToTrump: 自分の墓地から、当てはまるカードを1枚、自分の切札の置き場に置く（再生）。同じカードは1枚しかないので、聞かない。なければ、何もしない */
+export function moveCardToTrumpHandler(effectInterpreter: EffectInterpreter): CommandHandler {
+  return (args, context) => {
+    const { from, card: wanted, face = "up" } = args;
+    if (from !== "grave") throw new Error(`moveCardToTrump: 未対応の移動元です: ${from} (fail-closed)`);
+    const { state, playerKey } = context;
+    const player = state.players[playerKey];
+    const found = enumeratePhysicalCardsInGrave(player.grave).find((c) => matchesSuit(c.suit, wanted.suit) && matchesRank(c.rank, rankToValue(c.rank), wanted.rank));
+    if (!found) return;
+
+    const card = GraveTopCoordinator.removeCardFromGrave(player, found.id, state, playerKey, context.logRecorder);
+    player.trumps.push({ unitId: createUnitId(state, playerKey), face, cards: [card] });
+    effectInterpreter.dispatchEvent(
+      { type: "cardMoved", payload: { card, fromZone: "grave", toZone: "trump", playerKey, cause: { type: "effect", command: "moveCardToTrump", ...causeOf(context) } } },
+      context
+    );
   };
 }
