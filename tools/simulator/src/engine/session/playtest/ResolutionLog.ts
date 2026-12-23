@@ -9,7 +9,7 @@ const SHARED_VIEWER = "shared" as PlayerKey;
 
 /** 効果があったと分かる記録。キーカードの移動は、置き場からではないので数えない */
 function isTrace(event: CanonicalGameEvent): boolean {
-  return ["unit.transformed", "request.cancelled", "request.target.changed", "zone.shuffled", "card.revealed"].includes(event.type) ||
+  return ["unit.transformed", "units.reordered", "request.cancelled", "request.target.changed", "zone.shuffled", "card.revealed"].includes(event.type) ||
     (event.type === "card.moved" && event.from.kind === "zone");
 }
 
@@ -21,10 +21,18 @@ function isConditional(actionId: string): boolean {
   return effect.length > 0 && ("guardCondition" in effect[0] || effect.every((step) => isCheck(step) || isIfOnly(step)));
 }
 
+/** 条件に合っても、捨てる手札などがなければ、何も起きない（内乱） */
+function conditionalReason(actionId: string): string {
+  const [first]: any[] = getPresentationRules().actions.find((a) => a.id === actionId)?.effect ?? [];
+  const chooses = (first?.if?.then ?? []).some((step: any) => "selectCards" in step);
+  return chooses ? "条件に合わないか、選べるものがなく" : "条件に合わず";
+}
+
 /** 当てはまるものを探す命令と、1つも見つからなかったときの理由。見つからなくてもリクエストでき、そのときは何も起きない */
 const NOTHING_FOUND: Record<string, string> = {
   selectTrump: "選べるものがなく",
   selectCards: "選べるものがなく",
+  selectUnits: "選べるものがなく",
   moveMatchingUnitsToGraveyard: "当てはまるものがなく",
 };
 
@@ -54,7 +62,10 @@ export function noEffectReason(resolved: RequestResolvedEvent, matchEvents: read
   if (resolved.effectSkipped) return "対象を失い";
   const effect = effectEvents(matchEvents, resolved.requestId);
   if (!effect || effect.some(isTrace)) return undefined;
-  return isConditional(resolved.actionRef) ? "条件に合わず" : nothingFoundReason(resolved.actionRef);
+  if (isConditional(resolved.actionRef)) return conditionalReason(resolved.actionRef);
+  // 選べるものはあって、選ばなかった（幻影で0体を選んだ）
+  if (effect.some((e) => e.type === "decision.requested" && e.source === "EFFECT_RESOLUTION")) return undefined;
+  return nothingFoundReason(resolved.actionRef);
 }
 
 export const actionNameOf = (actionId: string) => getPresentationRules().actions.find((a) => a.id === actionId)?.name ?? actionId;

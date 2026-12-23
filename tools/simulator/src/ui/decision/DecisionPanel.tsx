@@ -7,6 +7,7 @@ import { formatCardCode, formatCardDisplay, formatCardList, formatSuitSymbol, fo
 import { BlockAssignmentEditor } from "./BlockAssignmentEditor";
 import { isBlockAssignmentRequest } from "./blockAssignmentUtils";
 import { AttackerSelectionEditor, buildUnitSetSelectionModel } from "./AttackerSelectionEditor";
+import { EffectChoiceNote, isUnitOrderRequest, nameOwnUnit, UnitOrderProgress } from "./EffectChoiceNote";
 import { BattleRelationPresenter, type UnitBattleDisplayInfo } from "../game/BattleRelationPresenter";
 import { RichCardText } from "../common/RichCardText";
 import { CardView } from "../game/CardView";
@@ -79,8 +80,9 @@ export function formatCostPaymentDisplay(
 
   // 0. キーユニットのドライブ
   if (costSel.drivenKeyUnitId) {
+    const own = decisionPlayer?.field?.find((u) => u.unitId === costSel.drivenKeyUnitId);
     const unit = request.catalog.unitSelections.find((u) => u.unitIds[0] === costSel.drivenKeyUnitId);
-    parts.push(`キーユニット ${unit?.displayNames?.[0] ?? ""} をドライブ`);
+    parts.push(`キーユニット ${(own ? nameOwnUnit(own, decisionPlayer!.field) : unit?.displayNames?.[0]) ?? ""} をドライブ`);
   }
 
   // 1. 手札破棄
@@ -682,7 +684,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           return {
             patternIndex: idx,
             label: ord.summary || "順序選択",
-            selectedValues: ord.orderedIds || [],
+            // 場のユニットの順は1体ずつ選ぶので、盤面のタップで選べるように、この選択肢で足すユニットだけにする
+            selectedValues: isUnitOrderRequest(request) ? ord.orderedIds.slice(-1) : ord.orderedIds || [],
           };
         }
       }
@@ -787,7 +790,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         label: `${item.label} [${currentIndex}]`,
       };
     });
-  }, [patterns, catalog, unitNumberMap, trumpUnits]);
+  }, [request, patterns, catalog, unitNumberMap, trumpUnits]);
 
   // 盤面クリック選択 (selectedUnitIdsFromBoard / lastBoardUnitClick) との連動
   useEffect(() => {
@@ -1193,6 +1196,9 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         ? buildUnitSetSelectionModel(request)
         : null;
     const isUnitSetSelection = Boolean(unitSetModel?.isUnitSetSelection);
+    const isUnitOrder = isUnitOrderRequest(request);
+    // アタックとブロックは、専用の見出しと並べ方で分かるので、効果の文は出さない
+    const isBattleSelection = isBlockAssignment || (isUnitSetSelection && request.source.type === "EFFECT_RESOLUTION" && !request.source.unitChoice);
     const isTrumpSelection = isUnitSelection && [...unitNumberMap.keys()].length > 0 && [...unitNumberMap.keys()].every((id) => trumpUnits.has(id));
 
     const headerTitle =
@@ -1201,6 +1207,10 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         ? "ブロッカー指定"
         : isTrumpSelection
         ? "切札を選択"
+        : isUnitOrder
+        ? "並べる順番を選択"
+        : isUnitSetSelection && !isBattleSelection
+        ? "好きな数だけ選択"
         : isUnitSelection
         ? "対象ユニットを選択"
         : "効果を選択");
@@ -1247,6 +1257,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           data-testid="decision-panel-scroll-body"
           className="flex-1 min-h-0 overflow-y-auto lg:max-h-[46vh] pr-1"
         >
+          {!isBattleSelection && <EffectChoiceNote request={request} />}
+          {isUnitOrder && <UnitOrderProgress request={request} />}
           {isBlockAssignment ? (
             <BlockAssignmentEditor
               request={request}

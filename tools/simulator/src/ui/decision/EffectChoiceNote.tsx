@@ -1,0 +1,99 @@
+import React from "react";
+import type { DecisionRequest } from "../../domain/decision/DecisionRequest";
+import type { UnitView } from "../../domain/decision/PlayerObservation";
+import { formatCardDisplay } from "../../engine/rules/cardUtils";
+import { getUnitDisplayName } from "../../engine/rules/characterUtils";
+import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
+import { RichCardText } from "../common/RichCardText";
+import { useMediaQuery } from "../hooks/useMediaQuery";
+
+type Request = Readonly<DecisionRequest>;
+
+const fieldsOf = (request: Request): readonly UnitView[] => (request.observation?.players ?? []).flatMap((p) => p.field);
+
+/** 効果を行っているリクエスト（ステージにあるものか、即時のもの） */
+function sourceRequestOf(request: Request) {
+  const { source, observation } = request;
+  if (source?.type !== "EFFECT_RESOLUTION") return undefined;
+  return [observation?.effectSourceRequest, ...(observation?.stageRequests ?? [])].find((r) => r?.requestId === source.sourceRequestRef);
+}
+
+/** 効果を行っているリクエストが対象にしているユニット（瞬殺の、対象の兵士） */
+export function targetUnitOf(request: Request): UnitView | undefined {
+  const targetUnitId = sourceRequestOf(request)?.target?.targetUnitId;
+  return targetUnitId ? fieldsOf(request).find((u) => u.unitId === targetUnitId) : undefined;
+}
+
+/** 選ぶ画面に出す、自分のユニットの名前（例: 防壁① ♠5） */
+export const nameOwnUnit = (unit: UnitView, field: readonly UnitView[]): string => `${getUnitDisplayName(unit, field)} ${unit.cards.map(formatCardDisplay).join("+")}`.trim();
+
+/** 場のユニットを並べる順を選んでいるか（幻影） */
+export const isUnitOrderRequest = ({ source }: Request): boolean => source?.type === "EFFECT_RESOLUTION" && source.effectStepId === "selectUnitOrder";
+
+/** 何をいくつ選ぶか。書くことがなければ undefined */
+function describeWhatToChoose(request: Request): string | undefined {
+  if (isUnitOrderRequest(request)) return "場の並びを、ライフ側の1番目から1つずつ選びます。盤面をタップしても選べます。";
+  const cards = (request.catalog.effectSelections ?? []).filter((e) => e.selectionType === "card");
+  if (cards.length === 0) return undefined;
+  const counts = cards.map((e) => e.selectedValues?.length ?? 0);
+  const hand = request.observation?.players.find((p) => p.playerId === request.playerId)?.handCards ?? [];
+  const handIds = new Set(hand.flatMap((c) => (c.visibility === "KNOWN" ? [c.cardInstanceId] : [])));
+  const isFromHand = cards.every((e) => (e.selectedValues ?? []).every((id) => handIds.has(id)));
+  return `${isFromHand ? "自分の手札から、" : ""}カードを${Math.max(...counts)}枚選びます${counts.includes(0) ? "。選ばなくてもかまいません" : ""}。`;
+}
+
+/** 効果の途中で選ぶ画面の上に出す、どのアクションの効果で、何をいくつ選ぶのか。文は公式の効果の文 */
+export const EffectChoiceNote: React.FC<{ request: Request }> = ({ request }) => {
+  // 狭い画面では、公式の文を畳んでおく（開いたままだと、選択肢が画面の下に隠れる）
+  const isNarrow = useMediaQuery("(max-width: 639px)");
+  const source = sourceRequestOf(request);
+  const action = source && getPresentationRules().actions.find((a) => a.id === source.actionId);
+  if (!source || !action) return null;
+  const { controller } = source;
+  const user = request.observation?.players.find((p) => p.playerId === controller)?.name ?? (controller === "p1" ? "Player A" : "Player B");
+  const what = describeWhatToChoose(request);
+  return (
+    <div data-testid="effect-choice-note" className="mb-2 rounded border border-zinc-200 bg-zinc-50 p-2 text-[11px] text-zinc-800 space-y-1">
+      <div className="font-bold">
+        {user} の「{action.name}」の効果
+        {controller !== request.playerId && <span className="ml-1.5 rounded bg-zinc-950 text-white px-1.5 py-0.5 text-[10px]">相手のアクション</span>}
+      </div>
+      {what && <div data-testid="effect-choice-what" className="font-bold text-zinc-950">{what}</div>}
+      {action.text?.effect && (
+        <details open={!isNarrow}>
+          <summary className="cursor-pointer text-zinc-500">公式の文</summary>
+          <div className="whitespace-pre-line text-zinc-600 leading-snug"><RichCardText text={action.text.effect} /></div>
+        </details>
+      )}
+    </div>
+  );
+};
+
+/** 並べ替えの、今の並びと、ここまでに選んだ新しい並び */
+export const UnitOrderProgress: React.FC<{ request: Request }> = ({ request }) => {
+  const orders = request.catalog.orderSelections ?? [];
+  const next = orders.map((o) => o.orderedIds).filter((ids) => ids.length > 0);
+  const picked = next[0]?.slice(0, -1) ?? [];
+  const waiting = new Set([...picked, ...next.map((ids) => ids[ids.length - 1])]);
+  const field = request.observation?.players.find((p) => p.playerId === request.playerId)?.field ?? [];
+  const current = field.filter((u) => waiting.has(u.unitId));
+  const nameOf = (unit: UnitView) => nameOwnUnit(unit, field);
+  const row = (label: string, testId: string, names: string[]) => (
+    <div data-testid={testId} className="flex gap-2">
+      <span className="shrink-0 w-20 font-bold text-zinc-500">{label}</span>
+      <span className="flex flex-wrap gap-1">
+        {names.map((name, i) => (
+          <span key={i} className={`rounded border px-1.5 py-0.5 ${name === "？" ? "border-dashed border-zinc-300 text-zinc-400" : "border-zinc-300 bg-white text-zinc-900"}`}>
+            {i + 1}. <RichCardText text={name} />
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+  return (
+    <div data-testid="unit-order-progress" className="mb-2 space-y-1.5 text-[11px] font-mono">
+      {row("今の並び", "unit-order-before", current.map(nameOf))}
+      {row("新しい並び", "unit-order-after", current.map((_, i) => (picked[i] ? nameOf(current.find((u) => u.unitId === picked[i])!) : "？")))}
+    </div>
+  );
+};

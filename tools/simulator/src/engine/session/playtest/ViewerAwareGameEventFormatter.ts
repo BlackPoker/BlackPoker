@@ -146,19 +146,22 @@ export class ViewerAwareGameEventFormatter {
       return firstPaid >= 0 && firstPaid < created ? firstPaid : created;
     };
 
-    /** 捨てた手札の文。見る人に見える札だけ、名前を書く */
-    const describeDiscards = (playerKey: string, cardIds: readonly string[], lifeCount = 0): string => {
+    /** 捨てた手札の、見る人に見える名前。見えなければ空 */
+    const nameDiscards = (playerKey: string, cardIds: readonly string[], lifeCount = 0): string => {
       const nameOf = (cardId: string) => {
         const card = (prevState.players?.[playerKey]?.hand || []).find((c: any) => c.id === cardId);
         return formatCardCodeDisplay(card?.code || (card?.suit && card?.rank ? `${card.suit}${card.rank}` : cardId));
       };
       const isShared = viewerPlayerId === undefined;
-      if (viewerPlayerId === playerKey || (isShared && cardIds.length === 1 && lifeCount === 0)) {
-        return `手札破棄: ${cardIds.map(nameOf).join(", ")} → 墓地`;
-      }
+      if (viewerPlayerId === playerKey || (isShared && cardIds.length === 1 && lifeCount === 0)) return cardIds.map(nameOf).join(", ");
       // 2枚以上をまとめて捨てるか、続けてライフも払うと、相手に見えるのは墓地の一番上の1枚だけ（公開レベル：墓地の一番上のカード）
       const top = isShared ? cardIds.find((id) => id === nextState.players?.[playerKey]?.graveTopCardId) : undefined;
-      return `手札破棄: ${cardIds.length}枚 → 墓地${top ? `（一番上は ${nameOf(top)}）` : ""}`;
+      return top ? `一番上は ${nameOf(top)}` : "";
+    };
+    const describeDiscards = (playerKey: string, cardIds: readonly string[], lifeCount = 0): string => {
+      const names = nameDiscards(playerKey, cardIds, lifeCount);
+      const isAll = names !== "" && !names.startsWith("一番上は");
+      return `手札破棄: ${isAll ? names : `${cardIds.length}枚`} → 墓地${names && !isAll ? `（${names}）` : ""}`;
     };
 
     // 即時のアクションは、ステージに積まれない。払ったコストは、対戦の記録から書く
@@ -205,6 +208,13 @@ export class ViewerAwareGameEventFormatter {
           const cName = getPlayerName(req.controller);
           const parts: string[] = [];
           at = paidAt(req.id);
+
+          if (costPayment.drivenKeyUnitId) {
+            const field = prevState.players?.[req.controller]?.field || [];
+            const keyUnit = field.find((u: any) => u.unitId === costPayment.drivenKeyUnitId);
+            if (keyUnit) parts.push(`キーユニット ${unitName(keyUnit, field)} をdrive`);
+            drivenAt.set(costPayment.drivenKeyUnitId, at);
+          }
 
           if (costPayment.discardedCardIds && costPayment.discardedCardIds.length > 0) {
             parts.push(describeDiscards(req.controller, costPayment.discardedCardIds, costPayment.lifeCount));
@@ -499,6 +509,8 @@ export class ViewerAwareGameEventFormatter {
     if (prevState.turnPlayer === nextState.turnPlayer) {
       // コストでなければ、効果で変わっている。効果は、遷移の中で最初に解決しているリクエストのもの
       const effectAt = indexOf((e) => e.type === "request.resolve.started" || e.type === "request.resolved");
+      /** 兵士や防壁に変わったユニットの向きは、変わったこと（5.4）のすぐ後に書く */
+      const transformedAt = new Map((canonicalEvents ?? []).flatMap((e, i) => (e.type === "unit.transformed" ? [[e.sourceUnitId, i + 0.5] as const] : [])));
       for (const pKey of ["p1", "p2"]) {
         const prevUnits = prevState.players?.[pKey]?.field || [];
         const nextUnits = nextState.players?.[pKey]?.field || [];
@@ -507,7 +519,7 @@ export class ViewerAwareGameEventFormatter {
         for (const nu of nextUnits) {
           const pu = prevUnits.find((u: any) => u.unitId === nu.unitId);
           if (pu && pu.state !== nu.state) {
-            at = drivenAt.get(nu.unitId) ?? effectAt;
+            at = drivenAt.get(nu.unitId) ?? transformedAt.get(nu.unitId) ?? effectAt;
             const fullUnitName = `${pName} の ${unitName(nu, nextUnits)}`;
 
             // 因果関係の明示 (A. Causality fallbackの一意性)
@@ -676,6 +688,47 @@ export class ViewerAwareGameEventFormatter {
       }
     }
 
+    // 5.3. 効果で捨てた手札（ハンデス、エンドの7枚への調整など）。続けて動いた札を、1回に捨てた分とみる。コストで捨てた分は、[COST] に書いた
+    const discards: { playerId: string; cardIds: string[]; from: number; to: number }[] = [];
+    for (const [index, moved] of (canonicalEvents ?? []).entries()) {
+      if (moved.type !== "card.moved" || moved.cause?.type === "cost" || moved.from.kind !== "zone" || moved.from.zone !== "hand") continue;
+      if (moved.to.kind !== "zone" || moved.to.zone !== "grave") continue;
+      const { playerId } = moved.from;
+      const last = discards[discards.length - 1];
+      if (last?.playerId === playerId && last.to === index - 1) {
+        last.cardIds.push(moved.cardId);
+        last.to = index;
+      } else discards.push({ playerId, cardIds: [moved.cardId], from: index, to: index });
+    }
+    for (const { playerId, cardIds, from } of discards) {
+      at = from;
+      const names = nameDiscards(playerId, cardIds);
+      const text = `${getPlayerName(playerId)} が手札を${cardIds.length}枚捨てました${names ? `（${names}）` : ""}`;
+      events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", {
+        actorPlayerId: playerId as PlayerKey, actorName: getPlayerName(playerId), flash: { badge: "手札を捨てた", text },
+      }));
+    }
+
+    // 5.4. 対象でないユニットが、兵士や防壁に変わった（幻影、ファントムリバース）。対象が変わったこと（リバース）は、リクエストの行で分かる
+    const allRequests: any[] = [...nextStageHistory, ...(nextState.stage?.requests ?? []), ...(prevState.stage?.requests ?? [])];
+    for (const [index, changed] of (canonicalEvents ?? []).entries()) {
+      if (changed.type !== "unit.transformed" || changed.sourceCharacterType === "") continue;
+      const unit = prevState.players?.[changed.playerId]?.field?.find((u: any) => u.unitId === changed.sourceUnitId);
+      const request = allRequests.find((r) => (r.id || r.requestId) === changed.cause?.requestId);
+      if (!unit || request?.targets?.some((t: any) => t.unitId === changed.sourceUnitId)) continue;
+      at = index;
+      const pName = getPlayerName(changed.playerId);
+      const unitLabel = `${pName} の ${unitName(unit, prevState.players[changed.playerId].field)}`;
+      const field: readonly any[] = nextState.players?.[changed.playerId]?.field ?? [];
+      const [result] = changed.results;
+      // 伏せて防壁になった札は、この後で並びが変わることがある。どの防壁になったかは書かない
+      const after = result.face === "down" ? "防壁" : unitName(field.find((u) => u.unitId === result.unitId), field);
+      const text = `${unitLabel} が ${after}${changed.results.length > 1 ? ` ${changed.results.length}体` : ""} になりました`;
+      events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", {
+        actorPlayerId: changed.playerId as PlayerKey, actorName: pName, unitId: unit.unitId, unitLabel, sourceRequestId: changed.cause?.requestId, flash: { badge: after === "防壁" ? "防壁へ" : "兵士へ", text },
+      }));
+    }
+
     // 5.5. 効果で、表になって場に出たユニット。伏せて出た防壁は、札を書けないので、解決の行だけにする。ライフから出た分は、4 の行に書いた
     for (const [index, moved] of (canonicalEvents ?? []).entries()) {
       if (moved.type !== "card.moved" || moved.to.kind !== "zone" || moved.to.zone !== "field") continue;
@@ -793,6 +846,10 @@ export class ViewerAwareGameEventFormatter {
             }
           )
         );
+      } else if (cev.type === "units.reordered") {
+        const actorName = getPlayerName(cev.playerId);
+        const text = `${actorName} が、場の${cev.characterType === "bulwark" ? "防壁" : "キャラクター"}${cev.unitCount}体を並べ替えました`;
+        events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", { actorPlayerId: cev.playerId as PlayerKey, actorName, flash: { badge: "並べ替え", text } }));
       } else if (cev.type === "zone.shuffled") {
         const shuf = cev as ZoneShuffledEvent;
         const actorName = getPlayerName(shuf.playerId);
