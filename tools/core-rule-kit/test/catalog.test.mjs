@@ -50,6 +50,7 @@ for (const [label, mutate] of [
   ["パスの後のチャンス", (cs) => (find("turn", cs).steps[3].chance = "A")],
   ["戦闘の組の知らない札", (cs) => (find("attack", cs).battle[0].blocker = "unknown")],
   ["ライフの枚数の欠落", (cs) => delete find("turn", cs).table.life.B],
+  ["配った後の、ルールシステムの名札への吹き出し", (cs) => (find("attack", cs).steps[10].notes.system = "説明")],
   ["知らない物への吹き出し", (cs) => (find("attack", cs).steps[10].notes.unknown = "説明")],
 ]) {
   test("盤面の" + label + "を検出", () => {
@@ -136,7 +137,7 @@ test("3件重なった場面：同じアクションの札も重ならず、上�
   assert.deepEqual(keys.map((id) => places(all[8])[id]), ["ステージ", "墓地", "墓地"]);
   assert.equal(places(all[11])["key-soldier"], "チャージ");
   assert.deepEqual(notes(all[5]), ["discard-a コスト：1枚捨てる", "key-counter-a 上（右）に重ねる＝割り込み", "focus 重ねたAから、1周を数え直す"]);
-  assert.deepEqual(notes(all[7]), ["focus 次はA。フォーカスもA＝1周した", "chance だから、ルールシステムが持つ", "key-counter-a 一番上（右端）だけ解決"]);
+  assert.deepEqual(notes(all[7]), ["focus 次はA。フォーカスもA＝1周した", "chance だから、チャンスはルールシステムへ", "key-counter-a 一番上（右端）だけ解決"]);
   assert.deepEqual(notes(all[8]), ["key-counter-b 無効になって墓地へ", "key-counter-a 使い終わって墓地へ", "chance ターンを持つAへ"]);
 });
 
@@ -146,24 +147,30 @@ test("使ってみる：盤面に食い違いがなく、1本の対戦として�
   assert.deepEqual([...new Set(story.steps.map((s) => s.chapter))], story.chapters.map((_, i) => i));
   assert.ok(story.steps.every((s) => s.caption.trim() && s.caption.length <= 33));
   // 再生の前に見せる説明があり、まとまりの長さがそろっている。
-  assert.ok(story.chapters.every(({ name, text }, i) => name.trim() && text.trim() && text.length <= 60 && story.steps.filter((s) => s.chapter === i).length <= (i ? 7 : 8)));
+  assert.ok(story.chapters.every(({ name, text }, i) => name.trim() && text.trim() && text.length <= 60 && story.steps.filter((s) => s.chapter === i).length <= ([8, 7, 9][i] ?? 7)));
   // 教材と同じ進み方になる。
   const flow = (steps) => steps.map((s) => [s.turn, s.chance, s.focus, ...s.stage].join(" "));
   const all = flow(story.steps);
-  assert.deepEqual(all.slice(21, 26), flow(find("soldier").steps));
-  assert.deepEqual(all.slice(25, 32), flow(find("counter").steps));
-  assert.deepEqual(all.slice(31), flow(find("turn").steps));
+  assert.deepEqual(all.slice(24, 29), flow(find("soldier").steps));
+  assert.deepEqual(all.slice(28, 35), flow(find("counter").steps));
+  assert.deepEqual(all.slice(34), flow(find("turn").steps));
   // 1つ目のまとまりは、始めのやり取り。次の2つは、カードを出さずに、3つの札と、仮想のリクエストだけを動かす。
   assert.deepEqual(story.steps.map((s) => Boolean(s.talk)), story.steps.map((s) => s.chapter < 1));
   assert.deepEqual(story.steps.map((s) => Boolean(s.empty)), story.steps.map((s) => s.chapter < 3));
-  assert.deepEqual(all.slice(9, 21), ["A A A", "A A A リクエスト", "A B A リクエスト", "A ルールシステム A リクエスト", "A A A", "A B A リクエスト", "A B B リクエスト リクエスト", "A A B リクエスト リクエスト", "A ルールシステム B リクエスト リクエスト", "A A A リクエスト", "B B B", "A A A"]);
+  assert.deepEqual(all.slice(9, 24), ["A A A", "A A A リクエスト", "A B A リクエスト", "A ルールシステム A リクエスト", "A A A", "A A A", "A B A リクエスト", "A B B リクエスト リクエスト", "A A B リクエスト リクエスト", "A ルールシステム B リクエスト リクエスト", "A A A リクエスト", "A ルールシステム A リクエスト", "A A A", "B B B", "A A A"]);
   const asks = frames(story).map((f) => ["ask-1", "ask-2", "ask-3"].map((id) => f.cards[id]["data-place"] === "ステージ" ? f.cards[id].style.slice(-1) + (f.cards[id]["data-resolving"] && "解決") : "-").join(" "));
-  assert.deepEqual(asks.slice(9, 22), ["- - -", "0 - -", "0 - -", "0解決 - -", "- - -", "- 0 -", "- 0 1", "- 0 1", "- 0 1解決", "- 0 -", "- - -", "- - -", "- - -"]);
+  assert.deepEqual(asks.slice(9, 25), ["- - -", "0 - -", "0 - -", "0解決 - -", "- - -", "- - -", "- 0 -", "- 0 1", "- 0 1", "- 0 1解決", "- 0 -", "- 0解決 -", "- - -", "- - -", "- - -", "- - -"]);
   // 仮想の札は、配った後の場面に残らない。カードは、配る前のステージに置けない。
   const stays = structuredClone(story), early = structuredClone(story);
-  delete stays.steps[19].moves;
-  early.steps[22].empty = true;
+  delete stays.steps[21].moves;
+  early.steps[25].empty = true;
   for (const [wrong, id] of [[stays, "ask-2"], [early, "five"]]) assert.ok(tableErrors(wrong).some((text) => text.includes(id + " は、カードを配る前だけ")), id);
+  // ルールシステムへ行くのは、1周したとき（フォーカス）。戻るのは、ターンを持つ人。どちらも、先に理由の札を指す。
+  const told = frames(story).map(notes);
+  assert.deepEqual([told[12], told[13].slice(1)], [["focus 次はA。フォーカスもA＝1周した", "chance だから、チャンスはルールシステムへ", "ask-1 ルールシステムが、これを解決", "system この間は、誰も割り込めない"], ["turn ターンを持つのはA", "chance だから、チャンスはAに戻る"]]);
+  assert.deepEqual(told[19].slice(1), ["turn フォーカスはBでも、ターンはA", "chance だから、チャンスはAに戻る", "focus フォーカスも、Aへ"]);
+  assert.deepEqual(told[20], ["focus AもBもパス＝1周した", "chance だから、チャンスはルールシステムへ", "ask-2 残りの1件を解決"]);
+  assert.deepEqual(told[21], ["ask-2 残りも、実行して消える", "turn ターンを持つのはA", "chance だから、チャンスはAに戻る"]);
   const last = frames(story).at(-1);
   assert.deepEqual([last.text["ライフA"], last.text["ライフB"], last.text["手札B"], places(last).five, places(last).four], ["ライフ 6", "ライフ 5", "手札 2", "チャージ", "墓地"]);
 });

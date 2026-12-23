@@ -75,7 +75,8 @@ export function act(board: HTMLElement, frame: Frame, { set, text, at, note }: B
     bubble.hidden = true;
     return change();
   }
-  const target = find(board, at);
+  // ルールシステムは、小さい印字ではなく、名札を指す。
+  const target = at === "system" ? find(board, at).querySelector("b")! : find(board, at);
   // 一緒に動く札とカードも、同じ枠で囲む。
   const moving = keys.flatMap((key) => (key === "board" ? set[key].map((name) => name.replace("data-", "")).filter((name) => ["turn", "chance", "focus"].includes(name)) : key));
   for (const key of [at, ...moving]) find(board, key).toggleAttribute("data-live", true);
@@ -128,7 +129,8 @@ export function act(board: HTMLElement, frame: Frame, { set, text, at, note }: B
       .map((element) => ({ box: box(element), weight: element.closest("[data-live]") ? Math.max(weight, 9) : weight }));
     const things = [
       ...weigh('.card[data-up="1"]:not([data-place=ライフ]) .front .pip, .card > .tag:not(:empty), .paper > .tag:not(:empty)', 40),
-      ...weigh(".paper:not([data-place=away]) .faces, .card[data-virtual] small, .zone, .piece, .pair b", 10),
+      ...weigh(".paper:not([data-place=away]) .faces, .card[data-virtual] small, .piece, .system b, .pair b", 10),
+      ...weigh(".zone", 20),
       ...weigh(".person", 4),
       // 始めのやり取りでは、言葉が話の中身なので、隠さない。
       ...weigh(".speech, .reply", board.dataset.talk ? 40 : 3),

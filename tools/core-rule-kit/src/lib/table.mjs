@@ -214,11 +214,13 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
 
   const label = { turn: "ターン", chance: "チャンス", focus: "フォーカス" };
   const moved = talk ? [] : Object.keys(label).filter((k) => step[k] !== before[k]);
+  // 3つの札だけを動かす場面では、ルールシステムから戻るときも、先に、ターンを指して理由を見せる。
+  const shown = step.empty && !step.talk && before.chance === "ルールシステム" && moved.includes("chance") && !moved.includes("turn");
   const piece = (key) => {
     const who = step[key];
-    beat(key, who === "ルールシステム" ? "だから、ルールシステムが持つ"
+    beat(key, who === "ルールシステム" ? "だから、チャンスはルールシステムへ"
       : key === "turn" ? `ターンは${who}へ`
-      : before.chance === "ルールシステム" ? (key === "focus" && moved.includes("chance") ? `フォーカスも、${who}へ` : `ターンを持つ${who}へ`)
+      : before.chance === "ルールシステム" ? (key === "focus" && moved.includes("chance") ? `フォーカスも、${who}へ` : shown ? `だから、チャンスは${who}に戻る` : `ターンを持つ${who}へ`)
       : step.passBy ? `${who}が動ける`
       : key === "focus" ? `重ねた${who}から、1周を数え直す`
       : `${label[key]}は${who}へ`, { board: ["data-" + key] });
@@ -226,6 +228,7 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
   if (moved.includes("turn")) piece("turn");
   // チャンスが、フォーカスの指す人に戻る所で、ルールシステムに移る。先に、フォーカスを指して理由を見せる。
   if (moved.includes("chance") && step.chance === "ルールシステム") beat("focus", `次は${step.focus}。フォーカスも${step.focus}＝1周した`, {});
+  if (shown) beat("turn", `ターンを持つのは${step.turn}`, {});
   if (paper && !instant) showPaper();
   for (const k of ["chance", "focus"]) if (moved.includes(k)) piece(k);
 
@@ -266,7 +269,7 @@ export function tableErrors(c) {
     if (s.combatPhase && !c.battle) bad("戦闘の組", n);
     for (const [at, note] of Object.entries(s.notes ?? {})) {
       // 空の文は、吹き出しを付けずに動かす。
-      if (![note].flat().every((text) => text === "" || text?.trim()) || !(at in cards || parts.includes(at) || ["mat", "system", "turn", "chance", "focus", "top"].includes(at) || /^paper-(attack|end)$/.test(at) || cards[at.replace(/^open-/, "")])) bad("吹き出し " + at, n);
+      if (![note].flat().every((text) => text === "" || text?.trim()) || !(at in cards || parts.includes(at) || ["mat", "system", "turn", "chance", "focus", "top"].includes(at) || /^paper-(attack|end)$/.test(at) || cards[at.replace(/^open-/, "")]) || (at === "system" && !s.empty)) bad("吹き出し " + at, n);
     }
   });
   for (const pair of c.battle ?? []) if (!cards[pair.attacker] || !cards[pair.blocker]) bad("戦闘の組の札");

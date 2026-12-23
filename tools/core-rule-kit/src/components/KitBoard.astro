@@ -32,7 +32,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
       </>)}
     </>)}
     <img class="mat" src={kit + "mat.png"} alt="" data-key="mat" />
-    <span class="system" data-key="system" />
+    <span class="system" data-key="system"><b>ルールシステム</b></span>
     <div class="piece focus" data-key="focus"><svg viewBox="0 0 18.742 35.278"><path d="M9.371 0 18.742 17.791H13.637V35.278H5.105V17.791H0z" /></svg>フォーカス</div>
     <div class="piece turn" data-key="turn"><img src={kit + "rally-the-troops.svg"} alt="" />ターン</div>
     <div class="piece chance" data-key="chance"><img src={kit + "catch.svg"} alt="" />チャンス</div>
@@ -89,6 +89,13 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .mat { left: var(--mat-x); top: var(--stage-y); width: var(--mat-w); transform: translateY(-50%); box-shadow: 0 1px 4px #1d292a40; }
   /* マットの左端の「ルールシステム」の印字。指して説明するときだけ囲む。 */
   .system { left: calc(var(--mat-x) + .7cqw); top: calc(var(--stage-y) - 8.1cqw); width: 4cqw; height: 16.2cqw; border-radius: .25em; }
+  /* 印字は小さくて、チャンスの札を置くと隠れる。カードを配る前の場面では、マットの上に名札を出し、チャンスを持つと、AやBと同じように光らせる。 */
+  .system b { display: none; position: absolute; left: 1.6cqw; bottom: calc(100% + 1.3cqw); padding: .15em .5em; border-radius: .3em; background: #69736b; color: #fff; font-size: clamp(11px, 3.4cqw, 17px); letter-spacing: -.03em; white-space: nowrap; transition: background-color .4s, box-shadow .4s; }
+  [data-empty="1"] .system b { display: block; }
+  /* マット全体の名前に見えないように、左端を指す。 */
+  .system b::after { content: ""; position: absolute; left: .9cqw; top: 100%; border: solid #0000; border-width: 1.5cqw 1.1cqw 0; border-top-color: #69736b; }
+  [data-empty="1"][data-chance="ルールシステム"] .system b::after, .system[data-live] b::after { border-top-color: #2b302b; }
+  [data-empty="1"][data-chance="ルールシステム"] .system b, .system[data-live] b { background: #2b302b; box-shadow: 0 0 0 .5cqw #fff, 0 0 0 1.3cqw var(--mark); }
   .spot, .pile { width: var(--card-w); height: var(--card-h); left: var(--x); top: var(--y); transform: translate(-50%, -50%); border-radius: .25em; }
   .spot, .pile, .zone, .card { transition: opacity .6s; }
   .spot { border: 1px dashed #8b9a8e; }
