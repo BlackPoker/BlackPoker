@@ -2361,6 +2361,7 @@ export const CoreBattlePlaytest: React.FC = () => {
                 chancePlayer={gameState.chancePlayer}
                 focusPlayer={gameState.focusPlayer}
                 turnCount={gameState.turnCount}
+                openingPlayer={gameState.pendingOpening?.remaining[0]}
                 players={gameState.players}
                 latestEventMessage={latestEventMessage}
               />
@@ -2728,6 +2729,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         <PassAndPlayOverlay
           targetPlayerKey={pendingPlayerKey}
           targetPlayerName={pendingPlayerKey === "p1" ? "Player A" : "Player B"}
+          isBeforeStart={Boolean(gameState?.pendingOpening)}
           onReady={handlePassAndPlayReady}
           onReturnToSetup={handleRequestReturnToSetup}
         />

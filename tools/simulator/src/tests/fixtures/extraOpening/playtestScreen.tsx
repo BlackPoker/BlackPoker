@@ -3,6 +3,7 @@ import TestRenderer, { act } from "react-test-renderer";
 import { afterEach, beforeEach, vi } from "vitest";
 import * as RegulationLoader from "../../../engine/regulation/BrowserRegulationLoader";
 import * as RuleLoader from "../../../engine/rules/BrowserRuleLoader";
+import * as PresentationRules from "../../../engine/session/playtest/PresentationRules";
 import { addTrumps } from "./moreTrumps";
 import { CoreBattlePlaytest } from "../../../ui/playtest/CoreBattlePlaytest";
 
@@ -26,26 +27,40 @@ export function everythingOnScreen(renderer: TestRenderer.ReactTestRenderer): st
       visit(node.child);
     }
   };
-  visit((renderer.root as any)._fiber);
+  visit((renderer.root as any)._currentFiber()); // _fiber は、1つ前の画面のことがある
   out.push(textOf(renderer.root)); // 文字が節に分かれていても、つないで調べる
   return out.join("\n");
 }
 
+/** 開いている画面 */
+const opened = new Set<TestRenderer.ReactTestRenderer>();
+
 /**
  * 画面が読み込むカタログとルールに、試験用の表切札を足す。
  * 試験のファイルどうしで読み込みを分けていない（isolate: false）ので、vi.mock では、先に読み込まれた画面に効かない。
+ * 盤面と記録が名前を引くルールは、1回だけ読んで持っておく作りなので、それも替える（先のファイルが読んだものには、試験用の切札がない）。
+ * 時計は止めておき、passTime でだけ進める。知らせは何秒かで消えるので、PC が混んでいると、並べて比べる画面の片方からだけ消える。
  */
 export function useMoreTrumpsOnScreen() {
   const loadCatalog = RegulationLoader.loadRegulationCatalogForBrowser;
   const loadRules = RuleLoader.loadRulePackageForBrowser;
+  let presentationRules: ReturnType<typeof PresentationRules.getPresentationRules> | undefined;
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    vi.spyOn(PresentationRules, "getPresentationRules").mockImplementation(() => (presentationRules ??= addTrumps(loadCatalog(), loadRules()).fullRulePackage));
     vi.spyOn(RegulationLoader, "loadRegulationCatalogForBrowser").mockImplementation(() => addTrumps(loadCatalog(), loadRules()).catalog);
     vi.spyOn(RuleLoader, "loadRulePackageForBrowser").mockImplementation(() => addTrumps(loadCatalog(), loadRules()).fullRulePackage);
   });
   afterEach(() => {
+    act(() => opened.forEach((renderer) => renderer.unmount()));
+    opened.clear();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 }
+
+/** 開いている画面の全部で、時間を進める */
+export const passTime = (ms: number) => act(async () => void vi.advanceTimersByTime(ms));
 
 /** 対戦の画面の全部を、search の付いた URL で開く。同時にいくつ開いてもよい（押す前に、その画面の window に替える） */
 export async function openPlaytest(search: string, isDesktop = true) {
@@ -67,6 +82,7 @@ export async function openPlaytest(search: string, isDesktop = true) {
   await act(async () => {
     renderer = TestRenderer.create(<CoreBattlePlaytest />);
   });
+  opened.add(renderer);
   const { root } = renderer;
   const call = (run: () => unknown) => {
     useWindow();

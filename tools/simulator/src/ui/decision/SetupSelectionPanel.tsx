@@ -87,7 +87,7 @@ export const SetupSelectionPanel: React.FC<SetupSelectionPanelProps> = ({ reques
       <div className="sticky top-0 z-10 bg-white flex items-center justify-between border-b border-zinc-200 pb-1.5 mb-2 shrink-0">
         <div>
           <span className="inline-block rounded bg-zinc-950 text-white px-1.5 py-0.2 text-[10px] font-mono font-black tracking-wider">
-            始まる前・{isFirst ? "先攻" : "後攻"}
+            始める前・{isFirst ? "先攻" : "後攻"}
           </span>
           <h2 className="text-sm font-bold mt-0.5 tracking-wide">
             {nameOf(playerId)} の{texts.title}

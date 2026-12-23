@@ -3,6 +3,9 @@
  * 切札は、両者が違う組を選べるように、試験用の表切札を定義として足してある（`moreTrumps.ts`）。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
+import { GameLog } from "../../ui/game/GameLog";
+import { GameStatusBar } from "../../ui/game/GameStatusBar";
 import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
 import { PassAndPlayOverlay } from "../../ui/game/PassAndPlayOverlay";
 import { StagePanel } from "../../ui/game/StagePanel";
@@ -11,6 +14,8 @@ import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { idsIn } from "../decision/hiddenIdLeak";
 import { openPlaytest, textOf, useMoreTrumpsOnScreen } from "../fixtures/extraOpening/playtestScreen";
 
+// 試験のファイルは1つのプロセスで続けて動くので、先のファイルが、試験用の切札のないルールを読み込んだ後のこともある。いつもその順にする
+getPresentationRules();
 useMoreTrumpsOnScreen();
 
 async function open(search: string, isDesktop = true) {
@@ -38,6 +43,13 @@ async function open(search: string, isDesktop = true) {
       await call(() => root.findByType(MobileHeaderMenu).props.onCopyShareUrl());
       return lastUrl()!;
     },
+    /** 次の人に渡す画面の文 */
+    overlay: () => textOf(root.findByType(PassAndPlayOverlay)),
+    /** 盤面の上の帯と、両者の盤面の見出し */
+    status: () => ({
+      bar: textOf(root.findByType(GameStatusBar)),
+      headers: root.findAllByProps({ "data-testid": "player-board-header" }).map(textOf),
+    }),
     /** 対戦の中の、両者の札の全部（画面の部品に渡っている値から読む） */
     players: () => root.findAll((node) => node.props.players?.p2?.life)[0].props.players,
   };
@@ -51,6 +63,7 @@ const PICKS: Record<"p1" | "p2", { trump: [string, string]; scenario: string[]; 
 };
 /** 表にする切札と、伏せたままにする切札 */
 const OPENED = { p1: "革命", p2: "要塞" };
+const NAME = { p1: "Player A", p2: "Player B" };
 const SECRET = {
   p1: { id: "p1-c-H2", name: "こだま", suit: "H", rank: "2", label: /♥\s*2(?!\d)|\bH[-.]?2\b/ },
   p2: { id: "p2-c-D3", name: "いなずま", suit: "D", rank: "3", label: /♦\s*3(?!\d)|\bD[-.]?3\b/ },
@@ -137,7 +150,21 @@ describe("画面から始めて、1ターン目に入る", () => {
           if (labelLeaks || text.includes(SECRET[foe].name) || idsIn(text, [SECRET[foe].id]).length > 0) seen.push(`${where}: ${holder} の画面に ${foe} の伏せた切札`);
           return text;
         };
+        /** まだ始まっていないので、ターンもチャンスもない。先攻と、今選ぶ人が分かる */
+        const checkBeforeStart = (chooser: "p1" | "p2") => {
+          const { bar, headers } = s.status();
+          expect(bar).toContain("始める前");
+          expect(bar).toContain(`先攻:${NAME[first]}`);
+          expect(bar).toContain(`選ぶ人:${NAME[chooser]}`);
+          for (const text of [bar, ...headers]) expect(text).not.toMatch(/TURN|CHANCE|FOCUS|手番/);
+          for (const seat of ["p1", "p2"] as const) {
+            for (const text of headers.filter((h) => h.includes(NAME[seat]))) expect(text).toContain(seat === first ? "先攻" : "後攻");
+          }
+        };
+        expect(s.overlay()).toContain(`${NAME[first]} の、始める前の選択です`);
+        expect(s.overlay()).not.toMatch(/チャンス|CHANCE/);
         await s.handOver();
+        checkBeforeStart(first);
         // 先攻：相手（後攻）はまだ何も表にしていない
         expect(s.options().map(textOf).join()).toContain(OPENED[first]);
         expect(check(first, "先攻の選択")).not.toContain(OPENED[second]);
@@ -146,13 +173,14 @@ describe("画面から始めて、1ターン目に入る", () => {
         // 後攻：先攻が表にした兵士と切札が見える
         expect(canSee(s.players(), second, SECRET[first])).toBe(false); // 表記まで調べられる場面になっている
         const text = check(second, "後攻の選択");
+        checkBeforeStart(second);
         const opponent = textOf(s.root.findByProps({ "data-testid": "setup-selection-opponent" }));
         expect(opponent).toContain(OPENED[first]);
         const soldier = s.players()[first].field.find((u: any) => u.unitId.startsWith("soldier"));
         expect(opponent).toContain(soldier.cards[0].rank);
         expect(text).toContain("後攻");
         // 対戦の履歴にも、先攻の兵士と切札の両方が出る
-        const name = first === "p1" ? "Player A" : "Player B";
+        const name = NAME[first];
         const { suit, rank } = soldier.cards[0];
         const symbol = { S: "♠", H: "♥", D: "♦", C: "♣", J: "" }[suit as string];
         expect(text.replace(/\uFE0E|♢/g, (c) => (c === "♢" ? "♦" : "")).replace(/♡/g, "♥")).toContain(`[カード公開] ${name} が場から ${symbol}${rank} を公開しました`);
@@ -165,9 +193,15 @@ describe("画面から始めて、1ターン目に入る", () => {
         await s.openTrump(OPENED[first]);
         await s.handOver();
         await s.openTrump(OPENED[second]);
-        await s.handOver();
         // 1ターン目
+        expect(s.overlay()).toContain(`${NAME[first]} のチャンスです`);
+        await s.handOver();
         check(first, "1ターン目");
+        expect(s.status().bar).toMatch(new RegExp(`TURN1手番:${NAME[first]}.*CHANCE:${NAME[first]}.*FOCUS:${NAME[first]}`));
+        expect(s.status().headers.join()).not.toMatch(/先攻|後攻/);
+        // 履歴は、起きた順（1つ戻すと、それより前は消える）。先攻が1枚引くのは、後攻が切札を表にした後
+        const kinds = s.root.findAllByType(GameLog)[0].props.logs.map((l: any) => /^\[(カード公開|切札|DRAW)\] (Player [AB])/.exec(l.message)).filter(Boolean).map((m: any) => `${m[1]} ${m[2]}`);
+        expect(kinds).toEqual([`切札 ${NAME[first]}`, `カード公開 ${NAME[second]}`, `切札 ${NAME[second]}`, `DRAW ${NAME[first]}`]);
         expect(s.options()).toHaveLength(0);
         for (const seat of ["p1", "p2"] as const) expect(s.players()[seat].trumps.map((u: any) => u.face)).toEqual(["up", "down"]);
         expect(s.players()[first].hand).toHaveLength(8);
@@ -228,7 +262,26 @@ describe("共有 URL と、再生", () => {
     const inViewer = () => viewer.findAll((n) => n.props.players?.p2?.life)[0]?.props.players;
     expect(inViewer()).toBeDefined();
     const last = viewer.findAll((n) => n.type === "input" && n.props.type === "range")[0];
-    await s.call(() => last.props.onChange({ target: { value: String(last.props.max) } }));
+    const goTo = (index: number) => s.call(() => last.props.onChange({ target: { value: String(index) } }));
+    // 何番目を選んだかは、選んだ人の視点だけに出す（番号は、相手の伏せた札や手札の数で変わる）
+    const chosen: string[] = [];
+    for (const index of [1, 2]) {
+      await goTo(index);
+      for (const name of ["Player A", "Player B"]) {
+        await s.call(() => viewer.findAll((n) => n.type === "button" && textOf(n) === `${name} 視点`)[0].props.onClick());
+        const text = textOf(viewer);
+        const [, chooser] = /Seq #\d+(Player [AB])/.exec(text)!;
+        const isShown = [/選択パターン: #\d/, /(革命|要塞)（[♠♣]/].map((shown) => shown.test(text));
+        expect(isShown).toEqual(chooser === name ? [true, true] : [false, false]);
+        if (index === 1) {
+          expect(textOf(viewer.findByType(GameStatusBar))).toContain("始める前"); // 再生でも、始まる前だと分かる
+          chosen.push(chooser);
+        }
+      }
+    }
+    expect(chosen).toHaveLength(2);
+    await s.call(() => viewer.findAll((n) => n.type === "button" && textOf(n) === "Player A 視点")[0].props.onClick());
+    await goTo(last.props.max);
     expect(inViewer()).toEqual(live);
     // 誘発したものの処理を待っているリクエストを、対戦の画面と再生の画面の両方で、ステージの部品に渡している（中身は waitingRequest.test.tsx）
     expect(s.root.findAllByType(StagePanel).map((n) => "waitingRequest" in n.props)).toEqual([true, true]);

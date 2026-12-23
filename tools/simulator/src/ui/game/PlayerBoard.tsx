@@ -219,6 +219,11 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
           <span className="text-[9.5px] lg:text-[9px] font-mono font-bold px-1 py-0.2 rounded bg-zinc-100 text-zinc-700 border border-zinc-300">
             {(playerKey || viewModel.playerKey || "").toUpperCase()}
           </span>
+          {viewModel.openingOrder && (
+            <span className="text-[9.5px] lg:text-[9px] font-bold px-1.5 py-0.2 rounded bg-zinc-200 text-zinc-900 border border-zinc-400">
+              {viewModel.openingOrder}
+            </span>
+          )}
           {isTurnPlayer && (
             <span className="text-[9.5px] lg:text-[9px] font-mono font-black px-1.5 py-0.2 rounded bg-zinc-200 text-zinc-900 border border-zinc-400">
               TURN

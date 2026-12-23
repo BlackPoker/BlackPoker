@@ -12,7 +12,7 @@ import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { ScenarioBuilderModal } from "../../ui/scenario/ScenarioBuilderModal";
 import { loadRegulationCatalogForBrowser } from "../../engine/regulation/BrowserRegulationLoader";
 import { buildPlaytestShareUrl } from "../../ui/playtest/PlaytestShareUrl";
-import { Node, openPlaytest, textOf, useMoreTrumpsOnScreen } from "../fixtures/extraOpening/playtestScreen";
+import { Node, openPlaytest, passTime, textOf, useMoreTrumpsOnScreen } from "../fixtures/extraOpening/playtestScreen";
 
 useMoreTrumpsOnScreen();
 
@@ -112,7 +112,7 @@ const firstDifference = (a: string, b: string) => {
  * - 札の重なりの知らせ：手で書いた盤面と、中で選んだレアカードが重なると、その札の名前が出る
  */
 const comparable = (screen: string) =>
-  screen.replace(/match-scenario-[\w-]+/g, "対戦の ID").replace(/\[DUPLICATE_CARD\].*?割り当てられています。/g, "");
+  screen.replace(/match-scenario-[\w-]+/g, "対戦の ID").replace(/DUPLICATE_CARD[\s\S]*?割り当てられています。/g, "");
 
 /** でたらめに押し続けて、見つかった漏れを返す */
 async function pressRandomly(seed: number, presses: number) {
@@ -155,6 +155,7 @@ async function pressRandomly(seed: number, presses: number) {
         await PRESSES[name].press(w, dice, differs ? otherCards : cards);
       }
     }
+    await passTime(700); // 知らせが消えるのは、どの画面も同じとき
     trail.push(reopened ? "共有 URL を開く" : name);
     const phases = worlds.map(phaseOf);
     expect(new Set(phases).size, `${seed}: ${trail.join(" → ")}: ${phases}`).toBe(1);

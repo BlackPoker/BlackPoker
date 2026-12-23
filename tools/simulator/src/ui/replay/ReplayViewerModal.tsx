@@ -23,6 +23,7 @@ import {
 } from "../playtest/ReplayVerificationService";
 import { createReplayPlanFromDiagnosticBundleV1 } from "../playtest/DiagnosticReplayAdapter";
 import { pickPreGameSelections } from "../../engine/regulation/PreGameCardKinds";
+import { describeReplayedDecision } from "./replayedDecisionLabel";
 
 /**
  * Diagnostic Bundle から ReplayPlanV1 と ReplayVerificationOutcome を構築する Pure Helper。
@@ -455,44 +456,14 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
     const entry = plan.decisions[currentIndex - 1] ?? null;
     if (!entry) return null;
 
-    let actionLabel: string | undefined = undefined;
-    if (reconResult?.status === "SUCCESS" && reconResult.replayedDecisions) {
-      const executed = reconResult.replayedDecisions[currentIndex - 1];
-      if (executed) {
-        const pattern = executed.request.patterns?.[executed.entry.response.selectedPatternRef];
-        if (pattern) {
-          if (pattern.kind === "PASS") {
-            actionLabel = "パス";
-          } else if (pattern.kind === "ACTION") {
-            if (
-              pattern.actionSelectionRef !== undefined &&
-              executed.request.catalog?.actions?.[pattern.actionSelectionRef]
-            ) {
-              actionLabel = executed.request.catalog.actions[pattern.actionSelectionRef].actionName;
-            } else {
-              actionLabel = "アクション";
-            }
-          } else if (pattern.kind === "EFFECT_SELECTION") {
-            if (
-              pattern.effectSelectionRef !== undefined &&
-              executed.request.catalog?.effectSelections?.[pattern.effectSelectionRef]?.summary
-            ) {
-              actionLabel = executed.request.catalog.effectSelections[pattern.effectSelectionRef].summary;
-            } else {
-              actionLabel = "効果解決";
-            }
-          } else {
-            actionLabel = pattern.kind;
-          }
-        }
-      }
-    }
+    const executed = reconResult?.status === "SUCCESS" ? reconResult.replayedDecisions?.[currentIndex - 1] : undefined;
+    const actionLabel = executed && describeReplayedDecision(executed, viewerPerspective);
 
     return {
       ...entry,
       actionLabel,
     };
-  }, [plan, currentIndex, reconResult]);
+  }, [plan, currentIndex, reconResult, viewerPerspective]);
 
   // ナビゲーション操作
   const handleFirst = () => {
@@ -732,9 +703,12 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
                       {lastExecutedDecision.actionLabel}
                     </span>
                   )}
-                  <span className="text-zinc-700">
-                    選択パターン: #{lastExecutedDecision.response.selectedPatternRef}
-                  </span>
+                  {/* 番号は、相手に見えない札（手札など）で変わるので、選んだ人の視点にだけ出す */}
+                  {lastExecutedDecision.playerId === viewerPerspective && (
+                    <span className="text-zinc-700">
+                      選択パターン: #{lastExecutedDecision.response.selectedPatternRef}
+                    </span>
+                  )}
                 </div>
                 <div className="text-[11px] text-zinc-500">
                   StateVer: {lastExecutedDecision.response.stateVersion}
@@ -808,6 +782,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
                 chancePlayer={reconResult.currentGameState.chancePlayer}
                 focusPlayer={reconResult.currentGameState.focusPlayer}
                 turnCount={reconResult.currentGameState.turnCount || 1}
+                openingPlayer={reconResult.currentGameState.pendingOpening?.remaining[0]}
                 players={reconResult.currentGameState.players || {}}
                 latestEventMessage={undefined}
               />

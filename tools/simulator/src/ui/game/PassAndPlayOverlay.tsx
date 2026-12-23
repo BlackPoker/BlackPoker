@@ -3,6 +3,8 @@ import React, { useEffect, useRef } from "react";
 export interface PassAndPlayOverlayProps {
   targetPlayerName: string;
   targetPlayerKey: string;
+  /** 始める前の選択（まだターンもチャンスもない）で渡すとき */
+  isBeforeStart?: boolean;
   onReady: () => void;
   onReturnToSetup?: () => void;
 }
@@ -10,6 +12,7 @@ export interface PassAndPlayOverlayProps {
 export const PassAndPlayOverlay: React.FC<PassAndPlayOverlayProps> = ({
   targetPlayerName,
   targetPlayerKey,
+  isBeforeStart = false,
   onReady,
   onReturnToSetup,
 }) => {
@@ -48,11 +51,11 @@ export const PassAndPlayOverlay: React.FC<PassAndPlayOverlayProps> = ({
         aria-modal="true"
       >
         <div className="w-12 h-12 rounded-full bg-zinc-950 flex items-center justify-center text-xs font-mono font-black text-white mb-3 shadow-sm">
-          CHANCE
+          {isBeforeStart ? "SETUP" : "CHANCE"}
         </div>
 
         <h2 className="text-lg font-bold text-zinc-950 mb-1.5 tracking-wide">
-          {targetPlayerName} のチャンスです
+          {isBeforeStart ? `${targetPlayerName} の、始める前の選択です` : `${targetPlayerName} のチャンスです`}
         </h2>
         <p className="text-xs text-zinc-600 mb-5 leading-relaxed">
           画面を <span className="font-bold text-zinc-950 font-mono">{targetPlayerName} ({targetPlayerKey.toUpperCase()})</span> に渡してください。<br />
