@@ -2,6 +2,7 @@ import type { CanonicalGameEvent, RequestResolvedEvent, RequestTargetChangedEven
 import type { TargetSelection } from "../../../domain/decision/DecisionCatalog";
 import type { PlayerKey } from "../../../domain/decision/DecisionSource";
 import { PlaytestTargetPresenter } from "../../decision/PlaytestTargetPresenter";
+import { ExpressionEvaluator } from "../../rules/ExpressionEvaluator";
 import { getPresentationRules } from "./PresentationRules";
 
 /** 記録を2人で1つ見るときの、見る人。どちらの持ち主でもないので、伏せた札はどれも見えない扱いになる */
@@ -21,11 +22,18 @@ function isConditional(actionId: string): boolean {
   return effect.length > 0 && ("guardCondition" in effect[0] || effect.every((step) => isCheck(step) || isIfOnly(step)));
 }
 
-/** 条件に合っても、捨てる手札などがなければ、何も起きない（内乱） */
-function conditionalReason(actionId: string): string {
+const expressions = new ExpressionEvaluator();
+
+/**
+ * 条件に合っても、捨てる手札がなければ、何も起きない（内乱）。
+ * 何も起きなければ盤面は変わらないので、解決した後の盤面で条件を確かめ直して、どちらだったかを決める。
+ */
+function conditionalReason(actionId: string, request: any, state: any): string {
   const [first]: any[] = getPresentationRules().actions.find((a) => a.id === actionId)?.effect ?? [];
   const chooses = (first?.if?.then ?? []).some((step: any) => "selectCards" in step);
-  return chooses ? "条件に合わないか、選べるものがなく" : "条件に合わず";
+  if (!chooses) return "条件に合わず";
+  const targetPlayerKey = request.targets?.find((t: any) => t.type === "player")?.targetPlayerKey;
+  return expressions.evaluateCondition(first.if.condition, { state, playerKey: request.controller, targetPlayerKey }) ? "選べるものがなく" : "条件に合わず";
 }
 
 /** 当てはまるものを探す命令と、1つも見つからなかったときの理由。見つからなくてもリクエストでき、そのときは何も起きない */
@@ -57,12 +65,13 @@ export function effectEvents(matchEvents: readonly CanonicalGameEvent[], request
 /**
  * 解決が終わったリクエストが、効果を発揮しなかった理由。発揮したときと、記録からは分からないときは undefined。
  * 対象を失ったこと（common-action.rst「対象条件を確認」）は、解決が終わった記録に書いてある。ほかは、効果の跡がないことから決める。
+ * request は解決が終わったリクエスト、state は解決した後の盤面。
  */
-export function noEffectReason(resolved: RequestResolvedEvent, matchEvents: readonly CanonicalGameEvent[]): string | undefined {
+export function noEffectReason(resolved: RequestResolvedEvent, matchEvents: readonly CanonicalGameEvent[], request: any, state: any): string | undefined {
   if (resolved.effectSkipped) return "対象を失い";
   const effect = effectEvents(matchEvents, resolved.requestId);
   if (!effect || effect.some(isTrace)) return undefined;
-  if (isConditional(resolved.actionRef)) return conditionalReason(resolved.actionRef);
+  if (isConditional(resolved.actionRef)) return conditionalReason(resolved.actionRef, request, state);
   // 選べるものはあって、選ばなかった（幻影で0体を選んだ）
   if (effect.some((e) => e.type === "decision.requested" && e.source === "EFFECT_RESOLUTION")) return undefined;
   return nothingFoundReason(resolved.actionRef);

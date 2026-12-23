@@ -1,6 +1,6 @@
 /** 記録の行が起きた順に並ぶことと、効果で場に出た札の名前（#736） */
 import { describe, expect, it } from "vitest";
-import { act, Board, board, code, pass, passAll, refresh, settle, Side, takeCard } from "../rules-vnext/extraGame";
+import { act, arm, Board, board, code, pass, passAll, refresh, settle, Side, takeCard } from "../rules-vnext/extraGame";
 import { battle, record } from "./gameLogSupport";
 
 const start = (mine: Side, theirs: Side = {}, prepare: (b: Board) => void = () => {}) => {
@@ -78,6 +78,27 @@ describe("記録の行は、起きた順に並ぶ", () => {
       "[RESOLVE] 「世代交代」が解決されました",
       `[DRAW] ${g.my} がライフから 1枚 ドローしました`,
     ]);
+  });
+
+  it("コスト S：墓地の一番上を選ぶ間に世代交代が待っていても、払った行が先", () => {
+    const g = start({ field: ["S6"] }, {}, ({ me }) => { arm(me, "S6", "SA"); me.grave.push(...me.life.splice(8)); });
+    act(g.session, { action: "action.rareSummon" });
+    settle(g.session);
+    expect(g.log.both.filter((l) => l.startsWith("[COST]"))).toEqual([`[COST] ${g.my} がコストを支払いました: ユニット 1体破壊 (装備兵 ♠6+♠A)`]);
+    expect(rows(g).filter((l) => !l.startsWith("[LIFE]"))).toEqual([
+      `[COST] ${g.my} がコストを支払いました: ユニット 1体破壊`,
+      `[DEFEATED] ${g.my} の 装備兵 ♠6+♠A が墓地へ送られました`,
+      `[カード公開] ${g.my} がレアカード置き場から ★Joker を公開しました`,
+      "[RESOLVE] 「世代交代」が解決されました",
+      `[DRAW] ${g.my} がライフから 1枚 ドローしました`,
+    ]);
+  });
+
+  it("コスト S：世代交代でライフがなくなって決着しても、払った行が出る", () => {
+    const g = start({ field: ["SK"] }, {}, ({ me }) => void me.grave.push(...me.life.splice(1)));
+    act(g.session, { action: "action.rareSummon" });
+    expect(g.session.advance().type).toBe("FINISHED");
+    expect(rows(g)[0]).toBe(`[COST] ${g.my} がコストを支払いました: ユニット 1体破壊`);
   });
 
   it("メインオープン：コストで防壁をドライブ → 解決 → 切札が表になる", () => {

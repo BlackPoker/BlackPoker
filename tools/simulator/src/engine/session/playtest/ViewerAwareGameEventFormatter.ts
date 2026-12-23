@@ -164,19 +164,26 @@ export class ViewerAwareGameEventFormatter {
       return `手札破棄: ${isAll ? names : `${cardIds.length}枚`} → 墓地${names && !isAll ? `（${names}）` : ""}`;
     };
 
-    // 即時のアクションは、ステージに積まれない。払ったコストは、対戦の記録から書く
+    // コストの行は、払ったとき（リクエストしたとき）の遷移に書く。
+    // 即時のアクションはステージに積まれず、通常のアクションも、コストで何かが誘発すると、それが終わってからステージに積まれる。
+    // この遷移の終わりにステージにないものは、対戦の記録から書く
+    const prevStageReqIds = new Set(prevState.stage?.requests?.map((r: any) => r.id) || []);
+    const nextStageReqs = nextState.stage?.requests || [];
+    const createdIds = new Set((canonicalEvents ?? []).flatMap((e) => (e.type === "request.created" ? [e.requestId] : [])));
     for (const created of canonicalEvents ?? []) {
-      if (created.type !== "request.created" || created.speed !== "immediate") continue;
+      if (created.type !== "request.created" || nextStageReqs.some((r: any) => r.id === created.requestId)) continue;
       const cost = getPresentationRules().actions.find((a) => a.id === created.actionRef)?.cost;
       if (!cost) continue;
       const payer = created.controller;
       at = paidAt(created.requestId);
-      const paid = (zone: string) => (canonicalEvents ?? []).flatMap((e) =>
+      const paid = (zone: string): string[] => (canonicalEvents ?? []).flatMap((e) =>
         e.type === "card.moved" && e.cause?.type === "cost" && e.from.kind === "zone" && e.from.playerId === payer && e.from.zone === zone ? [e.cardId] : []
       );
       const discards = paid("hand");
       const lifeCount = paid("life").length;
       const prevField = prevState.players?.[payer]?.field || [];
+      const sacrificedCardIds = paid("field");
+      const sacrificed = prevField.filter((u: any) => u.cards?.some((c: any) => sacrificedCardIds.includes(c.id)));
       // 効果でドライブしたユニット（交渉）を、コストと数えない
       const driven = !cost.includes("B") ? [] : (nextState.players?.[payer]?.field || []).filter((u: any) =>
         u.state === "drive" && prevField.some((p: any) => p.unitId === u.unitId && p.state === "charge")
@@ -188,6 +195,7 @@ export class ViewerAwareGameEventFormatter {
         discards.length > 0 && describeDiscards(payer, discards, lifeCount),
         driven.length > 0 && `防壁 ${driven.length}枚をdrive`,
         lifeCount > 0 && `${lifeCount}点ダメージ`,
+        sacrificed.length > 0 && `ユニット ${sacrificed.length}体破壊 (${sacrificed.map((u: any) => unitName(u, prevField)).join(", ")})`,
       ].filter(Boolean);
       if (parts.length === 0) continue;
       if (lifeCount > 0) {
@@ -199,10 +207,10 @@ export class ViewerAwareGameEventFormatter {
       }));
     }
 
-    const prevStageReqIds = new Set(prevState.stage?.requests?.map((r: any) => r.id) || []);
-    const nextStageReqs = nextState.stage?.requests || [];
     for (const req of nextStageReqs) {
-      if (!prevStageReqIds.has(req.id)) {
+      // 前の遷移で払ったコストは、もう書いた
+      const isPaidBefore = canonicalEvents !== undefined && !createdIds.has(req.id);
+      if (!prevStageReqIds.has(req.id) && !isPaidBefore) {
         const costPayment = req.selectedCostPayment;
         if (costPayment) {
           const cName = getPlayerName(req.controller);
@@ -313,7 +321,7 @@ export class ViewerAwareGameEventFormatter {
         }
 
         const resolvedEvent = canonicalEvents?.find((e): e is RequestResolvedEvent => e.type === "request.resolved" && e.requestId === (res.id || res.requestId));
-        const noEffect = resolvedEvent && noEffectReason(resolvedEvent, matchEvents);
+        const noEffect = resolvedEvent && noEffectReason(resolvedEvent, matchEvents, res, nextState);
         const resolvedText = noEffect ? `${noEffect}、効果を発揮せずに解決されました` : "解決されました";
         events.push(
           createEvent(

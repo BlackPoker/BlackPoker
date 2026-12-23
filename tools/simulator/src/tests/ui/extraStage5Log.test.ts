@@ -1,6 +1,6 @@
 /** 切札 瞬殺・ファントム・充足・内乱・手札補充・リセットのアクションの記録が、本当に起きたことと合うか（#741） */
 import { describe, expect, it } from "vitest";
-import { act, arm, Board, board, passAll, play, refresh, settle, Side, submit, waiting } from "../rules-vnext/extraGame";
+import { act, arm, Board, board, isActionRequest, passAll, play, refresh, settle, Side, submit, waiting } from "../rules-vnext/extraGame";
 import { record } from "./gameLogSupport";
 
 const start = (mine: Side, theirs: Side = {}, prepare: (b: Board) => void = () => {}) => {
@@ -106,9 +106,15 @@ describe("手札を捨てた", () => {
     expect(foe.hand).toEqual([]);
   });
 
-  it("内乱：相手の手札のほうが少なければ「条件に合わず」、相手の手札が0枚のときも、理由を書く", () => {
-    const { log, names } = civilWar(["H2"], ["C9", "S2", "S3"]);
-    expect(lines(log.both, "RESOLVE")).toEqual([`[RESOLVE] 「内乱」は条件に合わないか、選べるものがなく、効果を発揮せずに解決されました (発動者: ${names.me})`]);
+  it.each([
+    ["相手の手札のほうが少ない", ["H2"], ["C9", "S2", "S3"], "条件に合わず"],
+    ["相手だけ手札がない", [], ["C9", "S2"], "条件に合わず"],
+    ["2人とも手札がない", [], ["C9"], "選べるものがなく"],
+  ])("内乱が効果を発揮しなかった理由：%s", (_, theirs, mine, reason) => {
+    const { log, names } = civilWar(theirs, mine);
+    for (const l of [log.both, log.p1, log.p2]) {
+      expect(lines(l, "RESOLVE")).toEqual([`[RESOLVE] 「内乱」は${reason}、効果を発揮せずに解決されました (発動者: ${names.me})`]);
+    }
   });
 
   it("エンドの、7枚への調整", () => {
@@ -116,6 +122,55 @@ describe("手札を捨てた", () => {
     act(session, { action: "action.end" });
     passAll(session);
     expect(lines(log.both, "STATE").filter((m) => m.includes("捨てました"))).toEqual([expect.stringContaining(`${names.me} が手札を1枚捨てました（`)]);
+  });
+});
+
+describe("コストで捨てた手札で、相手の暴動が誘発する", () => {
+  /** リクエストして、行動の番になるか、決着するまで進める。返すのは、コスト・ダメージ・解決の行（かっこの中は省く） */
+  const pay = (mine: Side, request: (b: Board) => void, life?: number) => {
+    const b = start({ trumps: ["S4", "-SA"], ...mine }, { trumps: ["C5", "SA"], field: ["C9"] }, ({ me }) => life && me.grave.push(...me.life.splice(life)));
+    request(b);
+    while (b.session.advance().type !== "FINISHED" && !isActionRequest(b.session)) submit(b.session, 0);
+    const shown = (l: string[]) => lines(l, "COST", "DAMAGE", "RESOLVE").map((m) => m.replace(/ \([^()]*\)$/, ""));
+    return { ...b, mine: shown(b.log[b.myKey]), theirs: shown(b.log[b.foeKey]), both: shown(b.log.both) };
+  };
+  const up = (b: Board) => play(b.session, b.me, "action.up", ["H3"], b.me.field[0].unitId);
+  const twist = (b: Board) => play(b.session, b.me, "action.twist", ["D3"], b.foe.field[0].unitId);
+
+  it("アップ：コストの行が先で、捨てた札の名前が出る。相手には、枚数だけが見える", () => {
+    const { mine, theirs, both, names } = pay({ field: ["S5", "-D9"], hand: ["H3", "C6"] }, up);
+    const rows = (discarded: string) => [
+      `[COST] ${names.me} がコストを支払いました: 手札破棄: ${discarded} → 墓地`,
+      `[DAMAGE] 「暴動」で ${names.me} に 2 ダメージ！`,
+      "[RESOLVE] 「暴動」が解決されました",
+    ];
+    expect([mine, both, theirs]).toEqual([rows("♣6"), rows("♣6"), rows("1枚")]);
+  });
+
+  it("リクエストがステージに積まれて解決しても、コストの行は増えない", () => {
+    const b = pay({ field: ["S5"], hand: ["H3", "C6"] }, up);
+    expect(b.session.state.stage.requests).toHaveLength(1);
+    passAll(b.session);
+    for (const l of [b.log.both, b.log.p1, b.log.p2]) expect(lines(l, "COST")).toHaveLength(1);
+  });
+
+  it.each([1, 2])("ツイスト：ライフ%i枚で、暴動で決着しても、コストの行が出る", (life) => {
+    const { session, mine, theirs, both, names } = pay({ field: ["S5"], hand: ["D3", "C6"] }, twist, life);
+    expect(session.advance().type).toBe("FINISHED");
+    for (const [l, discarded] of [[mine, "♣6"], [both, "♣6"], [theirs, "1枚"]] as const) expect(l).toEqual([
+      `[COST] ${names.me} がコストを支払いました: 手札破棄: ${discarded} → 墓地`,
+      `[DAMAGE] 「暴動」で ${names.me} に ${life} ダメージ！`,
+      "[RESOLVE] 「暴動」が解決されました",
+    ]);
+  });
+
+  it("魔術士召喚（BD）：防壁のドライブと、捨てた札を、1行に書く", () => {
+    const { both, names } = pay({ field: ["-S5"], hand: ["JJoker", "C6"] }, (b) => act(b.session, { action: "action.summonMagician" }));
+    expect(both).toEqual([
+      `[COST] ${names.me} がコストを支払いました: 手札破棄: ♣6 → 墓地 / 防壁 1枚をdrive`,
+      `[DAMAGE] 「暴動」で ${names.me} に 2 ダメージ！`,
+      "[RESOLVE] 「暴動」が解決されました",
+    ]);
   });
 });
 
