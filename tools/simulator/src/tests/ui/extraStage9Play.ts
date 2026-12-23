@@ -36,6 +36,11 @@ export async function openScene(p1: ScenarioPlayerV1, p2: ScenarioPlayerV1 = {},
   };
   return {
     ...s, isWaiting, handOver, send,
+    /** 今の対戦の途中で、同じ場面の新しい対戦に替える */
+    startAgain: async () => {
+      await s.call(() => s.root.findByType(ScenarioBuilderModal).props.onStartScenario(definition));
+      await handOver();
+    },
     request: () => panel().request,
     /** アクションをリクエストする。autoPass は「リクエスト＆PASS」 */
     play: (action: string, options?: { autoPass?: boolean }) => {

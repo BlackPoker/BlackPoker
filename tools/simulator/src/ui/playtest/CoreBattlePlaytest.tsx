@@ -548,6 +548,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       setIsAiProcessing(false);
       decisionSeqRef.current = 1;
       decisionTranscriptRef.current = [];
+      keptAutoPassRef.current = null;
 
       // READY match の確定コミット
       sessionRef.current = session;

@@ -540,6 +540,18 @@ describe("リクエスト＆PASS の、自動の PASS", () => {
     expect([s.request().playerId, s.request().source.type]).toEqual(["p1", "ACTION_REQUEST"]);
   });
 
+  it("残した PASS を、次の対戦に持ち越さない", async () => {
+    const s = await openScene(lord);
+    await s.play("action.summonDarkLord", { autoPass: true });
+    expect(s.request().source.type).toBe("ZONE_TOP_SELECTION"); // PASS を残している
+    await s.startAgain();
+    await s.play("action.summonDarkLord");
+    await s.send(0);
+    expect(s.isWaiting()).toBe(false); // PASS して、相手の番になっていない
+    expect(autoPasses(s)).toEqual([]);
+    expect([s.request().playerId, s.request().source.type]).toEqual(["p1", "ACTION_REQUEST"]);
+  });
+
   it("出したリクエストがまだ解決を待っているときだけ、PASS する", () => {
     const at = (playerId: string, type: string) => ({ type: "WAITING_FOR_DECISION", request: { playerId, source: { type } } }) as any;
     const mine = { type: "request.created", requestId: "r1", requester: "p1" };
