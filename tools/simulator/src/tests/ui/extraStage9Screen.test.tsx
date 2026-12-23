@@ -1,21 +1,29 @@
 /** 分かりにくい表示の直し（#752 の4）の、画面の分。記録の分は extraStage9Log.test.ts */
 import { readFileSync } from "node:fs";
 import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import TestRenderer from "react-test-renderer";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { GameSession } from "../../engine/session/GameSession";
+import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
+import { DecisionPanel } from "../../ui/decision/DecisionPanel";
+import { StagePanel } from "../../ui/game/StagePanel";
 import { TrumpZone } from "../../ui/game/TrumpZone";
 import { UnitCard } from "../../ui/game/UnitCard";
-import { code } from "../rules-vnext/extraGame";
-import { pairBoard, strategistRules } from "../rules-vnext/extraPairs";
+import { act, Board, code, findPattern, submit, waiting } from "../rules-vnext/extraGame";
+import { pairBoard, passToChoice, strategistRules } from "../rules-vnext/extraPairs";
 
 const official = parse(readFileSync(new URL("../../../../actionlist/original/act-frame.yaml", import.meta.url), "utf8"));
 const officialActs: any[] = official.actList.flatMap((g: any) => g.acts ?? []);
 const textOf = (node: any): string => (typeof node === "string" ? node : (node.children ?? []).map(textOf).join(""));
+const htmlText = (element: React.ReactElement) => renderToStaticMarkup(element).replace(/<[^>]*>/g, "");
 const observe = (session: GameSession, viewer: string) => ObservationFactory.createObservation(session.state, viewer, { components: session.rulePackage.components });
 const playerOf = (session: GameSession, viewer: string, owner: string) => observe(session, viewer).players.find((p) => p.playerId === owner)!;
+
+/** 墓地の一番上を選ぶ間を進める */
+const settleTop = (session: GameSession) => { while (waiting(session).source.type === "ZONE_TOP_SELECTION") submit(session, 0); };
 
 describe("誘発する切札の詳細に、いつ誘発するかが、公式の文のまま出る", () => {
   /** 切札の札（"C7"）と、その切札で誘発するアクション */
@@ -58,5 +66,92 @@ describe("誘発する切札の詳細に、いつ誘発するかが、公式の�
     const { session, myKey } = pairBoard({ trumps: ["S5"] });
     expect(detailOf(session, myKey, myKey)).not.toContain("誘発条件");
     expect(code(session.state.players[myKey].trumps[0].cards[0])).toBe("S5");
+  });
+});
+
+describe("コストの印は、払う数だけ並ぶ", () => {
+  /** 選ぶ画面の「Cost:」と、払った後のステージの所（払った人、相手）の「Cost: 」 */
+  const costs = (b: Board, action: string) => {
+    const request = waiting(b.session);
+    const index = findPattern(request, { action });
+    const { actionSelectionRef, costPaymentRef } = request.patterns[index];
+    const chosen = htmlText(<DecisionPanel request={request} onSubmit={() => {}} initialActionRef={actionSelectionRef} initialCostRef={costPaymentRef} />);
+    submit(b.session, index);
+    return [chosen, ...[b.myKey, b.foeKey].map((viewer) => htmlText(<StagePanel requests={stageRequestsFor(b.session.state, viewer)} waitingRequest={waitingRequestFor(b.session, viewer)} viewerPlayerId={viewer} />))].map((t) => /Cost: ?((?:\$[A-Z]+ \([^)]*\)(?:, )?)+)/.exec(t)?.[1]);
+  };
+
+  it("SS（魔王召喚）", () => {
+    const b = pairBoard({ trumps: ["SK"], field: ["C2", "C3"] });
+    expect(costs(b, "action.summonDarkLord")).toEqual(Array(3).fill("$SS (一般兵 ♣2, 一般兵 ♣3 墓地)"));
+    expect(b.session.state.stage.requests[0].paidCostSummary).toBe("$S (一般兵, 一般兵 墓地)"); // 保存する文は変えない
+  });
+
+  it("BBL（英雄召喚）：B は2つ、L は1つ", () => {
+    expect(costs(pairBoard({ field: ["-C2", "-C3"], hand: ["SK"] }), "action.summonHero")).toEqual(Array(3).fill("$BB (防壁①, 防壁② ドライブ), $L (1点 ライフ消費)"));
+  });
+
+  it("DD（クイックオープン）。即時なので、ステージの所には出ない（出るときの文は waitingRequest.test.tsx）", () => {
+    const [chosen] = costs(pairBoard({ trumps: ["-S5"], hand: ["C2", "C3"] }), "action.quickOpen");
+    expect(chosen).toBe("$DD (♣2, ♣3 破棄)");
+  });
+
+  it("1つだけ払うコスト（アップの D）は、今までと同じ", () => {
+    const [chosen, mine, theirs] = costs(pairBoard({ field: ["S5"], hand: ["H2", "C3"] }), "action.up");
+    expect([chosen, mine, theirs]).toEqual(Array(3).fill("$D (♣3 破棄)"));
+  });
+});
+
+describe("盤面の丸い印の番号は、選択肢の一覧に番号が出る画面だけ", () => {
+  /** 今の判断の画面を開いて、盤面の印と、画面の文を返す。action を書くと、そのアクションを選んだところ */
+  const open = (session: GameSession, action?: string, click?: string) => {
+    const request = waiting(session);
+    const actionRef = action === undefined ? undefined : request.patterns[findPattern(request, { action })].actionSelectionRef;
+    let marks = new Map<string, { badge: string; isSelected: boolean }>();
+    let screen!: TestRenderer.ReactTestRenderer;
+    const panel = (tap?: { unitId: string; seq: number }) => <DecisionPanel request={request} onSubmit={() => {}} initialActionRef={actionRef} onSelectionMarkersChange={(m) => (marks = m)} lastBoardUnitClick={tap} />;
+    TestRenderer.act(() => { screen = TestRenderer.create(panel()); });
+    if (click) TestRenderer.act(() => screen.update(panel({ unitId: click, seq: 1 })));
+    return { badges: [...marks.values()].map((m) => m.badge), chosen: [...marks].filter(([, m]) => m.isSelected).map(([id]) => id), text: textOf(screen.root) };
+  };
+
+  it("リクエストの対象を選ぶ：番号のない印。タップすると、選んだ印が付く", () => {
+    const { session, foe } = pairBoard({ hand: ["S9", "D3"], field: ["C2"] }, { field: ["C9", "-C5"] });
+    const { badges, chosen, text } = open(session, "action.down", foe.field[0].unitId);
+    expect(badges).toEqual(badges.map(() => ""));
+    expect(badges.length).toBeGreaterThan(1);
+    expect(chosen).toEqual([foe.field[0].unitId]);
+    expect(text).not.toMatch(/[①②③] /);
+  });
+
+  it("1体を選ぶ（破砕士召喚）：番号のない印（番号は兵士から数えるので、防壁① の印が ② になる）", () => {
+    const { session } = pairBoard({ trumps: ["HJ"], hand: ["D5"], field: ["C2", "-C3"] }, { field: ["C9", "-C5"] });
+    act(session, { action: "action.summonWallBreaker" });
+    settleTop(session);
+    passToChoice(session);
+    expect(open(session).badges).toEqual(["", ""]);
+  });
+
+  it("数を選ぶ（瞬殺）と、並べる順を選ぶ（幻影）も、番号のない印。名前に札が付くので、番号はいらない", () => {
+    const kill = pairBoard({ trumps: ["S7"], field: ["C2", "-C3"] }, { field: ["C9"] });
+    act(kill.session, { action: "action.instantKill", target: kill.foe.field[0].unitId });
+    const choosing = open(kill.session);
+    expect(new Set(choosing.badges)).toEqual(new Set([""]));
+    expect(choosing.text).toContain("一般兵 ♣2");
+    expect(choosing.text).not.toMatch(/[①②]一般兵/);
+
+    const phantom = pairBoard({ trumps: ["H7"], field: ["C2", "C3", "-C4"] });
+    act(phantom.session, { action: "action.end" });
+    passToChoice(phantom.session);
+    while (waiting(phantom.session).source.type !== "EFFECT_RESOLUTION") submit(phantom.session, 0);
+    expect(new Set(open(phantom.session).badges)).toEqual(new Set([""]));
+  });
+
+  it("アタッカーを選ぶ：一覧の番号と、盤面の番号が同じ", () => {
+    const { session } = pairBoard({ field: ["C2", "C3"] });
+    act(session, { action: "action.attack" });
+    passToChoice(session);
+    const { badges, text } = open(session);
+    expect(badges).toEqual(["①", "②"]);
+    for (const badge of badges) expect(text).toContain(badge);
   });
 });

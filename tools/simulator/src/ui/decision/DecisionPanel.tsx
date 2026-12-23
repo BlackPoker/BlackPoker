@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from "react";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { DecisionResponse } from "../../domain/decision/DecisionResponse";
 import { PatternExpander } from "../../engine/decision/PatternExpander";
-import { nameSacrificedUnits } from "../../engine/session/playtest/costNames";
+import { nameSacrificedUnits, PaidCounts, repeatCostMarks } from "../../engine/session/playtest/costNames";
 import { formatCardCode, formatCardDisplay, formatCardList, formatSuitSymbol, formatOfficialSuitSymbol } from "../../engine/rules/cardUtils";
 import { BlockAssignmentEditor } from "./BlockAssignmentEditor";
 import { isBlockAssignmentRequest } from "./blockAssignmentUtils";
@@ -119,11 +119,12 @@ export function formatCostPaymentDisplay(
   return formatCostSummary(costSel, request) || "コストなし";
 }
 
-/** 依頼に付いているコストの文に、S で墓地へ送るユニットの札を添える（例: "$S (一般兵 ♡6 墓地)"）。払う人だけが見るので、防壁の札も書く */
-function formatCostSummary(costSel: { readonly sacrificedUnitIds?: readonly string[]; readonly summary?: string } | undefined, request: DecisionRequest): string | undefined {
-  if (!costSel?.summary || !costSel.sacrificedUnitIds?.length) return costSel?.summary;
+/** 依頼に付いているコストの文に、S で墓地へ送るユニットの札を添え、印を払う数だけ並べる（例: "$SS (一般兵 ♡6, 防壁① ♠9 墓地)"）。払う人だけが見るので、防壁の札も書く */
+function formatCostSummary(costSel: (PaidCounts & { readonly summary?: string }) | undefined, request: DecisionRequest): string | undefined {
+  if (!costSel?.summary) return undefined;
   const field = request.observation?.players?.find((p) => p.playerId === request.playerId)?.field ?? [];
-  return nameSacrificedUnits(costSel.summary, costSel.sacrificedUnitIds, field, true);
+  const named = costSel.sacrificedUnitIds?.length ? nameSacrificedUnits(costSel.summary, costSel.sacrificedUnitIds, field, true) : costSel.summary;
+  return repeatCostMarks(named, costSel);
 }
 
 export const DecisionPanel: React.FC<DecisionPanelProps> = ({
@@ -901,12 +902,11 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     selectedEffectPatternRef,
   ]);
 
-  // 盤面マーカー（①, ②）と選択状態の通知 (EFFECT_RESOLUTION および ACTION_REQUEST のユニット対象選択に対応)
+  // 盤面の丸い印と選択状態の通知 (EFFECT_RESOLUTION および ACTION_REQUEST のユニット対象選択に対応)
   useEffect(() => {
     if (!onSelectionMarkersChange) return;
 
     const markers = new Map<string, { badge: string; isSelected: boolean }>();
-    const NUMBER_BADGES = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫", "⑬", "⑭", "⑮", "⑯"];
 
     if (isChoiceLayout) {
       const isBlockAssignment = isBlockAssignmentRequest(request);
@@ -927,24 +927,23 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         const currentSelectedPattern =
           selectedEffectPatternRef !== null ? humanReadableEffectPatterns[selectedEffectPatternRef] : undefined;
         const currentSelectedValues = new Set(currentSelectedPattern?.selectedValues || []);
+        // 番号は、選択肢の一覧にも番号が出る画面だけに付ける。ほかの画面では、選択肢の「防壁①」などの番号と食い違う
+        const isNumbered = !isUnitOrderRequest(request) && !(request.source.type === "EFFECT_RESOLUTION" && request.source.unitChoice);
 
         unitNumberMap.forEach((info, unitId) => {
           markers.set(unitId, {
-            badge: info.badge,
+            badge: isNumbered ? info.badge : "",
             isSelected: currentSelectedValues.has(unitId),
           });
         });
       }
     } else if (request.source?.type === "ACTION_REQUEST" && selectedActionRef !== null && availableTargetRefs.length > 0) {
-      let unitBadgeIdx = 0;
       for (const targetRef of availableTargetRefs) {
         const target = catalog.targetSelections[targetRef];
         if (target?.targetUnitId) {
-          const relInfo = effectiveBattleRelationMap.get(target.targetUnitId);
-          const badge = relInfo?.badge || NUMBER_BADGES[unitBadgeIdx] || `[${unitBadgeIdx + 1}]`;
-          unitBadgeIdx++;
+          // 対象の一覧には番号がないので、番号のない印にする
           markers.set(target.targetUnitId, {
-            badge,
+            badge: "",
             isSelected: selectedTargetRef === targetRef,
           });
         }

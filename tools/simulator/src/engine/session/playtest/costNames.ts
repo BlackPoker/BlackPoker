@@ -2,6 +2,22 @@ import { formatCardDisplay } from "../../rules/cardUtils";
 import { getCharacterType } from "../../rules/characterUtils";
 import { getPresentationRules } from "./PresentationRules";
 
+export interface PaidCounts {
+  readonly discardedCardIds?: readonly string[];
+  readonly drivenBulwarkUnitIds?: readonly string[];
+  readonly sacrificedUnitIds?: readonly string[];
+  readonly lifeCount?: number;
+}
+
+/**
+ * コストの文の印を、払う数だけ並べる（例: 2体を墓地へ送るなら "$S (…)" → "$SS (…)"）。画面に出すときにだけ使う。
+ * 文そのものを変えない理由は、下の nameSacrificedUnits と同じ。
+ */
+export function repeatCostMarks(summary: string, paid: PaidCounts | undefined): string {
+  const counts: Record<string, number | undefined> = { D: paid?.discardedCardIds?.length, B: paid?.drivenBulwarkUnitIds?.length, S: paid?.sacrificedUnitIds?.length, L: paid?.lifeCount };
+  return summary.replace(/\$([DBSL])(?= \()/g, (_, mark: string) => "$" + mark.repeat(counts[mark] || 1));
+}
+
 /**
  * コストの文の「$S (一般兵 墓地)」に、どの兵士かが分かる札を添える（例: "$S (一般兵 ♡6 墓地)"）。画面に出すときにだけ使う。
  * 文そのものは、保存した対戦の盤面や AI の診断データに残っていて、後で比べるので、作る所（CostPaymentEnumerator）では変えない。

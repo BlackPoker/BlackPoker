@@ -3,6 +3,7 @@ import type { ActionRequest } from "../../domain/rules/RulePackage";
 import type { UnitBattleDisplayInfo } from "./BattleRelationPresenter";
 import { StageTargetPresenter, getStageRequestDisplayIndex } from "./StageTargetPresenter";
 import { RichCardText } from "../common/RichCardText";
+import { repeatCostMarks } from "../../engine/session/playtest/costNames";
 import { cardsText } from "./TrumpPresenter";
 
 export interface StagePanelProps {
@@ -20,7 +21,8 @@ function costText(req: any, viewerPlayerId?: string): string {
   const summary: string | undefined = req.paidCostSummary || req.selectedCostPayment?.summary;
   if (!summary) return req.cost ? `Cost: ${req.cost}` : "Cost: なし";
   const isHidden = discarded.length > 1 && viewerPlayerId !== undefined && viewerPlayerId !== req.controller;
-  return `Cost: ${isHidden ? summary.replace(/(\$D \()[^)]*( 破棄\))/, `$1${discarded.length}枚$2`) : summary}`;
+  const shown = isHidden ? summary.replace(/(\$D \()[^)]*( 破棄\))/, `$1${discarded.length}枚$2`) : summary;
+  return `Cost: ${repeatCostMarks(shown, req.selectedCostPayment)}`;
 }
 
 export const StagePanel: React.FC<StagePanelProps> = ({

@@ -78,8 +78,8 @@ describe("誘発したものの処理を待っているリクエスト（#734）
     const { session, me } = rareSummonWithNextGeneration();
     const discarded = { ...session.waitingRequest!, paidCostSummary: "$D (♡2, ♡3 破棄)", selectedCostPayment: { discardedCardIds: ["a", "b"] } } as any;
     const foe = me === "p1" ? "p2" : "p1";
-    expect(stage(session, me, discarded)).toContain("$D (♥2, ♥3 破棄)");
-    expect(stage(session, foe, discarded)).toContain("$D (2枚 破棄)");
+    expect(stage(session, me, discarded)).toContain("$DD (♥2, ♥3 破棄)");
+    expect(stage(session, foe, discarded)).toContain("$DD (2枚 破棄)");
     expect(stage(session, foe, discarded)).not.toMatch(/♡|♥/);
   });
 });

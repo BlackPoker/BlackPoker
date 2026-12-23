@@ -84,7 +84,7 @@ it("コスト SS は、墓地へ送る2体の札を書く。防壁も、自分�
   const { catalog, patterns } = waiting(session);
   const at = patterns.findIndex((p) => p.actionSelectionRef !== undefined && catalog.actions[p.actionSelectionRef].actionId === "action.summonDarkLord");
   const shown = plain(<DecisionPanel request={waiting(session)} onSubmit={() => {}} initialActionRef={patterns[at].actionSelectionRef} />);
-  expect([...shown.split("3. コスト支払い")[1].matchAll(/\$S \((.*?) 墓地\)/g)].map((m) => m[1])).toEqual(["一般兵 ♣2, 一般兵 ♣3", "一般兵 ♣2, 防壁① ♥5", "一般兵 ♣3, 防壁① ♥5"]);
+  expect([...shown.split("3. コスト支払い")[1].matchAll(/\$SS \((.*?) 墓地\)/g)].map((m) => m[1])).toEqual(["一般兵 ♣2, 一般兵 ♣3", "一般兵 ♣2, 防壁① ♥5", "一般兵 ♣3, 防壁① ♥5"]);
 });
 
 describe("見る領域を選ぶ画面（魔王召喚）", () => {

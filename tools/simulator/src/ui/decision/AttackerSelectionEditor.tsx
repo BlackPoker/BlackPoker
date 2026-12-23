@@ -216,7 +216,7 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
           const info = unitNumberMap.get(unitId);
           const isSelected = selectedIds.includes(unitId);
           const isRequired = requiredIds.includes(unitId);
-          // 数を選ぶ画面は、自分のユニットだけなので、「自分 Player A の」を付けず、サイズを出す。必ず選ぶものも、印が入るので短く書く
+          // 数を選ぶ画面は、自分のユニットだけなので、「自分 Player A の」を付けず、番号もなしで、サイズを出す。必ず選ぶものも、印が入るので短く書く
           const unit = unitChoice && units.find((u) => u.unitId === unitId);
           const label = unit ? nameOwnUnit(unit, units) : isRequired ? nameChoiceUnit(request, unitId) : info?.label || unitId;
 
@@ -244,7 +244,7 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
                 >
                   ✓
                 </span>
-                {info?.badge && (
+                {!unit && info?.badge && (
                   <span
                     className={`px-1 py-0.2 rounded text-[10px] font-bold shrink-0 ${
                       isSelected ? "bg-zinc-800 text-zinc-100" : "bg-zinc-100 text-zinc-700"
