@@ -16,7 +16,7 @@ import {
 } from "./PlaytestPresentationEvent";
 import { getPresentationRules } from "./PresentationRules";
 import { findLifeLosses, LifeLoss } from "./LifeLog";
-import { describeTargetChange, effectEvents, noEffectReason } from "./ResolutionLog";
+import { actionNameOf, describeTargetChange, effectEvents, noEffectReason } from "./ResolutionLog";
 import { describeJudgeRule, describePreventedDamage, describePreventedStateChange, findTrumpChanges, trumpActionName } from "./TrumpLog";
 
 function formatCardCodeDisplay(code?: string): string {
@@ -583,6 +583,19 @@ export class ViewerAwareGameEventFormatter {
       const { actionName, change } = describeTargetChange(changed, prevState, viewerPlayerId);
       events.push(createEvent("TARGET_CHANGED", `[対象変更] ${getPlayerName(changed.controller)} の「${actionName}」の対象が変わりました: ${change}`, "event", {
         requestId: changed.requestId, sourceRequestId: changed.cause?.requestId, flash: { badge: "対象変更", text: `「${actionName}」の対象: ${change}` },
+      }));
+    }
+
+    // 3.7. 効果の中で、別のアクションをリクエストした（修繕の「装備」）。だれも選んでいないのにステージに積まれるので、記録に書く
+    for (const [index, created] of (canonicalEvents ?? []).entries()) {
+      if (created.type !== "request.created" || !created.requestedBy) continue;
+      at = index;
+      const actorName = getPlayerName(created.controller);
+      const request = nextState.stage?.requests?.find((r: any) => r.id === created.requestId);
+      const keys = (request?.keyCards ?? []).map((c: any) => formatCardCodeDisplay(`${c.suit}${c.rank}`)).join(", ");
+      const text = `「${actionNameOf(created.requestedBy.actionId)}」で ${actorName} が「${actionNameOf(created.actionRef)}」をリクエストしました${keys && ` (キーカード: ${keys})`}`;
+      events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", {
+        actorPlayerId: created.controller as PlayerKey, actorName, requestId: created.requestId, flash: { badge: "リクエスト", text },
       }));
     }
 

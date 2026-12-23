@@ -1,6 +1,6 @@
 import React from "react";
 import type { DecisionRequest } from "../../domain/decision/DecisionRequest";
-import type { UnitView } from "../../domain/decision/PlayerObservation";
+import type { CardView, UnitView } from "../../domain/decision/PlayerObservation";
 import { formatCardDisplay } from "../../engine/rules/cardUtils";
 import { getUnitDisplayName, isBulwarkType } from "../../engine/rules/characterUtils";
 import { effectStepsOf, getPresentationRules } from "../../engine/session/playtest/PresentationRules";
@@ -36,6 +36,9 @@ const orderedUnitsOf = (request: Request): readonly UnitView[] => {
   return fieldsOf(request).filter((u) => ids.has(u.unitId));
 };
 
+/** 自分のユニットを1体だけ選んでいるか（ドレイン）。数を選ぶ画面（AttackerSelectionEditor）でなく、ふつうの一覧から選ぶ */
+export const isOneUnitRequest = ({ source }: Request): boolean => source?.type === "EFFECT_RESOLUTION" && source.unitChoice?.max === 1;
+
 /** 選んだ札を、この効果で捨てるか */
 function isDiscarding({ source }: Request): boolean {
   if (source.type !== "EFFECT_RESOLUTION" || !source.sourceActionId) return false;
@@ -46,6 +49,9 @@ function isDiscarding({ source }: Request): boolean {
 
 /** 何をいくつ選ぶか。書くことがなければ undefined */
 function describeWhatToChoose(request: Request): string | undefined {
+  if (isOneUnitRequest(request)) return "自分の場から、1体を選びます。盤面をタップしても選べます。";
+  const position = request.source.type === "EFFECT_RESOLUTION" ? request.source.lifePosition : undefined;
+  if (position) return `ライフの${position === "top" ? "一番上" : "一番下"}に置く自分の札を、上になるものから1枚ずつ選びます。選んだ順は、相手には見えません。`;
   if (isUnitOrderRequest(request)) {
     const { components } = getPresentationRules();
     const what = orderedUnitsOf(request).every((u) => isBulwarkType(u, components)) ? "防壁の順番" : "場の並び";
@@ -54,11 +60,16 @@ function describeWhatToChoose(request: Request): string | undefined {
   const cards = (request.catalog.effectSelections ?? []).filter((e) => e.selectionType === "card");
   if (cards.length === 0) return undefined;
   const counts = cards.map((e) => e.selectedValues?.length ?? 0);
-  const hand = request.observation?.players.find((p) => p.playerId === request.playerId)?.handCards ?? [];
-  const handIds = new Set(hand.flatMap((c) => (c.visibility === "KNOWN" ? [c.cardInstanceId] : [])));
-  const isFromHand = cards.every((e) => (e.selectedValues ?? []).every((id) => handIds.has(id)));
+  const me = request.observation?.players.find((p) => p.playerId === request.playerId);
+  const isAllFrom = (zone: readonly (CardView | UnitView)[] = []) => {
+    const ids = new Set(zone.flatMap((c) => ("visibility" in c && c.visibility === "KNOWN" ? [c.cardInstanceId] : [])));
+    return cards.every((e) => (e.selectedValues ?? []).every((id) => ids.has(id)));
+  };
   const count = Math.max(...counts);
-  const what = isFromHand && isDiscarding(request) ? `自分の手札を${count}枚捨てます` : `${isFromHand ? "自分の手札から、" : ""}カードを${count}枚選びます`;
+  const isFromHand = isAllFrom(me?.handCards);
+  const what = isFromHand && isDiscarding(request)
+    ? `自分の手札を${count}枚捨てます`
+    : `${isFromHand ? "自分の手札から、" : isAllFrom(me?.grave) ? "自分の墓地から、" : ""}カードを${count}枚選びます`;
   return `${what}${counts.includes(0) ? "。選ばなくてもかまいません" : ""}。`;
 }
 

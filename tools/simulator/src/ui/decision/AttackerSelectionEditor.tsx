@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { RichCardText } from "../common/RichCardText";
 import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
-import { nameOwnUnit, targetUnitOf } from "./EffectChoiceNote";
+import { isOneUnitRequest, nameOwnUnit, targetUnitOf } from "./EffectChoiceNote";
 
 export interface AttackerSelectionEditorProps {
   request: DecisionRequest;
@@ -26,7 +26,8 @@ export function buildUnitSetSelectionModel(request: Readonly<DecisionRequest>): 
 } {
   if (
     request.source?.type !== "EFFECT_RESOLUTION" ||
-    (request.source.sourceActionId !== "action.attack" && !request.source.unitChoice)
+    (request.source.sourceActionId !== "action.attack" && !request.source.unitChoice) ||
+    isOneUnitRequest(request)
   ) {
     return { isUnitSetSelection: false, candidateUnitIds: [], patternMap: new Map() };
   }

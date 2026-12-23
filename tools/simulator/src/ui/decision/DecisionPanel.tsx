@@ -7,7 +7,7 @@ import { formatCardCode, formatCardDisplay, formatCardList, formatSuitSymbol, fo
 import { BlockAssignmentEditor } from "./BlockAssignmentEditor";
 import { isBlockAssignmentRequest } from "./blockAssignmentUtils";
 import { AttackerSelectionEditor, buildUnitSetSelectionModel } from "./AttackerSelectionEditor";
-import { EffectChoiceNote, isUnitOrderRequest, nameOwnUnit, UnitOrderProgress } from "./EffectChoiceNote";
+import { EffectChoiceNote, isOneUnitRequest, isUnitOrderRequest, nameOwnUnit, UnitOrderProgress } from "./EffectChoiceNote";
 import { BattleRelationPresenter, type UnitBattleDisplayInfo } from "../game/BattleRelationPresenter";
 import { RichCardText } from "../common/RichCardText";
 import { CardView } from "../game/CardView";
@@ -727,6 +727,11 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           return { patternIndex: idx, label: "なし (0体)", selectedValues: [] };
         }
         const isUnitSelection = eff.selectedValues.some((val: string) => unitNumberMap.has(val));
+        if (isUnitSelection && isOneUnitRequest(request)) {
+          // 自分のユニットだけなので、持ち主の名前を付けない。伏せた防壁も、札の名前まで出す
+          const field = request.observation?.players.find((p) => p.playerId === request.playerId)?.field ?? [];
+          return { patternIndex: idx, label: nameOwnUnit(field.find((u) => u.unitId === eff.selectedValues![0])!, field), selectedValues: eff.selectedValues };
+        }
         if (isUnitSelection) {
           const unitLabels = eff.selectedValues.map((uId: string) => {
             const info = unitNumberMap.get(uId);
@@ -1209,6 +1214,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         ? "切札を選択"
         : isUnitOrder
         ? "並べる順番を選択"
+        : isOneUnitRequest(request)
+        ? "1体を選択"
         : isUnitSetSelection && !isBattleSelection
         ? "ユニットを選択"
         : isUnitSelection
@@ -1217,7 +1224,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
 
     const guideLabel = isTrumpSelection
       ? "切札を選択（盤面をタップまたは下記から選択）:"
-      : isUnitSelection
+      : isUnitSelection && !isOneUnitRequest(request)
       ? "対象ユニットを選択（盤面をタップまたは下記から選択）:"
       : "選択肢（盤面をタップまたは下記から選択）:";
 
