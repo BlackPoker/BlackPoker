@@ -12,6 +12,9 @@ components:
         rank: "9"
       face: up
 
+    text:
+      ability: 対戦相手がキーカードに♠を含むアクションの効果を発揮する直前に自分の場にキャラクターがいる場合、その効果によってあなたはダメージを受けない。
+
     actions:
       - action.counterattack
 

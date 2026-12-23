@@ -295,7 +295,7 @@ export class ActionFeedbackComposer {
           id: `flash-${ev.id}`,
           category: "state",
           actorName: ev.actorName,
-          mainText: `${ev.actorName || "プレイヤー"} の ${ev.unitLabel || "ユニット"}`,
+          mainText: ev.unitLabel || `${ev.actorName || "プレイヤー"} のユニット`, // unitLabel には、持ち主の名前が入っている
           subText: stateChangeStr,
           detailBadge: toStr || "STATE",
         });

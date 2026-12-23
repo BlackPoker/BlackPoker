@@ -117,7 +117,7 @@ const TrumpDetail: React.FC<{ playerName: string; trump: TrumpDescription; fogs:
   onClose,
 }) => (
   <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" data-testid="trump-detail">
-    <div className="w-full max-w-sm bg-white border border-zinc-300 rounded-lg p-4 shadow-2xl flex flex-col gap-2 text-xs text-zinc-900">
+    <div className="w-full max-w-sm max-h-[85vh] overflow-y-auto bg-white border border-zinc-300 rounded-lg p-4 shadow-2xl flex flex-col gap-2 text-xs text-zinc-900">
       <div className="flex items-center justify-between border-b border-zinc-200 pb-2">
         <h3 className="text-sm font-bold">{`${playerName} の切札`}</h3>
         <button type="button" onClick={onClose} className="min-w-[32px] min-h-[32px] rounded bg-zinc-100 hover:bg-zinc-200" aria-label="閉じる">
@@ -148,7 +148,7 @@ const RuleList: React.FC<{ items: readonly { name: string; text?: string }[] }> 
     {items.map((item, i) => (
       <div key={i} className="rounded border border-zinc-200 bg-zinc-50 p-2">
         <div className="font-bold"><RichCardText text={item.name} /></div>
-        {item.text && <div className="mt-0.5 text-zinc-700">{item.text}</div>}
+        {item.text && <div className="mt-0.5 text-zinc-700 whitespace-pre-line">{item.text}</div>}
       </div>
     ))}
   </>

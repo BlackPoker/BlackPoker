@@ -229,12 +229,13 @@ export async function advanceAutomatedDecisions(
         const prevLogCount = session.logRecorder.getMatchLog().events.length;
         nextStep = session.submitDecision(response);
         nextState = JSON.parse(JSON.stringify(session.state));
-        const deltaEvents = session.logRecorder.getMatchLog().events.slice(prevLogCount);
+        const matchEvents = session.logRecorder.getMatchLog().events;
         generatedEvents = ViewerAwareGameEventFormatter.formatStateTransition(
           prevState,
           nextState,
           options?.viewerPlayerId,
-          deltaEvents
+          matchEvents.slice(prevLogCount),
+          matchEvents
         );
       } catch (err: any) {
         return {

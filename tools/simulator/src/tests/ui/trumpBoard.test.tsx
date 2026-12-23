@@ -130,6 +130,7 @@ describe("盤面の切札（#734 段2）", () => {
     const card = (r: any) => r.root.findByProps({ "data-testid": "trump-card-0" });
     TestRenderer.act(() => card(renderer).props.onClick());
     const detail = JSON.stringify(renderer.toJSON());
+    expect(detail).toContain("自分の兵士は <革命ドロー> を持つ"); // 切札の能力（公式の trumpAbility）
     expect(detail).toContain("革命ドロー");
     expect(detail).toContain("ライフの一番上からカードを1枚引き、手札に加える。");
 

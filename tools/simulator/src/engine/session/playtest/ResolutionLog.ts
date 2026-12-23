@@ -1,4 +1,4 @@
-import type { CanonicalGameEvent, RequestTargetChangedEvent } from "../../../domain/log/CanonicalMatchLog";
+import type { CanonicalGameEvent, RequestResolvedEvent, RequestTargetChangedEvent } from "../../../domain/log/CanonicalMatchLog";
 import type { TargetSelection } from "../../../domain/decision/DecisionCatalog";
 import type { PlayerKey } from "../../../domain/decision/DecisionSource";
 import { PlaytestTargetPresenter } from "../../decision/PlaytestTargetPresenter";
@@ -21,34 +21,36 @@ function isConditional(actionId: string): boolean {
   return effect.length > 0 && ("guardCondition" in effect[0] || effect.every((step) => isCheck(step) || isIfOnly(step)));
 }
 
-export interface NoEffect {
-  readonly requestId: string;
-  readonly controller: string;
-  readonly actionName: string;
-  readonly reason: string;
-  /** 解決が終わったか。キーカードが2枚のときは、墓地の一番上を選ぶまで終わらないので、効果の後で記録が分かれる */
-  readonly isResolved: boolean;
+/** 切札を選ぶアクションか。表にできる裏切札がなくても使えて、そのときは何も起きない */
+function isTrumpSelecting(actionId: string): boolean {
+  return (getPresentationRules().actions.find((a) => a.id === actionId)?.effect ?? []).some((step: any) => "selectTrump" in step);
+}
+
+/**
+ * リクエストの効果の記録。解決の始まりから、ステージを離れる（即時なら解決が終わる）まで。
+ * 途中に選択が入ると、1つの解決がいくつもの判断にまたがるので、matchEvents には対戦の初めからの記録を渡す。
+ * 始まりが見つからなければ undefined。
+ */
+export function effectEvents(matchEvents: readonly CanonicalGameEvent[], requestId: string): readonly CanonicalGameEvent[] | undefined {
+  const start = matchEvents.findIndex((e) => e.type === "request.resolve.started" && e.requestId === requestId);
+  if (start < 0) return undefined;
+  const after = matchEvents.slice(start);
+  const end = after.findIndex((e) => (e.type === "stage.popped" || e.type === "request.resolved") && e.requestId === requestId);
+  return end < 0 ? after : after.slice(0, end);
+}
+
+/**
+ * 解決が終わったリクエストが、効果を発揮しなかった理由。発揮したときと、記録からは分からないときは undefined。
+ * 対象を失ったこと（common-action.rst「対象条件を確認」）は、解決が終わった記録に書いてある。ほかは、効果の跡がないことから決める。
+ */
+export function noEffectReason(resolved: RequestResolvedEvent, matchEvents: readonly CanonicalGameEvent[]): string | undefined {
+  if (resolved.effectSkipped) return "対象を失い";
+  const effect = effectEvents(matchEvents, resolved.requestId);
+  if (!effect || effect.some(isTrace)) return undefined;
+  return isConditional(resolved.actionRef) ? "条件に合わず" : isTrumpSelecting(resolved.actionRef) ? "選べるものがなく" : undefined;
 }
 
 const actionNameOf = (actionId: string) => getPresentationRules().actions.find((a) => a.id === actionId)?.name ?? actionId;
-
-/** 効果を発揮しなかったリクエストを、記録から拾う。対象を失ったもの（common-action.rst「対象条件を確認」）と、効果の条件に合わなかったもの */
-export function findNoEffects(events: readonly CanonicalGameEvent[]): NoEffect[] {
-  const found: NoEffect[] = [];
-  events.forEach((e, start) => {
-    if (e.type === "request.resolved" && e.effectSkipped) {
-      found.push({ requestId: e.requestId, controller: e.controller, actionName: actionNameOf(e.actionRef), reason: "対象を失い", isResolved: true });
-    }
-    if (e.type !== "request.resolve.started" || !isConditional(e.actionRef)) return;
-    const { requestId, controller, actionRef } = e;
-    const after = events.slice(start);
-    const resolved = after.find((x) => x.type === "request.resolved" && x.requestId === requestId);
-    const end = after.findIndex((x) => x === resolved || (x.type === "stage.popped" && x.requestId === requestId));
-    if (end < 0 || after.slice(0, end).some(isTrace) || (resolved?.type === "request.resolved" && resolved.effectSkipped)) return;
-    found.push({ requestId, controller, actionName: actionNameOf(actionRef), reason: "条件に合わず", isResolved: resolved !== undefined });
-  });
-  return found;
-}
 
 /** 対象が変わったリクエストの文。例: "「ダウン」の対象: Player A の 英雄 ♥Q → Player A の 一般兵 ♠5" */
 export function describeTargetChange(event: RequestTargetChangedEvent, state: any, viewer: PlayerKey | undefined): { actionName: string; change: string } {

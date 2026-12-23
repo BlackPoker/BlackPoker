@@ -80,10 +80,9 @@ describe("対戦の記録の不具合（#734、実装計画の順7）", () => {
       refresh(g.session);
       act(g.session, { action: "action.deathLance", target: target.unitId });
       passAll(g.session);
-      // キーカードが2枚なので、効果の後で墓地の一番上を選び、それから解決が終わる
+      // キーカードが2枚なので、効果の後で墓地の一番上を選び、それから解決が終わる。理由は、解決が終わったときに書く
       expect(g.log.both.filter((l) => l.startsWith("[RESOLVE]"))).toEqual([
-        ...(isSkipped ? [`[RESOLVE] 「死の槍」は条件に合わず、効果を発揮しませんでした (発動者: ${g.name[g.me]})`] : []),
-        `[RESOLVE] 「死の槍」が解決されました (発動者: ${g.name[g.me]})`,
+        `[RESOLVE] 「死の槍」${isSkipped ? "は条件に合わず、効果を発揮せずに解決されました" : "が解決されました"} (発動者: ${g.name[g.me]})`,
       ]);
       expect(flashes(g).includes("条件に合わず")).toBe(isSkipped);
     });

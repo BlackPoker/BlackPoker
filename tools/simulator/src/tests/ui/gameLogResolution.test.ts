@@ -1,0 +1,122 @@
+/** 記録と知らせの文が、解決で本当に起きたことと合うか（#734 段2 の検証で見つかったもの） */
+import { describe, it, expect } from "vitest";
+import { ActionFeedbackComposer } from "../../engine/session/playtest/ActionFeedbackComposer";
+import { act, clearField, passAll, putUnit, refresh, setHand, submit, takeCard, Trumps, waiting } from "../rules-vnext/extraGame";
+import { game } from "./gameLogSupport";
+
+const NONE: Trumps = { p1: [], p2: [] };
+const FORTRESS: Trumps = { p1: ["C9"], p2: ["C9"] };
+const pass = (session: any) => submit(session, waiting(session).patterns.findIndex((p) => p.kind === "PASS"));
+
+/** me が、foe の兵士 body（"C6+H4" なら装備兵）に死の槍を使う。before は、対象に選んでから解決するまでにすること */
+function deathLance(trumps: Trumps, keys: [string, string], body: string, before?: (g: ReturnType<typeof game>, target: any) => void) {
+  const g = game(trumps);
+  clearField(g.theirs);
+  const [first, ...more] = body.split("+");
+  const target = putUnit(g.theirs, first);
+  if (more.length > 0) {
+    target.cards.push(...more.map((code) => takeCard(g.theirs, code)));
+    Object.assign(target, { componentId: "character.armedSoldier", kind: "装備兵" });
+  }
+  setHand(g.mine, keys);
+  if (before) setHand(g.theirs, ["S9", "D2"]);
+  const life = g.theirs.life.length;
+  refresh(g.session);
+  act(g.session, { action: "action.deathLance", target: target.unitId });
+  before?.(g, target);
+  passAll(g.session);
+  return { ...g, life: g.theirs.life.length - life };
+}
+const linesOf = (g: { log: any }, start: string) => {
+  const [both, p1, p2] = [g.log.both, g.log.p1, g.log.p2].map((lines: string[]) => lines.filter((l) => l.startsWith(start)));
+  expect(p1).toEqual(both); // どちらの席で見ても同じ
+  expect(p2).toEqual(both);
+  return both;
+};
+
+describe("死の槍と要塞：防いだときだけ「防ぎました」と書く", () => {
+  it.each([
+    ["割り切れない（何も起きない）", ["S5", "D3"], "C4", 0, false],
+    ["割り切れる（兵士がライフへ戻り、5点を防ぐ）", ["S5", "D2"], "C4", 1, true],
+    ["割り切れる装備兵（2枚とも戻る）", ["S5", "D2"], "C6+H4", 2, true],
+  ] as const)("%s", (_, keys, body, life, isPrevented) => {
+    const g = deathLance(FORTRESS, [...keys], body);
+    expect(g.life).toBe(life);
+    expect(linesOf(g, "[切札]")).toEqual(isPrevented ? [`[切札] ${g.name[g.foe]} の 要塞 が、「死の槍」のダメージを防ぎました`] : []);
+    expect(linesOf(g, "[RESOLVE]")).toEqual([
+      `[RESOLVE] 「死の槍」${isPrevented ? "が解決されました" : "は条件に合わず、効果を発揮せずに解決されました"} (発動者: ${g.name[g.me]})`,
+    ]);
+    expect(linesOf(g, "[DAMAGE]")).toEqual([]);
+  });
+});
+
+describe("効果を発揮しなかった理由は、解決が終わったときに、1回だけ書く", () => {
+  it.each([["要塞なし", NONE], ["要塞あり", FORTRESS]] as const)("対象を失った死の槍（%s）", (_, trumps) => {
+    const g = deathLance(trumps, ["S5", "D2"], "C4", ({ session }, target) => {
+      pass(session);
+      act(session, { action: "action.down", target: target.unitId }); // 先に解決して、対象の兵士が墓地へ行く
+    });
+    expect(linesOf(g, "[RESOLVE]")).toEqual([
+      `[RESOLVE] 「ダウン」が解決されました (発動者: ${g.name[g.foe]})`,
+      `[RESOLVE] 「死の槍」は対象を失い、効果を発揮せずに解決されました (発動者: ${g.name[g.me]})`,
+    ]);
+    expect(linesOf(g, "[切札]")).toEqual([]);
+  });
+
+  it.each([["クイックオープン", "action.quickOpen"], ["メインオープン", "action.open"]] as const)("裏切札がないときの%s", (name, action) => {
+    for (const [trumps, isOpened] of [[FORTRESS, false], [{ p1: ["-C9"], p2: ["-C9"] }, true]] as const) {
+      const g = game(trumps);
+      clearField(g.mine);
+      ["-C6", "-C7"].forEach((spec) => putUnit(g.mine, spec)); // メインオープンのコスト
+      setHand(g.mine, ["S5", "D2"]);
+      refresh(g.session);
+      act(g.session, { action });
+      passAll(g.session);
+      expect(linesOf(g, "[RESOLVE]")).toEqual([
+        `[RESOLVE] 「${name}」${isOpened ? "が解決されました" : "は選べるものがなく、効果を発揮せずに解決されました"} (発動者: ${g.name[g.me]})`,
+      ]);
+    }
+  });
+});
+
+describe("死の槍のダメージ", () => {
+  it.each([
+    ["兵士が1枚", ["S5", "D2"], "C4", 1, 5],
+    ["兵士が2枚（装備兵）", ["S5", "D2"], "C6+H4", 2, 5],
+    ["戻った枚数とダメージが同じ", ["SA", "D2"], "C4", 1, 1],
+  ] as const)("%s：戻った札を引かずに、受けた点を書く", (_, keys, body, returned, damage) => {
+    const g = deathLance(NONE, [...keys], body);
+    expect(g.life).toBe(returned - damage);
+    expect(g.log.both.filter((l) => l.startsWith("[DAMAGE]"))).toEqual([`[DAMAGE] ${g.name[g.foe]} に ${damage} ダメージ！ (残りライフ: 10枚以上)`]);
+  });
+
+  it("ライフへ戻った兵士を「墓地へ送られました」と書かず、戻ったと書く", () => {
+    for (const trumps of [NONE, FORTRESS]) {
+      const g = deathLance(trumps, ["S5", "D2"], "C4");
+      expect(linesOf(g, "[DEFEATED]")).toEqual([]);
+      expect(linesOf(g, "[STATE]")).toEqual([`[STATE] ${g.name[g.foe]} の 一般兵 がライフへ戻りました`]);
+    }
+  });
+});
+
+describe("画面の上に出す知らせ", () => {
+  const notices = (events: any) => ActionFeedbackComposer.compose(events).map((f) => `${f.mainText}${f.subText ? ` / ${f.subText}` : ""}`);
+
+  it("プレイヤーの名前を2回書かない", () => {
+    const unit = { actorName: "Player A", unitLabel: "Player A の 一般兵", unitId: "u", id: "e", stateVersion: 1, message: "", level: "event" };
+    expect(notices([{ ...unit, kind: "UNIT_STATE_CHANGED", fromState: "charge", toState: "drive" }])).toEqual(["Player A の 一般兵 / CHARGE → DRIVE"]);
+  });
+
+  it("キーカードが2枚の再会：公開した札と、解決を、1回ずつ知らせる", () => {
+    const g = game(NONE);
+    const card = takeCard(g.mine, "H7");
+    g.mine.grave.push({ unitId: "in-grave", kind: "ダメージ", cards: [card], labels: [] });
+    setHand(g.mine, ["H5", "H6"]);
+    refresh(g.session);
+    act(g.session, { action: "action.reunion" });
+    passAll(g.session, (q) => Math.max(0, q.patterns.findIndex((p) => (q.catalog.effectSelections?.[p.effectSelectionRef!] as any)?.selectedValues?.includes(card.id))));
+    const shown = notices(g.log.events);
+    expect(shown.filter((s) => s.includes("解決されました"))).toEqual([`${g.name[g.me]}「再会」 / 解決されました`]);
+    expect(shown).toContain(`${g.name[g.me]} が墓地から ♡7 を公開しました`);
+  });
+});

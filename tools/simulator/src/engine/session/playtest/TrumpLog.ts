@@ -93,23 +93,29 @@ function damageTargets(effect: any): string[] {
   return [...own, ...Object.values(effect).flatMap(damageTargets)];
 }
 
-/** dealDamage の対象の言葉が、どのプレイヤーか。分からなければ undefined（防いだとは書かない） */
-function damagedPlayer(target: string, request: any, state: any): string | undefined {
+/**
+ * dealDamage の対象の言葉が、どのプレイヤーか。分からなければ undefined（防いだとは書かない）。
+ * 対象のユニットは、ダメージの前に場を離れることがある（死の槍）。そのときは、効果の記録で、だれの場から動いたかを見る。
+ */
+function damagedPlayer(target: string, request: any, state: any, effect: readonly CanonicalGameEvent[]): string | undefined {
   const targets: any[] = request.targets ?? [];
   if (target === "targetPlayer") return targets.find((t) => t.type === "player")?.targetPlayerKey;
   if (target !== "targetOwner") return undefined;
   const unitId = targets.find((t) => t.type === "unit")?.unitId;
-  return playerKeys(state).find((key) => [...(state.players[key].field ?? []), ...trumpsOf(state, key)].some((u) => u.unitId === unitId));
+  const owner = playerKeys(state).find((key) => [...(state.players[key].field ?? []), ...trumpsOf(state, key)].some((u) => u.unitId === unitId));
+  if (owner) return owner;
+  const movedFrom = new Set(effect.flatMap((e) => (e.type === "card.moved" && e.from.kind === "zone" && (e.from.zone === "field" || e.from.zone === "trump") ? [e.from.playerId] : [])));
+  return movedFrom.size === 1 ? [...movedFrom][0] : undefined;
 }
 
 /**
- * 切札が防いだダメージの文。
+ * 切札が防いだダメージの文。効果を発揮したリクエストにだけ使う。
  * エンジンは、ダメージのないアクションでも「防ぐ人」を決めておくので、効果にその人へのダメージがあるときだけ書く。
  */
-export function describePreventedDamage(request: any, state: any, playerName: PlayerName): string[] {
+export function describePreventedDamage(request: any, state: any, effect: readonly CanonicalGameEvent[], playerName: PlayerName): string[] {
   const protectedPlayers: readonly string[] = request.damagePreventedFor ?? [];
   if (protectedPlayers.length === 0) return [];
-  const hit = new Set(damageTargets(request.action?.effect).map((t) => damagedPlayer(t, request, state)));
+  const hit = new Set(damageTargets(request.action?.effect).map((t) => damagedPlayer(t, request, state, effect)));
   return protectedPlayers
     .filter((key) => hit.has(key))
     .map((key) => {

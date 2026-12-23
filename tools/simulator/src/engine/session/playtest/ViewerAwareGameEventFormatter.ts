@@ -6,6 +6,7 @@ import { PlayerKey } from "../../../domain/decision/DecisionSource";
 import {
   CanonicalGameEvent,
   CardRevealedEvent,
+  RequestResolvedEvent,
   ZoneShuffledEvent,
 } from "../../../domain/log/CanonicalMatchLog";
 import {
@@ -15,7 +16,7 @@ import {
 } from "./PlaytestPresentationEvent";
 import { getPresentationRules } from "./PresentationRules";
 import { findLifeLosses } from "./LifeLog";
-import { describeTargetChange, findNoEffects } from "./ResolutionLog";
+import { describeTargetChange, effectEvents, noEffectReason } from "./ResolutionLog";
 import { describeJudgeRule, describePreventedDamage, findTrumpChanges } from "./TrumpLog";
 
 function formatCardCodeDisplay(code?: string): string {
@@ -58,12 +59,14 @@ export class ViewerAwareGameEventFormatter {
   /**
    * 前後の State と解決アクション情報から、閲覧者視点に合わせたプレゼンテーションイベント配列を生成します。
    * viewerPlayerId が undefined の場合は、2人で1つの記録を見る対戦（Pass-and-Play）用です。2人とも見てよいものだけを出力します。
+   * canonicalEvents は、この遷移の間の記録。matchEvents は、対戦の初めからの記録（判断をまたぐ解決の、始まりを見るため）です。
    */
   static formatStateTransition(
     prevState: any,
     nextState: any,
     viewerPlayerId?: PlayerKey,
-    canonicalEvents?: readonly CanonicalGameEvent[]
+    canonicalEvents?: readonly CanonicalGameEvent[],
+    matchEvents: readonly CanonicalGameEvent[] = canonicalEvents ?? []
   ): PlaytestPresentationEvent[] {
     const events: PlaytestPresentationEvent[] = [];
     if (!prevState || !nextState) return events;
@@ -201,12 +204,6 @@ export class ViewerAwareGameEventFormatter {
     }
 
     // 2. Stage リクエスト解決の検知
-    const noEffects = findNoEffects(canonicalEvents ?? []);
-    for (const { requestId, controller, actionName, reason, isResolved } of noEffects) {
-      if (isResolved) continue; // 下の [RESOLVE] の行に書く
-      const text = `「${actionName}」は${reason}、効果を発揮しませんでした`;
-      events.push(createEvent("GENERIC", `[RESOLVE] ${text} (発動者: ${getPlayerName(controller)})`, "event", { sourceRequestId: requestId, flash: { badge: "不発", text } }));
-    }
     const calculatedDamageByPlayer: Record<string, number> = {};
     const prevStageHistory = prevState.stage?.history || [];
     const nextStageHistory = nextState.stage?.history || [];
@@ -254,8 +251,9 @@ export class ViewerAwareGameEventFormatter {
           continue;
         }
 
-        const noEffect = noEffects.find((n) => n.requestId === (res.id || res.requestId));
-        const resolvedText = noEffect ? `${noEffect.reason}、効果を発揮せずに解決されました` : "解決されました";
+        const resolvedEvent = canonicalEvents?.find((e): e is RequestResolvedEvent => e.type === "request.resolved" && e.requestId === (res.id || res.requestId));
+        const noEffect = resolvedEvent && noEffectReason(resolvedEvent, matchEvents);
+        const resolvedText = noEffect ? `${noEffect}、効果を発揮せずに解決されました` : "解決されました";
         events.push(
           createEvent(
             "ACTION_RESOLVED",
@@ -275,7 +273,8 @@ export class ViewerAwareGameEventFormatter {
           )
         );
 
-        for (const text of describePreventedDamage(res, prevState, getPlayerName)) {
+        const effect = effectEvents(matchEvents, res.id || res.requestId) ?? [];
+        for (const text of noEffect ? [] : describePreventedDamage(res, prevState, effect, getPlayerName)) {
           events.push(createEvent("TRUMP_EFFECT", `[切札] ${text}`, "event", { sourceRequestId: res.id || res.requestId, flash: { badge: "切札", text } }));
         }
 
@@ -559,9 +558,10 @@ export class ViewerAwareGameEventFormatter {
         );
       };
 
-      // 切札のアクション（革命ドロー、反撃など）で減った分があれば、理由ごとに分けて書く
+      // ダメージと、切札のアクション（革命ドローなど）で減った分は、対戦の記録から、理由ごとに書く。
+      // ライフの枚数の差で数えると、同じ解決でライフに戻った札の分だけ少なくなる（死の槍）
       const losses = findLifeLosses(canonicalEvents ?? [], pKey, prevLife);
-      if (losses.some((l) => l.actionName)) {
+      if (losses.some((l) => l.kind === "damage" || l.actionName)) {
         for (const { kind, count, remaining, actionName } of losses) {
           if (kind === "draw") pushDraw(count, remaining, actionName);
           else pushDamage(count, remaining, actionName ? undefined : calculatedDamageByPlayer[pKey], actionName);
@@ -583,34 +583,25 @@ export class ViewerAwareGameEventFormatter {
       }
     }
 
-    // 5. フィールド -> 墓地移動の検知 (ユニット破壊/相打ち)
+    // 5. 場を離れたユニットの検知 (ユニット破壊/相打ち、ライフへ戻る)
     // E-4: #eset 等の末尾 slice を廃止
     for (const pKey of ["p1", "p2"]) {
       const prevGrave = Array.isArray(prevState.players?.[pKey]?.grave) ? prevState.players[pKey].grave.length : 0;
       const nextGrave = Array.isArray(nextState.players?.[pKey]?.grave) ? nextState.players[pKey].grave.length : 0;
       const pName = getPlayerName(pKey);
+      const nextFieldIds = new Set(nextState.players?.[pKey]?.field?.map((u: any) => u.unitId) || []);
 
-      if (nextGrave > prevGrave) {
-        const nextFieldIds = new Set(nextState.players?.[pKey]?.field?.map((u: any) => u.unitId) || []);
-
-        for (const u of prevState.players?.[pKey]?.field || []) {
-          if (!nextFieldIds.has(u.unitId)) {
-            const unitLabel = getUnitDisplayName(u, prevState.players?.[pKey]?.field);
-            const fullUnitName = `${pName} の ${unitLabel}`;
-            events.push(
-              createEvent(
-                "UNIT_DEFEATED",
-                `[DEFEATED] ${fullUnitName} が墓地へ送られました`,
-                "event",
-                {
-                  actorPlayerId: pKey as PlayerKey,
-                  actorName: pName,
-                  unitId: u.unitId,
-                  unitLabel: fullUnitName,
-                }
-              )
-            );
-          }
+      for (const u of prevState.players?.[pKey]?.field || []) {
+        if (nextFieldIds.has(u.unitId)) continue;
+        const fullUnitName = `${pName} の ${getUnitDisplayName(u, prevState.players?.[pKey]?.field)}`;
+        const unit = { actorPlayerId: pKey as PlayerKey, actorName: pName, unitId: u.unitId, unitLabel: fullUnitName };
+        // 死の槍は、兵士をライフへ戻す。戻った札は、続くダメージで墓地へ行くことがあるので、終わった後の置き場では決められない
+        const left = canonicalEvents?.find((e) => e.type === "card.moved" && e.from.kind === "zone" && e.from.zone === "field" && u.cards?.some((c: any) => c.id === e.cardId));
+        if (left?.type === "card.moved" && left.to.kind === "zone" && left.to.zone === "life") {
+          const text = `${fullUnitName} がライフへ戻りました`;
+          events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", { ...unit, flash: { badge: "ライフへ", text } }));
+        } else if (nextGrave > prevGrave) {
+          events.push(createEvent("UNIT_DEFEATED", `[DEFEATED] ${fullUnitName} が墓地へ送られました`, "event", unit));
         }
       }
     }
@@ -704,12 +695,13 @@ export class ViewerAwareGameEventFormatter {
 
         events.push(
           createEvent(
-            "ACTION_RESOLVED",
+            "GENERIC",
             `[カード公開] ${actorName} が${zoneDisplay}から ${cardDisplay} を公開しました`,
             "action",
             {
               actorPlayerId: rev.revealedBy,
               actorName,
+              flash: { badge: "公開", text: `${actorName} が${zoneDisplay}から ${cardDisplay} を公開しました` },
             }
           )
         );
@@ -724,12 +716,13 @@ export class ViewerAwareGameEventFormatter {
         const count = shuf.zone === "life" ? formatLifeCount(shuf.cardCount, shuf.playerId, viewerPlayerId) : `${shuf.cardCount}枚`;
         events.push(
           createEvent(
-            "ACTION_RESOLVED",
+            "GENERIC",
             `[シャッフル] ${actorName} が${zoneDisplay} (${count}) をシャッフルしました`,
             "action",
             {
               actorPlayerId: shuf.playerId,
               actorName,
+              flash: { badge: "シャッフル", text: `${actorName} が${zoneDisplay} (${count}) をシャッフルしました` },
             }
           )
         );

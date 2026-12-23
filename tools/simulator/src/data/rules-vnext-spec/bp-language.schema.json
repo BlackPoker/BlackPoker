@@ -444,7 +444,7 @@
           "type": "object",
           "x-unread": true,
           "additionalProperties": false,
-          "description": "人が読むための文。`summary`（短い説明）と `ability`（能力の文）。対戦の動きには使わない。",
+          "description": "人が読むための文。`summary`（短い説明）と `ability`（能力の文）。対戦の動きには使わない。画面の切札の詳細に `ability` が出るので、表切札には、公式の能力の文を必ず書く（能力がない切札は「なし」）。",
           "properties": { "summary": { "type": "string", "description": "短い説明。" }, "ability": { "type": "string", "description": "能力の文。" } }
         }
       }

@@ -16,9 +16,9 @@ export function record(session: GameSession): Log {
     const seen = session.logRecorder.getMatchLog().events.length;
     const step = original(response);
     const after = copy(session.state);
-    const events = session.logRecorder.getMatchLog().events.slice(seen);
+    const all = session.logRecorder.getMatchLog().events, events = all.slice(seen);
     for (const viewer of ["both", "p1", "p2"] as const) {
-      const shown = ViewerAwareGameEventFormatter.formatStateTransition(before, after, viewer === "both" ? undefined : viewer, events);
+      const shown = ViewerAwareGameEventFormatter.formatStateTransition(before, after, viewer === "both" ? undefined : viewer, events, all);
       log[viewer].push(...shown.map((e) => e.message));
       if (viewer === "both") log.events.push(...shown);
     }

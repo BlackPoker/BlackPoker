@@ -389,6 +389,12 @@ export function validateRuleDocument(doc: any, names: KnownNames): LanguageIssue
     }
   }
 
+  // 能力の文がなくても対戦は動くので、書き忘れると、画面の切札の詳細に何も出ないまま気づけない
+  (Array.isArray(doc?.components) ? doc.components : []).forEach((component: any, i: number) => {
+    if (component?.type !== "trump" || component.unitCondition?.face !== "up" || component.text?.ability) return;
+    issues.push({ path: ["components", i], message: "表切札には、text.ability に公式の能力の文を書く（能力がない切札は「なし」）" });
+  });
+
   // 形が違うアクションは、つながりを調べても意味がないので、先に形を直してもらう
   (Array.isArray(doc?.actions) ? doc.actions : []).forEach((action: any, i: number) => {
     const isInside = (path: RulePath) => path[0] === "actions" && path[1] === i;

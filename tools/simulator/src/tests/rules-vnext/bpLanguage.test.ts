@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
+import { parse } from "yaml";
 import { lintSchema, languageSchema } from "../../cli/bpLanguage/schema";
 import { readRuleFiles, RuleFile, validateRuleFiles } from "../../cli/bpLanguage/files";
 import { readDocs, renderDocs, SECTIONS } from "../../cli/bpLanguage/docs";
@@ -18,6 +20,14 @@ describe("BP言語の検査", () => {
     const changed: RuleFile[] = files.map((f) => (f === target ? { ...f, text: f.text.replace(before, after) } : f));
     return validateRuleFiles(changed);
   };
+
+  it("表切札の能力の文は、公式の一覧の trumpAbility と同じ", () => {
+    const official = parse(readFileSync(new URL("../../../../actionlist/original/act-frame.yaml", import.meta.url), "utf8"));
+    const abilityOf = (name: string) => official.trumpList.flatMap((entry: any) => entry.trumps ?? []).find((t: any) => t.trumpName === name)?.trumpAbility.trim();
+    const trumps = files.flatMap((f) => parse(f.text).components ?? []).filter((c: any) => c.type === "trump" && c.unitCondition?.face === "up");
+    expect(trumps.length).toBeGreaterThanOrEqual(2);
+    expect(trumps.map((t) => [t.name, t.text?.ability])).toEqual(trumps.map((t) => [t.name, abilityOf(t.name)]));
+  });
 
   it("スキーマ自身に書き間違いがない", () => {
     expect(lintSchema()).toEqual([]);
@@ -111,6 +121,7 @@ describe("BP言語の検査", () => {
       ["0で割る", "examples/counter.yaml", "targetRequest.keyCards.count == 2", "targetRequest.keyCards.count % 0 == 0", "0 は書けない"],
       ["小数の枚数", "examples/draw.yaml", "amount: 2", "amount: 1.5", "書けない"],
       ["重なった id", "examples/up.yaml", "id: action.up", "id: action.down", "「action.down」は examples/down.yaml にもある"],
+      ["表切札の能力の文の書き忘れ", "examples/fortress.yaml", "      ability: 対戦相手がキーカードに", "      summary: 対戦相手がキーカードに", "text.ability に公式の能力の文を書く"],
       ["1つの項目に命令を2つ", "examples/up.yaml", "      - createFog:", "      - cleanupFogs: {}\n        createFog:", "1 つだけ書く"],
     ];
     it.each(cases)("%s", (_label, file, before, after, expected) => {
