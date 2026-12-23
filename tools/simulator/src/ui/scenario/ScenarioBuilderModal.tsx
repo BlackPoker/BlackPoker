@@ -68,6 +68,8 @@ export interface ScenarioBuilderModalProps {
   readonly initialPolicyId?: PlaytestPolicyId;
   readonly initialChallengeDefinition?: ChallengeDefinitionV1;
   readonly initialRareCardSelections?: SelectionsBySeat;
+  /** 共有 URL を読んだときの警告。後ろの画面の通知は隠れるので、ここにも出す */
+  readonly loadWarning?: string;
 }
 
 /**
@@ -155,6 +157,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
   initialPolicyId,
   initialChallengeDefinition,
   initialRareCardSelections,
+  loadWarning,
 }) => {
   // 利用可能な公式環境一覧（simulatorImplemented === true のみ。Core Battle は対象外）
   // 通常対戦画面 (getAvailableEnvironments) と同一の順序・定義 (SSOT) を使用
@@ -865,6 +868,16 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
 
         {/* メインコンテンツエリア */}
         <div className="p-6 overflow-y-auto flex-1 flex flex-col gap-6 text-sm">
+          {loadWarning && (
+            <div
+              role="alert"
+              data-testid="scenario-load-warning"
+              className="p-3 rounded-xl text-xs font-mono font-bold bg-amber-50 text-amber-950 border border-amber-300"
+            >
+              {loadWarning}
+            </div>
+          )}
+
           {/* 通知バナー */}
           {shareNotice && (
             <div

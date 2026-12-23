@@ -1,15 +1,9 @@
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { startMatchAttempt } from "../../engine/playtest/PlaytestEnvironmentController";
-import { loadRegulationCatalogForBrowser } from "../../engine/regulation/BrowserRegulationLoader";
 import { OfficialRegulationMatchFactory } from "../../engine/regulation/OfficialRegulationMatchFactory";
-import {
-  getPreGameCardCounts,
-  PRE_GAME_CARD_KINDS,
-  PreGameCardKind,
-} from "../../engine/regulation/PreGameCardKinds";
-import { pickBySeed } from "../../engine/regulation/PreGameCardSelection";
+import { getPreGameCardCounts } from "../../engine/regulation/PreGameCardKinds";
 import { selectPreGameCardsAutomatically } from "../../engine/regulation/PreGameMatchSelections";
 import { SimulatorDeckProfileResolver } from "../../engine/regulation/SimulatorDeckProfileResolver";
 import { reconstructMatch } from "../../engine/replay/ReplayReconstructionService";
@@ -19,29 +13,11 @@ import { buildUndoReconstructParams } from "../../ui/playtest/CoreBattlePlaytest
 import { createReplayPlanFromDiagnosticBundleV1 } from "../../ui/playtest/DiagnosticReplayAdapter";
 import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { buildPlaytestDiagnosticBundleV1 } from "../../ui/playtest/PlaytestDiagnosticBundle";
-import { PRE_GAME_CARD_PANELS, toPreGameSelectionProps } from "../../ui/playtest/preGameCardPanels";
+import { toPreGameSelectionProps } from "../../ui/playtest/preGameCardPanels";
 import { buildReplayViewerReconstructParams } from "../../ui/replay/ReplayViewerModal";
+import { createTrialCatalog, useTrialKind } from "../fixtures/preGameSelections/trialKind";
 
-/** 試しに足す種類：Q を2枚、裏向きのユニットの形で、切札の置き場に置く */
-const trialKind = {
-  field: "trialSelections",
-  label: "試しの札",
-  englishLabel: "Trial Card",
-  countField: "trialCount",
-  zone: "trumps",
-  toZoneEntry: (card, seat) => ({ unitId: `trial-${seat}-${card.id}`, face: "down", cards: [card] }),
-  isSelectable: (card, components) => components.length > 0 && card.rank === "Q",
-  pickAutomatically: (args) => pickBySeed({ ...args, label: "試しの札", seedLabel: "trial-auto" }),
-  usedInScenario: false,
-} as unknown as PreGameCardKind;
-
-const kinds = PRE_GAME_CARD_KINDS as unknown as PreGameCardKind[];
-const panels = PRE_GAME_CARD_PANELS as Record<string, any>;
-
-const originalCatalog = loadRegulationCatalogForBrowser();
-const strategyFrame = originalCatalog.frames.get("strategy")!;
-const frame = { ...strategyFrame, setup: { ...strategyFrame.setup, trialCount: 2 } };
-const catalog = { ...originalCatalog, frames: new Map([...originalCatalog.frames, ["strategy", frame]]) };
+const { frame, catalog } = createTrialCatalog();
 const fullRulePackage = loadRulePackageForBrowser();
 
 const card = (suit: string, rank: string, occurrence = 0) => ({ suit, rank, occurrence });
@@ -72,14 +48,7 @@ const trumpsOf = (state: any, seat: string) => state.players[seat].trumps.map((u
 
 /** 種類を1つ足すとき、ほかの所を直さなくてよいことを確かめる (#719 の To-Be 3) */
 describe("対戦の前に選ぶ札の種類を、表に1行足すだけで足せる", () => {
-  beforeAll(() => {
-    kinds.unshift(trialKind);
-    panels.trialSelections = { ...PRE_GAME_CARD_PANELS.rareCardSelections, testId: "trial", purpose: "試しの札にするカード" };
-  });
-  afterAll(() => {
-    kinds.shift();
-    delete panels.trialSelections;
-  });
+  useTrialKind();
 
   it("選んだ札が置き場に置かれ、ほかの札の数はずれない", () => {
     const { session, activeMatch } = startReady();

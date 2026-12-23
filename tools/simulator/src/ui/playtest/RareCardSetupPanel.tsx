@@ -3,7 +3,7 @@ import { SelectionsBySeat } from "../../engine/regulation/PreGameCardKinds";
 import { PreGameCardSetupPanel, PreGameCardSetupPanelProps } from "./PreGameCardSetupPanel";
 
 export interface RareCardSetupPanelProps
-  extends Omit<PreGameCardSetupPanelProps, "field" | "count" | "excluded" | "isSelectable"> {
+  extends Omit<PreGameCardSetupPanelProps, "field" | "count" | "excluded"> {
   /** 必要レアカード枚数 */
   readonly rareCardCount: number;
   /** 排他除外カード（シナリオ手札で使用済みのカード） */

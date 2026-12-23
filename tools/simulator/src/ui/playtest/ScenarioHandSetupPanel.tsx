@@ -2,7 +2,7 @@ import React from "react";
 import { PreGameCardSetupPanel, PreGameCardSetupPanelProps } from "./PreGameCardSetupPanel";
 
 export interface ScenarioHandSetupPanelProps
-  extends Omit<PreGameCardSetupPanelProps, "field" | "count" | "excluded" | "isSelectable"> {
+  extends Omit<PreGameCardSetupPanelProps, "field" | "count" | "excluded"> {
   /** 必要シナリオ手札枚数 */
   readonly scenarioHandCount: number;
 }

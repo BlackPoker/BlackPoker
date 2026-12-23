@@ -90,6 +90,25 @@ describe("カスタムシナリオの共有 URL と、対戦前に選んだ札 (
     expect(parsed.warnings[0]).toContain("Player A のレアカード設定が無効です");
   });
 
+  it("読めるが、その形式で使えない選択は、わけを警告して使わない", () => {
+    const url = serializePlaytestShareUrl(
+      { environmentId: scenario.environmentId, mode: "humanVsHuman", scenarioDefinition: scenario, rareCardSelections },
+      catalog
+    );
+    for (const [value, reason] of [
+      ["S.A.5", "指定されたレアカード (♠A (#6)) はデッキ内に存在しません。"],
+      ["S.A.0,H.3.0", "レアカードの指定件数 (2) が必要件数 (1) と一致しません。"],
+      ["S.99.0", "指定されたレアカード (♠99) はデッキ内に存在しません。"],
+    ]) {
+      const parsed = parsePlaytestShareUrl(url.replace("rc1=S.A.0", `rc1=${value}`), catalog);
+      if (parsed.kind !== "READY") throw new Error(parsed.kind);
+      expect(parsed.config.rareCardSelections).toEqual({ p2: rareCardSelections.p2 });
+      expect(parsed.warnings).toEqual([
+        `Player A のレアカード設定は使えないため、既定の札にしました: "${value}" (${reason})`,
+      ]);
+    }
+  });
+
   it("レアカードを使わない形式のシナリオには入らず、付いていても警告して使わない", () => {
     const other = { ...scenario, environmentId: "official:standard-pack" };
     const url = serializePlaytestShareUrl(

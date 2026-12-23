@@ -15,9 +15,10 @@ import {
   startMatchAttempt,
   extractRegulationId,
 } from "../../engine/playtest/PlaytestEnvironmentController";
-import { SimulatorDeckProfileResolver } from "../../engine/regulation/SimulatorDeckProfileResolver";
+import { SimulatorDeckProfile, SimulatorDeckProfileResolver } from "../../engine/regulation/SimulatorDeckProfileResolver";
+import { ComponentDefinition } from "../../domain/rules/RulePackage";
 import { RegulationRulePackageSelector } from "../../engine/regulation/RegulationRulePackageSelector";
-import { pickPreGameSelections, PreGameSelections } from "../../engine/regulation/PreGameCardKinds";
+import { pickPreGameSelections, pickSeatSelections, PreGameSelections } from "../../engine/regulation/PreGameCardKinds";
 import { toPreGameSelectionProps } from "./preGameCardPanels";
 import {
   PlaytestMatchMode,
@@ -187,16 +188,32 @@ export const CoreBattlePlaytest: React.FC = () => {
   const [pendingPolicyId, setPendingPolicyId] = useState<PlaytestPolicyId>("playtestConservative");
   const [pendingSelections, setPendingSelections] = useState<PreGameSelections>({});
 
-  // 選択中の環境のデッキと、コンポーネント定義（対戦の前に札を選ぶ欄で使う）
-  const { currentDeckProfile, currentComponents } = useMemo(() => {
+  // 選択中の環境のデッキと、コンポーネント定義（対戦の前に札を選ぶ欄で使う）。始められない環境なら、そのわけ
+  const { currentDeckProfile, currentComponents, environmentError } = useMemo((): {
+    currentDeckProfile?: SimulatorDeckProfile;
+    currentComponents?: readonly ComponentDefinition[];
+    environmentError?: SetupNotice;
+  } => {
     const reg = catalog.regulations.get(extractRegulationId(selectedEnvironmentId) ?? "");
     const frame = reg && catalog.frames.get(reg.frameId);
     const format = reg && catalog.formats.get(reg.formatId);
     if (!reg || !frame || !format) return {};
-    return {
-      currentDeckProfile: SimulatorDeckProfileResolver.resolveDeckProfile(frame, reg.id),
-      currentComponents: RegulationRulePackageSelector.selectRulePackage(fullRulePackage, format, reg, frame).components,
-    };
+    try {
+      return {
+        currentDeckProfile: SimulatorDeckProfileResolver.resolveDeckProfile(frame, reg.id),
+        currentComponents: RegulationRulePackageSelector.selectRulePackage(fullRulePackage, format, reg, frame).components,
+      };
+    } catch (err: any) {
+      return {
+        environmentError: {
+          type: "TECHNICAL_ERROR",
+          title: "対戦環境の準備エラー",
+          message: `「${reg.name}」は、必要な定義がそろっていないため始められません。ほかの対戦環境を選んでください。`,
+          details: err.message,
+          environmentName: reg.name,
+        },
+      };
+    }
   }, [catalog, fullRulePackage, selectedEnvironmentId]);
 
   // Active 設定（現在進行中の対戦セッションの設定。未成立時は null）
@@ -299,6 +316,7 @@ export const CoreBattlePlaytest: React.FC = () => {
   const [isReplayVerifyModalOpen, setIsReplayVerifyModalOpen] = useState(false);
   const [isReplayViewerOpen, setIsReplayViewerOpen] = useState(false);
   const [isScenarioBuilderOpen, setIsScenarioBuilderOpen] = useState(false);
+  const [scenarioLoadWarning, setScenarioLoadWarning] = useState<string | null>(null);
   const [restoredScenarioDefinition, setRestoredScenarioDefinition] = useState<ScenarioDefinitionV1 | null>(null);
   const [replayViewerInitialBundle, setReplayViewerInitialBundle] = useState<unknown | null>(null);
   const [replayViewerInitialSource, setReplayViewerInitialSource] = useState<ReplayViewerSource | null>(null);
@@ -724,7 +742,8 @@ export const CoreBattlePlaytest: React.FC = () => {
         catalog,
         fullRulePackage,
         matchMode: mode,
-        ...pendingSelections,
+        // シナリオの共有 URL は AI の席の札も持つが、ふつうの対戦では使わず、画面の表示どおり自動で選ぶ
+        ...(mode === "humanVsAi" ? pickSeatSelections(pendingSelections, "p1") : pendingSelections),
         allowUnimplemented: isPreviewMode,
       });
 
@@ -913,10 +932,9 @@ export const CoreBattlePlaytest: React.FC = () => {
         setIsScenarioBuilderOpen(true);
 
         if (bootstrap.warnings.length > 0) {
-          setShareNotice({
-            type: "warning",
-            message: `シナリオ共有URLの設定を読み込みました (${bootstrap.warnings.join(", ")})`,
-          });
+          const message = `シナリオ共有URLの設定を読み込みました (${bootstrap.warnings.join(", ")})`;
+          setShareNotice({ type: "warning", message });
+          setScenarioLoadWarning(message);
         } else {
           setShareNotice({
             type: "info",
@@ -2204,6 +2222,7 @@ export const CoreBattlePlaytest: React.FC = () => {
             pendingAutoSeed={pendingAutoSeed}
             seedInput={seedInput}
             onSeedInputChange={setSeedInput}
+            environmentError={environmentError}
             setupNotice={setupNotice}
             shareNotice={shareNotice}
             presetValidationErrors={presetValidationErrors}
@@ -2772,7 +2791,11 @@ export const CoreBattlePlaytest: React.FC = () => {
       {/* 8. Scenario Builder モーダル */}
       <ScenarioBuilderModal
         isOpen={isScenarioBuilderOpen}
-        onClose={() => setIsScenarioBuilderOpen(false)}
+        onClose={() => {
+          setIsScenarioBuilderOpen(false);
+          setScenarioLoadWarning(null);
+        }}
+        loadWarning={scenarioLoadWarning ?? undefined}
         catalog={catalog}
         fullRulePackage={fullRulePackage}
         onStartScenario={handleStartScenario}

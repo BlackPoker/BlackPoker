@@ -13,13 +13,10 @@ import {
 import { SimulatorDeckProfile } from "../../engine/regulation/SimulatorDeckProfileResolver";
 import { getRequiredCount } from "../../engine/regulation/PreGameCardKinds";
 import { ComponentDefinition } from "../../domain/rules/RulePackage";
-import { PreGameCardSetupPanel } from "./PreGameCardSetupPanel";
-import {
-  getPanelKinds,
-  PRE_GAME_CARD_PANELS,
-  PreGameSelectionProps,
-  readPreGameSelectionProps,
-} from "./preGameCardPanels";
+import { PreGameCardCandidate } from "../../engine/regulation/PreGameCardSelection";
+import { PreGameCardSetupArea } from "./PreGameCardSetupPanel";
+import { getPanelKinds, PreGameSelectionProps, readPreGameSelectionProps } from "./preGameCardPanels";
+import { usePreGameCardSetup } from "./usePreGameCardSetup";
 
 import { PlaytestSeedMode } from "./PlaytestSeed";
 
@@ -56,6 +53,8 @@ interface MatchSetupScreenBaseProps {
   /** 対戦 Seed 入力コールバック */
   readonly onSeedInputChange: (seed: string) => void;
 
+  /** 選択中の環境で対戦を始められないわけ。あれば、開始ボタンを押せない */
+  readonly environmentError?: SetupNotice;
   /** セットアップ結果通知 (VALIDATION_ERROR 等) */
   readonly setupNotice?: SetupNotice | null;
   /** 共有 URL 通知 (警告・情報など) */
@@ -95,6 +94,7 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
   pendingAutoSeed,
   seedInput,
   onSeedInputChange,
+  environmentError,
   setupNotice,
   shareNotice,
   presetValidationErrors = [],
@@ -112,29 +112,32 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
   const selectedPolicyOpt = PLAYTEST_POLICY_OPTIONS.find((opt) => opt.id === policyId);
 
   // 対戦の前に選ぶ札（画面に並べる順）
-  const preGameCards = getPanelKinds()
-    .map((kind) => {
-      const count = getRequiredCount(kind, selectedEnvOpt?.setupRequirements);
-      const { confirmed, onConfirm, onReset } = readPreGameSelectionProps(selectionProps, kind.field);
-      const isReady =
-        (confirmed?.p1?.length ?? 0) === count &&
-        (matchMode === "humanVsAi" || (confirmed?.p2?.length ?? 0) === count);
-      return { kind, count, confirmed, onConfirm, onReset, isReady };
-    })
+  const setupEntries = getPanelKinds()
+    .map((kind) => ({
+      kind,
+      count: getRequiredCount(kind, selectedEnvOpt?.setupRequirements),
+      isSelectable: kind.isSelectable && ((candidate: PreGameCardCandidate) => kind.isSelectable!(candidate, components)),
+      ...readPreGameSelectionProps(selectionProps, kind.field),
+    }))
     .filter(({ count }) => count > 0);
-  const firstUnready = preGameCards.find(({ isReady }) => !isReady);
+  const setup = usePreGameCardSetup(setupEntries, matchMode, `${selectedEnvironmentId}|${deckProfile?.id}`);
 
   const isPolicySupported =
     matchMode !== "humanVsAi" ||
     !selectedPolicyOpt?.supportedRegulationIds ||
     (currentRegulationId !== null && selectedPolicyOpt.supportedRegulationIds.includes(currentRegulationId));
 
-  const canStartMatch = !firstUnready && isPolicySupported;
-  const blockedReason = firstUnready
-    ? `${firstUnready.kind.label}の選択を完了してください`
+  const blockedReason = environmentError
+    ? "この対戦環境は始められません"
+    : setup.turn.type === "pick"
+    ? `${setup.turn.entry.kind.label}の選択を完了してください`
+    : setup.turn.type === "handoff"
+    ? "Player B の選択を完了してください"
     : !isPolicySupported
     ? "選択されたAIポリシーはこの対戦環境に対応していません"
     : undefined;
+  const canStartMatch = blockedReason === undefined;
+  const notice = environmentError ?? setupNotice;
 
   return (
     <div className="w-full max-w-2xl mx-auto p-4 sm:p-6 my-2 bg-white rounded-xl border border-zinc-200 shadow-md font-sans">
@@ -162,20 +165,20 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
       </div>
 
       {/* セットアップ通知 / 警告バナー */}
-      {setupNotice && (
+      {notice && (
         <div
           role="alert"
           className="p-3 mb-4 rounded-lg border font-mono bg-red-50 border-red-300 text-red-950 text-xs"
         >
           <div className="flex items-center gap-2 font-bold mb-1">
             <span className="px-1.5 py-0.5 rounded text-[10px] text-white bg-red-600">
-              {setupNotice.type}
+              {notice.type}
             </span>
-            <span>{setupNotice.title}</span>
+            <span>{notice.title}</span>
           </div>
-          <p className="leading-relaxed">{setupNotice.message}</p>
-          {setupNotice.details && (
-            <p className="text-[10px] text-zinc-600 mt-1">{setupNotice.details}</p>
+          <p className="leading-relaxed">{notice.message}</p>
+          {notice.details && (
+            <p className="text-[10px] text-zinc-600 mt-1">{notice.details}</p>
           )}
         </div>
       )}
@@ -365,49 +368,14 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
 
         {/* 対戦の前に選ぶ札（その環境で選ぶものだけ表示） */}
         {deckProfile &&
-          preGameCards.map(({ kind, count, confirmed, onConfirm, onReset }, index) => {
-            const earlier = preGameCards.slice(0, index);
-            const blocker = earlier.find(({ isReady }) => !isReady);
-            const { testId } = PRE_GAME_CARD_PANELS[kind.field];
-            return (
-              <div key={kind.field} className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold font-mono text-zinc-700">
-                  {`${kind.label}設定 (${kind.englishLabel} Selection):`}
-                </label>
-                {blocker ? (
-                  <div
-                    data-testid={`${testId}-setup-locked`}
-                    className="p-4 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-zinc-500 font-mono text-xs"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="text-zinc-400 text-sm">🔒</span>
-                      <span className="font-bold text-zinc-700">{`${kind.label}設定はロックされています`}</span>
-                    </div>
-                    <span className="text-[11px] text-zinc-500">
-                      {`※先に${blocker.kind.label}の選択を完了してください`}
-                    </span>
-                  </div>
-                ) : (
-                  <PreGameCardSetupPanel
-                    key={`${testId}-setup-${selectedEnvironmentId}-${matchMode}-${deckProfile.id}-${count}`}
-                    field={kind.field}
-                    count={count}
-                    deckProfile={deckProfile}
-                    matchMode={matchMode}
-                    confirmedSelections={confirmed ?? {}}
-                    excluded={earlier.map((other) => ({ label: other.kind.label, selections: other.confirmed }))}
-                    isSelectable={kind.isSelectable && ((candidate) => kind.isSelectable!(candidate, components))}
-                    onConfirmSelections={(selections) => onConfirm?.(selections)}
-                    onResetSelections={() => {
-                      // 後の種類は、この選択を見て選んでいるので、一緒に選び直す
-                      onReset?.();
-                      preGameCards.slice(index + 1).forEach((later) => later.onReset?.());
-                    }}
-                  />
-                )}
-              </div>
-            );
-          })}
+          setup.entries.map((entry) => (
+            <div key={entry.kind.field} className="flex flex-col gap-1.5">
+              <label className="text-xs font-bold font-mono text-zinc-700">
+                {`${entry.kind.label}設定 (${entry.kind.englishLabel} Selection):`}
+              </label>
+              <PreGameCardSetupArea setup={setup} entry={entry} deckProfile={deckProfile} />
+            </div>
+          ))}
 
         {/* D. 対戦SEED設定 */}
         <div className="flex flex-col gap-1.5">

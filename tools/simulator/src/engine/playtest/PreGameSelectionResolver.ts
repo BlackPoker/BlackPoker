@@ -64,7 +64,8 @@ export function resolvePreGameSelections(
     if (!matchMode && kind.defaultSelections) {
       // 渡された席だけを調べ、渡されていない席は、対戦の準備が既定の札で補う
       for (const seat of PRE_GAME_SEATS) {
-        const { valid, errors } = given?.[seat] ? validateKind(kind, context, given[seat]) : { valid: true, errors: [] };
+        if (given?.[seat] === undefined || given[seat] === null) continue;
+        const { valid, errors } = validateKind(kind, context, given[seat]);
         if (!valid) return reject(`${label}選択エラー`, errors.join(", "), undefined, false);
       }
       const bothSeats = () => ({

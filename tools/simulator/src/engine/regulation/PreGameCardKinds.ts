@@ -10,7 +10,16 @@
  *
  * 調べ方、同じ札を2回選べない決まり、取り分け、対戦の始まり、再生、1つ戻す、診断データ、共有 URL、
  * 大量対戦の入口は、この表を見て動くので、直さなくてよい。
- * シナリオビルダーで選べるようにするときだけ、`usedInScenario` と `ScenarioBuilderModal.tsx` の欄を足す。
+ *
+ * 【途中の盤面から始めるシナリオでも選ぶ種類（`usedInScenario: true`）のとき】
+ * シナリオの組み立て（`ScenarioCompiler.ts`、`ScenarioAuthoringResolver.ts`）と共有 URL は、この表を見て動く。
+ * 初期盤面設定の画面（`src/ui/scenario/ScenarioBuilderModal.tsx`）だけは、レアカードの名前で書いてあるので、次の5か所を直す。
+ * 1. 初期値：props の `initialRareCardSelections` と、画面の状態 `rareCardSelections`（`CoreBattlePlaytest.tsx` から渡す所も）
+ * 2. 下書き：`authoringDraft` に入れる札
+ * 3. 検証：`ScenarioCompiler` に渡す札と、選び終わったかの判定（`isP1RareReady`・`isP2RareReady`）
+ * 4. 共有：`onShareScenario` に渡す札
+ * 5. 開始：`onStartScenario` に渡す札
+ * 画面の欄と、上の帯に出す札の一覧も要る。
  */
 import type { FrameSetupDefinition } from "../../domain/regulation/RegulationDefinition";
 import type { ComponentDefinition } from "../../domain/rules/RulePackage";
@@ -107,6 +116,13 @@ export function pickPreGameSelections(
     getPreGameCardKinds()
       .filter((kind) => isPicked(kind) && source?.[kind.field])
       .map(({ field }) => [field, source![field]])
+  );
+}
+
+/** 1つの席が選んだ札だけを写す */
+export function pickSeatSelections(source: PreGameSelections, seat: PreGameSeat): PreGameSelections {
+  return Object.fromEntries(
+    Object.entries(pickPreGameSelections(source)).map(([field, bySeat]) => [field, { [seat]: bySeat[seat] }])
   );
 }
 

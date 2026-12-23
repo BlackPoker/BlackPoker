@@ -31,7 +31,10 @@ export interface PreGameCardPanelStyle {
   };
 }
 
-/** 書いた順に画面に並べる。上の種類を選び終わるまで、下の種類は選べない（公式の準備の順） */
+/**
+ * 書いた順に画面に並べる。上の種類を選び終わるまで、下の種類は選べない。
+ * 順は、公式の始め方の順（エクストラなら、切札 → シナリオ手札 → レアカード。`tools/actionlist/original/frame.yaml`）。
+ */
 export const PRE_GAME_CARD_PANELS: Record<PreGameSelectionField, PreGameCardPanelStyle> = {
   scenarioHandSelections: {
     testId: "scenario",

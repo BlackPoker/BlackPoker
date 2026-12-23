@@ -24,7 +24,8 @@ import {
   ChallengeDefinitionV1,
   isChallengeDefinitionV1,
 } from "../../domain/challenge/ChallengeDefinition";
-import type { CardOccurrenceSelection } from "../../engine/regulation/SimulatorDeckProfileResolver";
+import { CardOccurrenceSelection, SimulatorDeckProfileResolver } from "../../engine/regulation/SimulatorDeckProfileResolver";
+import { PreGameSelectionRules, validateKind } from "../../engine/regulation/PreGameMatchSelections";
 import {
   getPreGameCardKinds,
   getRequiredCount,
@@ -99,12 +100,16 @@ export function decodeRareCardSelectionsFromUrlParam(
   return { success: true, selections };
 }
 
-/** URL に入っている、対戦の前に選んだ札を読む。読めないものと、その環境で選ばない種類は、警告して使わない */
+/**
+ * URL に入っている、対戦の前に選んだ札を読む。読めないものと、その環境で選ばない種類は、警告して使わない。
+ * `usableIn` を渡すと、読めても、その形式で使えない札（枚数が違う、デッキにない）を、警告して使わない。
+ */
 function readSelectionsFromParams(
   params: URLSearchParams,
   environmentId: string,
   counts: PreGameCardCounts | undefined,
-  seats: readonly PreGameSeat[]
+  seats: readonly PreGameSeat[],
+  usableIn?: Pick<PreGameSelectionRules, "setup" | "deckProfile">
 ): { readonly selections: PreGameSelections; readonly warnings: string[] } {
   const selections: { [F in PreGameSelectionField]?: SelectionsBySeat } = {};
   const warnings: string[] = [];
@@ -121,13 +126,19 @@ function readSelectionsFromParams(
     for (const seat of seats) {
       const raw = params.get(shareUrlKeys[seat]);
       if (raw === null) continue;
+      const owner = seat === "p1" ? "Player A" : "Player B";
       const decoded = decodeRareCardSelectionsFromUrlParam(raw, label);
       if (decoded.success === false) {
-        const owner = seat === "p1" ? "Player A" : "Player B";
         warnings.push(`${owner} の${label}設定が無効です: "${raw}" (${decoded.error})。`);
-      } else {
-        chosen[seat] = decoded.selections;
+        continue;
       }
+      // 使ってよい札か（`isSelectable`）は、コンポーネント定義が要るので、対戦の始まりで調べる
+      const usable = usableIn && validateKind({ ...kind, isSelectable: undefined }, { ...usableIn, components: [] }, decoded.selections);
+      if (usable?.valid === false) {
+        warnings.push(`${owner} の${label}設定は使えないため、既定の札にしました: "${raw}" (${usable.errors.join(", ")})`);
+        continue;
+      }
+      chosen[seat] = decoded.selections;
     }
     if (chosen.p1 || chosen.p2) selections[field] = chosen;
   }
@@ -150,9 +161,9 @@ function writeSelectionsToParams(
   }
 }
 
-function getFrameSetup(environmentId: string, catalog: RegulationCatalog | undefined) {
+function getFrame(environmentId: string, catalog: RegulationCatalog | undefined) {
   const regulation = catalog?.regulations.get(extractRegulationId(environmentId) ?? "");
-  return regulation && catalog!.frames.get(regulation.frameId)?.setup;
+  return regulation && catalog!.frames.get(regulation.frameId);
 }
 
 export function encodeChallengeDefinitionToUrlParam(def: ChallengeDefinitionV1): string {
@@ -412,12 +423,11 @@ export function parsePlaytestShareUrl(
     }
 
     // 相手の札も盤面に関わるので、対戦モードによらず両方の席を読む
-    const preGame = readSelectionsFromParams(
-      params,
-      def.environmentId,
-      getFrameSetup(def.environmentId, catalog),
-      PRE_GAME_SEATS
-    );
+    const frame = getFrame(def.environmentId, catalog)!;
+    const preGame = readSelectionsFromParams(params, def.environmentId, frame.setup, PRE_GAME_SEATS, {
+      setup: frame.setup,
+      deckProfile: SimulatorDeckProfileResolver.resolveDeckProfile(frame, regId),
+    });
     warnings.push(...preGame.warnings);
 
     return {
@@ -660,7 +670,7 @@ export function serializePlaytestShareUrl(
     }
     params.set("seed", String(def.seed));
     // 相手の札も盤面に関わるので、対戦モードによらず両方の席を入れる
-    writeSelectionsToParams(params, config, PRE_GAME_SEATS, getFrameSetup(def.environmentId, catalog));
+    writeSelectionsToParams(params, config, PRE_GAME_SEATS, getFrame(def.environmentId, catalog)?.setup);
     if (config.challengeDefinition) {
       params.set(
         CHALLENGE_URL_PARAM_KEY,
