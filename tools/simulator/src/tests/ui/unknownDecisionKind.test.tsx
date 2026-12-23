@@ -3,6 +3,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import TestRenderer from "react-test-renderer";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
+import { describeDecisionKind } from "../../ui/decision/decisionKinds";
 import { MobileDecisionDock } from "../../ui/decision/MobileDecisionDock";
 import { extraGame, waiting } from "../rules-vnext/extraGame";
 
@@ -28,6 +29,8 @@ describe("画面が知らない種類の判断", () => {
     expect(dock).not.toContain("行動を選ぶ");
     expect(dock).toContain("知らない種類の判断");
     expect(dock).toContain("FUTURE_CHOICE");
+    // スマートフォンで下から開く画面の見出し。選択肢を選ぶ判断なので、自動で開く（CoreBattlePlaytest）
+    expect(describeDecisionKind(request)).toMatchObject({ layout: "choice", sheetTitle: "知らない種類の判断" });
   });
 
   it("選択肢は並び、選んで決定できる（対戦は止まらない）", () => {

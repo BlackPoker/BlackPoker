@@ -43,6 +43,7 @@ import {
 import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/ViewerAwareGameEventFormatter";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { hideUnitIds } from "../../engine/decision/hiddenNames";
+import { waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { DecisionPolicy } from "../../engine/simulation/DecisionPolicy";
 import { GameStatusBar } from "../game/GameStatusBar";
 import { PlayerBoard } from "../game/PlayerBoard";
@@ -50,6 +51,7 @@ import { StagePanel } from "../game/StagePanel";
 import { MatchSetupScreen } from "./MatchSetupScreen";
 import { DecisionPanel, DecisionPanelDraftState } from "../decision/DecisionPanel";
 import { SetupSelectionPanel } from "../decision/SetupSelectionPanel";
+import { describeDecisionKind } from "../decision/decisionKinds";
 import { GameLog, LogEntry } from "../game/GameLog";
 import { PassAndPlayOverlay } from "../game/PassAndPlayOverlay";
 import { GameOverOverlay } from "../game/GameOverOverlay";
@@ -1921,7 +1923,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     (activeMatchMode === "humanVsHuman" || currentStep.request.playerId === activeHumanSeat) &&
     !isAiProcessing;
 
-  // Immediate アクション実行後等の新しい Human EFFECT_RESOLUTION 判断要求時に Bottom Sheet を自動展開
+  // 選択肢から1つ選ぶ判断（効果の選択、墓地TOP、始める前の選択など）が来たら Bottom Sheet を自動展開
   const lastAutoOpenedDecisionIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -1929,9 +1931,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       !isDesktop &&
       isHumanTurnWaiting &&
       currentStep?.type === "WAITING_FOR_DECISION" &&
-      (currentStep.request.source?.type === "EFFECT_RESOLUTION" ||
-        currentStep.request.source?.type === "ZONE_TOP_SELECTION" ||
-        currentStep.request.source?.type === "SETUP_SELECTION")
+      describeDecisionKind(currentStep.request).layout === "choice"
     ) {
       if (lastAutoOpenedDecisionIdRef.current !== currentStep.request.decisionId) {
         lastAutoOpenedDecisionIdRef.current = currentStep.request.decisionId;
@@ -2439,6 +2439,7 @@ export const CoreBattlePlaytest: React.FC = () => {
                 highlightedRequestId={highlightedRequestId}
                 battleRelationMap={battleRelationMap}
                 viewerPlayerId={bottomPlayerKey}
+                waitingRequest={waitingRequestFor(sessionRef.current, bottomPlayerKey)}
               />
             )}
 
@@ -2598,15 +2599,7 @@ export const CoreBattlePlaytest: React.FC = () => {
           onClose={() => setSheetMode("collapsed")}
           title={
             currentStep?.type === "WAITING_FOR_DECISION"
-              ? `${currentStep.request.playerId === "p1" ? "Player A" : "Player B"} の${
-                  currentStep.request.source.type === "ZONE_TOP_SELECTION"
-                    ? "墓地TOP選択"
-                    : currentStep.request.source.type === "EFFECT_RESOLUTION"
-                    ? "効果・対象選択"
-                    : currentStep.request.source.type === "SETUP_SELECTION"
-                    ? "始める前の選択"
-                    : "行動選択"
-                }`
+              ? `${currentStep.request.playerId === "p1" ? "Player A" : "Player B"} の${describeDecisionKind(currentStep.request).sheetTitle}`
               : "行動選択"
           }
           persistentContent={

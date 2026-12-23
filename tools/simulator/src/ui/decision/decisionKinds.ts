@@ -9,6 +9,8 @@ export interface DecisionKindView {
   readonly badge: string;
   /** 操作パネルの見出し。省くと、選択肢の中身（ブロッカー、ユニット、切札など）から決める */
   readonly title?: string;
+  /** スマートフォンで下から開く画面の見出し（「Player A の」に続く） */
+  readonly sheetTitle: string;
   /** スマートフォンの下の帯：プレイヤーの後に付ける言葉と、右の印（省くと選択肢の数） */
   readonly dockLabel?: string;
   readonly dockBadge?: string;
@@ -20,9 +22,11 @@ export interface DecisionKindView {
  * 判断の種類の表。DecisionSource に種類を足すと、ここに足すまで型エラーになる（足し忘れて「行動選択」と出るのを防ぐ。#719 の5）。
  */
 const DECISION_KINDS: Record<DecisionSource["type"], DecisionKindView> = {
-  ACTION_REQUEST: { layout: "action", badge: "DECISION", title: "行動選択" },
-  EFFECT_RESOLUTION: { layout: "choice", badge: "EFFECT SELECTION", dockLabel: "効果選択", dockBadge: "EFFECT", dockButton: "効果・割当てを選択" },
-  ZONE_TOP_SELECTION: { layout: "choice", badge: "ZONE TOP SELECTION", title: "墓地TOPを選択", dockLabel: "墓地TOP", dockBadge: "ZONE TOP", dockButton: "効果・割当てを選択" },
+  ACTION_REQUEST: { layout: "action", badge: "DECISION", title: "行動選択", sheetTitle: "行動選択" },
+  EFFECT_RESOLUTION: { layout: "choice", badge: "EFFECT SELECTION", sheetTitle: "効果・対象選択", dockLabel: "効果選択", dockBadge: "EFFECT", dockButton: "効果・割当てを選択" },
+  ZONE_TOP_SELECTION: { layout: "choice", badge: "ZONE TOP SELECTION", title: "墓地TOPを選択", sheetTitle: "墓地TOP選択", dockLabel: "墓地TOP", dockBadge: "ZONE TOP", dockButton: "効果・割当てを選択" },
+  // 操作パネルは SetupSelectionPanel が出す（見出しと文は、何を選ぶかで決まる）
+  SETUP_SELECTION: { layout: "choice", badge: "SETUP", title: "始める前の選択", sheetTitle: "始める前の選択", dockLabel: "始める前の選択", dockBadge: "SETUP", dockButton: "選択肢を見る" },
 };
 
 /**
@@ -37,6 +41,7 @@ export function describeDecisionKind({ source, patterns }: Pick<DecisionRequest,
     layout: patterns.some((p) => p.actionSelectionRef !== undefined) ? "action" : "choice",
     badge: "UNKNOWN",
     title: `判断（この画面がまだ知らない種類：${type}）`,
+    sheetTitle: "知らない種類の判断",
     dockLabel: "知らない種類の判断",
     dockBadge: type,
     dockButton: "選択肢を見る",

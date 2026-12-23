@@ -13,6 +13,7 @@ import type { ReplayPlanV1 } from "../../engine/replay/ReplayTypes";
 import { PlayerObservationPresenter } from "../game/PlayerObservationPresenter";
 import { PlayerBoard } from "../game/PlayerBoard";
 import { GameStatusBar } from "../game/GameStatusBar";
+import { waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { StagePanel } from "../game/StagePanel";
 import { BattleRelationPresenter } from "../game/BattleRelationPresenter";
 import {
@@ -805,6 +806,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
                 stateVersion={reconResult.currentGameState.stateVersion ?? reconResult.currentGameState.version}
                 turnPlayer={reconResult.currentGameState.turnPlayer}
                 chancePlayer={reconResult.currentGameState.chancePlayer}
+                focusPlayer={reconResult.currentGameState.focusPlayer}
                 turnCount={reconResult.currentGameState.turnCount || 1}
                 players={reconResult.currentGameState.players || {}}
                 latestEventMessage={undefined}
@@ -825,6 +827,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
                 highlightedRequestId={null}
                 battleRelationMap={battleRelationMap}
                 viewerPlayerId={viewerPerspective}
+                waitingRequest={waitingRequestFor(reconResult.session, viewerPerspective)}
               />
 
               {/* 手前プレイヤー (Bottom) */}

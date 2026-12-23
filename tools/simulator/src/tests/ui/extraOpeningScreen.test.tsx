@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
 import { PassAndPlayOverlay } from "../../ui/game/PassAndPlayOverlay";
+import { StagePanel } from "../../ui/game/StagePanel";
 import { ReplayViewerModal } from "../../ui/replay/ReplayViewerModal";
 import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { idsIn } from "../decision/hiddenIdLeak";
@@ -155,7 +156,7 @@ describe("画面から始めて、1ターン目に入る", () => {
         const { suit, rank } = soldier.cards[0];
         const symbol = { S: "♠", H: "♥", D: "♦", C: "♣", J: "" }[suit as string];
         expect(text.replace(/\uFE0E|♢/g, (c) => (c === "♢" ? "♦" : "")).replace(/♡/g, "♥")).toContain(`[カード公開] ${name} が場から ${symbol}${rank} を公開しました`);
-        expect(text).toContain(`[カード公開] ${name} が切札の置き場から`);
+        expect(text).toMatch(new RegExp(`\\[切札\\] ${name} の ${OPENED[first]} .{1,3} が表になりました`));
         // 表にする前に1つ戻して、選び直せる
         await s.undo();
         await s.handOver();
@@ -229,5 +230,8 @@ describe("共有 URL と、再生", () => {
     const last = viewer.findAll((n) => n.type === "input" && n.props.type === "range")[0];
     await s.call(() => last.props.onChange({ target: { value: String(last.props.max) } }));
     expect(inViewer()).toEqual(live);
+    // 誘発したものの処理を待っているリクエストを、対戦の画面と再生の画面の両方で、ステージの部品に渡している（中身は waitingRequest.test.tsx）
+    expect(s.root.findAllByType(StagePanel).map((n) => "waitingRequest" in n.props)).toEqual([true, true]);
+    expect(textOf(viewer)).toMatch(/FOCUS:\s*Player [AB]/);
   });
 });
