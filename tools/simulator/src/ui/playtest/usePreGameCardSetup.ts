@@ -66,7 +66,10 @@ export function usePreGameCardSetup(
   /** 形式など、変わったら選び直しになるもの */
   resetKey: string
 ): PreGameCardSetup {
-  const key = [resetKey, matchMode, ...entries.map(({ kind, count }) => `${kind.field}:${count}`)].join("|");
+  // 確定済みの枚数も入れる。先に入っていた札（共有 URL など）だけが外で空になると、番が Player A に戻る。
+  // そのとき、ここに置いた札と「渡した」の印が残っていると、相手に見えてしまう
+  const confirmedCounts = ({ confirmed }: PreGameCardSetupEntry) => PRE_GAME_SEATS.map((seat) => confirmed?.[seat]?.length ?? 0).join(":");
+  const key = [resetKey, matchMode, ...entries.map((e) => `${e.kind.field}:${e.count}:${confirmedCounts(e)}`)].join("|");
   const start: Progress = { key, drafts: {}, handedOver: false };
   const [stored, setProgress] = useState(start);
   const progress = stored.key === key ? stored : start;

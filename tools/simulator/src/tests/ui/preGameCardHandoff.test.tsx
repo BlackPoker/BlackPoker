@@ -13,20 +13,31 @@ const { components } = loadRulePackageForBrowser();
 
 type Picks = Record<string, string[]>;
 
-/** 人どうしの対戦設定を、最後まで選ぶ。画面を持っている人は、「Player B の選択へ進む」を押したときだけ替わる */
-function openSetup() {
+const textOf = (node: TestRenderer.ReactTestInstance): string =>
+  node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
+
+/**
+ * 人どうしの対戦設定を、最後まで選ぶ。画面を持っている人は、「Player B の選択へ進む」を押したときだけ替わる。
+ * prefilled は、共有 URL などで先に入っている札。形式とモードのボタンは、本物の画面と同じく、選んだ札を空にする。
+ */
+function openSetup(prefilled: PreGameSelections = {}) {
   let selections: PreGameSelections = {};
   const Screen = () => {
-    const [current, update] = useState<PreGameSelections>({});
+    const [current, update] = useState<PreGameSelections>(prefilled);
+    const [environmentId, setEnvironmentId] = useState("official:mast-strategy");
+    const [matchMode, setMatchMode] = useState("humanVsHuman");
     selections = current;
     return (
       <MatchSetupScreen
         {...({
           environmentOptions: [
             { id: "official:mast-strategy", name: "試し", isOfficial: true, setupRequirements: getPreGameCardCounts(frame.setup) },
+            { id: "official:pro-strategy", name: "別の形式", isOfficial: true, setupRequirements: getPreGameCardCounts(frame.setup) },
           ],
-          selectedEnvironmentId: "official:mast-strategy",
-          matchMode: "humanVsHuman",
+          selectedEnvironmentId: environmentId,
+          onSelectEnvironment: (id: string) => (setEnvironmentId(id), update({})),
+          matchMode,
+          onSelectMatchMode: (mode: string) => (setMatchMode(mode), update({})),
           deckProfile: SimulatorDeckProfileResolver.resolveDeckProfile(frame, "mast-strategy"),
           components,
         } as any)}
@@ -89,6 +100,14 @@ function openSetup() {
       look();
       return true;
     },
+    /** 形式の欄かモードのボタンを、見えている文で選ぶ。A から選び直すので、画面も A に戻す */
+    choose: (text: string) => {
+      const [option] = root.findAll((n) => n.type === "option" && textOf(n) === text);
+      if (option) act(() => option.parent!.props.onChange({ target: { value: option.props.value } }));
+      else press(root.findAll((n) => n.type === "button" && textOf(n).includes(text))[0]);
+      holder = "A";
+    },
+    pickOne: (label: string) => press(buttons((id) => id.endsWith("-candidate-card")).find((b) => b.props["aria-label"] === label)!),
     resetButtons: () => buttons((id) => id.startsWith("reset-")),
     press,
     look,
@@ -161,6 +180,41 @@ function describeHandoff(labels: readonly string[]) {
 /** 人どうしで対戦の前に札を選ぶとき、相手の選んだ札が見えないことを確かめる (#734) */
 describe("対戦の前に選ぶ札は、相手に見えない（シナリオ手札、レアカード）", () => {
   describeHandoff(["シナリオ手札", "レアカード"]);
+});
+
+const card = (suit: string, rank: string) => ({ suit, rank, occurrence: 0 }) as any;
+const RARE_FIRST: PreGameSelections = { rareCardSelections: { p1: [card("C", "9")], p2: [card("D", "K")] } };
+
+/** 共有 URL や初期盤面設定で、後の種類の札が先に入っていると、手札だけを選ぶ。その途中で、形式やモードのボタンを押したとき */
+describe("レアカードが先に入っている対戦設定", () => {
+  const pressAfter = (steps: number, a: string, text: string) => {
+    const setup = openSetup(RARE_FIRST);
+    for (let i = 0; i < steps; i++) setup.step({ A: PICKS[a], B: PICKS.y });
+    setup.choose(text);
+    return setup;
+  };
+  // 1: A が手札を確定して、渡す画面。2: B の番。3: 全部選び終わった
+  it.each([1, 2, 3])("%i つ進めてから、選ばれている Human vs Human を押し直すと、初めから選び直しになる", (steps) => {
+    const setup = pressAfter(steps, "x", "Human vs Human");
+    expect(setup.screen()).toBe(openSetup().screen());
+    expect(pressAfter(steps, "z", "Human vs Human").screen()).toBe(setup.screen());
+    // 押し直した後も、渡す画面を通ってから B の番になる
+    const order = () => setup.order.slice(steps);
+    while (order().length < 3 && setup.step({ A: PICKS.x, B: PICKS.y }));
+    expect(order()).toEqual(["A：シナリオ手札", "A：レアカード", "渡す"]);
+  });
+});
+
+describe("選びかけの札は、形式やモードを替えると残らない", () => {
+  it.each(["別の形式", "Human vs AI"])("%s に替える", (text) => {
+    const changed = (pick: boolean) => {
+      const setup = openSetup();
+      if (pick) setup.pickOne("♠A");
+      setup.choose(text);
+      return setup.screen();
+    };
+    expect(changed(true)).toBe(changed(false));
+  });
 });
 
 describe("対戦の前に選ぶ札は、相手に見えない（種類を1つ足したとき）", () => {

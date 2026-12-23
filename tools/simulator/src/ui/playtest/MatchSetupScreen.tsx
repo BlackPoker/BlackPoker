@@ -369,7 +369,8 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
         {/* 対戦の前に選ぶ札（その環境で選ぶものだけ表示） */}
         {deckProfile &&
           setup.entries.map((entry) => (
-            <div key={entry.kind.field} className="flex flex-col gap-1.5">
+            // 形式やモードを替えたら、選びかけの札も残さない
+            <div key={`${selectedEnvironmentId}|${matchMode}|${entry.kind.field}`} className="flex flex-col gap-1.5">
               <label className="text-xs font-bold font-mono text-zinc-700">
                 {`${entry.kind.label}設定 (${entry.kind.englishLabel} Selection):`}
               </label>

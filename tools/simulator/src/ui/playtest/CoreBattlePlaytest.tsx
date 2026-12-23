@@ -18,7 +18,14 @@ import {
 import { SimulatorDeckProfile, SimulatorDeckProfileResolver } from "../../engine/regulation/SimulatorDeckProfileResolver";
 import { ComponentDefinition } from "../../domain/rules/RulePackage";
 import { RegulationRulePackageSelector } from "../../engine/regulation/RegulationRulePackageSelector";
-import { pickPreGameSelections, pickSeatSelections, PreGameSelections } from "../../engine/regulation/PreGameCardKinds";
+import {
+  getPreGameCardKinds,
+  getRequiredCount,
+  pickPreGameSelections,
+  pickSeatSelections,
+  PRE_GAME_SEATS,
+  PreGameSelections,
+} from "../../engine/regulation/PreGameCardKinds";
 import { toPreGameSelectionProps } from "./preGameCardPanels";
 import {
   PlaytestMatchMode,
@@ -217,6 +224,19 @@ export const CoreBattlePlaytest: React.FC = () => {
     }
   }, [catalog, fullRulePackage, selectedEnvironmentId]);
 
+  /** 初期盤面設定を開いた回数。開くたびに、後ろの対戦設定を作り直して、選びかけの札を消す */
+  const [scenarioBuilderVisits, setScenarioBuilderVisits] = useState(0);
+  // 対戦設定に見せる、確定済みの札。人どうしでは、初期盤面設定の中でも画面を渡すので、閉じたときに誰が画面を持っているか
+  // 分からない。まだ選ぶものがあると、先に入った札が「使用中」の印で相手に見えるので、見せずに、初めから選び直す
+  const setupSelections = useMemo((): PreGameSelections => {
+    if (scenarioBuilderVisits === 0 || pendingMatchMode !== "humanVsHuman") return pendingSelections;
+    const requirements = environmentOptions.find((opt) => opt.id === selectedEnvironmentId)?.setupRequirements;
+    const isComplete = getPreGameCardKinds().every((kind) =>
+      PRE_GAME_SEATS.every((seat) => (pendingSelections[kind.field]?.[seat]?.length ?? 0) === getRequiredCount(kind, requirements))
+    );
+    return isComplete ? pendingSelections : {};
+  }, [scenarioBuilderVisits, pendingMatchMode, pendingSelections, environmentOptions, selectedEnvironmentId]);
+
   // Active 設定（現在進行中の対戦セッションの設定。未成立時は null）
   const [activeMatch, setActiveMatch] = useState<ActiveMatchContext | null>(null);
   const [activePlaytestSettings, setActivePlaytestSettings] = useState<ActivePlaytestSettings | null>(null);
@@ -317,6 +337,10 @@ export const CoreBattlePlaytest: React.FC = () => {
   const [isReplayVerifyModalOpen, setIsReplayVerifyModalOpen] = useState(false);
   const [isReplayViewerOpen, setIsReplayViewerOpen] = useState(false);
   const [isScenarioBuilderOpen, setIsScenarioBuilderOpen] = useState(false);
+  const openScenarioBuilder = useCallback(() => {
+    setIsScenarioBuilderOpen(true);
+    setScenarioBuilderVisits((n) => n + 1);
+  }, []);
   const [scenarioLoadWarning, setScenarioLoadWarning] = useState<string | null>(null);
   const [restoredScenarioDefinition, setRestoredScenarioDefinition] = useState<ScenarioDefinitionV1 | null>(null);
   const [replayViewerInitialBundle, setReplayViewerInitialBundle] = useState<unknown | null>(null);
@@ -930,7 +954,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         setRestoredScenarioDefinition(bootstrap.definition);
         setPendingChallengeDefinition(bootstrap.config.challengeDefinition);
         setPendingSelections(pickPreGameSelections(bootstrap.config));
-        setIsScenarioBuilderOpen(true);
+        openScenarioBuilder();
 
         if (bootstrap.warnings.length > 0) {
           const message = `シナリオ共有URLの設定を読み込みました (${bootstrap.warnings.join(", ")})`;
@@ -2222,6 +2246,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       {!activeMatch ? (
         <main className="flex-1 p-3 sm:p-6 max-w-4xl mx-auto w-full flex flex-col justify-center">
           <MatchSetupScreen
+            key={scenarioBuilderVisits}
             environmentOptions={environmentOptions}
             selectedEnvironmentId={selectedEnvironmentId}
             onSelectEnvironment={handleSelectEnvironment}
@@ -2240,10 +2265,10 @@ export const CoreBattlePlaytest: React.FC = () => {
             presetValidationErrors={presetValidationErrors}
             deckProfile={currentDeckProfile}
             components={currentComponents}
-            {...toPreGameSelectionProps(pendingSelections, setPendingSelections)}
+            {...toPreGameSelectionProps(setupSelections, setPendingSelections)}
             onStartMatch={() => startNewGame()}
             onOpenReplayVerify={() => setIsReplayVerifyModalOpen(true)}
-            onOpenScenarioBuilder={() => setIsScenarioBuilderOpen(true)}
+            onOpenScenarioBuilder={openScenarioBuilder}
             onCopyShareUrl={handleCopyShareUrl}
           />
         </main>
@@ -2641,7 +2666,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         feedbackCount={feedbacks.length}
         onOpenReplayVerify={() => setIsReplayVerifyModalOpen(true)}
         onOpenReplayViewer={() => handleOpenCurrentReplay()}
-        onOpenScenarioBuilder={() => setIsScenarioBuilderOpen(true)}
+        onOpenScenarioBuilder={openScenarioBuilder}
         fontScale={userPreferences.fontScale}
         onSelectFontScale={(scale) => updateUserPreferences({ fontScale: scale })}
         onResetFontScale={() => updateUserPreferences({ fontScale: "100%" })}

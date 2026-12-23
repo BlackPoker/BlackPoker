@@ -266,7 +266,7 @@ abilities:
 
 | 所 | すること | 段 |
 |---|---|---|
-| 対戦の前の画面（`MatchSetupScreen.tsx`） | 切札を選ぶ欄を足す（欄は `PreGameCardSetupPanel.tsx` が共通。文と色の表 `preGameCardPanels.ts` に1行足す）。先に選んだ札は、後の欄で選べない。人どうしのときは、1人が全部の種類を選んでから、画面を1回だけ渡す（順は `usePreGameCardSetup.ts` が決める。種類ごとに渡すと、先に選んだ札が相手に見える） | 2 |
+| 対戦の前の画面（`MatchSetupScreen.tsx`） | 切札を選ぶ欄を足す（欄は `PreGameCardSetupPanel.tsx` が共通。文と色の表 `preGameCardPanels.ts` に1行足す）。先に選んだ札は、後の欄で選べない。人どうしのときは、1人が全部の種類を選んでから、画面を1回だけ渡す（順は `usePreGameCardSetup.ts` が決める。種類ごとに渡すと、先に選んだ札が相手に見える）。初期盤面設定の中でも画面を渡すので、開いたら、後ろの選びかけは消す | 2 |
 | 選んだ札の受け渡し | 切札・手札3枚・レアカードを、1つの値にまとめて運ぶ（[#719](https://github.com/BlackPoker/BlackPoker/issues/719) の3）。まとめ終わり、種類の表 `engine/regulation/PreGameCardKinds.ts` に、切札の行も足した。共有の URL は、切札の `tr1`・`tr2` が増えただけ | 2 |
 | 盤面（`PlayerBoard.tsx`、`PlayerZoneStrip.tsx`） | 切札の置き場。名前、表裏、能力、付いたクローズ | 2 |
 | 選ぶ画面（`DecisionPanel.tsx`） | 表にする切札を選ぶ（2。始まる前の選択は `SetupSelectionPanel.tsx`）、キーユニットと C（4）、何体か選ぶ（5）、並べる（5、6）、S（8） | 2〜8 |
