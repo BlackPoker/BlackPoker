@@ -272,3 +272,103 @@ describe("墓地の一番上を自動で選んだ記録", () => {
     expect(logs.filter((m) => /[♥♦]/.test(m))).toEqual([]);
   });
 });
+
+describe("手札から2枚以上を選ぶときは、1枚ずつ選ぶ", () => {
+  const open = (session: GameSession, action?: string) => {
+    const request = waiting(session);
+    const sent: any[] = [];
+    const actionRef = action === undefined ? undefined : request.patterns[findPattern(request, { action })].actionSelectionRef;
+    let screen!: TestRenderer.ReactTestRenderer;
+    TestRenderer.act(() => { screen = TestRenderer.create(<DecisionPanel request={request} onSubmit={(r) => sent.push(r)} initialActionRef={actionRef} />); });
+    const buttons = () => screen.root.findAll((n) => n.type === "button");
+    const cards = () => buttons().filter((b) => String(b.props["data-testid"]).startsWith("hand-pick-card-"));
+    return {
+      request, sent, text: () => textOf(screen.root),
+      /** 札の名前と、選んだか、押せるか */
+      cards: () => cards().map((b) => `${b.props["aria-label"]}${b.props["aria-pressed"] ? "✓" : ""}${b.props.disabled ? "×" : ""}`),
+      tap: (name: string) => TestRenderer.act(() => cards().find((b) => b.props["aria-label"] === name)!.props.onClick()),
+      click: (text: string) => TestRenderer.act(() => buttons().find((b) => textOf(b).includes(text))!.props.onClick()),
+      has: (text: string) => buttons().some((b) => textOf(b).includes(text)),
+      count: () => textOf(screen.root.findByProps({ "data-testid": "hand-pick-count" })),
+    };
+  };
+  const DECIDE = "決定して解決する";
+  const hand9 = ["S2", "S3", "S4", "S5", "S6", "S8", "S9", "S10", "H2"];
+  const atEnd = () => {
+    const b = pairBoard({ hand: hand9 });
+    act(b.session, { action: "action.end" });
+    passToChoice(b.session);
+    return b;
+  };
+
+  it("エンドの7枚への調整（9枚から2枚。前は36行）：札が9つ並び、2枚そろうまで決められない。エンジンに渡す答えは、前と同じ形", () => {
+    const { session, me } = atEnd();
+    const s = open(session);
+    expect(s.request.patterns).toHaveLength(36); // 答えの選択肢は、今までと同じ
+    expect(s.cards()).toHaveLength(9);
+    expect(s.count()).toContain("0 / 2枚");
+    expect(s.has(DECIDE)).toBe(false);
+    s.tap("♠3");
+    expect(s.count()).toContain("1 / 2枚");
+    expect(s.has(DECIDE)).toBe(false);
+    s.tap("♥2");
+    expect(s.cards().filter((c) => c.includes("✓"))).toEqual(["♠3✓", "♥2✓"]);
+    expect(s.cards().filter((c) => c.endsWith("×"))).toHaveLength(7); // 2枚選んだら、ほかは押せない
+    // 選び直せる
+    s.tap("♠3");
+    expect(s.has(DECIDE)).toBe(false);
+    s.tap("♠10");
+    s.click(DECIDE);
+    const { decisionId, stateVersion } = s.request;
+    expect(s.sent).toEqual([{ decisionId, stateVersion, selectedPatternRef: expect.any(Number) }]);
+    const chosen = s.request.catalog.effectSelections[s.request.patterns[s.sent[0].selectedPatternRef].effectSelectionRef!].selectedValues!;
+    session.submitDecision(s.sent[0]);
+    expect(me.hand.map(code).sort()).toEqual(hand9.filter((c) => c !== "S10" && c !== "H2").sort());
+    expect(chosen).toHaveLength(2);
+  });
+
+  it("リセット（捨てなくてもよい）：「選ばない」も選べる。札を選ぶと、「選ばない」は外れる", () => {
+    const { session, foe } = pairBoard({ trumps: ["C8", "-S4"] }, { hand: ["H2", "H3", "H4"] });
+    act(session, { action: "action.reset" });
+    settleTop(session);
+    const s = open(session);
+    expect(s.has(DECIDE)).toBe(false);
+    s.click("選ばない");
+    expect(s.has(DECIDE)).toBe(true);
+    s.tap("♥2");
+    expect(s.has(DECIDE)).toBe(false);
+    s.click("選ばない");
+    s.click(DECIDE);
+    session.submitDecision(s.sent[0]);
+    expect(foe.hand).toHaveLength(3);
+  });
+
+  it("コスト DD（クイックオープン）も、1枚ずつ選ぶ", () => {
+    const { session, me } = pairBoard({ trumps: ["-S5"], hand: ["C2", "C3", "C4", "C6"] });
+    const s = open(session, "action.quickOpen");
+    expect(s.cards()).toEqual(["♣2", "♣3", "♣4", "♣6"]);
+    s.tap("♣2");
+    expect(s.text()).toContain("コストの支払い方法を選択してください");
+    s.tap("♣6");
+    s.click("リクエスト");
+    session.submitDecision(s.sent[0]);
+    expect(me.hand.map(code)).toEqual(["C3", "C4"]);
+  });
+
+  it("1枚だけ選ぶとき、手札のほかから選ぶときは、今までの一覧のまま", () => {
+    const one = pairBoard({ hand: hand9.slice(0, 8) });
+    act(one.session, { action: "action.end" });
+    passToChoice(one.session);
+    expect(open(one.session).cards()).toEqual([]);
+  });
+
+  it("選ぶ人の手札だけが出る。使った人の手札は出ない", () => {
+    const b = pairBoard({ trumps: ["C5"], field: ["-S6"], hand: ["C9", "S9"] }, { hand: ["H2", "H3", "H4"] });
+    act(b.session, { action: "action.civilWar" });
+    passToChoice(b.session);
+    const s = open(b.session);
+    expect(s.request.playerId).toBe(b.foeKey);
+    expect(s.cards()).toEqual(["♥2", "♥3", "♥4"]);
+    expect(s.text()).not.toMatch(/♠9|♣9/);
+  });
+});

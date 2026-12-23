@@ -137,7 +137,7 @@ describe("手札を捨てる画面（内乱、リセット、エンド）", () =
     expect(screen.part("decision-panel-header")).toContain(`${foe.name} の`);
     expect(screen.part("effect-choice-note")).toContain(`${me.name} の「内乱」の効果相手のアクション`);
     expect(screen.part("effect-choice-what")).toBe("自分の手札を2枚捨てます。");
-    expect(screen.names()[0]).toContain("カード選択 (2枚): ");
+    expect(screen.part("hand-pick-count")).toContain("0 / 2枚"); // 組の一覧でなく、1枚ずつ選ぶ（#752）
     expect(screen.part("effect-choice-note")).toContain("対象の対戦相手は手札を2枚捨てる。");
     expect(screen.text()).not.toContain("♠9");
   });
@@ -154,7 +154,7 @@ describe("手札を捨てる画面（内乱、リセット、エンド）", () =
     while (waiting(session).source.type === "ACTION_REQUEST") pass(session);
     const screen = open(session);
     expect(screen.part("effect-choice-what")).toBe("自分の手札を2枚捨てます。");
-    expect(screen.names()[0]).toContain("手札破棄 (2枚): ");
+    expect(screen.part("hand-pick-count")).toContain("0 / 2枚");
   });
 
   it("手札から選んで場に出す効果（スイッチ）には、捨てるとは書かない", () => {
@@ -169,7 +169,8 @@ describe("手札を捨てる画面（内乱、リセット、エンド）", () =
     skipGraveTop(session);
     const screen = open(session);
     expect(screen.part("effect-choice-what")).toBe("自分の手札を2枚捨ててもよい。");
-    expect(screen.names().slice(0, 2)).toEqual(["✓選ばない", expect.stringContaining("2枚")]);
+    expect(screen.part("hand-pick-count")).toContain("0 / 2枚");
+    expect(screen.names()).toContain("選ばない");
   });
 });
 

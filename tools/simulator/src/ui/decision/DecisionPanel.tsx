@@ -11,6 +11,7 @@ import { cardSearchOf, EffectChoiceNote, isOneUnitRequest, isUnitOrderRequest, n
 import { BattleRelationPresenter, type UnitBattleDisplayInfo } from "../game/BattleRelationPresenter";
 import { RichCardText } from "../common/RichCardText";
 import { CardView } from "../game/CardView";
+import { findPickableHand, HandCardPicker } from "./HandCardPicker";
 import { withStageNumbers } from "../game/StageTargetPresenter";
 import { describeTrump, isTrumpUnit } from "../game/TrumpPresenter";
 import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
@@ -387,8 +388,9 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     setSelectedTargetRef(nextTargetRef);
   };
 
-  const handleSelectCost = (costRef: number) => {
+  const handleSelectCost = (costRef: number | null) => {
     setSelectedCostRef(costRef);
+    if (costRef === null) return setSelectedTargetRef(null);
 
     const costs = patternsFilteredByKey.filter((p) => p.costPaymentRef === costRef);
     const targetRefs = Array.from(new Set(costs.map((p) => p.targetSelectionRef).filter((r) => r !== undefined)));
@@ -1224,6 +1226,10 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         ? "対象ユニットを選択"
         : "効果を選択");
 
+    // 手札から2枚以上を選ぶなら、組の一覧でなく、1枚ずつ選ぶ。答えは、選んだ組の番号のまま
+    const cardOptions = isCardSelection ? humanReadableEffectPatterns.map((hp, ref) => ({ ref, cardIds: hp.selectedValues })) : [];
+    const pickableHand = findPickableHand(request, cardOptions);
+
     const guideLabel = cardSearchOf(request)
       ? "見る領域:"
       : isTrumpSelection
@@ -1296,6 +1302,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
               onExactPatternRefChange={setSelectedEffectPatternRef}
               lastBoardUnitClick={lastBoardUnitClick}
             />
+          ) : pickableHand ? (
+            <HandCardPicker key={request.decisionId} cards={pickableHand} options={cardOptions} selectedRef={selectedEffectPatternRef} onChange={setSelectedEffectPatternRef} />
           ) : (
             <div className="space-y-2">
               <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500">
@@ -1372,6 +1380,14 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       </div>
     );
   }
+
+  // 手札を2枚以上捨てるだけのコスト（DD）も、1枚ずつ選ぶ
+  const costOptions = availableCostRefs.map((ref) => ({ ref, cardIds: catalog.costPayments[ref].discardedCardIds ?? [] }));
+  const isOnlyDiscard = availableCostRefs.every((ref) => {
+    const { drivenBulwarkUnitIds, sacrificedUnitIds, drivenKeyUnitId } = catalog.costPayments[ref];
+    return !drivenBulwarkUnitIds?.length && !sacrificedUnitIds?.length && !drivenKeyUnitId;
+  });
+  const pickableCostHand = isOnlyDiscard ? findPickableHand(request, costOptions) : undefined;
 
   return (
     <div
@@ -1771,27 +1787,31 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
                 <span className="text-amber-700 font-bold ml-1.5">[要選択]</span>
               )}
             </label>
-            <div className="grid grid-cols-2 gap-1.5">
-              {availableCostRefs.map((costRef) => {
-                const costSel = catalog.costPayments[costRef];
-                const isSelected = selectedCostRef === costRef;
-                return (
-                  <button
-                    key={costRef}
-                    onClick={() => handleSelectCost(costRef)}
-                    className={`rounded border p-1 sm:p-1.5 text-left transition ${
-                      isSelected
-                        ? "border-zinc-950 bg-zinc-950 text-white shadow ring-1 ring-zinc-950"
-                        : "border-zinc-300 bg-white text-zinc-900 hover:border-zinc-500 hover:bg-zinc-50"
-                    }`}
-                  >
-                    <div className="font-mono font-bold text-xs">
-                      <RichCardText text={costSel ? formatCostPaymentDisplay(costSel, request, battleRelationMap) : ""} />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            {pickableCostHand ? (
+              <HandCardPicker key={`${request.decisionId}-${selectedActionRef}-${selectedKeyRef}`} cards={pickableCostHand} options={costOptions} selectedRef={selectedCostRef} onChange={handleSelectCost} />
+            ) : (
+              <div className="grid grid-cols-2 gap-1.5">
+                {availableCostRefs.map((costRef) => {
+                  const costSel = catalog.costPayments[costRef];
+                  const isSelected = selectedCostRef === costRef;
+                  return (
+                    <button
+                      key={costRef}
+                      onClick={() => handleSelectCost(costRef)}
+                      className={`rounded border p-1 sm:p-1.5 text-left transition ${
+                        isSelected
+                          ? "border-zinc-950 bg-zinc-950 text-white shadow ring-1 ring-zinc-950"
+                          : "border-zinc-300 bg-white text-zinc-900 hover:border-zinc-500 hover:bg-zinc-50"
+                      }`}
+                    >
+                      <div className="font-mono font-bold text-xs">
+                        <RichCardText text={costSel ? formatCostPaymentDisplay(costSel, request, battleRelationMap) : ""} />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
