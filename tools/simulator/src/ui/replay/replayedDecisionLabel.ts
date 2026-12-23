@@ -7,7 +7,10 @@ import { describeDecisionKind } from "../decision/decisionKinds";
  * 効果の選択の文には、選んだ札の名前が入る（防壁設置で伏せた札など）ので、選んだ人の視点でだけ出し、相手には何の選択かだけを出す。
  */
 export function describeReplayedDecision({ entry, request }: ReplayExecutedDecision, viewer: PlayerKey): string | undefined {
-  const pattern = request.patterns?.[entry.response.selectedPatternRef];
+  const ref = entry.response.selectedPatternRef;
+  // ブロックの割り当てが多いときは、選択肢が並んでいないので、選んだものだけを作る
+  const streamed = request.patterns?.length ? undefined : request.blockAssignmentStream?.instantiatePatternAt(ref);
+  const pattern = streamed?.pattern ?? request.patterns?.[ref];
   switch (pattern?.kind) {
     case undefined:
       return undefined;
@@ -17,7 +20,7 @@ export function describeReplayedDecision({ entry, request }: ReplayExecutedDecis
       return request.catalog?.actions?.[pattern.actionSelectionRef!]?.actionName ?? "アクション";
     case "EFFECT_SELECTION":
       if (request.playerId !== viewer) return describeDecisionKind(request).sheetTitle;
-      return request.catalog?.effectSelections?.[pattern.effectSelectionRef!]?.summary || "効果解決";
+      return (streamed?.effectSelection ?? request.catalog?.effectSelections?.[pattern.effectSelectionRef!])?.summary || "効果解決";
     default:
       return pattern?.kind;
   }

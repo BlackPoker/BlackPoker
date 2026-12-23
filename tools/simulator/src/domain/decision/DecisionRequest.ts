@@ -17,6 +17,8 @@ export interface BlockAssignmentStreamProvider {
   readonly iterateAssignments: () => Generator<UnitAssignment[], void, unknown>;
   /** 指定インデックスの割り当てを取得 */
   readonly getAssignmentAt: (index: number) => UnitAssignment[] | undefined;
+  /** getAssignmentAt の逆。割り当てのインデックスを、並べ直さずに計算で求める。合法でない割り当ては undefined */
+  readonly indexOfAssignment: (assignments: readonly UnitAssignment[]) => number | undefined;
   /** 割り当てに対する要約文字列をオンデマンド生成 */
   readonly createSummary: (assignments: readonly UnitAssignment[]) => string;
   /** 選択された特定インデックスのパターンと効果選択を安全に実体化 */

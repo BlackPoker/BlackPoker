@@ -1047,6 +1047,65 @@ export class LegalPatternGenerator {
   }
 
   /**
+   * 割り当てが iterateBlockAssignments の何番目に出るかを、並べずに計算で求める。合法でない割り当ては undefined。
+   * 並び順：アタッカーごとに、0体 → 1体（候補の順）→ 兵士2体以上（少ない順。同じ数なら、組み合わせの順）。
+   */
+  private static indexOfBlockAssignment(
+    assignments: readonly UnitAssignment[],
+    attackers: readonly any[],
+    candidateBlockers: readonly any[],
+    components: readonly ComponentDefinition[]
+  ): number | undefined {
+    const choose = (n: number, k: number): number => (k === 0 ? 1 : (choose(n - 1, k - 1) * n) / k);
+    const memo = new Map<string, number>();
+    /** 残りのアタッカー、兵士、兵士でないブロッカーの数から、その先の割り当ての数を求める */
+    const count = (rest: number, soldiers: number, others: number): number => {
+      if (rest === 0) return 1;
+      const key = `${rest},${soldiers},${others}`;
+      let total = memo.get(key);
+      if (total === undefined) {
+        total = others > 0 ? others * count(rest - 1, soldiers, others - 1) : 0;
+        for (let k = 0; k <= soldiers; k++) total += choose(soldiers, k) * count(rest - 1, soldiers - k, others);
+        memo.set(key, total);
+      }
+      return total;
+    };
+
+    const chosen = new Map(assignments.filter((a) => a.selectedUnitIds.length > 0).map((a) => [a.sourceUnitId, a.selectedUnitIds]));
+    let available = candidateBlockers.map((unit) => ({ id: unit.unitId, soldier: isSoldierType(unit, components) }));
+    let index = 0;
+    for (const [i, { unitId }] of attackers.entries()) {
+      const ids = chosen.get(unitId);
+      chosen.delete(unitId);
+      if (!ids) continue;
+      const rest = attackers.length - i - 1;
+      const picked = available.filter((b) => ids.includes(b.id));
+      if (picked.length !== ids.length) return undefined;
+      const soldiers = available.filter((b) => b.soldier), others = available.length - soldiers.length;
+      const size = picked.length;
+      // 0体と、先に並ぶ1体
+      index += count(rest, soldiers.length, others);
+      for (const b of size === 1 ? available.slice(0, available.indexOf(picked[0])) : available) {
+        index += b.soldier ? count(rest, soldiers.length - 1, others) : count(rest, soldiers.length, others - 1);
+      }
+      if (size > 1) {
+        if (picked.some((b) => !b.soldier)) return undefined;
+        for (let k = 2; k < size; k++) index += choose(soldiers.length, k) * count(rest, soldiers.length - k, others);
+        // 同じ数の組み合わせのうち、先に並ぶもの
+        let before = 0, next = 0;
+        picked.forEach((b, n) => {
+          const at = soldiers.indexOf(b);
+          for (; next < at; next++) before += choose(soldiers.length - next - 1, size - n - 1);
+          next = at + 1;
+        });
+        index += before * count(rest, soldiers.length - size, others);
+      }
+      available = available.filter((b) => !picked.includes(b));
+    }
+    return chosen.size > 0 ? undefined : index; // 残っていれば、アタッカーでないユニットが入っていた
+  }
+
+  /**
    * BlockAssignmentStreamProvider を生成
    */
   public static createBlockAssignmentStreamProvider(
@@ -1070,6 +1129,7 @@ export class LegalPatternGenerator {
       attackerCount,
       iterateAssignments: () => this.iterateBlockAssignments(attackers, candidateBlockers, components),
       getAssignmentAt: (index: number) => this.getBlockAssignmentAt(index, attackers, candidateBlockers, components),
+      indexOfAssignment: (assignments: readonly UnitAssignment[]) => this.indexOfBlockAssignment(assignments, attackers, candidateBlockers, components),
       createSummary: (assignments: readonly UnitAssignment[]) =>
         this.createBlockAssignmentSummary(assignments, attackers, candidateBlockers),
       instantiatePatternAt: (index: number) => {

@@ -572,6 +572,12 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       }
     }
 
+    // ブロックの割り当てが多いとき（ストリーミング方式）は catalog に並ばないので、アタッカーとブロッカーの一覧から集める
+    const { blockAssignmentStreamMeta } = request;
+    if (blockAssignmentStreamMeta && !catalog.effectSelections?.length) {
+      for (const uId of [...blockAssignmentStreamMeta.attackerUnitIds, ...blockAssignmentStreamMeta.candidateBlockerUnitIds]) candidateUnitIds.add(uId);
+    }
+
     const NUMBER_BADGES = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫", "⑬", "⑭", "⑮", "⑯"];
 
     // candidateUnitIds それぞれについて、effectiveBattleRelationMap (SSOT) から情報を取得
@@ -657,7 +663,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     });
 
     return map;
-  }, [catalog.effectSelections, request.observation, request.playerId, effectiveBattleRelationMap, trumpUnits]);
+  }, [catalog.effectSelections, request.blockAssignmentStreamMeta, request.observation, request.playerId, effectiveBattleRelationMap, trumpUnits]);
 
   // EFFECT_RESOLUTION 用の人間可読パターンリスト
   const humanReadableEffectPatterns = useMemo(() => {

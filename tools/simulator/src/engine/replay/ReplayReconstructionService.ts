@@ -290,15 +290,16 @@ export function reconstructMatch(
         };
       }
 
-      // パターン参照インデックスの範囲内チェック
+      // パターン参照インデックスの範囲内チェック（ブロックの割り当てが多いときは patterns に並ばないので、その数で調べる）
+      const availablePatterns = actualRequest.patterns.length || (actualRequest.blockAssignmentStream?.patternCount ?? 0);
       if (
         entry.response.selectedPatternRef < 0 ||
-        entry.response.selectedPatternRef >= actualRequest.patterns.length
+        entry.response.selectedPatternRef >= availablePatterns
       ) {
         return {
           status: "DIVERGED",
           code: "PATTERN_REF_OUT_OF_RANGE",
-          message: `Pattern ref out of range at seq ${entry.seq}: selected ${entry.response.selectedPatternRef}, available patterns: ${actualRequest.patterns.length}`,
+          message: `Pattern ref out of range at seq ${entry.seq}: selected ${entry.response.selectedPatternRef}, available patterns: ${availablePatterns}`,
           stepIndex,
           decisionSeq: entry.seq,
           session,
