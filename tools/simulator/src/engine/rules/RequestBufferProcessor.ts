@@ -2,6 +2,7 @@ import { CommandContext } from "./CommandRegistry";
 import { ActionRequest, RequestBuffer, TriggeredActionRequest } from "../../domain/rules/RulePackage";
 import { ActionRequestValidator } from "./ActionRequestValidator";
 import { TriggerProcessingCoordinator } from "./TriggerProcessingCoordinator";
+import { getRequestKeyCards } from "./keyCardUtils";
 import { discardIfStageIsOccupied } from "./requestBufferUtils";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 
@@ -36,7 +37,7 @@ export class RequestBufferProcessor {
     const validateContext: CommandContext = {
       ...context,
       playerKey: triggeredReq.controller,
-      keyCards: triggeredReq.keyCards,
+      keyCards: getRequestKeyCards({ ...triggeredReq, triggered: true }),
       triggered: true,
     };
 

@@ -60,6 +60,7 @@ import { GraveTopCoordinator } from "./GraveTopCoordinator";
 import { isDirectCard } from "./graveCardUtils";
 import { EffectPathCodec } from "./EffectPathCodec";
 import {
+  getRequestKeyCards,
   resolveKeyCardSourceZone,
   removeKeyCardsFromSource,
   resolveKeyCardVisibilityOnRequest,
@@ -84,11 +85,8 @@ export function finalizeRequestKeyCards(
   context: CommandContext,
   effectInterpreter?: EffectInterpreter
 ): { requiresDecision: boolean; movedCount: number } {
-  if (!request.keyCards || request.keyCards.length === 0) {
-    return { requiresDecision: false, movedCount: 0 };
-  }
-  // キーカードを使わない誘発の keyCards は「きっかけになったカード」。リクエストが預かっているカードではない
-  if (request.triggered && !request.action?.key) {
+  const requestKeyCards = getRequestKeyCards(request);
+  if (requestKeyCards.length === 0) {
     return { requiresDecision: false, movedCount: 0 };
   }
   const player = context.state.players?.[request.controller];
@@ -99,7 +97,7 @@ export function finalizeRequestKeyCards(
   // 1. 残存キーカードの特定と重複・妥当性検証（状態変更前に全件検証し部分移動を防止）
   const seenIds = new Set<string>();
   const remainingKeyCards: any[] = [];
-  for (const keyCard of request.keyCards) {
+  for (const keyCard of requestKeyCards) {
     if (!isDirectCard(keyCard)) {
       throw new Error(`finalizeRequestKeyCards: 不正なキーカードが含まれています (requestId=${request.id})`);
     }
@@ -853,17 +851,15 @@ export class CommandRegistry {
       }
       let resolveContext: CommandContext = context;
       if (action.effect) {
+        const requestKeyCards = getRequestKeyCards(request, action);
+        // 誘発のリクエストは、呼び出し元の context のキーカードを引き継がない
+        const useContextKeyCards = requestKeyCards.length === 0 && !request.triggered;
         resolveContext = {
           ...context,
           results: context.results,
           playerKey: request.controller,
-          keyCards: request.keyCards && request.keyCards.length > 0 ? request.keyCards : context.keyCards,
-          keyCard:
-            request.keyCards && request.keyCards.length === 1
-              ? request.keyCards[0]
-              : request.keyCards && request.keyCards.length > 0
-              ? request.keyCards[0]
-              : context.keyCard,
+          keyCards: useContextKeyCards ? context.keyCards : requestKeyCards,
+          keyCard: useContextKeyCards ? context.keyCard : requestKeyCards[0],
           targetComponent: targetValidation.targetComponent,
           targetRequest: targetValidation.targetRequest,
           targetPlayerKey: targetValidation.targetPlayerKey,
@@ -1116,12 +1112,13 @@ export class CommandRegistry {
       context.results = {};
     }
 
+    const requestKeyCards = getRequestKeyCards(request, action);
     const resolveContext: CommandContext = {
       ...context,
       results: context.results,
       playerKey: request.controller,
-      keyCards: request.keyCards,
-      keyCard: request.keyCards && request.keyCards.length === 1 ? request.keyCards[0] : undefined,
+      keyCards: requestKeyCards,
+      keyCard: requestKeyCards.length === 1 ? requestKeyCards[0] : undefined,
       targetComponent,
       targetRequest,
       targetPlayerKey,

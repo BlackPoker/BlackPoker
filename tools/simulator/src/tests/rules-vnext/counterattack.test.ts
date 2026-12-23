@@ -210,6 +210,62 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     resumeInterrupted(registry, procResult);
   });
 
+  it("Test B2: 両方に要塞、ブロックした防壁が♠でも、反撃の2点は無効にならない（反撃にキーカードはない）", () => {
+    const registry = new CommandRegistry();
+    const coordinator = new TriggerProcessingCoordinator();
+    const state = createBaseState();
+
+    // 要塞の無効化は「キーカードに♠を含むアクション」のダメージだけ。反撃（公式の counterattack）には key がない
+    for (const key of ["p1", "p2"]) {
+      state.players[key].trumps.push({
+        id: `trump-fortress-${key}`,
+        componentId: "trump.fortress",
+        name: "要塞",
+        face: "up",
+        zone: "trump",
+      });
+    }
+    // 数が合わないのでアタッカーは残り、攻撃した側の場に「キャラクターがいる」
+    state.players.p1.field.push({
+      unitId: "att-1",
+      componentId: "character.soldier",
+      state: "drive",
+      cards: [{ id: "c-att", suit: "H", rank: "6", value: 6 }],
+      labels: ["攻撃"],
+      battle: { role: "attacker", targetPlayerKey: "p2" },
+    });
+    state.players.p2.field.push({
+      unitId: "bw-1",
+      kind: "防壁",
+      componentId: "character.bulwark",
+      face: "down",
+      state: "drive",
+      cards: [{ id: "c-bw", suit: "S", rank: "5", value: 5 }],
+      labels: ["防御"],
+      battle: { role: "blocker", blocksUnitId: "att-1" },
+    });
+
+    const damageJudgeAction = rulePackage.actions.find((a) => a.id === "action.damageJudge")!;
+    const context: CommandContext = {
+      state,
+      playerKey: "p1",
+      actions: rulePackage.actions,
+      components: rulePackage.components,
+    };
+    registry.createRequest(damageJudgeAction, context);
+    registry.resolveTopRequest(context);
+    const procResult = coordinator.processPendingTriggers(state, rulePackage, registry);
+
+    expect(state.players.p1.field.length).toBe(1);
+    expect(state.players.p1.life.length).toBe(2);
+    expect(state.players.p1.grave.length).toBe(2);
+
+    const pending = state.pendingGraveTopSelections[0];
+    GraveTopCoordinator.applyGraveTopSelection(state, pending.playerId, pending.candidateCardIds[0]);
+    resumeInterrupted(registry, procResult);
+    expect(state.stage.history.filter((r: any) => r.actionId === "action.counterattack").length).toBe(1);
+  });
+
   it("Test C: Without Fortress -> counterattack does NOT trigger", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();

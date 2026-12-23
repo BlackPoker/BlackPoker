@@ -11,6 +11,7 @@ import { findUndoTruncationIndex, reconstructMatch } from "../../engine/replay/R
 import { runDeterministicReplay } from "../../engine/replay/DeterministicReplayRunner";
 import type { ReplayDecisionEntryV1 } from "../../engine/replay/ReplayTypes";
 import type { RulePackage } from "../../domain/rules/RulePackage";
+import { getRequestKeyCards } from "../../engine/rules/keyCardUtils";
 
 /**
  * 即時の誘発の解決（#719 の To-Be 4）。
@@ -241,6 +242,80 @@ actions:
     effect:
       - drawFromLife:
           amount: 1
+
+  - id: action.testOnKeyDamage
+    name: 試験 キーカードを出したらダメージ
+    type: triggered
+    request:
+      trigger: triggered
+      speed: immediate
+      timing: quick
+    triggerCondition:
+      event: cardMoved
+      condition:
+        fromZone: hand
+        toZone: request
+    effect:
+      - dealDamage:
+          target: opponent
+          amount: 2
+
+  - id: action.testOnKeyPickDamage
+    name: 試験 キーカードを出したら選んでからダメージ
+    type: triggered
+    request:
+      trigger: triggered
+      speed: immediate
+      timing: quick
+    triggerCondition:
+      event: cardMoved
+      condition:
+        fromZone: hand
+        toZone: request
+    effect:
+      - selectCards:
+          id: picked
+          zone: hand
+          count: 1
+          chooser: self
+      - discardCards:
+          player: self
+          cards: selection.picked
+      - dealDamage:
+          target: opponent
+          amount: 2
+
+  - id: action.testOnKeyTake
+    name: 試験 キーカードを出したら、自分のキーカードを手札に加える
+    type: triggered
+    request:
+      trigger: triggered
+      speed: immediate
+      timing: quick
+    triggerCondition:
+      event: cardMoved
+      condition:
+        fromZone: hand
+        toZone: request
+    effect:
+      - moveRequestKeyCardsToHand: {}
+
+  - id: action.testOnKeyDamageNormal
+    name: 試験 キーカードを出したらダメージ（通常）
+    type: triggered
+    request:
+      trigger: triggered
+      speed: normal
+      timing: quick
+    triggerCondition:
+      event: cardMoved
+      condition:
+        fromZone: hand
+        toZone: request
+    effect:
+      - dealDamage:
+          target: opponent
+          amount: 2
 `;
 
 const basePackage = loadRulePackageForBrowser();
@@ -519,6 +594,69 @@ describe("即時の誘発の解決（#719）", () => {
     step = choose(session, step, refOf(step, "PASS"));
     expect(ids(state.players.p1.grave)).toEqual(["p1-h1"]);
     expect(step.type).toBe("WAITING_FOR_DECISION");
+  });
+
+  describe("きっかけになったカードは、キーカードではない（要塞の「キーカードに♠を含むアクション」で無効にしない）", () => {
+    /** p1 が♠のキーカードを出すと誘発する。相手の p2 は、表の要塞とキャラクターを持つ */
+    function playSpadeKey(actionId: string, matchId: string) {
+      const state = createState();
+      state.players.p1.hand = [card("p1-h1", "S", 2), card("p1-h2", "D", 3), card("p1-h3", "D", 4)];
+      state.players.p2.trumps = [{ id: "p2-fortress", componentId: "trump.fortress", name: "要塞", face: "up", zone: "trump" }];
+      state.players.p2.field = [
+        { unitId: "p2-u1", componentId: "character.soldier", state: "charge", face: "up", cards: [card("p2-u1-c", "H", 6)], labels: [] },
+      ];
+      const rules = packageWith("action.testKey", actionId);
+      const session = new GameSession(state, rules, { matchId });
+      const step = session.advance();
+      return { state, session, rules, step: choose(session, step, refOf(step, "action.testKey")) };
+    }
+
+    it("すぐ解決する即時の誘発", () => {
+      const { state, step } = playSpadeKey("action.testOnKeyDamage", "imm-11");
+      expect(state.players.p2.life.length).toBe(4);
+      expect(step.type === "WAITING_FOR_DECISION" && step.request.source.type).toBe("ZONE_TOP_SELECTION");
+    });
+
+    it("途中の選択の後（続きから進めたとき）。保存して戻した後も同じ", () => {
+      const { state, session, rules, step } = playSpadeKey("action.testOnKeyPickDamage", "imm-12");
+      expectCardChoice(session, step, "action.testOnKeyPickDamage", "p1");
+      expect(state.players.p2.life.length).toBe(6);
+      const json = GameSessionSnapshotCodec.serialize(GameSessionSnapshotCodec.capture(session));
+
+      choose(session, step, 0);
+      expect(state.players.p2.life.length).toBe(4);
+
+      const restored = GameSessionSnapshotCodec.restore(GameSessionSnapshotCodec.deserialize(json), rules);
+      choose(restored, { type: "WAITING_FOR_DECISION", request: restored.pendingDecision! }, 0);
+      expect(restored.state.players.p2.life.length).toBe(4);
+      expect(StateHasher.hash(restored.state)).toBe(StateHasher.hash(session.state));
+    });
+
+    it("リクエストのキーカードを読む命令も、きっかけのカードを動かさない", () => {
+      const { state } = playSpadeKey("action.testOnKeyTake", "imm-14");
+      expect(resolvedCount(state, "action.testOnKeyTake")).toEqual({ stage: 1, buffer: 1 });
+      expect(ids(state.players.p1.hand)).toEqual(["p1-h2", "p1-h3"]);
+      expect(ids(state.stage.requests[0].keyCards)).toEqual(["p1-h1"]);
+    });
+
+    it("決まりは1つ：誘発で key がないリクエストだけ、キーカードがない", () => {
+      const keyCards = [card("c1", "S", 2)];
+      const withKey: any = { id: "a", key: { id: "key" } };
+      const withoutKey: any = { id: "b" };
+      expect(getRequestKeyCards({ keyCards, triggered: true, action: withoutKey })).toEqual([]);
+      expect(getRequestKeyCards({ keyCards, triggered: true, action: withKey })).toBe(keyCards);
+      expect(getRequestKeyCards({ keyCards, action: withKey })).toBe(keyCards);
+      expect(getRequestKeyCards({ keyCards, action: withoutKey })).toBe(keyCards);
+      expect(getRequestKeyCards({})).toEqual([]);
+    });
+
+    it("ステージに乗る通常の誘発", () => {
+      const { state, session, step: first } = playSpadeKey("action.testOnKeyDamageNormal", "imm-13");
+      expect(state.stage.requests.map((r: any) => r.actionId)).toEqual(["action.testKey", "action.testOnKeyDamageNormal"]);
+      const step = choose(session, first, refOf(first, "PASS"));
+      choose(session, step, refOf(step, "PASS"));
+      expect(state.players.p2.life.length).toBe(4);
+    });
   });
 
   it("選択を待っている所で保存して戻しても、同じ所から進む", () => {

@@ -2,6 +2,7 @@ import { CommandContext, CommandRegistry } from "./CommandRegistry";
 import { ActionRequest, RequestBuffer, RulePackage, TriggeredActionRequest } from "../../domain/rules/RulePackage";
 import { ActionRequestValidator } from "./ActionRequestValidator";
 import { CostResolver } from "./CostResolver";
+import { getRequestKeyCards } from "./keyCardUtils";
 import { discardIfStageIsOccupied } from "./requestBufferUtils";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import type { DecisionRequest } from "../../domain/decision/DecisionRequest";
@@ -155,7 +156,7 @@ export class TriggerProcessingCoordinator {
       const tempContext: CommandContext = {
         state,
         playerKey: triggeredReq.controller,
-        keyCards: triggeredReq.keyCards,
+        keyCards: getRequestKeyCards({ ...triggeredReq, triggered: true }),
         targetComponent: (triggeredReq as any).targetComponent,
         actions: rulePackage.actions,
         components: rulePackage.components,

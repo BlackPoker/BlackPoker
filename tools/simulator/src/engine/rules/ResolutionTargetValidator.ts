@@ -5,6 +5,7 @@ import {
   evaluateRequestTargetCondition,
   evaluatePlayerTargetCondition,
 } from "./targetConditionUtils";
+import { getRequestKeyCards } from "./keyCardUtils";
 
 export type ResolutionTargetValidationResult = {
   readonly isValid: boolean;
@@ -114,7 +115,7 @@ export function validateTargetsAtResolution(
       // DSL Target Condition の評価
       const conditionResult = evaluateUnitTargetCondition(foundUnit, tDef?.condition, {
         components: context.components,
-        keyCard: request.keyCards && request.keyCards.length > 0 ? request.keyCards[0] : context.keyCard,
+        keyCard: getRequestKeyCards(request, action)[0] ?? (request.triggered ? undefined : context.keyCard),
         playerKey: request.controller,
         unitOwnerKey: foundOwnerKey,
       });

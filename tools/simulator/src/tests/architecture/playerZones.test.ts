@@ -11,6 +11,8 @@ import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { StateHasher } from "../../engine/simulation/StateHasher";
 import { CycleStateFingerprint } from "../../engine/diagnostics/CycleStateFingerprint";
 import { SemanticFingerprintCalculator } from "../../engine/ai/SemanticFingerprintCalculator";
+import { DecisionFeatureEncoder } from "../../engine/ai/DecisionFeatureEncoder";
+import { extractKnownCardDetails } from "../../engine/ai/CardSelectionDiagnosticEngine";
 import { verifyCardConservation } from "../../engine/regulation/OfficialRegulationMatchSetup";
 import { loadRegulationCatalogForBrowser } from "../../engine/regulation/BrowserRegulationLoader";
 import { createCoreBattlePresetState } from "../../engine/session/playtest/createCoreBattlePlaytest";
@@ -81,12 +83,55 @@ function createStates(place: Place) {
 
 const zoneOf = (place: Place) => PLAYER_ZONES.find((zone) => zone.key === (place === "fogSecondCard" ? "fog" : place))!;
 
+/** p1 の CARD が入っている「並んでいるもの」（カード、ユニット、フォグ）に、目印を足した盤面 */
+function markEntry(state: any, mark: Record<string, string>) {
+  const copy = JSON.parse(JSON.stringify(state));
+  const found = [...iterateZoneCards(copy.players.p1)].find(({ card }) => card.id === CARD.id)!;
+  Object.assign(found.entry, mark);
+  return copy;
+}
+
+/** CARD と、それが入ったユニットを、手の候補が指している判断 */
+function decisionFor(state: any, viewer: "p1" | "p2", refs: Record<string, number> = {}): any {
+  return {
+    decisionId: "zones",
+    stateVersion: 1,
+    playerId: viewer,
+    source: { type: "ACTION_REQUEST" },
+    observation: ObservationFactory.createObservation(state, viewer),
+    patterns: [{ kind: "ACTION", ...refs }],
+    catalog: {
+      actions: [],
+      cardSelections: [{ cardIds: [CARD.id], displayCodes: ["C9"] }],
+      unitSelections: [{ unitIds: ["test-unit"], displayNames: [] }, { unitIds: ["test-trump"], displayNames: [] }],
+      costPayments: [],
+      targetSelections: [],
+      effectSelections: [],
+      orderSelections: [],
+    },
+  };
+}
+const patternValues = (state: any, viewer: "p1" | "p2", refs: Record<string, number>) =>
+  JSON.stringify(DecisionFeatureEncoder.encode(decisionFor(state, viewer, refs)).patterns);
+
 interface Walker {
   /** その場所のカードを見ているか */
   readonly sees: (before: any, after: any, place: Place) => boolean;
   /** 見ていない場所と、その理由。見るように直したら、ここから消す */
   readonly except?: Partial<Record<Place, string>>;
 }
+
+const NO_UNITS = "キャラクターや切札のユニットを置く場所ではない";
+const WITHOUT_UNITS: Walker["except"] = {
+  life: NO_UNITS,
+  hand: NO_UNITS,
+  fog: NO_UNITS,
+  fogSecondCard: NO_UNITS,
+  grave: NO_UNITS,
+  pack: NO_UNITS,
+  rareCards: NO_UNITS,
+};
+const DETAIL_ONLY = "診断の表示だけに使う。見つからないカードの名前は、手の候補の一覧（displayCodes）から出る";
 
 const WALKERS: Record<string, Walker> = {
   "カードを探す（isCardInGameZones）": {
@@ -149,6 +194,77 @@ const WALKERS: Record<string, Walker> = {
       const event: any = logRecorder.getEvents().find((e) => e.type === "card.revealed");
       return event?.suit === CARD.suit && event.fromZone === zoneOf(place).yaml;
     },
+  },
+  "誘発の条件（activeComponent）が見る置き場": {
+    sees: (_before, after, place) => {
+      const state = markEntry(after, { componentId: "test.component", face: "up" });
+      const activeComponent = { relation: "self", zone: zoneOf(place).yaml, component: "test.component", face: "up" };
+      const action: any = {
+        id: "action.test",
+        type: "triggered",
+        request: { trigger: "triggered", speed: "immediate" },
+        triggerCondition: { event: "actionResolved", condition: { actionId: "action.end", activeComponent } },
+      };
+      const event = { type: "actionResolved", payload: { actionId: "action.end", playerKey: "p1" } };
+      new CommandRegistry().triggerResolver.resolveTriggers(event as any, { state, playerKey: "p1", actions: [action] });
+      return state.requestBuffer.requests.some((r: any) => r.controller === "p1");
+    },
+  },
+  "めくったカードに付ける番号の、重なりよけ（takeUntilLegacyCard）": {
+    sees: (_before, after) => {
+      const unitId = `unit-grave-p1-seq-0-v1-${OTHER.id}-revealed`;
+      const state = markEntry(after, { unitId });
+      state.players.p1.life.unshift({ ...OTHER, id: `${OTHER.id}-revealed` }, { id: "test-ace", suit: "C", rank: "A", value: 1 });
+      new CommandRegistry().execute("takeUntilLegacyCard", {}, { state, playerKey: "p1" });
+      return state.players.p1.grave.at(-1).unitId === `${unitId}#2`;
+    },
+  },
+  "AI の特徴（盤面。持ち主から）": {
+    sees: (before, after) => {
+      const [a, b] = [before, after].map((s) => DecisionFeatureEncoder.encodeContextOnly(decisionFor(s, "p1")).join());
+      return a !== b;
+    },
+    except: { fogSecondCard: "フォグの数を数える" },
+  },
+  "AI の特徴（盤面。相手から）": {
+    sees: (before, after) => {
+      const [a, b] = [before, after].map((s) => DecisionFeatureEncoder.encodeContextOnly(decisionFor(s, "p2")).join());
+      return a !== b;
+    },
+    except: { fogSecondCard: "フォグの数を数える" },
+  },
+  "AI の特徴（手の候補が指すカード）": {
+    sees: (before, after) => {
+      const refs = { keyCardSelectionRef: 0 };
+      return patternValues(before, "p1", refs) !== patternValues(after, "p1", refs);
+    },
+    except: {
+      life: "ライフは、持ち主にも枚数しか見えない",
+      fogSecondCard: "フォグの1枚目だけを見る。足すと、AI の入力の値が変わる。別の Issue で直す",
+    },
+  },
+  "AI の特徴（手の候補が指すユニット。持ち主からと、相手から）": {
+    sees: (before, after) => {
+      const seen = (["p1", "p2"] as const).flatMap((viewer) =>
+        [0, 1].map((ref) => {
+          const refs = { keyUnitSelectionRef: ref };
+          return patternValues(before, viewer, refs) !== patternValues(after, viewer, refs);
+        })
+      );
+      return (seen[0] || seen[1]) && (seen[2] || seen[3]);
+    },
+    except: WITHOUT_UNITS,
+  },
+  "AI の特徴（ブロックの割り当て。持ち主からと、相手から）": {
+    sees: (_before, after) =>
+      (["p1", "p2"] as const).every(
+        (viewer) => DecisionFeatureEncoder.createBlockAssignmentEncoderContext(decisionFor(after, viewer)).allUnitsMap.size === 1
+      ),
+    except: WITHOUT_UNITS,
+  },
+  "AI の診断に出すカード（extractKnownCardDetails）": {
+    sees: (_before, after) => extractKnownCardDetails(CARD.id, decisionFor(after, "p1")).suit === CARD.suit,
+    except: { life: "ライフは、持ち主にも枚数しか見えない", fog: DETAIL_ONLY, fogSecondCard: DETAIL_ONLY, pack: DETAIL_ONLY, rareCards: DETAIL_ONLY },
   },
   "ログの場所の名前（normalizeCardLocation）": {
     sees: (_before, _after, place) => {
@@ -296,10 +412,10 @@ describe("プレイヤーの置き場の一覧（#719）", () => {
       expect(findPlayerZone("deck")).toBeUndefined();
     });
 
-    it("前の名前（players.*.trump）を読む所も、書く所もない", () => {
-      const old = readSources(SRC)
-        .filter(({ text }) => /\b(p|player|players\.p[12]|targetPlayer)\??\.trump\b|\btrump: \[/.test(text));
-      expect(old.map(({ file }) => file)).toEqual([]);
+    it("前の名前（players.*.trump）を読む所も、書く所もない。名前に s を足して引く所もない", () => {
+      const old = readSources(SRC).filter(({ text }) => /\.trump\b|\["trump"\]|\btrump: \[|\$\{[^}]*\}s`\]/.test(text));
+      // 前の診断データを、読むときに直す所だけ
+      expect(old.map(({ file }) => file)).toEqual(["engine/replay/legacyDiagnosticData.ts"]);
     });
 
     it("切札が0枚なら、置き場が空でも、なくても、盤面のハッシュは同じ", () => {

@@ -16,6 +16,7 @@ import { CommandHandler, finalizeRequestKeyCards, cancelStageRequest } from "./C
 import { validateCompleteOrder, validatePartialOrder } from "./OrderSelectionValidator";
 import { findPhysicalCardInGrave, removePhysicalCardFromGrave, isCardLike, isDirectCard, hasUnitWrapperProperty } from "./graveCardUtils";
 import { moveUnitToGraveyard, moveUnitToHand, resolveUniqueFieldUnitById } from "./unitMovementUtils";
+import { getRequestKeyCards } from "./keyCardUtils";
 import { GraveTopCoordinator } from "./GraveTopCoordinator";
 import { TargetSelection } from "../../domain/decision/DecisionCatalog";
 import { ActionTargetService } from "./ActionTargetService";
@@ -172,8 +173,8 @@ export function summonUnitHandler(effectInterpreter?: EffectInterpreter): Comman
       unitCard = context.keyCard;
     } else if (context.keyCards && context.keyCards.length > 0) {
       unitCard = context.keyCards[0];
-    } else if (context.currentRequest?.keyCards && context.currentRequest.keyCards.length > 0) {
-      unitCard = context.currentRequest.keyCards[0];
+    } else if (context.currentRequest) {
+      unitCard = getRequestKeyCards(context.currentRequest)[0];
     }
 
     // card が指定されているにもかかわらずカードが解決できない場合は、cards: [] の空ユニット生成を阻止
@@ -211,7 +212,7 @@ export function summonUnitHandler(effectInterpreter?: EffectInterpreter): Comman
 
     // 召喚元ゾーンの特定 (canonical fromZone: currentRequest.keyCards に存在する場合のみ "request"、それ以外は "hand")
     let fromZone: string = "hand";
-    if (context.currentRequest?.keyCards?.some((c: any) => c.id === unitCard?.id)) {
+    if (context.currentRequest && getRequestKeyCards(context.currentRequest).some((c: any) => c.id === unitCard?.id)) {
       fromZone = "request";
     }
 
@@ -2179,10 +2180,10 @@ export function moveRequestKeyCardsToHandHandler(
       throw new Error("moveRequestKeyCardsToHand: request.keyCards が未定義です (fail-closed)");
     }
 
-    const keyCards: any[] = request.keyCards;
-    if (!Array.isArray(keyCards)) {
+    if (!Array.isArray(request.keyCards)) {
       throw new Error("moveRequestKeyCardsToHand: request.keyCards が配列ではありません (fail-closed)");
     }
+    const keyCards: any[] = getRequestKeyCards(request);
 
     if (keyCards.length === 0) {
       return;
@@ -2321,9 +2322,7 @@ export function matchRequestKeyCardsHandler(
       sourceCard =
         context.keyCard ||
         (Array.isArray(context.keyCards) && context.keyCards.length > 0 ? context.keyCards[0] : undefined) ||
-        (Array.isArray(context.currentRequest?.keyCards) && context.currentRequest.keyCards.length > 0
-          ? context.currentRequest.keyCards[0]
-          : undefined);
+        (context.currentRequest ? getRequestKeyCards(context.currentRequest)[0] : undefined);
     } else {
       throw new Error(
         `matchRequestKeyCards: 未知または解決できない card binding です: ${JSON.stringify(card)}`
