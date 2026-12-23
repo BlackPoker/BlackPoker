@@ -374,6 +374,29 @@ describe("手札から2枚以上を選ぶときは、1枚ずつ選ぶ", () => {
   });
 });
 
+describe("選ぶ画面の見出し", () => {
+  const header = (session: GameSession) => {
+    let screen!: TestRenderer.ReactTestRenderer;
+    TestRenderer.act(() => { screen = TestRenderer.create(<DecisionPanel request={waiting(session)} onSubmit={() => {}} />); });
+    return textOf(screen.root.findAll((n) => n.type === "div" && n.props["data-testid"] === "decision-panel-header")[0]);
+  };
+
+  it("破砕士召喚の、両方の場から1体を選ぶ画面は、だれの場からかと読み違えない", () => {
+    const b = pairBoard({ trumps: ["HJ"], hand: ["D5"], field: ["-C2", "S4", "-DK"] }, { field: ["-C5", "C6"] });
+    act(b.session, { action: "action.summonWallBreaker" });
+    passToChoice(b.session);
+    expect(header(b.session)).toContain("Player A が1体を選択");
+  });
+
+  it("アタックする兵士を選ぶ画面は、アタッカーを選ぶと書く", () => {
+    const b = pairBoard({ field: ["D5", "D6"] });
+    act(b.session, { action: "action.attack" });
+    passToChoice(b.session);
+    expect(header(b.session)).toContain("Player A のアタッカーを選択");
+    expect(header(b.session)).not.toContain("対象ユニット");
+  });
+});
+
 describe("リクエスト＆PASS の、自動の PASS", () => {
   useStoppedClock();
   const lord = { trumps: [{ card: card("SK"), face: "up" as const }], field: ["H2", "D3", "H4", "D4"].map(soldier), hand: [card("CK")] };

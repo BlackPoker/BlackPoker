@@ -450,10 +450,10 @@ describe("ScenarioBuilderPresentation Unit & Integration Tests (BP-SIM-SCENARIO-
       deployBtn!.props.onClick();
     });
 
-    // 5. フィールド表示に 2枚カード構成の armedSoldier が表示されていることを検証
+    // 5. フィールド表示に 2枚カード構成の装備兵が、日本語の名前で表示されていることを検証
     const unitSpan = testRenderer.root
       .findAllByType("span")
-      .find((s) => s.children.includes("armedSoldier"));
+      .find((s) => s.children.includes("装備兵"));
     expect(unitSpan).toBeDefined();
     const extractText = (node: any): string => {
       if (typeof node === "string" || typeof node === "number") return String(node);
@@ -462,7 +462,7 @@ describe("ScenarioBuilderPresentation Unit & Integration Tests (BP-SIM-SCENARIO-
       if (node.children) return extractText(node.children);
       return "";
     };
-    expect(extractText(unitSpan)).toContain("armedSoldier (♠A, ♠K) [charge/up]");
+    expect(extractText(unitSpan)).toContain("装備兵 (♠A, ♠K) [charge/up]");
     const cardSuits = unitSpan!.findAll((el) => typeof el.props.className === "string" && el.props.className.includes("bp-card-suit"));
     const cardRanks = unitSpan!.findAll((el) => typeof el.props.className === "string" && el.props.className.includes("bp-card-rank"));
     expect(cardSuits.map((s) => s.children.join(""))).toEqual(["♠", "♠"]);
@@ -1256,7 +1256,7 @@ describe("ScenarioBuilderPresentation Unit & Integration Tests (BP-SIM-SCENARIO-
     // 1. Field ユニット表示の検証
     const unitSpan = testRenderer.root
       .findAllByType("span")
-      .find((s) => s.children.includes("soldier"));
+      .find((s) => s.children.includes("一般兵"));
     expect(unitSpan).toBeDefined();
     // 親 span は bp-card-suit / bp-card-rank を持たない
     expect(unitSpan!.props.className || "").not.toContain("bp-card-suit");
@@ -1270,7 +1270,7 @@ describe("ScenarioBuilderPresentation Unit & Integration Tests (BP-SIM-SCENARIO-
 
     // ユニット名・状態を含む全体の合成テキスト
     const unitFullText = extractText(unitSpan);
-    expect(unitFullText).toBe("soldier (♠3) [charge/up]");
+    expect(unitFullText).toBe("一般兵 (♠3) [charge/up]");
 
     // 2. Grave チップの検証
     const graveChip = testRenderer.root.findAll((el) => {

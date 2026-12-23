@@ -1771,7 +1771,7 @@ const PlayerZoneEditor: React.FC<PlayerZoneEditorProps> = ({
                   className="flex items-center justify-between px-2 py-1 bg-zinc-100 border border-zinc-300 rounded font-bold text-zinc-800 text-[11px]"
                 >
                   <span>
-                    {u.componentId.replace("character.", "")} (
+                    {components.find((c) => c.id === u.componentId)?.name ?? u.componentId} (
                     {u.cards && u.cards.length > 0 ? (
                       u.cards.map((c, cIdx) => (
                         <React.Fragment key={cIdx}>

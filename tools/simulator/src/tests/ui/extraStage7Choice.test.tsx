@@ -196,7 +196,7 @@ describe("相手が選ぶ画面（騎士召喚、薙払）", () => {
     const b = pairBoard({ trumps: ["CJ"], hand: ["S5"], field: ["-C2", "S4"] }, { field: ["C5", "-C6", "CJ+S7"] });
     play(b.session, b.me, "action.summonKnight", ["S5"]);
     const screen = foeScreen(b);
-    expect(screen.part("decision-panel-header")).toContain(`${b.foe.name} の1体を選択`);
+    expect(screen.part("decision-panel-header")).toContain(`${b.foe.name} が1体を選択`);
     expect(screen.part("effect-choice-note")).toBe(`${b.me.name} の「騎士召喚」の効果相手のアクション墓地へ移す1体を、自分の場から選びます。盤面をタップしても選べます。公式の文${shownText("summonKnight")}`);
     expect(screen.choices()).toEqual(["一般兵 ♣5", "騎士 ♣J+♠7"]);
   });

@@ -1220,11 +1220,13 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         ? "1体を選択"
         : cardSearchOf(request)
         ? "見る領域を選択"
-        : isUnitSetSelection && !isBattleSelection
-        ? "ユニットを選択"
+        : isUnitSetSelection
+        ? isBattleSelection ? "アタッカーを選択" : "ユニットを選択"
         : isUnitSelection
         ? "対象ユニットを選択"
         : "効果を選択");
+    // 「Player A の1体を選択」だと、A の場の1体に読める。両方の場から選ぶことがある
+    const headerParticle = headerTitle === "1体を選択" ? " が" : " の";
 
     // 手札から2枚以上を選ぶなら、組の一覧でなく、1枚ずつ選ぶ。答えは、選んだ組の番号のまま
     const cardOptions = isCardSelection ? humanReadableEffectPatterns.map((hp, ref) => ({ ref, cardIds: hp.selectedValues })) : [];
@@ -1252,7 +1254,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
               {decisionKind.badge}
             </span>
             <h2 className="text-sm font-bold text-zinc-950 mt-0.5 tracking-wide">
-              {request.playerId === "p1" ? "Player A" : "Player B"} の{headerTitle}
+              {request.playerId === "p1" ? "Player A" : "Player B"}{headerParticle}{headerTitle}
             </h2>
           </div>
 
