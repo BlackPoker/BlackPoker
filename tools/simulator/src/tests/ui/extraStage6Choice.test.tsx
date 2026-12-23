@@ -85,7 +85,7 @@ describe("並べる順を選ぶ画面", () => {
     toEffect(session);
     submit(session, 0);
     const screen = open(session);
-    expect(screen.part("effect-choice-what")).toBe("ライフの一番下に置く自分の札を、上になるものから1枚ずつ選びます。選んだ順は、相手には見えません。");
+    expect(screen.part("effect-choice-what")).toBe("ライフの一番下に置く自分のカードを、上になるものから1枚ずつ選びます。選んだ順は、相手には見えません。");
     expect(screen.names().filter((n) => n.startsWith("✓"))).toEqual(["✓上から ♠5", "✓上から ♠9"]);
   });
 
@@ -95,7 +95,7 @@ describe("並べる順を選ぶ画面", () => {
     toEffect(session);
     const mine = open(session);
     expect(mine.part("decision-panel-header")).toContain(`${me.name} の`);
-    expect(mine.part("effect-choice-what")).toContain("ライフの一番上に置く自分の札を");
+    expect(mine.part("effect-choice-what")).toContain("ライフの一番上に置く自分のカードを");
     mine.click("♠6");
     mine.click(DECIDE);
     submit(session, mine.sent[0]);

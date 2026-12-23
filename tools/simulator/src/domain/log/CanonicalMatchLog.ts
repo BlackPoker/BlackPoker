@@ -7,7 +7,7 @@
  * 盤面系（Zone, Unit, Card, Component）を明確に分離した設計。
  */
 
-import type { DecisionSource } from "../decision/DecisionSource";
+import type { DecisionSource, LifePosition } from "../decision/DecisionSource";
 import type { PlayerZone } from "../rules/PlayerZones";
 
 export type CanonicalGameEventType =
@@ -104,6 +104,16 @@ export interface DecisionRespondedEvent extends CanonicalGameEventBase {
 }
 
 
+/**
+ * リクエストの対象のユニット。場を離れた後でも、記録に名前を書くために残す。
+ * name は「一般兵」「防壁②」「要塞」「裏切札」など。cardCode（例: "S5+S9"）は、表の兵士と表切札だけ。伏せた札は書かない
+ */
+export interface LoggedTargetUnit {
+  readonly playerId: string;
+  readonly name: string;
+  readonly cardCode?: string;
+}
+
 export interface RequestCreatedEvent extends CanonicalGameEventBase {
   readonly type: "request.created";
   readonly requestId: string;
@@ -118,6 +128,7 @@ export interface RequestCreatedEvent extends CanonicalGameEventBase {
   readonly keyCardIds?: readonly string[];
   readonly keyUnitId?: string;
   readonly targetRefs?: readonly any[];
+  readonly targetUnit?: LoggedTargetUnit;
   /** ほかのアクションの効果の中でリクエストされたときの、そのアクションとリクエスト。コストは払っていない */
   readonly requestedBy?: { readonly actionId: string; readonly requestId: string };
 }
@@ -127,11 +138,8 @@ export interface RequestResolveStartedEvent extends CanonicalGameEventBase {
   readonly requestId: string;
   readonly actionRef: string;
   readonly controller: string;
-  /**
-   * 解決が始まったときに場にいた、対象のユニット。効果で場を離れた後でも、記録に名前を書くために残す。
-   * name は「一般兵」「防壁②」など。cardCode（例: "S5+S9"）は、表の兵士だけ。伏せた札は書かない
-   */
-  readonly targetUnit?: { readonly playerId: string; readonly name: string; readonly cardCode?: string };
+  /** 解決が始まったときの、対象のユニット。もう場になければ（対象を失えば）undefined */
+  readonly targetUnit?: LoggedTargetUnit;
 }
 
 export interface RequestResolvedEvent extends CanonicalGameEventBase {
@@ -161,6 +169,8 @@ export interface RequestTargetChangedEvent extends CanonicalGameEventBase {
   readonly targetDefinitionId?: string;
   readonly previousTarget?: any;
   readonly newTarget?: any;
+  /** 変わった後の、対象のユニット */
+  readonly targetUnit?: LoggedTargetUnit;
   readonly cause?: {
     readonly actionId?: string;
     readonly requestId?: string;
@@ -246,6 +256,8 @@ export interface CardMovedEvent extends CanonicalGameEventBase {
   readonly cardId: string;
   readonly from: CardLocation;
   readonly to: CardLocation;
+  /** 場のユニットをライフに移したときの、置いた所。並べた順は、本人だけが知っているので書かない */
+  readonly lifePosition?: LifePosition;
   readonly cause?: {
     readonly type: "cost" | "damage" | "keyCard" | "requestFinalize" | "effect" | "setup" | "rule";
     readonly requestId?: string;

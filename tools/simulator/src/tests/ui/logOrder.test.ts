@@ -32,7 +32,7 @@ describe("記録の行は、起きた順に並ぶ", () => {
     act(g.session, { action: "action.deathLance", target: g.foe.field[0].unitId });
     passAll(g.session);
     expect(rows(g).filter((l) => /^\[(STATE|DAMAGE)\]/.test(l))).toEqual([
-      `[STATE] ${g.their} の 一般兵 ♣4 がライフへ戻りました`,
+      `[STATE] ${g.their} の 一般兵 ♣4 がライフの一番上へ戻りました`,
       `[DAMAGE] ${g.their} に 5 ダメージ！`,
     ]);
   });

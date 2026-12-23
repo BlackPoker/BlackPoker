@@ -1,5 +1,6 @@
 import type { EffectInterpreter } from "./EffectInterpreter";
 import { ActionDefinition } from "../../domain/rules/RulePackage";
+import { describeTargetForLog } from "../log/targetUnitLog";
 import { iterateZoneCards } from "../../domain/rules/PlayerZones";
 import { getOpponentPlayerKey, findUnitOwnerPlayerKey, resolveEffectPlayerKey } from "./playerUtils";
 import {
@@ -1149,6 +1150,7 @@ export function replaceRequestTargetHandler(
           targetDefinitionId: replaceResult.targetDefinitionId,
           previousTarget: replaceResult.previousTarget,
           newTarget: replaceResult.newTarget,
+          targetUnit: describeTargetForLog(targetReq.targets, context.state, context.components),
           cause: {
             actionId: context.currentAction?.id,
             requestId: context.currentRequest?.id,
@@ -2067,6 +2069,7 @@ export function moveUnitCardsToZoneTopHandler(
             card,
             fromZone: "field",
             toZone: "life",
+            lifePosition: "top",
             playerKey: ownerPlayerKey,
           },
         };

@@ -58,7 +58,7 @@ function moveUnitsToLife(
     player.life = position === "top" ? [...ordered, ...player.life] : [...player.life, ...ordered];
     for (const unit of owned) {
       const characterType = getCharacterType(unit, context.components);
-      for (const card of unit.cards) events.push({ type: "cardMoved", payload: { card, fromZone: "field", toZone: "life", playerKey: ownerKey, cause, characterType } });
+      for (const card of unit.cards) events.push({ type: "cardMoved", payload: { card, fromZone: "field", toZone: "life", lifePosition: position, playerKey: ownerKey, cause, characterType } });
     }
   }
   for (const event of events) effectInterpreter.dispatchEvent(event, context);

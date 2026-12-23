@@ -40,12 +40,6 @@ function isMoveOf(trump: any, e: CanonicalGameEvent): e is UnitTransformedEvent 
   return (e.type === "unit.transformed" && e.sourceUnitId === trump.unitId) || (e.type === "card.moved" && (trump.cards ?? []).some((c: any) => c.id === e.cardId));
 }
 
-/** 切札の名前（例: Player B の 要塞 ♣9）。裏切札の札は、持ち主が見るときだけ書く */
-export function trumpLabel(trump: any, ownerKey: string, viewer: string | undefined, playerName: PlayerName): string {
-  const isPublic = trump.face !== "down" || viewer === ownerKey;
-  return `${playerName(ownerKey)} の ${trumpComponent(trump)?.name ?? "切札"}${isPublic ? ` ${formatCardList(trump.cards)}` : ""}`;
-}
-
 /** 前と後の盤面を比べて、表・裏・墓地になった切札を拾う */
 export function findTrumpChanges(prevState: any, nextState: any, viewer: string | undefined, playerName: PlayerName, events: readonly CanonicalGameEvent[] = []): TrumpChange[] {
   const changes: TrumpChange[] = [];
@@ -56,7 +50,8 @@ export function findTrumpChanges(prevState: any, nextState: any, viewer: string 
       const to = !after ? "grave" : after.face === "down" ? "down" : "up";
       // 表だったか、表になった札は、2人とも見ている。伏せたまま動いた札の中身は、持ち主だけが知っている
       const seen = to === "up" ? after : before;
-      const label = trumpLabel(seen, playerKey, viewer, playerName);
+      const isPublic = seen.face !== "down" || viewer === playerKey;
+      const label = `${playerName(playerKey)} の ${trumpComponent(seen)?.name ?? "切札"}${isPublic ? ` ${formatCardList(seen.cards)}` : ""}`;
       const requestId = events.find((e): e is UnitTransformedEvent | CardMovedEvent => isMoveOf(before, e))?.cause?.requestId;
       changes.push({ playerKey, unitId: before.unitId, to, label, text: `${label} ${CHANGE_TEXT[to]}`, requestId, at: events.findIndex((e) => isMoveOf(before, e)) });
     }

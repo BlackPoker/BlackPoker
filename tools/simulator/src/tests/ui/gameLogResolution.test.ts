@@ -141,6 +141,12 @@ describe("解決の行に、対象を書く（#743）。3通りの見る人で�
     expect(shown.map((s) => s.name)).toEqual(["相手 の 装備兵 ♡4+♣6", "相手 の 装備兵 ♡4+♣6"]);
   });
 
+  it("効果で裏になる切札も、効果の前の名前を書く（クローズ）", () => {
+    const g = start(["SQ", "H2"], [], [], FORTRESS);
+    expect(targetAfter(g, "action.close", g.theirs.trumps[0].unitId)).toBe(`${g.name[g.foe]} の 要塞 ♣9`);
+    expect(g.theirs.trumps[0].face).toBe("down");
+  });
+
   it("切札は、切札の名前と札を書く", () => {
     const g = start(["S9"], ["-S5"], [], FORTRESS);
     expect(targetAfter(g, "action.trumpDestroy", g.theirs.trumps[0].unitId)).toBe(`${g.name[g.foe]} の 要塞 ♣9`);
@@ -168,7 +174,7 @@ describe("死の槍のダメージ", () => {
     for (const trumps of [NONE, FORTRESS]) {
       const g = deathLance(trumps, ["S5", "D2"], "C4");
       expect(linesOf(g, "[DEFEATED]")).toEqual([]);
-      expect(linesOf(g, "[STATE]")).toEqual([`[STATE] ${g.name[g.foe]} の 一般兵 ♣4 がライフへ戻りました`]);
+      expect(linesOf(g, "[STATE]")).toEqual([`[STATE] ${g.name[g.foe]} の 一般兵 ♣4 がライフの一番上へ戻りました`]);
     }
   });
 });

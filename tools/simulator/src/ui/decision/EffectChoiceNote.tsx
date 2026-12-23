@@ -59,7 +59,7 @@ function isDiscarding({ source }: Request): boolean {
 function describeWhatToChoose(request: Request): string | undefined {
   if (isOneUnitRequest(request)) return "自分の場から、1体を選びます。盤面をタップしても選べます。";
   const position = request.source.type === "EFFECT_RESOLUTION" ? request.source.lifePosition : undefined;
-  if (position) return `ライフの${position === "top" ? "一番上" : "一番下"}に置く自分の札を、上になるものから1枚ずつ選びます。選んだ順は、相手には見えません。`;
+  if (position) return `ライフの${position === "top" ? "一番上" : "一番下"}に置く自分のカードを、上になるものから1枚ずつ選びます。選んだ順は、相手には見えません。`;
   if (isUnitOrderRequest(request)) {
     const { components } = getPresentationRules();
     const what = orderedUnitsOf(request).every((u) => isBulwarkType(u, components)) ? "防壁の順番" : "場の並び";

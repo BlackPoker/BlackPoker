@@ -23,7 +23,7 @@ describe("ドレイン", () => {
     act(session, { action: "action.drain" });
     passAll(session);
     const expected = (left: string) => [
-      `[STATE] ${names.me} の 一般兵 ♠5 がライフへ戻りました`,
+      `[STATE] ${names.me} の 一般兵 ♠5 がライフの一番下へ戻りました`,
       `[DAMAGE] 「ドレイン」で ${names.foe} に 2 ダメージ！ (残りライフ: ${left})`,
       `[RESOLVE] 「ドレイン」が解決されました (発動者: ${names.me})`,
     ];
@@ -36,7 +36,7 @@ describe("ドレイン", () => {
     act(session, { action: "action.drain" });
     passAll(session);
     for (const l of [log.both, log[foeKey]]) {
-      expect(lines(l, "STATE")).toEqual([`[STATE] ${names.me} の 防壁① がライフへ戻りました`]);
+      expect(lines(l, "STATE")).toEqual([`[STATE] ${names.me} の 防壁① がライフの一番下へ戻りました`]);
       expect(l.join("\n")).not.toContain("♠K");
     }
     expect(JSON.stringify(log.flashes)).not.toContain("♠K");
@@ -52,7 +52,7 @@ describe("ドレイン", () => {
       return [log.both, log.p1, log.p2].map((l) => lines(l, ...SHOWN));
     };
     const [one, other] = [run(0), run(-1)];
-    expect(one[0]).toContainEqual(expect.stringMatching(/の 装備兵 ♠5\+♠9 がライフへ戻りました$/));
+    expect(one[0]).toContainEqual(expect.stringMatching(/の 装備兵 ♠5\+♠9 がライフの一番下へ戻りました$/));
     expect(other).toEqual(one);
   });
 
@@ -109,9 +109,9 @@ describe("救済", () => {
   it("ライフへ戻った兵士を、2人の分とも書く。残った兵士は書かない", () => {
     const { log, names } = save("H6", ["S6", "S5", "S9"], ["C7", "C2"]);
     for (const l of [log.both, log.p1, log.p2]) expect(lines(l, ...SHOWN).sort()).toEqual([
-      `[STATE] ${names.me} の 一般兵 ♠6 がライフへ戻りました`,
-      `[STATE] ${names.me} の 一般兵 ♠9 がライフへ戻りました`,
-      `[STATE] ${names.foe} の 一般兵 ♣7 がライフへ戻りました`,
+      `[STATE] ${names.me} の 一般兵 ♠6 がライフの一番上へ戻りました`,
+      `[STATE] ${names.me} の 一般兵 ♠9 がライフの一番上へ戻りました`,
+      `[STATE] ${names.foe} の 一般兵 ♣7 がライフの一番上へ戻りました`,
       `[RESOLVE] 「救済」が解決されました (発動者: ${names.me})`,
     ].sort());
   });
@@ -124,6 +124,85 @@ describe("救済", () => {
   it("当てはまる兵士がいなければ、理由を書く", () => {
     const { log, names } = save("HK", ["S6"], ["C7"]);
     expect(lines(log.both, ...SHOWN)).toEqual([`[RESOLVE] 「救済」は当てはまるものがなく、効果を発揮せずに解決されました (発動者: ${names.me})`]);
+  });
+});
+
+describe("対象を失ったリクエストにも、リクエストしたときの対象の名前を書く。だれが見ても同じ文", () => {
+  /** 「対象を失い」の行の、対象の名前 */
+  const lostTarget = (log: ReturnType<typeof start>["log"]) => {
+    const [both, p1, p2] = [log.both, log.p1, log.p2].map((l) => lines(l, "RESOLVE"));
+    expect([p1, p2]).toEqual([both, both]);
+    const lost = both.filter((l) => l.includes("は対象を失い、"));
+    expect(lost).toHaveLength(1);
+    return lost[0].match(/、対象: (.*)\)$/)?.[1];
+  };
+
+  it.each(["action.trumpDestroy", "action.close"])("表切札が先に墓地へ：%s の上に切札破壊を積む", (action) => {
+    const { session, log, names, me, foe } = start({ field: ["-S5", "-S6"], hand: ["SQ", "C9", "H2"] }, { trumps: ["C9"] });
+    const [{ unitId }] = foe.trumps, [q, c9, h2] = me.hand.map((c: any) => c.id);
+    act(session, { action, key: q, target: unitId, ...(action === "action.close" && { discard: h2 }) });
+    act(session, { action: "action.trumpDestroy", key: c9, target: unitId });
+    passAll(session);
+    expect(foe.trumps).toEqual([]);
+    expect(lostTarget(log)).toBe(`${names.foe} の 要塞 ♣9`);
+  });
+
+  it("裏切札になってから墓地へ：札の名前を書かない（墓地で相手に見えるのは、一番上だけ）", () => {
+    const { session, log, names, me, foe, myKey } = start({ field: ["-S5"], hand: ["S9", "H2", "H3"] }, { trumps: ["C8"], field: ["C4"] });
+    act(session, { action: "action.trumpDestroy", target: foe.trumps[0].unitId });
+    pass(session);
+    act(session, { action: "action.reset" });
+    settle(session, (q) => (q.source.type === "EFFECT_RESOLUTION" ? q.patterns.length - 1 : 0)); // 手札を2枚捨てて、♣8 を裏切札のまま墓地へ
+    passAll(session);
+    expect([me.hand.length, foe.trumps.length]).toEqual([0, 0]);
+    expect(lostTarget(log)).toBe(`${names.foe} の 裏切札`);
+    expect(lines(log[myKey], "切札")).toEqual([`[切札] ${names.foe} の リセット ♣8 が裏になりました`, `[切札] ${names.foe} の 裏切札 が墓地へ送られました`]);
+  });
+
+  it("裏切札になって、まだ置いてある：持ち主が見る記録にも、札の名前を書かない", () => {
+    const { session, log, names, me, foe } = start({ field: ["-S5"], hand: ["SQ", "S9", "H2"] }, { trumps: ["C9"] });
+    const [{ unitId }] = foe.trumps;
+    play(session, me, "action.trumpDestroy", ["S9"], unitId);
+    act(session, { action: "action.close", target: unitId });
+    passAll(session);
+    expect(foe.trumps[0].face).toBe("down");
+    expect(lostTarget(log)).toBe(`${names.foe} の 裏切札`);
+  });
+
+  it("ライフへ：装備の対象の兵士が、救済でライフへ戻る", () => {
+    const { session, log, names, me } = start({ field: ["S5", "-CQ"], hand: ["S9"] }, { trumps: ["H8"], hand: ["H2"] });
+    act(session, { action: "action.mountSoldier", target: me.field[0].unitId });
+    settle(session);
+    pass(session);
+    act(session, { action: "action.salvation" });
+    passAll(session);
+    expect(lostTarget(log)).toBe(`${names.me} の 一般兵 ♠5`);
+  });
+
+  it("手札へ：ツイストの対象の防壁が、帰還で手札へ戻る。番号だけを書く", () => {
+    const { session, log, names, me, foeKey } = start({ field: ["-S5", "-CQ"], hand: ["D5", "D6", "S8", "S9"] });
+    const [d5, d6, s8, s9] = me.hand.map((c: any) => c.id), { unitId } = me.field[1];
+    act(session, { action: "action.twist", key: d5, discard: d6, target: unitId });
+    act(session, { action: "action.unsummons", key: `${s8}+${s9}`, target: unitId });
+    passAll(session);
+    expect(lostTarget(log)).toBe(`${names.me} の 防壁②`);
+    for (const l of [log.both, log[foeKey]]) expect(l.join()).not.toMatch(/♣Q|♠5/);
+  });
+
+  it("対象変更の後に失ったら、変わった後の対象を書く", () => {
+    const { session, log, names, me } = start({ field: ["C4", "C6", "-H7"], hand: ["H3", "D2", "C2", "C3", "S8", "S9"] });
+    const [h3, d2, c2, c3, s8, s9] = me.hand.map((c: any) => c.id), [first, second] = me.field.map((u: any) => u.unitId);
+    act(session, { action: "action.up", key: h3, discard: d2, target: first });
+    act(session, { action: "action.changeTarget", key: `${c2}+${c3}` });
+    while (session.state.stage.requests.length > 1) {
+      const { source, patterns, catalog } = waiting(session);
+      if (source.type === "ACTION_REQUEST") pass(session);
+      else submit(session, Math.max(0, patterns.findIndex((p) => JSON.stringify(catalog.effectSelections?.[p.effectSelectionRef!] ?? "").includes(second))));
+    }
+    settle(session);
+    act(session, { action: "action.unsummons", key: `${s8}+${s9}`, target: second });
+    passAll(session);
+    expect(lostTarget(log)).toBe(`${names.me} の 一般兵 ♣6`);
   });
 });
 
