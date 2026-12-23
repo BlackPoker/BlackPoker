@@ -158,7 +158,7 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
   const wrapsSoldiers = showsTrumpZone || soldierUnits.some((u: any) => hasMixedSuits(u.cards));
   const soldierRow = soldierUnits.length > 0 ? (
     <div data-testid="player-board-soldier-row" className="relative flex flex-col">
-      <div className="text-[9px] font-mono font-bold text-zinc-500 hidden lg:flex items-center justify-end lg:absolute lg:top-0.5 lg:right-2 lg:z-10 pointer-events-none bg-zinc-50/90 px-1 rounded leading-none">
+      <div className="text-[9px] font-mono font-bold text-zinc-500 hidden lg:flex items-center justify-end lg:absolute lg:top-0.5 lg:right-0.5 lg:z-10 pointer-events-none bg-zinc-50/90 rounded leading-none">
         <span>{`兵士 (${soldierUnits.length}体)`}</span>
       </div>
       <div className={`p-0.5 ${rowTop(soldierUnits)} lg:p-1 lg:pt-3.5 rounded bg-zinc-50 border border-zinc-200 overflow-x-auto no-scrollbar`}>
@@ -173,7 +173,7 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
   // 画面表示を左→右で見ると [③] [②] [①] となり ① がライフ側(右端)
   const bulwarkRow = bulwarkUnits.length > 0 ? (
     <div data-testid="player-board-bulwark-row" className="relative flex flex-col">
-      <div className="text-[9px] font-mono font-bold text-zinc-500 hidden lg:flex items-center justify-end lg:absolute lg:top-0.5 lg:right-2 lg:z-10 pointer-events-none bg-zinc-50/90 px-1 rounded leading-none">
+      <div className="text-[9px] font-mono font-bold text-zinc-500 hidden lg:flex items-center justify-end lg:absolute lg:top-0.5 lg:right-0.5 lg:z-10 pointer-events-none bg-zinc-50/90 rounded leading-none tracking-tighter">
         <span>{`防壁 (${bulwarkUnits.length}体・ライフ側 →)`}</span>
       </div>
       <div className={`p-0.5 ${rowTop(bulwarkUnits)} lg:p-1 lg:pt-3.5 rounded bg-zinc-50 border border-zinc-200 overflow-x-auto no-scrollbar`}>
