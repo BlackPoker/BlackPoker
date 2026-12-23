@@ -30,10 +30,15 @@ function kindOf(event: CardMovedEvent): LifeLoss["kind"] | undefined {
   return event.cause?.type === "effect" ? "toGrave" : "damage";
 }
 
-/** その記録が終わったときに、解決の途中のアクション。解決は入れ子にならない */
-function resolvingAfter(event: CanonicalGameEvent, action: string | undefined): string | undefined {
-  if (event.type === "request.resolve.started") return event.actionRef;
-  return event.type === "request.resolved" ? undefined : action;
+interface Resolving {
+  readonly action: string;
+  readonly requestId: string;
+}
+
+/** その記録が終わったときに、解決の途中のリクエスト。解決は入れ子にならない */
+function resolvingAfter(event: CanonicalGameEvent, now: Resolving | undefined): Resolving | undefined {
+  if (event.type === "request.resolve.started") return { action: event.actionRef, requestId: event.requestId };
+  return event.type === "request.resolved" ? undefined : now;
 }
 
 /**
@@ -52,32 +57,35 @@ function countLife(life: readonly { readonly id: string }[], playerKey: string, 
 }
 
 /**
- * 対戦の記録から、playerKey のライフが減った分を、起きた順に、理由ごとにまとめる。コストの分は入れない（払った文に書く）。
+ * 対戦の記録から、playerKey のライフが減った分を、起きた順に、理由ごとにまとめる。同じアクションが続けて解決したとき（世代交代など）は、解決ごとに分ける。コストの分は入れない（払った文に書く）。
  * lifeAfter は、events が終わったときの、盤面のライフ。
  * matchEvents は、対戦の初めから events の終わりまでの記録。効果の選択をまたぐと、解決の始まりは events より前にある。
  */
 export function findLifeLosses(events: readonly CanonicalGameEvent[], playerKey: string, lifeAfter: readonly { readonly id: string }[], matchEvents: readonly CanonicalGameEvent[]): LifeLoss[] {
-  let action = matchEvents.slice(0, matchEvents.length - events.length).reduce<string | undefined>((now, e) => resolvingAfter(e, now), undefined);
+  let resolving = matchEvents.slice(0, matchEvents.length - events.length).reduce<Resolving | undefined>((now, e) => resolvingAfter(e, now), undefined);
   // 終わりの枚数から戻して数える。B・J でめくっている札は、行き先が決まるまで記録に出ないので、始めの枚数からは数えられない
   let life = countLife(lifeAfter, playerKey, matchEvents);
   for (const e of events) if (e.type === "card.moved") life += Number(isLife(e.from, playerKey)) - Number(isLife(e.to, playerKey));
   const losses: (Omit<LifeLoss, "cardIds" | "remaining"> & { readonly cardIds: string[]; remaining: number })[] = [];
+  let lastRequestId: string | undefined;
 
   for (const [at, e] of events.entries()) {
-    action = resolvingAfter(e, action);
+    resolving = resolvingAfter(e, resolving);
     if (e.type !== "card.moved") continue;
     if (isLife(e.to, playerKey)) life++;
     if (!isLife(e.from, playerKey)) continue;
     life--;
     const kind = kindOf(e);
     if (!kind) continue;
+    const action = resolving?.action;
     const actionName = trumpActionName(action) ?? (action && kind.startsWith("to") ? actionNameOf(action) : undefined);
     const last = losses[losses.length - 1];
-    if (last?.kind === kind && last.actionName === actionName) {
+    if (last?.kind === kind && last.actionName === actionName && lastRequestId === resolving?.requestId) {
       last.cardIds.push(e.cardId);
       last.remaining = life;
     } else {
       losses.push({ kind, cardIds: [e.cardId], remaining: life, actionName, at });
+      lastRequestId = resolving?.requestId;
     }
   }
   return losses;

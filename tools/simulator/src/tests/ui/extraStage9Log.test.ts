@@ -4,7 +4,7 @@ import { noEffectReason } from "../../engine/session/playtest/ResolutionLog";
 import { describeSearchedZone } from "../../engine/session/playtest/SearchedZone";
 import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/ViewerAwareGameEventFormatter";
-import { act, Board, extraGame, pass, passAll, play, refresh, settle, Side, submit, takeCard, waiting } from "../rules-vnext/extraGame";
+import { act, arm, Board, extraGame, pass, passAll, play, refresh, settle, Side, submit, takeCard, waiting } from "../rules-vnext/extraGame";
 import { choose, pairBoard, passToChoice } from "../rules-vnext/extraPairs";
 import { record } from "./gameLogSupport";
 
@@ -17,9 +17,9 @@ const start = (mine: Side, theirs: Side = {}, prepare: (b: Board) => void = () =
   return { ...b, log: record(b.session), names: { me: b.me.name, foe: b.foe.name } };
 };
 const lines = (messages: readonly string[], ...starts: string[]) => messages.filter((m) => starts.some((s) => m.startsWith(`[${s}]`)));
-/** 3通りの見る人（2人とも、p1、p2）で同じ行 */
+/** 3通りの見る人（2人とも、p1、p2）で同じ行。残りライフは、持ち主にだけ正確に出るので省く */
 const same = (log: ReturnType<typeof record>, ...starts: string[]) => {
-  const [both, p1, p2] = [log.both, log.p1, log.p2].map((l) => lines(l, ...starts));
+  const [both, p1, p2] = [log.both, log.p1, log.p2].map((l) => lines(l, ...starts).map((m) => m.replace(/ \(残りライフ: .*\)$/, "")));
   expect([p1, p2]).toEqual([both, both]);
   return both;
 };
@@ -158,5 +158,34 @@ describe("記録と知らせの、マークの形", () => {
       expect(all.filter((m) => /[♥♦]/.test(m))).toEqual([]);
     }
     expect(reds).toBeGreaterThan(50);
+  });
+});
+
+describe("続けて起きた世代交代は、1回ずつ書く", () => {
+  /** 装備兵（♣A+♠A）が墓地へ移り、世代交代が2回誘発する。life は、相手のライフの上から */
+  const twice = (life: string[]) => {
+    const b = start({ trumps: ["S7"], field: ["S9"] }, { field: ["CA"] }, ({ foe }) => { arm(foe, "CA", "SA"); foe.life.unshift(...life.map((c) => takeCard(foe, c))); });
+    const before = { life: b.foe.life.length, hand: b.foe.hand.length, grave: b.foe.grave.length };
+    act(b.session, { action: "action.instantKill", target: b.foe.field[0].unitId });
+    while (waiting(b.session).source.type !== "ACTION_REQUEST") submit(b.session, waiting(b.session).patterns.length - 1);
+    return { ...b, before };
+  };
+  const sum = (rows: string[], pattern: RegExp) => rows.reduce((n, m) => n + Number(pattern.exec(m)?.[1] ?? 0), 0);
+
+  it.each([
+    ["どちらも、墓地へ移る札がある", ["H4", "C7", "HK", "H5", "DQ"], ["2枚が墓地へ", "1枚 ドロー", "1枚が墓地へ", "1枚 ドロー"]],
+    ["どちらも、1枚目で出る", ["HK", "DQ"], ["1枚 ドロー", "1枚 ドロー"]],
+  ] as const)("%s", (_, life, want) => {
+    const b = twice([...life]);
+    const rows = same(b.log, "RESOLVE", "LIFE", "DRAW");
+    const from = rows.findIndex((m) => m.includes("世代交代"));
+    const moves = rows.slice(from).filter((m) => !m.startsWith("[RESOLVE]"));
+    expect(moves).toEqual(want.map((w) => expect.stringContaining(w)));
+    // 解決の行と、その解決で動いた枚数の行が、1回ずつ並ぶ
+    const perResolve = rows.slice(from).join("\n").split("[RESOLVE] ").slice(1).map((part) => part.trim().split("\n").length - 1).filter((n) => n > 0);
+    expect(perResolve).toEqual([want.length / 2, want.length / 2]);
+    // 枚数の合計は、盤面と合う
+    expect(sum(moves, /(\d+)枚 ドロー/)).toBe(b.foe.hand.length - b.before.hand);
+    expect(sum(moves, /(\d+)枚 ドロー/) + sum(moves, /(\d+)枚が墓地へ/)).toBe(b.before.life - b.foe.life.length);
   });
 });
