@@ -6,10 +6,17 @@ import TestRenderer from "react-test-renderer";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
+import { getAvailableEnvironments } from "../../engine/playtest/PlaytestEnvironmentController";
+import { loadRegulationCatalogForBrowser } from "../../engine/regulation/BrowserRegulationLoader";
+import { RegulationRulePackageSelector } from "../../engine/regulation/RegulationRulePackageSelector";
+import { loadRulePackageForBrowser } from "../../engine/rules/BrowserRuleLoader";
 import { GameSession } from "../../engine/session/GameSession";
 import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
+import { PlayerBoard } from "../../ui/game/PlayerBoard";
+import { PlayerObservationPresenter } from "../../ui/game/PlayerObservationPresenter";
 import { StagePanel } from "../../ui/game/StagePanel";
+import { hasTrumps } from "../../ui/game/TrumpPresenter";
 import { TrumpZone } from "../../ui/game/TrumpZone";
 import { UnitCard } from "../../ui/game/UnitCard";
 import { act, Board, code, findPattern, submit, waiting } from "../rules-vnext/extraGame";
@@ -153,5 +160,40 @@ describe("盤面の丸い印の番号は、選択肢の一覧に番号が出る�
     const { badges, text } = open(session);
     expect(badges).toEqual(["①", "②"]);
     for (const badge of badges) expect(text).toContain(badge);
+  });
+});
+
+describe("切札が0枚になっても、切札の欄は残る", () => {
+  const boardHtml = (trumps: string[], hasTrumpZone?: boolean) => {
+    const { session, myKey } = pairBoard({ trumps, field: ["C2", "C3"] });
+    const player = PlayerObservationPresenter.buildPlayerViewModel(myKey, observe(session, myKey), session.state, myKey as any);
+    return renderToStaticMarkup(<PlayerBoard playerKey={myKey} viewModel={player} hasTrumpZone={hasTrumpZone} />);
+  };
+  const frameOf = (html: string) => ({
+    zone: /player-board-trumps-p\d" class="([^"]*)"/.exec(html)?.[1],
+    rows: /class="([^"]*)" data-testid="player-board-field-rows/.exec(html)?.[1],
+    soldiers: /player-board-soldier-row.*?class="(flex gap[^"]*)"/.exec(html)?.[1],
+  });
+
+  it("欄の幅も、兵士の列の幅も折り返しも、1枚あるときと同じ。「0枚」と出る", () => {
+    const [none, one] = [boardHtml([], true), boardHtml(["S5"], true)];
+    expect(frameOf(none).zone).toBeDefined();
+    expect(frameOf(none)).toEqual(frameOf(one));
+    expect(frameOf(none).soldiers).toContain("lg:flex-wrap");
+    const zoneText = (html: string) => html.split("player-board-trumps-")[1].replace(/<[^>]*>/g, "|");
+    expect(zoneText(none)).toMatch(/切札\|+0枚/);
+    expect(zoneText(one)).not.toMatch(/切札\|+0枚/);
+  });
+
+  it("切札のない形式では、欄は出ない", () => {
+    expect(frameOf(boardHtml([])).zone).toBeUndefined();
+    const catalog = loadRegulationCatalogForBrowser();
+    const environments = getAvailableEnvironments(catalog, { includeUnimplemented: true }).flatMap(({ regulationId }) => regulationId ?? []);
+    const withTrumps = environments.filter((id) => {
+      const regulation = catalog.regulations.get(id)!;
+      return hasTrumps(RegulationRulePackageSelector.selectRulePackage(loadRulePackageForBrowser(), catalog.formats.get(regulation.formatId)!, regulation, catalog.frames.get(regulation.frameId)!));
+    });
+    expect(environments).toHaveLength(8);
+    expect(withTrumps).toEqual(["mast-extra"]);
   });
 });

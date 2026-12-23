@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GameLog } from "../../ui/game/GameLog";
 import { GameStatusBar } from "../../ui/game/GameStatusBar";
+import { PlayerBoard } from "../../ui/game/PlayerBoard";
 import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
 import { PassAndPlayOverlay } from "../../ui/game/PassAndPlayOverlay";
 import { StagePanel } from "../../ui/game/StagePanel";
@@ -258,6 +259,10 @@ describe("共有 URL と、再生", () => {
     expect(textOf(viewer)).not.toMatch(/エラー|未実装|できません|乖離/);
     const inViewer = () => viewer.findAll((n) => n.props.players?.p2?.life)[0]?.props.players;
     expect(inViewer()).toBeDefined();
+    // 切札が0枚になっても欄が残るように、対戦の画面も再生の画面も、切札のある形式だと盤面に伝える（#752）
+    const boards = s.root.findAllByType(PlayerBoard);
+    expect(boards.length).toBeGreaterThan(viewer.findAllByType(PlayerBoard).length);
+    expect(boards.map((b) => b.props.hasTrumpZone)).toEqual(boards.map(() => true));
     const last = viewer.findAll((n) => n.type === "input" && n.props.type === "range")[0];
     const goTo = (index: number) => s.call(() => last.props.onChange({ target: { value: String(index) } }));
     // 何番目を選んだかは、選んだ人の視点だけに出す（番号は、相手の伏せた札や手札の数で変わる）

@@ -45,6 +45,7 @@ import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playte
 import { DecisionPolicy } from "../../engine/simulation/DecisionPolicy";
 import { GameStatusBar } from "../game/GameStatusBar";
 import { PlayerBoard } from "../game/PlayerBoard";
+import { hasTrumps } from "../game/TrumpPresenter";
 import { StagePanel } from "../game/StagePanel";
 import { MatchSetupScreen } from "./MatchSetupScreen";
 import { DecisionPanel, DecisionPanelDraftState } from "../decision/DecisionPanel";
@@ -1893,6 +1894,8 @@ export const CoreBattlePlaytest: React.FC = () => {
     return ObservationFactory.createObservation(gameState, uiViewerPlayerId, { components: activeMatch?.rulePackage.components });
   }, [gameState, uiViewerPlayerId, activeMatch]);
 
+  const hasTrumpZone = hasTrumps(activeMatch?.rulePackage);
+
   // ステージのリクエスト。対象のユニットの ID を、boardObservation と同じ名前にそろえる（見えないユニットの ID は出さない）
   const stageRequests = useMemo(
     () => stageRequestsFor(gameState, uiViewerPlayerId),
@@ -2445,6 +2448,7 @@ export const CoreBattlePlaytest: React.FC = () => {
             {topViewModel && gameState?.players?.[topPlayerKey] && (
               <PlayerBoard
                 playerKey={topPlayerKey}
+                hasTrumpZone={hasTrumpZone}
                 viewModel={topViewModel}
                 position="top"
                 allPlayersFog={allPlayersFog}
@@ -2469,6 +2473,7 @@ export const CoreBattlePlaytest: React.FC = () => {
             {bottomViewModel && gameState?.players?.[bottomPlayerKey] && (
               <PlayerBoard
                 playerKey={bottomPlayerKey}
+                hasTrumpZone={hasTrumpZone}
                 viewModel={bottomViewModel}
                 position="bottom"
                 allPlayersFog={allPlayersFog}

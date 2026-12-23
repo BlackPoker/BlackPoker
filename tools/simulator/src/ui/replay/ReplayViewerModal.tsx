@@ -11,6 +11,7 @@ import {
 import type { ReplayPlanV1 } from "../../engine/replay/ReplayTypes";
 import { PlayerObservationPresenter } from "../game/PlayerObservationPresenter";
 import { PlayerBoard } from "../game/PlayerBoard";
+import { hasTrumps } from "../game/TrumpPresenter";
 import { GameStatusBar } from "../game/GameStatusBar";
 import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { StagePanel } from "../game/StagePanel";
@@ -789,6 +790,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
               {/* 対向プレイヤー (Top) */}
               <PlayerBoard
                 playerKey={viewerPerspective === "p1" ? "p2" : "p1"}
+                hasTrumpZone={hasTrumps(reconResult.session?.rulePackage)}
                 viewModel={topViewModel}
                 position="top"
                 allPlayersFog={allPlayersFog}
@@ -807,6 +809,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
               {/* 手前プレイヤー (Bottom) */}
               <PlayerBoard
                 playerKey={viewerPerspective}
+                hasTrumpZone={hasTrumps(reconResult.session?.rulePackage)}
                 viewModel={bottomViewModel}
                 position="bottom"
                 allPlayersFog={allPlayersFog}

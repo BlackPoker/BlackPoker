@@ -1,5 +1,5 @@
 import type { FogView, UnitView } from "../../domain/decision/PlayerObservation";
-import type { ComponentDefinition } from "../../domain/rules/RulePackage";
+import type { ComponentDefinition, RulePackage } from "../../domain/rules/RulePackage";
 import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { formatCardDisplay, formatOfficialSuitSymbol, isJokerCard } from "../../engine/rules/cardUtils";
 import { getTrumpFaceUpComponent, resolveTrumpComponent } from "../../engine/rules/trumpUtils";
@@ -56,6 +56,9 @@ function rulesOf(component: ComponentDefinition | undefined): RuleText[] {
 
 /** この種類の兵士をキーユニットにして使うアクション（転生召喚など）。「♠の兵士」のように、種類で決まらないものは、切札からの能力（grantedLabels）で分かる */
 const findUnitActions = (unit: Pick<UnitView, "componentId">) => getPresentationRules().actions.filter((a) => a.keyUnit?.component !== undefined && a.keyUnit.component === unit.componentId);
+
+/** 切札のある形式（エクストラ）か。切札が0枚になっても、切札の欄を残すのに使う */
+export const hasTrumps = (rulePackage: Pick<RulePackage, "components"> | undefined): boolean => rulePackage?.components.some((c) => c.type === "trump") ?? false;
 
 /** 盤面のユニットに付ける印：どのアクションの対象にもできない兵士（魔王、巨人）と、この兵士だけのアクションの名前 */
 export function unitMarks(unit: Pick<UnitView, "componentId">): string[] {

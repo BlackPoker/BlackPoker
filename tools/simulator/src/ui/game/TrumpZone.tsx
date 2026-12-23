@@ -26,6 +26,7 @@ export const TrumpZone: React.FC<TrumpZoneProps> = ({ playerKey, playerName, tru
     <div data-testid={`player-board-trumps-${playerKey}`} className="shrink-0 w-[84px] lg:w-[104px] flex flex-col rounded bg-zinc-50 border border-zinc-300 p-0.5 lg:p-1">
       <div className="text-[9.5px] lg:text-[9px] font-mono font-bold text-zinc-500 leading-none text-center py-0.5">切札</div>
       <div className="flex flex-col gap-1 justify-center flex-1">
+        {trumps.length === 0 && <div className="text-xs text-zinc-400 italic text-center">0枚</div>}
         {trumps.map((unit, i) => {
           const marker = unitSelectionMarkers?.get(unit.unitId);
           const select = marker && onUnitClick;

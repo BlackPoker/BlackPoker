@@ -13,6 +13,8 @@ import { RichCardText } from "../common/RichCardText";
 export interface PlayerBoardProps {
   readonly playerKey: string;
   readonly viewModel: PlayerBoardViewModel;
+  /** 切札のある形式か。切札が0枚でも、切札の欄を出す（場の幅が変わらない） */
+  readonly hasTrumpZone?: boolean;
   readonly allPlayersFog?: readonly any[];
   readonly unitSelectionMarkers?: Map<string, { badge: string; isSelected: boolean }>;
   readonly battleRelationMap?: Map<string, UnitBattleDisplayInfo>;
@@ -28,6 +30,7 @@ export interface PlayerBoardProps {
 export const PlayerBoard: React.FC<PlayerBoardProps> = ({
   playerKey,
   viewModel,
+  hasTrumpZone = false,
   allPlayersFog = [],
   unitSelectionMarkers,
   battleRelationMap,
@@ -52,6 +55,7 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
   const graveCount = viewModel.graveCount;
   const playerFog = viewModel.fog || [];
   const trumps = viewModel.trumps || [];
+  const showsTrumpZone = hasTrumpZone || trumps.length > 0;
   const isViewer = viewModel.isViewer;
   const canViewFullGrave = viewModel.canViewFullGrave ?? isViewer;
   const pack = viewModel.pack;
@@ -147,8 +151,8 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
   };
 
   // 兵士列 (センター寄せ / 多数時は左端見切れなくスクロール可能)
-  // 切札があると、置き場の分だけ列が狭い。スートの違う2枚組の兵士は、幅が広い。どちらかがあるときは、広い画面では折り返す
-  const wrapsSoldiers = trumps.length > 0 || soldierUnits.some((u: any) => hasMixedSuits(u.cards));
+  // 切札の置き場があると、その分だけ列が狭い。スートの違う2枚組の兵士は、幅が広い。どちらかがあるときは、広い画面では折り返す
+  const wrapsSoldiers = showsTrumpZone || soldierUnits.some((u: any) => hasMixedSuits(u.cards));
   const soldierRow = soldierUnits.length > 0 ? (
     <div data-testid="player-board-soldier-row" className="relative flex flex-col">
       <div className="text-[9px] font-mono font-bold text-zinc-500 hidden lg:flex items-center justify-end lg:absolute lg:top-0.5 lg:right-2 lg:z-10 pointer-events-none bg-zinc-50/90 px-1 rounded leading-none">
@@ -178,7 +182,7 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
   ) : null;
 
   const fieldRows = (
-    <div className={trumps.length > 0 ? "flex-1 min-w-0 flex flex-col gap-1" : "flex flex-col gap-1"} data-testid={`player-board-field-rows-${position}`}>
+    <div className={showsTrumpZone ? "flex-1 min-w-0 flex flex-col gap-1" : "flex flex-col gap-1"} data-testid={`player-board-field-rows-${position}`}>
       {fieldUnits.length === 0 ? (
         <div className="flex items-center justify-center w-full text-xs text-zinc-400 italic py-1.5 rounded bg-zinc-50 border border-zinc-200">
           ユニットなし
@@ -367,7 +371,7 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
           <span>FIELD (ユニット: {fieldUnits.length}体)</span>
         </div>
 
-        {trumps.length === 0 ? (
+        {!showsTrumpZone ? (
           fieldRows
         ) : (
           <div className="flex gap-1 items-stretch">

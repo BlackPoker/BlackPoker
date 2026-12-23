@@ -53,7 +53,8 @@ describe.each([["パソコン", true], ["スマートフォン", false]] as cons
     // 渡した後は、盤面と手札が出る
     const { p1, p2 } = s.players();
     cards = [...cardIds(p1), ...cardIds(p2)];
-    expect(s.root.findAllByType(PlayerBoard)).toHaveLength(2);
+    // 切札のない形式なので、切札の欄は出さない（#752）
+    expect(s.root.findAllByType(PlayerBoard).map((b) => b.props.hasTrumpZone)).toEqual([false, false]);
     expect(idsIn(s.screen(), cards).length).toBeGreaterThan(0);
     // デバッグを開いたままでも、渡す間は消える
     await s.call(() => s.root.findByType(MobileHeaderMenu).props.onToggleDebug?.(true));
