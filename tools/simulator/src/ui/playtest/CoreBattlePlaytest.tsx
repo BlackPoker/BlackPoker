@@ -29,7 +29,9 @@ import {
   PlaytestMatchMode,
   PlaytestPolicyId,
   PLAYTEST_POLICY_OPTIONS,
+  DEFAULT_PLAYTEST_POLICY_ID,
   PlaytestSeatControllers,
+  choosePolicyForRegulation,
   createSeatControllers,
   isHumanSeat,
   normalizeHumanSeatForMode,
@@ -196,7 +198,7 @@ export const CoreBattlePlaytest: React.FC = () => {
   const [seedInput, setSeedInput] = useState<string>("42");
   const [pendingMatchMode, setPendingMatchMode] = useState<PlaytestMatchMode>("humanVsHuman");
   const [pendingHumanSeat, setPendingHumanSeat] = useState<"p1" | "p2">("p1");
-  const [pendingPolicyId, setPendingPolicyId] = useState<PlaytestPolicyId>("playtestConservative");
+  const [pendingPolicyId, setPendingPolicyId] = useState<PlaytestPolicyId>(DEFAULT_PLAYTEST_POLICY_ID);
   const [pendingSelections, setPendingSelections] = useState<PreGameSelections>({});
 
   // 選択中の環境のデッキと、コンポーネント定義（対戦の前に札を選ぶ欄で使う）。始められない環境なら、そのわけ
@@ -422,9 +424,10 @@ export const CoreBattlePlaytest: React.FC = () => {
     if (privateDetail) setPrivateLogDetails((prev) => [...prev, { logId: entry.id, ...privateDetail }]);
   }, []);
 
-  // 対戦環境選択ハンドラ (環境変更時は、対戦の前に選んだ札をリセット)
+  // 対戦環境選択ハンドラ (環境変更時は、対戦の前に選んだ札をリセットし、その形式の AI に合わせる)
   const handleSelectEnvironment = useCallback((envId: string) => {
     setSelectedEnvironmentId(envId);
+    setPendingPolicyId((current) => choosePolicyForRegulation(current, extractRegulationId(envId)));
     clearSelections();
   }, [clearSelections]);
 

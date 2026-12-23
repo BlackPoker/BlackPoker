@@ -84,6 +84,8 @@ async function startFromScreen(seed: number, { isDesktop = true, mode = "humanVs
   const s = await open("?preview=mast", isDesktop);
   await s.call(() => s.setup().onSelectEnvironment("official:mast-extra"));
   await s.call(() => s.setup().onSelectMatchMode(mode));
+  // 始め方だけを確かめるので、最初のターンに2枚目の切札を表にしない AI にする
+  if (mode === "humanVsAi") await s.call(() => s.setup().onSelectPolicyId("playtestConservative"));
   await s.call(() => s.setup().onSeedModeChange("manual"));
   await s.call(() => s.setup().onSeedInputChange(String(seed)));
   await chooseFor(s, "p1");

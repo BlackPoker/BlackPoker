@@ -35,6 +35,7 @@ import {
   PlaytestMatchMode,
   PlaytestPolicyId,
   PLAYTEST_POLICY_OPTIONS,
+  choosePolicyForRegulation,
 } from "../../engine/playtest/PlaytestSeatController";
 import { ChallengeDefinitionV1 } from "../../domain/challenge/ChallengeDefinition";
 import { RareCardSetupPanel } from "../playtest/RareCardSetupPanel";
@@ -439,6 +440,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
     (newEnvId: string) => {
       const resolved = resolveRareCardSelections(newEnvId, rareCardSelections);
       setEnvironmentId(newEnvId);
+      setSelectedPolicyId((current) => choosePolicyForRegulation(current, extractRegulationId(newEnvId)));
       setRareCardSelections(resolved);
       rememberRareCards(resolved); // 新しいものは、既定の札
     },
