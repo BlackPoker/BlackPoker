@@ -40,7 +40,7 @@ export const MultiCardUnitStack: React.FC<MultiCardUnitStackProps> = ({
   // 前面に cards[0] を完全に表示し、背後に1〜2枚のカード端をオフセット配置してスタック感を演出
   const hasSecondLayer = cardCount >= 2;
   const hasThirdLayer = cardCount >= 3;
-  // スートの違う2枚組は、どちらのスートの兵士でもあるので、2枚目の札の名前が読めるところまでずらす
+  // スートの違う2枚組は、どちらのスートの兵士でもあるので、2枚目の札の名前が「♡10」でも読めるところまでずらす。その分、前の札を少し右に寄せる
   const isMixedSuit = !faceDown && cards[1]?.suit !== cards[0].suit;
 
   return (
@@ -50,6 +50,7 @@ export const MultiCardUnitStack: React.FC<MultiCardUnitStackProps> = ({
         style={{
           width: "48px",
           height: "56px",
+          left: isMixedSuit ? "6px" : undefined,
         }}
         onClick={(e) => {
           if (onOpenDetail) {
@@ -81,7 +82,7 @@ export const MultiCardUnitStack: React.FC<MultiCardUnitStackProps> = ({
             style={{
               width: "40px",
               height: "52px",
-              left: isMixedSuit ? "-20px" : "-3px",
+              left: isMixedSuit ? "-26px" : "-3px",
               top: "-2px",
               zIndex: 2,
             }}

@@ -146,13 +146,14 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
   };
 
   // 兵士列 (センター寄せ / 多数時は左端見切れなくスクロール可能)
+  // 切札があると、置き場の分だけ列が狭く、2枚組の兵士は幅が広いので、広い画面では折り返す
   const soldierRow = soldierUnits.length > 0 ? (
     <div data-testid="player-board-soldier-row" className="relative flex flex-col">
       <div className="text-[9px] font-mono font-bold text-zinc-500 hidden lg:flex items-center justify-end lg:absolute lg:top-0.5 lg:right-2 lg:z-10 pointer-events-none bg-zinc-50/90 px-1 rounded leading-none">
         <span>{`兵士 (${soldierUnits.length}体)`}</span>
       </div>
       <div className="p-0.5 pt-0.5 lg:p-1 lg:pt-3.5 rounded bg-zinc-50 border border-zinc-200 overflow-x-auto no-scrollbar">
-        <div className="flex gap-0.5 lg:gap-1.5 items-center justify-center min-w-full w-max">
+        <div className={`flex gap-0.5 lg:gap-1.5 items-center justify-center min-w-full w-max ${trumps.length > 0 ? "lg:w-auto lg:flex-wrap" : ""}`}>
           {soldierUnits.map((u: any) => renderUnitCard(u))}
         </div>
       </div>

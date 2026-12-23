@@ -3,7 +3,7 @@ import type { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import type { CardView, UnitView } from "../../domain/decision/PlayerObservation";
 import { formatCardDisplay } from "../../engine/rules/cardUtils";
 import { getUnitDisplayName, isBulwarkType } from "../../engine/rules/characterUtils";
-import { effectStepsOf, getPresentationRules } from "../../engine/session/playtest/PresentationRules";
+import { effectStepsOf, effectTextOf, getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { RichCardText } from "../common/RichCardText";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 
@@ -63,17 +63,30 @@ function describeChoiceFields(request: Request): string {
 /** ユニットを1体だけ選んでいるか（ドレイン、破砕士召喚）。数を選ぶ画面（AttackerSelectionEditor）でなく、ふつうの一覧から選ぶ */
 export const isOneUnitRequest = ({ source }: Request): boolean => source?.type === "EFFECT_RESOLUTION" && source.unitChoice?.max === 1;
 
-/** 選んだ札を、この効果で捨てるか */
-function isDiscarding({ source }: Request): boolean {
-  if (source.type !== "EFFECT_RESOLUTION" || !source.sourceActionId) return false;
+/** 選んだものを使う命令ごとの、選んだものがどうなるか。書いていない命令では、何も書かない */
+const USES: Readonly<Record<string, (args: any) => string | undefined>> = {
+  discardCards: () => "捨てる",
+  moveSelectedUnitsToGraveyard: () => "墓地へ移す",
+  moveSelectedUnitsToLife: ({ position }) => `ライフの${position === "top" ? "一番上" : "一番下"}へ移す`,
+  deploySelectedCardsAsUnits: () => "場に出す",
+  moveCard: ({ to }) => (to === "life" ? "ライフに置く" : undefined),
+};
+
+/** 選んだものが、この効果でどうなるか（例: 墓地へ移す）。効果の中で、選んだものを使っている命令から決める */
+function useOfSelection({ source }: Request): string | undefined {
+  if (source.type !== "EFFECT_RESOLUTION" || !source.sourceActionId) return undefined;
   const steps = effectStepsOf(source.sourceActionId);
   const selectionIds = steps.filter(([name]) => name === source.effectStepId).map(([, args]) => args.id ?? "discardCards");
-  return selectionIds.length > 0 && selectionIds.every((id) => steps.some(([name, args]) => name === "discardCards" && args.cards === `selection.${id}`));
+  const uses = new Set(selectionIds.map((id) =>
+    steps.flatMap(([name, args]) => (args.selection === id || [args.units, args.cards, args.card].includes(`selection.${id}`) ? USES[name]?.(args) ?? [] : []))[0]
+  ));
+  return uses.size === 1 ? [...uses][0] : undefined;
 }
 
 /** 何をいくつ選ぶか。書くことがなければ undefined */
 function describeWhatToChoose(request: Request): string | undefined {
-  if (isOneUnitRequest(request)) return `${describeChoiceFields(request)}の場から、1体を選びます。盤面をタップしても選べます。`;
+  const use = useOfSelection(request);
+  if (isOneUnitRequest(request)) return `${use ?? ""}1体を、${describeChoiceFields(request)}の場から選びます。盤面をタップしても選べます。`;
   const position = request.source.type === "EFFECT_RESOLUTION" ? request.source.lifePosition : undefined;
   if (position) return `ライフの${position === "top" ? "一番上" : "一番下"}に置く自分のカードを、上になるものから1枚ずつ選びます。選んだ順は、相手には見えません。`;
   if (isUnitOrderRequest(request)) {
@@ -93,9 +106,9 @@ function describeWhatToChoose(request: Request): string | undefined {
   const count = Math.max(...counts);
   const isOptional = counts.includes(0);
   const isFromHand = isAllFrom(me?.handCards);
-  if (isFromHand && isDiscarding(request)) return `自分の手札を${count}枚${isOptional ? "捨ててもよい" : "捨てます"}。`;
-  const from = isFromHand ? "自分の手札から、" : isAllFrom(me?.grave) ? "自分の墓地から、" : "";
-  return `${from}カードを${count}枚選びます${isOptional ? "。選ばなくてもかまいません" : ""}。`;
+  if (isFromHand && use === "捨てる") return `自分の手札を${count}枚${isOptional ? "捨ててもよい" : "捨てます"}。`;
+  const from = isFromHand ? "自分の手札から" : isAllFrom(me?.grave) ? "自分の墓地から" : "";
+  return `${use && from ? `${use}カードを、${from}` : `${from && `${from}、`}カードを`}${count}枚選びます${isOptional ? "。選ばなくてもかまいません" : ""}。`;
 }
 
 /** 効果の途中で選ぶ画面の上に出す、どのアクションの効果で、対象はどのユニットで、何をいくつ選ぶのか。文は公式の効果の文 */
@@ -109,6 +122,7 @@ export const EffectChoiceNote: React.FC<{ request: Request }> = ({ request }) =>
   const user = request.observation?.players.find((p) => p.playerId === controller)?.name ?? (controller === "p1" ? "Player A" : "Player B");
   const target = targetUnitOf(request);
   const what = describeWhatToChoose(request);
+  const effectText = effectTextOf(action);
   return (
     <div data-testid="effect-choice-note" className="mb-2 rounded border border-zinc-200 bg-zinc-50 p-2 text-[11px] text-zinc-800 space-y-1">
       <div className="font-bold">
@@ -117,10 +131,10 @@ export const EffectChoiceNote: React.FC<{ request: Request }> = ({ request }) =>
       </div>
       {target && <div data-testid="effect-choice-target">対象：<RichCardText text={nameTargetUnit(target, request)} /></div>}
       {what && <div data-testid="effect-choice-what" className="font-bold text-zinc-950">{what}</div>}
-      {action.text?.effect && (
+      {effectText && (
         <details open={!isNarrow}>
           <summary className="cursor-pointer text-zinc-500">公式の文</summary>
-          <div className="whitespace-pre-line text-zinc-600 leading-snug"><RichCardText text={action.text.effect} /></div>
+          <div className="whitespace-pre-line text-zinc-600 leading-snug"><RichCardText text={effectText} /></div>
         </details>
       )}
     </div>

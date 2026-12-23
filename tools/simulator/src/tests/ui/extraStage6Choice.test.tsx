@@ -52,7 +52,7 @@ describe("ドレインの、キャラクターを選ぶ画面", () => {
   it("だれの何の効果か、公式の文、いくつ選ぶかが出る。自分のユニットだけが並び、伏せた防壁は札の名前も出る", () => {
     const { screen, me } = start();
     expect(screen.part("decision-panel-header")).toContain("1体を選択");
-    expect(screen.part("effect-choice-note")).toBe(`${me.name} の「ドレイン」の効果自分の場から、1体を選びます。盤面をタップしても選べます。公式の文${officialActs.find((a) => a.actId === "drain").actEffect}`);
+    expect(screen.part("effect-choice-note")).toBe(`${me.name} の「ドレイン」の効果ライフの一番下へ移す1体を、自分の場から選びます。盤面をタップしても選べます。公式の文${officialActs.find((a) => a.actId === "drain").actEffect}`);
     const units = screen.names().filter((n) => n.startsWith("✓")).map((n) => n.slice(1));
     expect(units).toEqual([expect.stringMatching(/^一般兵 ♠5$/), expect.stringMatching(/^防壁① [♥♡]K$/), expect.stringMatching(/^一般兵 [♦♢]3$/)]);
     expect(screen.text()).not.toMatch(/好きな数|体以上|アタッカー|対象ユニット/);
@@ -177,7 +177,7 @@ describe("対象のユニットがある効果の、選ぶ画面", () => {
     act(b.session, { action: "action.drain" });
     toEffect(b.session);
     const screen = open(b.session);
-    expect([screen.part("effect-choice-what"), screen.part("effect-choice-target")]).toEqual([expect.stringContaining("1体を選びます"), undefined]);
+    expect([screen.part("effect-choice-what"), screen.part("effect-choice-target")]).toEqual(["ライフの一番下へ移す1体を、自分の場から選びます。盤面をタップしても選べます。", undefined]);
   });
 });
 

@@ -7,6 +7,7 @@ import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { GameSession } from "../../engine/session/GameSession";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
+import { effectTextOf, getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
 import { PlayerBoard } from "../../ui/game/PlayerBoard";
 import { PlayerObservationPresenter } from "../../ui/game/PlayerObservationPresenter";
@@ -92,14 +93,36 @@ describe.each(PAIRS.map((p) => [p.title, p] as const))("盤面の%s", (title, { 
     expect(shown).toContain(same(officialAct(ORIGIN[id]).actEffect));
   });
 
-  it("切札の詳細に、4つのアクションの公式の文が出る（策士は、カウンター策士召喚のほかの4つ）", () => {
+  it("切札の詳細に、4つのアクションの公式の文が出る。クイックの「参照」には、参照先の文も続く（策士は、カウンター策士召喚のほかの4つ）", () => {
     const { session, myKey } = pairBoard({ trumps: [trump] });
     const { name, rules } = describeTrump(observe(session, myKey).players.find((p) => p.playerId === myKey)!.trumps[0]);
     const { trumpName } = itemsOf("trumpList", "trumps").find((t) => t.trumpId === `${trump[0].toLowerCase()}J`);
     expect(name).toBe(trumpName);
     const p = PAIRS.find((x) => x.id === id)!;
-    expect(rules.map((r) => [r.name, same(r.text!)])).toEqual([p.summon, p.quick, ORIGIN[id], p.revive].map((a) => [officialAct(a).actName, same(officialAct(a).actEffect)]));
+    const [summon, quick] = [officialAct(p.summon), officialAct(p.quick)];
+    expect(quick.actEffect).toBe(`効果の内容は「${summon.actName}」を参照。`);
+    expect(rules.map((r) => [r.name, same(r.text!)])).toEqual([p.summon, p.quick, ORIGIN[id], p.revive].map((a) =>
+      [officialAct(a).actName, same(a === p.quick ? `${quick.actEffect}${summon.actName}：${summon.actEffect}` : officialAct(a).actEffect)]
+    ));
   });
+});
+
+it("「参照」とだけ書いてある効果の文は、どれも参照先が見つかる。ほかのアクションの文は、公式のまま", () => {
+  const { actions } = getPresentationRules();
+  const referring = actions.filter((a) => a.text?.effect?.startsWith("効果の内容は"));
+  expect(referring).toHaveLength(4);
+  for (const a of actions) expect(effectTextOf(a) !== a.text?.effect, a.name).toBe(referring.includes(a));
+});
+
+it("兵士の列は、切札の置き場があるときだけ、広い画面で折り返す。ほかの形式の盤面は変わらない", () => {
+  const rowClass = (b: Board) => {
+    const player = PlayerObservationPresenter.buildPlayerViewModel(b.myKey, observe(b.session, b.myKey), b.session.state, b.myKey as any);
+    return renderToStaticMarkup(<PlayerBoard playerKey={b.myKey} viewModel={player} />).match(/player-board-soldier-row.*?class="(flex gap[^"]*)"/)![1].trim();
+  };
+  expect(rowClass(pairBoard({ field: ["S5"], trumps: ["CJ"] }))).toContain("lg:flex-wrap");
+  const plainBoard = pairBoard({ field: ["S5"] });
+  plainBoard.me.trumps = [];
+  expect(rowClass(plainBoard)).toBe("flex gap-0.5 lg:gap-1.5 items-center justify-center min-w-full w-max");
 });
 
 it("ふつうの兵士と装備兵の表示は、変わらない。装備兵は、2枚目を枚数だけで出す", () => {
@@ -122,7 +145,7 @@ describe("破砕士召喚の、防壁を選ぶ画面", () => {
   it("両方の場から1体を選ぶこと、だれの防壁かが分かる。相手の伏せた札は、出ない", () => {
     const { screen, me, foe } = start();
     expect(screen.part("decision-panel-header")).toContain("1体を選択");
-    expect(screen.part("effect-choice-note")).toBe(`${me.name} の「破砕士召喚」の効果両方のプレイヤーの場から、1体を選びます。盤面をタップしても選べます。公式の文${shownText("summonWallBreaker")}`);
+    expect(screen.part("effect-choice-note")).toBe(`${me.name} の「破砕士召喚」の効果墓地へ移す1体を、両方のプレイヤーの場から選びます。盤面をタップしても選べます。公式の文${shownText("summonWallBreaker")}`);
     expect(screen.choices()).toEqual([expect.stringMatching(/^防壁① ♣2$/), expect.stringMatching(/^防壁② [♦♢]K$/), "相手の 防壁①", "相手の 防壁②"]);
     expect(screen.text()).not.toMatch(/♣5|♠8/);
     expect(foe.field).toHaveLength(3);
@@ -150,32 +173,40 @@ describe("相手が選ぶ画面（騎士召喚、薙払）", () => {
     play(b.session, b.me, "action.summonKnight", ["S5"]);
     const screen = foeScreen(b);
     expect(screen.part("decision-panel-header")).toContain(`${b.foe.name} の1体を選択`);
-    expect(screen.part("effect-choice-note")).toBe(`${b.me.name} の「騎士召喚」の効果相手のアクション自分の場から、1体を選びます。盤面をタップしても選べます。公式の文${shownText("summonKnight")}`);
+    expect(screen.part("effect-choice-note")).toBe(`${b.me.name} の「騎士召喚」の効果相手のアクション墓地へ移す1体を、自分の場から選びます。盤面をタップしても選べます。公式の文${shownText("summonKnight")}`);
     expect(screen.choices()).toEqual(["一般兵 ♣5", "騎士 ♣J+♠7"]);
+  });
+
+  it("クイック騎士召喚：「騎士召喚」を参照、の後に、騎士召喚の文が続く。選んだ兵士がどうなるかが分かる", () => {
+    const b = pairBoard({ trumps: ["CJ"], hand: ["S5", "D9"], field: ["-C2"] }, { field: ["C5", "C6"] });
+    play(b.session, b.me, "action.quickSummonKnight", ["S5"]);
+    expect(foeScreen(b).part("effect-choice-note")).toBe(
+      `${b.me.name} の「クイック騎士召喚」の効果相手のアクション墓地へ移す1体を、自分の場から選びます。盤面をタップしても選べます。公式の文${shownText("quickSummonKnight")}\n騎士召喚：${shownText("summonKnight")}`
+    );
   });
 
   it("薙払：伏せた防壁も並び、自分の札なので、名前まで出る", () => {
     const b = pairBoard({ field: ["CJ+S5"] }, { field: ["C5", "-C6"] });
     act(b.session, { action: "action.knightSweep" });
     const screen = foeScreen(b);
-    expect(screen.part("effect-choice-note")).toContain(`${b.me.name} の「薙払」の効果相手のアクション自分の場から、1体を選びます。`);
+    expect(screen.part("effect-choice-note")).toContain(`${b.me.name} の「薙払」の効果相手のアクション墓地へ移す1体を、自分の場から選びます。`);
     expect(screen.choices()).toEqual(["一般兵 ♣5", "防壁① ♣6"]);
   });
 });
 
-it("リアニメーター召喚と転生召喚：墓地から1枚選ぶことが分かる", () => {
+it("リアニメーター召喚と転生召喚：場に出すカードを、墓地から1枚選ぶことが分かる", () => {
   const b = pairBoard({ trumps: ["SJ"], hand: ["H5", "D9"], field: ["-C2"] });
   setGrave(b.me, "S9", "HK");
   refresh(b.session);
   play(b.session, b.me, "action.quickSummonReanimator", ["H5"]);
   passToChoice(b.session);
-  expect(open(b.session).part("effect-choice-what")).toBe("自分の墓地から、カードを1枚選びます。");
+  expect(open(b.session).part("effect-choice-what")).toBe("場に出すカードを、自分の墓地から1枚選びます。");
   const c = pairBoard({ field: ["SJ+H5", "S4"] });
   setGrave(c.me, "S9", "HK");
   refresh(c.session);
   act(c.session, { action: "action.reincarnationSummon", target: c.me.field[1].unitId });
   const screen = open(c.session);
-  expect(screen.part("effect-choice-note")).toContain("の「転生召喚」の効果対象：♠4（一般兵）自分の墓地から、カードを1枚選びます。");
+  expect(screen.part("effect-choice-note")).toContain("の「転生召喚」の効果対象：♠4（一般兵）場に出すカードを、自分の墓地から1枚選びます。");
   expect(screen.choices().sort()).toEqual([expect.stringContaining("♠9"), expect.stringContaining("K")]);
 });
 
@@ -191,7 +222,7 @@ it("先読み：手札から1枚選び、次に、一番上か一番下かを選
   const b = pairBoard({ field: ["DJ+C5"], hand: ["S9"] });
   act(b.session, { action: "action.strategistPredict" });
   const cards = open(b.session);
-  expect(cards.part("effect-choice-what")).toBe("自分の手札から、カードを1枚選びます。");
+  expect(cards.part("effect-choice-what")).toBe("ライフに置くカードを、自分の手札から1枚選びます。");
   expect(cards.choices()).toHaveLength(3);
   submit(b.session, 0);
   const place = open(b.session);

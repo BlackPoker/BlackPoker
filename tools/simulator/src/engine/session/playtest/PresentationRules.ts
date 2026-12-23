@@ -1,4 +1,4 @@
-import type { RulePackage } from "../../../domain/rules/RulePackage";
+import type { ActionDefinition, RulePackage } from "../../../domain/rules/RulePackage";
 import { loadRulePackageForBrowser } from "../../rules/BrowserRuleLoader";
 
 let loaded: RulePackage | undefined;
@@ -9,6 +9,13 @@ let loaded: RulePackage | undefined;
  */
 export function getPresentationRules(): RulePackage {
   return (loaded ??= loadRulePackageForBrowser());
+}
+
+/** 画面に出す、アクションの公式の効果の文。「効果の内容は「○○」を参照。」とだけ書いてあれば、参照先の名前と文を続ける */
+export function effectTextOf({ text }: ActionDefinition): string | undefined {
+  const referredName = text?.effect?.match(/^効果の内容は「(.+)」を参照。$/)?.[1];
+  const referred = referredName && getPresentationRules().actions.find((a) => a.name === referredName)?.text?.effect;
+  return referred ? `${text!.effect}\n${referredName}：${referred}` : text?.effect;
 }
 
 /** アクションの効果の命令を、[名前, 引数] で順に並べる。if などの枝の中も入れる */
