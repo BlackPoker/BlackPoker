@@ -42,6 +42,10 @@ export interface PreGameCardSetup {
   /** Player B が画面を受け取った */
   readonly proceed: () => void;
   readonly reset: (entry: PreGameCardSetupEntry) => void;
+  /** 選びかけか。この画面を作り直すと消えるものがあるとき（人対 AI では、選び終わった種類は残る） */
+  readonly isPicking: boolean;
+  /** 札を押した（まだ決めていない） */
+  readonly touch: () => void;
 }
 
 interface Progress {
@@ -49,6 +53,7 @@ interface Progress {
   /** 人どうしで、2人とも選び終わるまで、ここだけに置く札 */
   readonly drafts: PreGameSelections;
   readonly handedOver: boolean;
+  readonly isTouched: boolean;
 }
 
 /**
@@ -70,7 +75,7 @@ export function usePreGameCardSetup(
   // そのとき、ここに置いた札と「渡した」の印が残っていると、相手に見えてしまう
   const confirmedCounts = ({ confirmed }: PreGameCardSetupEntry) => PRE_GAME_SEATS.map((seat) => confirmed?.[seat]?.length ?? 0).join(":");
   const key = [resetKey, matchMode, ...entries.map((e) => `${e.kind.field}:${e.count}:${confirmedCounts(e)}`)].join("|");
-  const start: Progress = { key, drafts: {}, handedOver: false };
+  const start: Progress = { key, drafts: {}, handedOver: false, isTouched: false };
   const [stored, setProgress] = useState(start);
   const progress = stored.key === key ? stored : start;
   if (progress !== stored) setProgress(progress);
@@ -87,10 +92,14 @@ export function usePreGameCardSetup(
   };
   const turn = findTurn(progress.drafts);
 
+  const hasConfirmed = matchMode === "humanVsHuman" && entries.some(({ confirmed }) => PRE_GAME_SEATS.some((seat) => confirmed?.[seat]?.length));
+
   return {
     entries,
     turn,
     seats,
+    isPicking: turn.type !== "done" && (progress.isTouched || hasConfirmed),
+    touch: () => setProgress({ ...progress, isTouched: true }),
     getPicked: (entry, seat) => pickedIn(progress.drafts, entry, seat),
     hasPicked: (entry, seat) => (pickedIn(progress.drafts, entry, seat)?.length ?? 0) === entry.count,
     pick: (selections) => {

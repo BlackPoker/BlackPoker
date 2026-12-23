@@ -157,3 +157,11 @@ export function getPreGameCardCounts(setup: FrameSetupDefinition | undefined): P
 export function getRequiredCount(kind: PreGameCardKind, setup: PreGameCardCounts | undefined): number {
   return (setup as Record<string, number> | undefined)?.[kind.countField] ?? 0;
 }
+
+/** 2人とも、選ぶ種類の全部を選び終わっているか。そのフレームで選ばない種類（0枚）は見ない */
+export function isSelectionComplete(selections: PreGameSelections, setup: PreGameCardCounts | undefined): boolean {
+  return getPreGameCardKinds().every((kind) => {
+    const count = getRequiredCount(kind, setup);
+    return count === 0 || PRE_GAME_SEATS.every((seat) => (selections[kind.field]?.[seat]?.length ?? 0) === count);
+  });
+}

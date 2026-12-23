@@ -3,6 +3,7 @@ import TestRenderer, { act } from "react-test-renderer";
 import { describe, it, expect, vi } from "vitest";
 import { CoreBattlePlaytest } from "../../ui/playtest/CoreBattlePlaytest";
 import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
+import { PassAndPlayOverlay } from "../../ui/game/PassAndPlayOverlay";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
 import type { DecisionRequest } from "../../domain/decision/DecisionRequest";
 
@@ -71,6 +72,8 @@ describe("Playtest UI Redesign Phase 2B: Desktop 2-Pane Independent Scroll, Stic
     await act(async () => {
       setupScreen.props.onStartMatch();
     });
+    // 画面を渡した後に、盤面が出る
+    act(() => renderer.root.findByType(PassAndPlayOverlay).props.onReady());
 
     const rootContainer = renderer.root.findByProps({ "data-testid": "playtest-root-container" });
     expect(String(rootContainer.props.className)).toContain("lg:h-screen");
@@ -142,6 +145,8 @@ describe("Playtest UI Redesign Phase 2B: Desktop 2-Pane Independent Scroll, Stic
     await act(async () => {
       setupScreen.props.onStartMatch();
     });
+    // 画面を渡した後に、盤面が出る
+    act(() => renderer.root.findByType(PassAndPlayOverlay).props.onReady());
 
     const tabBar = renderer.root.findByProps({ "data-testid": "desktop-log-debug-tabs" });
     expect(tabBar).toBeDefined();

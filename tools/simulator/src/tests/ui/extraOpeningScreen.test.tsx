@@ -96,6 +96,7 @@ async function startFromScreen(seed: number, { isDesktop = true, mode = "humanVs
 async function seedFor(first: "p1" | "p2", options = {}): Promise<number> {
   for (let seed = 1; seed < 40; seed++) {
     const s = await startFromScreen(seed, options);
+    await s.handOver(); // 渡すまで、盤面は画面にない
     const p1 = s.players().p1;
     if ((p1.field.find((u: any) => u.unitId.startsWith("soldier"))!.face === "up") === (first === "p1")) return seed;
   }

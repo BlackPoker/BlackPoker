@@ -60,7 +60,7 @@ export const ActionFeedbackFlash: React.FC<ActionFeedbackFlashProps> = ({ item, 
 
   return (
     <div
-      className="fixed top-12 left-1/2 -translate-x-1/2 z-40 pointer-events-none px-2 py-1 max-w-[94vw] sm:max-w-lg transition-all duration-150"
+      className="fixed top-12 left-1/2 -translate-x-1/2 z-40 pointer-events-none px-2 py-1 w-max max-w-[94vw] sm:max-w-lg transition-all duration-150"
       role="status"
       aria-live="polite"
     >
@@ -83,11 +83,11 @@ export const ActionFeedbackFlash: React.FC<ActionFeedbackFlashProps> = ({ item, 
           </span>
         )}
         <div className="flex flex-col min-w-0">
-          <div className="text-xs sm:text-sm font-bold tracking-wide truncate">
+          <div className="text-xs sm:text-sm font-bold tracking-wide break-words">
             {item.mainText}
           </div>
           {item.subText && (
-            <div className="text-[10px] sm:text-xs opacity-80 font-mono truncate">
+            <div className="text-[10px] sm:text-xs opacity-80 font-mono break-words">
               {item.subText}
             </div>
           )}

@@ -153,6 +153,7 @@ describe("切札を置く欄", () => {
     await environment("official:mast-extra");
 
     await press(screen, "初期盤面で対戦開始");
+    await screen.handOver();
     // 始め方の画面（兵士と切札を表にする選択）は出ずに、置いた場面になる
     expect(screen.root.findAllByProps({ "data-testid": "setup-selection-panel" })).toHaveLength(0);
     const { p1, p2 } = screen.players();

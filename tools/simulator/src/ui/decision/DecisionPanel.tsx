@@ -14,7 +14,7 @@ import { withStageNumbers } from "../game/StageTargetPresenter";
 import { describeTrump, isTrumpUnit } from "../game/TrumpPresenter";
 import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { describeDecisionKind } from "./decisionKinds";
-import type { EffectSelection } from "../../domain/decision/DecisionCatalog";
+import type { CostPayment, EffectSelection } from "../../domain/decision/DecisionCatalog";
 import type { UnitView } from "../../domain/decision/PlayerObservation";
 
 export interface DecisionPanelDraftState {
@@ -45,6 +45,8 @@ export interface DecisionPanelProps {
   readonly onUndo?: () => void;
   readonly canUndo?: boolean;
   readonly disabled?: boolean;
+  /** 効果で選ぶものが今1つもないアクションの知らせ（EmptyChoice.ts）。盤面が要るので、対戦の画面から渡す */
+  readonly describeEmptyChoice?: (actionId: string, payment?: CostPayment, keyCardIds?: readonly string[]) => string | undefined;
 }
 
 /** 一覧で分類を書くアクションの種類。ここにない種類（今までの7形式のもの）は、分類を書かない */
@@ -130,6 +132,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   onUndo,
   canUndo,
   disabled,
+  describeEmptyChoice,
 }) => {
 
   const catalog = request.catalog;
@@ -1003,6 +1006,12 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   ]);
 
   const selectedAction = selectedActionRef !== null ? catalog.actions[selectedActionRef] : null;
+  const matchedPattern = finalMatchedPatternIndex !== null ? patterns[finalMatchedPatternIndex] : undefined;
+  const emptyChoice = selectedAction && describeEmptyChoice?.(
+    selectedAction.actionId,
+    catalog.costPayments?.[matchedPattern?.costPaymentRef ?? -1],
+    catalog.cardSelections?.[matchedPattern?.keyCardSelectionRef ?? -1]?.cardIds
+  );
   const selectedKey = selectedKeyRef !== null ? catalog.cardSelections[selectedKeyRef] : null;
   const selectedCost = selectedCostRef !== null ? catalog.costPayments[selectedCostRef] : null;
   const selectedTarget = selectedTargetRef !== null ? catalog.targetSelections[selectedTargetRef] : null;
@@ -1813,6 +1822,11 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         data-testid="decision-panel-sticky-footer"
         className="shrink-0 sticky bottom-0 z-10 bg-white pt-1.5 mt-1.5 border-t border-zinc-200"
       >
+        {emptyChoice && (
+          <p role="status" className="mb-1.5 px-2 py-1.5 rounded border border-amber-300 bg-amber-50 text-[11px] font-bold text-amber-950 leading-snug">
+            {emptyChoice}
+          </p>
+        )}
         <div className="pb-1.5 mb-1.5 border-b border-zinc-200 flex flex-col sm:flex-row gap-1.5">
           {selectedAction?.speed === "immediate" ? (
             <button

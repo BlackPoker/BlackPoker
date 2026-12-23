@@ -132,8 +132,9 @@ const CardPicker: React.FC<{
   readonly showsAiNote: boolean;
   /** この席が、ほかの種類で選んだ札 */
   readonly usedElsewhere: readonly { readonly label: string; readonly selections: readonly CardOccurrenceSelection[] }[];
+  readonly onTouch: () => void;
   readonly onPick: (selections: readonly CardOccurrenceSelection[]) => void;
-}> = ({ entry, stepTitle, deckProfile, showsAiNote, usedElsewhere, onPick }) => {
+}> = ({ entry, stepTitle, deckProfile, showsAiNote, usedElsewhere, onTouch, onPick }) => {
   const { count, isSelectable } = entry;
   const { label } = entry.kind;
   const panel = PRE_GAME_CARD_PANELS[entry.kind.field];
@@ -173,6 +174,7 @@ const CardPicker: React.FC<{
   // トグル選択ハンドラ (選択済みは解除。1枚だけ選ぶときは置き換え、それ以外は上限の枚数まで)
   const handleToggleCandidate = (candidateId: string) => {
     if (unavailableReasons.has(candidateId)) return;
+    onTouch();
     setSelectedCandidateIds((prev) => {
       if (prev.includes(candidateId)) return prev.filter((id) => id !== candidateId);
       if (count === 1) return [candidateId];
@@ -333,6 +335,7 @@ export const PreGameCardSetupArea: React.FC<{
             .map((other) => ({ label: other.kind.label, selections: setup.getPicked(other, seat) ?? [] })),
           ...excluded.map((other) => ({ label: other.label, selections: other.selections?.[seat] ?? [] })),
         ]}
+        onTouch={setup.touch}
         onPick={setup.pick}
       />
     );

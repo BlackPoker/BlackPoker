@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import {
   EnvironmentOption,
   SetupNotice,
@@ -79,6 +79,10 @@ interface MatchSetupScreenBaseProps {
   readonly onOpenScenarioBuilder?: () => void;
   /** 共有URLコピーハンドラ */
   readonly onCopyShareUrl?: () => void;
+  /** 札を選びかけているかが変わったとき */
+  readonly onPickingChange?: (isPicking: boolean) => void;
+  /** 初期盤面設定を開いて、選びかけの札が消えた */
+  readonly hasLostPicks?: boolean;
 }
 
 export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
@@ -104,6 +108,8 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
   onOpenReplayVerify,
   onOpenScenarioBuilder,
   onCopyShareUrl,
+  onPickingChange,
+  hasLostPicks = false,
   ...selectionProps
 }) => {
   const isOfficial = isOfficialEnvironment(selectedEnvironmentId);
@@ -121,6 +127,8 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
     }))
     .filter(({ count }) => count > 0);
   const setup = usePreGameCardSetup(setupEntries, matchMode, `${selectedEnvironmentId}|${deckProfile?.id}`);
+  const { isPicking } = setup;
+  useEffect(() => onPickingChange?.(isPicking), [isPicking, onPickingChange]);
 
   const isPolicySupported =
     matchMode !== "humanVsAi" ||
@@ -364,6 +372,12 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
               )}
             </div>
           </div>
+        )}
+
+        {hasLostPicks && (
+          <p role="status" className="p-3 rounded-lg border bg-amber-50 border-amber-300 text-amber-950 font-mono text-xs leading-relaxed">
+            初期盤面設定を開いたので、選びかけの札は消えました。もう一度選んでください。
+          </p>
         )}
 
         {/* 対戦の前に選ぶ札（その環境で選ぶものだけ表示） */}

@@ -5,6 +5,7 @@ import { describe, it, expect, vi } from "vitest";
 import { ScenarioBuilderModal, formatScenarioSuitOptionLabel, formatScenarioCardChip } from "../../ui/scenario/ScenarioBuilderModal";
 import { CoreBattlePlaytest } from "../../ui/playtest/CoreBattlePlaytest";
 import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
+import { PassAndPlayOverlay } from "../../ui/game/PassAndPlayOverlay";
 import { loadRegulationCatalogForBrowser } from "../../engine/regulation/BrowserRegulationLoader";
 import { loadRulePackageForBrowser } from "../../engine/rules/BrowserRuleLoader";
 import { ActiveMatchContext } from "../../engine/playtest/PlaytestEnvironmentController";
@@ -360,6 +361,9 @@ describe("ScenarioBuilderPresentation Unit & Integration Tests (BP-SIM-SCENARIO-
     await act(async () => {
       await scenarioModal.props.onStartScenario(invalidScenario);
     });
+
+    // 画面を渡した後に、通知と盤面が出る
+    act(() => playtestRenderer.root.findByType(PassAndPlayOverlay).props.onReady());
 
     // コンパイルエラー通知が表示されるが、既存の Match A 盤面およびセッションは破壊されず完全保持される
     const errorTreeSnapshot = JSON.stringify(playtestRenderer.toJSON());

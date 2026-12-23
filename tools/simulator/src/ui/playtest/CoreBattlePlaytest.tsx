@@ -19,11 +19,9 @@ import { SimulatorDeckProfile, SimulatorDeckProfileResolver } from "../../engine
 import { ComponentDefinition } from "../../domain/rules/RulePackage";
 import { RegulationRulePackageSelector } from "../../engine/regulation/RegulationRulePackageSelector";
 import {
-  getPreGameCardKinds,
-  getRequiredCount,
+  isSelectionComplete,
   pickPreGameSelections,
   pickSeatSelections,
-  PRE_GAME_SEATS,
   PreGameSelections,
 } from "../../engine/regulation/PreGameCardKinds";
 import { toPreGameSelectionProps } from "./preGameCardPanels";
@@ -42,6 +40,7 @@ import {
 } from "../../engine/playtest/HumanVsPolicyController";
 import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/ViewerAwareGameEventFormatter";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
+import { describeEmptyChoice } from "../../engine/session/playtest/EmptyChoice";
 import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { DecisionPolicy } from "../../engine/simulation/DecisionPolicy";
 import { GameStatusBar } from "../game/GameStatusBar";
@@ -232,11 +231,20 @@ export const CoreBattlePlaytest: React.FC = () => {
   const setupSelections = useMemo((): PreGameSelections => {
     if (scenarioBuilderVisits === 0 || pendingMatchMode !== "humanVsHuman") return pendingSelections;
     const requirements = environmentOptions.find((opt) => opt.id === selectedEnvironmentId)?.setupRequirements;
-    const isComplete = getPreGameCardKinds().every((kind) =>
-      PRE_GAME_SEATS.every((seat) => (pendingSelections[kind.field]?.[seat]?.length ?? 0) === getRequiredCount(kind, requirements))
-    );
-    return isComplete ? pendingSelections : {};
+    return isSelectionComplete(pendingSelections, requirements) ? pendingSelections : {};
   }, [scenarioBuilderVisits, pendingMatchMode, pendingSelections, environmentOptions, selectedEnvironmentId]);
+
+  // 初期盤面設定を開いて、選びかけの札が消えたか。もう一度選び始めるまで、対戦設定で知らせる
+  const isPickingRef = useRef(false);
+  const [hasLostPicks, setHasLostPicks] = useState(false);
+  const handlePickingChange = useCallback((isPicking: boolean) => {
+    isPickingRef.current = isPicking;
+    if (isPicking) setHasLostPicks(false);
+  }, []);
+  const clearSelections = useCallback(() => {
+    setPendingSelections({});
+    setHasLostPicks(false);
+  }, []);
 
   // Active 設定（現在進行中の対戦セッションの設定。未成立時は null）
   const [activeMatch, setActiveMatch] = useState<ActiveMatchContext | null>(null);
@@ -341,6 +349,8 @@ export const CoreBattlePlaytest: React.FC = () => {
   const openScenarioBuilder = useCallback(() => {
     setIsScenarioBuilderOpen(true);
     setScenarioBuilderVisits((n) => n + 1);
+    // 印は、作り直した対戦設定がすぐ false に戻すので、更新関数の中では読まない
+    if (isPickingRef.current) setHasLostPicks(true);
   }, []);
   const [scenarioLoadWarning, setScenarioLoadWarning] = useState<string | null>(null);
   const [restoredScenarioDefinition, setRestoredScenarioDefinition] = useState<ScenarioDefinitionV1 | null>(null);
@@ -404,15 +414,15 @@ export const CoreBattlePlaytest: React.FC = () => {
   // 対戦環境選択ハンドラ (環境変更時は、対戦の前に選んだ札をリセット)
   const handleSelectEnvironment = useCallback((envId: string) => {
     setSelectedEnvironmentId(envId);
-    setPendingSelections({});
-  }, []);
+    clearSelections();
+  }, [clearSelections]);
 
   // 対戦モード選択ハンドラ (humanVsAi への変更時は常に pendingHumanSeat を "p1" に正規化、対戦の前に選んだ札をリセット)
   const handleSelectMatchMode = useCallback((mode: PlaytestMatchMode) => {
     setPendingMatchMode(mode);
     setPendingHumanSeat((current) => normalizeHumanSeatForMode(mode, current));
-    setPendingSelections({});
-  }, []);
+    clearSelections();
+  }, [clearSelections]);
 
   // 失敗時・開始時に直前のセッション状態を安全にリセット
   const resetMatchState = useCallback(() => {
@@ -473,9 +483,9 @@ export const CoreBattlePlaytest: React.FC = () => {
       setPendingHumanSeat(activePlaytestSettings.humanSeat);
       setPendingPolicyId(activePlaytestSettings.policyId);
     }
-    setPendingSelections({});
+    clearSelections();
     resetMatchState();
-  }, [activeMatch, activePlaytestSettings, resetMatchState]);
+  }, [activeMatch, activePlaytestSettings, clearSelections, resetMatchState]);
 
   // Challenge 実行中に AI 自動進行ループの各ステップ境界で停止を判定する Generic hook 生成
   const createChallengeStopHook = useCallback(() => {
@@ -1063,7 +1073,8 @@ export const CoreBattlePlaytest: React.FC = () => {
         humanSeat: normalizeHumanSeatForMode(pendingMatchMode, pendingHumanSeat),
         policyId: pendingPolicyId,
         seedInput: seedForUrl,
-        ...pendingSelections,
+        // 対戦設定に見せている札だけを入れる。初期盤面も入れるときは、その盤面のために選んだ札を入れる
+        ...(scenarioDefToShare ? pendingSelections : setupSelections),
         scenarioDefinition: scenarioDefToShare,
         challengeDefinition: scenarioDefToShare ? pendingChallengeDefinition : undefined,
       };
@@ -1100,6 +1111,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     pendingHumanSeat,
     pendingPolicyId,
     pendingSelections,
+    setupSelections,
     pendingChallengeDefinition,
     seedMode,
     pendingAutoSeed,
@@ -2058,6 +2070,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       onUndo={handleUndo}
       canUndo={canUndo}
       disabled={isModalOpen}
+      describeEmptyChoice={(actionId, payment, keyCardIds) => describeEmptyChoice(actionId, gameState, currentStep.request.playerId, payment, keyCardIds)}
     />
 
   ) : isAiProcessing ? (
@@ -2066,6 +2079,9 @@ export const CoreBattlePlaytest: React.FC = () => {
       <div className="text-[10px] text-zinc-500 mt-1">AI が手番・効果の判断を行っています</div>
     </div>
   ) : null;
+
+  // 画面を次の人に渡すまで、盤面・選択肢・デバッグを描かない。ぼかして重ねるだけでは、次の人の手札の色が透けて見え、DOM にも残る
+  const isHandingOver = activeMatchMode === "humanVsHuman" && isPassAndPlayWaiting;
 
   const isFontEnlarged = userPreferences.fontScale === "130%" || userPreferences.fontScale === "150%";
   const lockDesktopHeight = Boolean(activeMatch) && !isFontEnlarged;
@@ -2271,8 +2287,12 @@ export const CoreBattlePlaytest: React.FC = () => {
             onOpenReplayVerify={() => setIsReplayVerifyModalOpen(true)}
             onOpenScenarioBuilder={openScenarioBuilder}
             onCopyShareUrl={handleCopyShareUrl}
+            onPickingChange={handlePickingChange}
+            hasLostPicks={hasLostPicks}
           />
         </main>
+      ) : isHandingOver ? (
+        <main data-testid="playtest-active-main" className="flex-1" />
       ) : (
         /* 2ペインメインエリア: 左 7/12 (盤面), 右 5/12 (操作/ログ) - 1920px環境を有効活用する max-w-[1840px] & 左右独立スクロール */
         <main
@@ -2582,7 +2602,7 @@ export const CoreBattlePlaytest: React.FC = () => {
          ========================================================================= */}
 
       {/* 1. 画面下部固定 Mobile Decision Dock (人間待機中のみ表示) */}
-      {isHumanTurnWaiting && currentStep?.type === "WAITING_FOR_DECISION" && (
+      {isHumanTurnWaiting && !isHandingOver && currentStep?.type === "WAITING_FOR_DECISION" && (
         <MobileDecisionDock
           request={currentStep.request}
           onOpenSheet={() => setSheetMode("half")}
@@ -2594,7 +2614,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       )}
 
       {/* 2. Mobile Decision Bottom Sheet */}
-      {!isDesktop && (
+      {!isDesktop && !isHandingOver && (
         <MobileBottomSheet
           mode={sheetMode}
           onModeChange={setSheetMode}
@@ -2608,7 +2628,6 @@ export const CoreBattlePlaytest: React.FC = () => {
             <MobileVisibleHandStrip
               handCards={
                 currentStep?.type === "WAITING_FOR_DECISION" &&
-                !isPassAndPlayWaiting &&
                 (currentStep.request.playerId === "p1" ? p1ViewModel : p2ViewModel)?.isViewer
                   ? (currentStep.request.playerId === "p1" ? p1ViewModel : p2ViewModel)?.handCards
                   : undefined
@@ -2691,7 +2710,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       )}
 
       {/* 5. デバッグモーダル */}
-      {showMobileDebugModal && (
+      {showMobileDebugModal && !isHandingOver && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 animate-fade-in">
           <div className="w-full max-w-lg bg-white rounded-xl border border-zinc-300 shadow-2xl p-3 flex flex-col max-h-[90vh]">
             <div className="flex items-center justify-between border-b border-zinc-200 pb-2 mb-2">
@@ -2724,7 +2743,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       )}
 
       {/* Pass-and-Play 交代オーバーレイ (Human vs Human のみ) */}
-      {activeMatchMode === "humanVsHuman" && isPassAndPlayWaiting && !showReturnToSetupConfirmation && (
+      {isHandingOver && !showReturnToSetupConfirmation && (
         <PassAndPlayOverlay
           targetPlayerKey={pendingPlayerKey}
           targetPlayerName={pendingPlayerKey === "p1" ? "Player A" : "Player B"}
