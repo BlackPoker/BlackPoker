@@ -22,6 +22,7 @@ import { StagePanel } from "../../ui/game/StagePanel";
 import { hasTrumps } from "../../ui/game/TrumpPresenter";
 import { TrumpZone } from "../../ui/game/TrumpZone";
 import { UnitCard } from "../../ui/game/UnitCard";
+import { UnitDetailModal } from "../../ui/game/UnitDetailModal";
 import { useStoppedClock } from "../fixtures/extraOpening/playtestScreen";
 import { act, Board, code, findPattern, submit, waiting } from "../rules-vnext/extraGame";
 import { pairBoard, passToChoice, strategistRules } from "../rules-vnext/extraPairs";
@@ -462,5 +463,75 @@ describe("リクエスト＆PASS の、自動の PASS", () => {
     await s.send(0);
     expect(autoPasses(s)).toEqual([]);
     expect([s.request().playerId, s.request().source.type]).toEqual(["p1", "ACTION_REQUEST"]);
+  });
+});
+
+describe("盤面の兵士を選ぶとき", () => {
+  /** ブラウザと同じに、押した所から外側へ、止められるまで onClick を呼ぶ */
+  const press = (from: TestRenderer.ReactTestInstance) => TestRenderer.act(() => {
+    let stopped = false;
+    for (let n: TestRenderer.ReactTestInstance | null = from; n && !stopped; n = n.parent) if (typeof n.type === "string") n.props.onClick?.({ stopPropagation: () => { stopped = true; } });
+  });
+  const unitOf = (componentId: string, ...codes: string[]) => ({ unitId: "u1", componentId, state: "charge", face: "up", currentSize: 11, cards: codes.map((c, i) => ({ id: `c${i}`, ...card(c) })) });
+  const REANIMATOR = unitOf("character.reanimator", "SJ", "H5");
+  const ARMED = unitOf("character.armedSoldier", "D9", "D3");
+  const marker = (isSelected = false, badge = "③") => ({ badge, isSelected });
+  const openCard = (unit: any, selectionMarker?: ReturnType<typeof marker>) => {
+    const onClick = vi.fn();
+    let screen!: TestRenderer.ReactTestRenderer;
+    TestRenderer.act(() => { screen = TestRenderer.create(<UnitCard unit={unit} field={[unit]} selectionMarker={selectionMarker} onClick={onClick} />); });
+    const part = (id: string) => screen.root.findAll((n) => typeof n.type === "string" && n.props["data-testid"] === id)[0];
+    return { onClick, part, isDetailOpen: () => screen.root.findByType(UnitDetailModal).props.isOpen as boolean };
+  };
+
+  it.each([["2枚組の兵士", REANIMATOR], ["装備兵", ARMED]])("%s：札の絵を押すと、選ぶ・外す。詳細は「詳細」から開く", (_, unit) => {
+    const s = openCard(unit, marker());
+    press(s.part("multi-card-stack"));
+    expect([s.onClick.mock.calls.length, s.isDetailOpen()]).toEqual([1, false]);
+    press(s.part("multi-card-detail-button"));
+    expect([s.onClick.mock.calls.length, s.isDetailOpen()]).toEqual([1, true]);
+  });
+
+  it("選ぶ場面でなければ、札の絵を押すと、今までどおり詳細が開く", () => {
+    const s = openCard(REANIMATOR);
+    press(s.part("multi-card-stack"));
+    expect([s.onClick.mock.calls.length, s.isDetailOpen()]).toEqual([0, true]);
+  });
+
+  it("狭い画面：印は兵士の札の上のふちに載せ、名前に重ねない。印があっても、札の幅と中身の並びは変わらない", () => {
+    const html = (m?: ReturnType<typeof marker>) => renderToStaticMarkup(<UnitCard unit={REANIMATOR} field={[REANIMATOR]} selectionMarker={m} onClick={() => {}} />);
+    const compact = (h: string) => h.slice(h.indexOf('<div class="flex lg:hidden flex-col'));
+    for (const m of [marker(), marker(true), marker(false, "")]) {
+      expect(compact(html(m))).toBe(compact(html()));
+      // 印の高さ16px のうち、12px はふちの上。中へ入る4px は、札の余白（p-1）の中
+      expect(html(m)).toContain('class="absolute -top-3 left-0 lg:-top-2 lg:-left-2 z-20"');
+      expect(html(m)).toMatch(/min-h-\[16px\] leading-none lg:min-h-\[20px\]/);
+    }
+  });
+
+  it("狭い画面：印のある列だけ、印の入る高さをあける。広い画面の高さは変えない", () => {
+    const { session, myKey } = pairBoard({ field: ["S5", "H9", "-C6"] });
+    const viewModel = PlayerObservationPresenter.buildPlayerViewModel(myKey, observe(session, myKey), session.state, myKey as any);
+    const board = (ids: string[]) => {
+      const markers = new Map(ids.map((id) => [id, marker()]));
+      const screen = TestRenderer.create(<PlayerBoard playerKey={myKey} viewModel={viewModel} unitSelectionMarkers={markers} onUnitClick={() => {}} />);
+      return ["soldier", "bulwark"].map((row) => String(screen.root.findByProps({ "data-testid": `player-board-${row}-row` }).findAll((n) => String(n.props.className).includes("overflow-x-auto"))[0].props.className).split(" ").filter((c) => c.includes("pt-")));
+    };
+    const { field } = playerOf(session, myKey, myKey);
+    const OFF = ["pt-0.5", "lg:pt-3.5"], ON = ["pt-3", "lg:pt-3.5"];
+    expect(board([])).toEqual([OFF, OFF]);
+    expect(board([field[0].unitId])).toEqual([ON, OFF]);
+    expect(board([field[2].unitId])).toEqual([OFF, ON]);
+  });
+
+  it.each(["action.instantKill", "action.attack"])("一覧の兵士の名前は、長ければ折り返す。札の数字を切らない（%s）", (action) => {
+    const b = pairBoard({ trumps: ["S7"], field: ["SJ+H5", "S9"] }, { field: ["C9"] });
+    act(b.session, action === "action.attack" ? { action } : { action, target: b.foe.field[0].unitId });
+    passToChoice(b.session);
+    let screen!: TestRenderer.ReactTestRenderer;
+    TestRenderer.act(() => { screen = TestRenderer.create(<DecisionPanel request={waiting(b.session)} onSubmit={() => {}} />); });
+    const button = screen.root.findAll((n) => n.type === "button" && textOf(n).includes("リアニメーター"))[0];
+    expect(textOf(button)).toMatch(/♠J.*♥5/);
+    expect(button.findAll(() => true).map((n) => String(n.props.className)).filter((c) => /truncate|overflow-hidden|text-ellipsis|whitespace-nowrap/.test(c))).toEqual([]);
   });
 });

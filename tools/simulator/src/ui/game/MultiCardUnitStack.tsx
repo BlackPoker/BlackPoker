@@ -8,6 +8,8 @@ export interface MultiCardUnitStackProps {
   readonly faceDown?: boolean;
   readonly isDrive?: boolean;
   readonly onOpenDetail?: (e: React.MouseEvent) => void;
+  /** 盤面から選んでいる途中か。札の絵を押したら、詳細を開かずに、選ぶ・外す（外側の UnitCard が受ける） */
+  readonly isSelecting?: boolean;
 }
 
 /** スートの違うカードを合わせたユニットか（2枚組の兵士）。装備兵は、全部同じスート */
@@ -23,6 +25,7 @@ export const MultiCardUnitStack: React.FC<MultiCardUnitStackProps> = ({
   faceDown = false,
   isDrive = false,
   onOpenDetail,
+  isSelecting = false,
 }) => {
   const cardCount = cards.length;
 
@@ -56,12 +59,12 @@ export const MultiCardUnitStack: React.FC<MultiCardUnitStackProps> = ({
           left: isMixedSuit ? "6px" : undefined,
         }}
         onClick={(e) => {
-          if (onOpenDetail) {
+          if (onOpenDetail && !isSelecting) {
             e.stopPropagation();
             onOpenDetail(e);
           }
         }}
-        title={`複数枚構成ユニット (${cardCount}枚) - クリックで詳細を表示`}
+        title={`複数枚構成ユニット (${cardCount}枚) - ${isSelecting ? "クリックで選択・解除" : "クリックで詳細を表示"}`}
         data-testid="multi-card-stack"
       >
         {/* 最背面レイヤー (3枚以上の場合) */}

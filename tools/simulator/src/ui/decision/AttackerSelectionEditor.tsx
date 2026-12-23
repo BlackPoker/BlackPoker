@@ -253,7 +253,7 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
                     {info.badge}
                   </span>
                 )}
-                <span className="font-bold text-xs truncate">
+                <span className="font-bold text-xs min-w-0">
                   <RichCardText text={label} />
                 </span>
               </div>

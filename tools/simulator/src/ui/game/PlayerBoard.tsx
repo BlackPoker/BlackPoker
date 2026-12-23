@@ -150,6 +150,9 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
     );
   };
 
+  // 狭い画面では、選ぶ印を札の上のふちに載せる。印のある列だけ、その高さをあける
+  const rowTop = (units: readonly any[]) => (units.some((u) => unitSelectionMarkers?.has(u.unitId)) ? "pt-3" : "pt-0.5");
+
   // 兵士列 (センター寄せ / 多数時は左端見切れなくスクロール可能)
   // 切札の置き場があると、その分だけ列が狭い。スートの違う2枚組の兵士は、幅が広い。どちらかがあるときは、広い画面では折り返す
   const wrapsSoldiers = showsTrumpZone || soldierUnits.some((u: any) => hasMixedSuits(u.cards));
@@ -158,7 +161,7 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
       <div className="text-[9px] font-mono font-bold text-zinc-500 hidden lg:flex items-center justify-end lg:absolute lg:top-0.5 lg:right-2 lg:z-10 pointer-events-none bg-zinc-50/90 px-1 rounded leading-none">
         <span>{`兵士 (${soldierUnits.length}体)`}</span>
       </div>
-      <div className="p-0.5 pt-0.5 lg:p-1 lg:pt-3.5 rounded bg-zinc-50 border border-zinc-200 overflow-x-auto no-scrollbar">
+      <div className={`p-0.5 ${rowTop(soldierUnits)} lg:p-1 lg:pt-3.5 rounded bg-zinc-50 border border-zinc-200 overflow-x-auto no-scrollbar`}>
         <div className={`flex gap-0.5 lg:gap-1.5 items-center justify-center min-w-full w-max ${wrapsSoldiers ? "lg:w-auto lg:flex-wrap" : ""}`}>
           {soldierUnits.map((u: any) => renderUnitCard(u))}
         </div>
@@ -173,7 +176,7 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
       <div className="text-[9px] font-mono font-bold text-zinc-500 hidden lg:flex items-center justify-end lg:absolute lg:top-0.5 lg:right-2 lg:z-10 pointer-events-none bg-zinc-50/90 px-1 rounded leading-none">
         <span>{`防壁 (${bulwarkUnits.length}体・ライフ側 →)`}</span>
       </div>
-      <div className="p-0.5 pt-0.5 lg:p-1 lg:pt-3.5 rounded bg-zinc-50 border border-zinc-200 overflow-x-auto no-scrollbar">
+      <div className={`p-0.5 ${rowTop(bulwarkUnits)} lg:p-1 lg:pt-3.5 rounded bg-zinc-50 border border-zinc-200 overflow-x-auto no-scrollbar`}>
         <div className="flex gap-0.5 lg:gap-1.5 items-center justify-center min-w-full w-max">
           {[...bulwarkUnits].reverse().map((u: any) => renderUnitCard(u))}
         </div>

@@ -125,11 +125,11 @@ export const UnitCard: React.FC<UnitCardProps> = ({
           : "bg-white border border-zinc-300 shadow-sm"
       }`}
     >
-      {/* 選択・候補インジケーター (番号バッジ ①, ②... & 選択時は ✓ を併記) */}
+      {/* 選択・候補インジケーター (番号バッジ ①, ②... & 選択時は ✓ を併記)。狭い画面では、名前に重ならないように上のふちに載せる (高さは PlayerBoard の列があける) */}
       {selectionMarker && (
-        <div className="absolute -top-1.5 -left-1 lg:-top-2 lg:-left-2 z-20">
+        <div className="absolute -top-3 left-0 lg:-top-2 lg:-left-2 z-20">
           <span
-            className={`flex items-center justify-center px-1 min-w-[18px] min-h-[16px] lg:min-w-[22px] lg:min-h-[20px] py-0.5 rounded-full text-[10px] lg:text-xs font-mono font-black shadow-md border-2 ${
+            className={`flex items-center justify-center px-1 min-w-[18px] lg:min-w-[22px] min-h-[16px] leading-none lg:min-h-[20px] lg:py-0.5 rounded-full text-[10px] lg:text-xs font-mono font-black shadow-md border-2 ${
               selectionMarker.isSelected
                 ? "bg-zinc-950 text-white border-white ring-1 ring-zinc-950"
                 : "bg-white text-zinc-950 border-zinc-700"
@@ -213,6 +213,7 @@ export const UnitCard: React.FC<UnitCardProps> = ({
             faceDown={isFaceDown && !showCardDetails}
             isDrive={isDrive}
             onOpenDetail={() => setShowDetailModal(true)}
+            isSelecting={isClickable}
           />
         </div>
 
@@ -277,7 +278,7 @@ export const UnitCard: React.FC<UnitCardProps> = ({
       </div>
 
       {/* ===================== COMPACT 要約表示 (lg:未満) ===================== */}
-      <div className={`flex lg:hidden flex-col w-full justify-between gap-0.5 ${selectionMarker ? "pl-2" : ""}`}>
+      <div className="flex lg:hidden flex-col w-full justify-between gap-0.5">
         {/* 1行目: 識別子 + 状態(↑/→) */}
         <div className="flex items-center justify-between w-full gap-0.5">
           {isBulwark ? (
