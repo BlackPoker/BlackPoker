@@ -142,3 +142,53 @@ export function refresh(session: GameSession): DecisionRequest {
   session.pendingDecision = undefined;
   return waiting(session);
 }
+
+export interface Side { trumps?: string[]; field?: string[]; hand?: string[] }
+export interface Board { session: GameSession; me: any; foe: any; myKey: "p1" | "p2"; foeKey: "p1" | "p2" }
+
+/** 今の番の人（me）と相手（foe）の、切札・場・手札をそろえる。書かなかったものは空にする */
+export function board(mine: Side, theirs: Side = {}): Board {
+  const session = extraGame(1, { p1: [], p2: [] });
+  const myKey = session.state.turnPlayer as "p1" | "p2";
+  const foeKey = myKey === "p1" ? "p2" : "p1";
+  const set = (player: any, side: Side) => {
+    clearField(player);
+    for (const spec of side.trumps ?? []) putTrump(player, spec);
+    for (const spec of side.field ?? []) putUnit(player, spec);
+    setHand(player, side.hand ?? []);
+    return player;
+  };
+  const me = set(session.state.players[myKey], mine);
+  const foe = set(session.state.players[foeKey], theirs);
+  refresh(session);
+  return { session, me, foe, myKey, foeKey };
+}
+
+/** 例: "S5" */
+export const code = (card: any): string => `${card.suit}${card.rank}`;
+
+/** 手札のキーカードを札の名前で書いて、アクションを1つリクエストする */
+export function play(session: GameSession, player: any, action: string, keys: readonly string[] = [], target?: string): void {
+  const ids = keys.map((k) => player.hand.find((c: any) => code(c) === k).id);
+  const { catalog, patterns } = waiting(session);
+  const index = patterns.findIndex((p) =>
+    p.kind === "ACTION" && catalog.actions[p.actionSelectionRef!].actionId === action &&
+    ids.every((id) => catalog.cardSelections[p.keyCardSelectionRef!]?.cardIds.includes(id)) &&
+    (!target || catalog.targetSelections[p.targetSelectionRef!]?.targetUnitId === target));
+  if (index < 0) throw new Error(`選べない: ${action} ${keys}`);
+  submit(session, index);
+}
+
+/** 今の番の人が、今リクエストできるか */
+export const canPlay = (session: GameSession, action: string): boolean => findPattern(waiting(session), { action }) >= 0;
+
+export function pass(session: GameSession): void {
+  submit(session, waiting(session).patterns.findIndex((p) => p.kind === "PASS"));
+}
+
+/** 解決した（または無効になった）リクエスト */
+export const resolved = (session: GameSession, id: string): any[] => (session.state.stage.history ?? []).filter((r: any) => r.actionId === id);
+
+/** 途中で保存して、戻した対戦 */
+export const saveAndLoad = (session: GameSession): GameSession =>
+  GameSession.fromSnapshot(JSON.parse(JSON.stringify(session.createSnapshot())), extraRules);

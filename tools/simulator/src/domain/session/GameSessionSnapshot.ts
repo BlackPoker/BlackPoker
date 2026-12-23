@@ -29,6 +29,8 @@ export interface ResolvingContextSnapshotData {
   readonly targetRequest?: any;
   readonly targetPlayerKey?: string;
   readonly selections?: Record<string, any>;
+  /** 前の命令の結果（ifResult が見る）。この項目のない前の版の保存では、なかったことになる */
+  readonly results?: Record<string, any>;
   readonly sourceEvent?: any;
   readonly currentActionId?: string;
   readonly currentRequestId?: string;

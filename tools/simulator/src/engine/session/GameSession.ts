@@ -212,6 +212,7 @@ export class GameSession {
         selections: this.resolvingContext.selections
           ? JSON.parse(JSON.stringify(this.resolvingContext.selections))
           : undefined,
+        results: this.resolvingContext.results ? JSON.parse(JSON.stringify(this.resolvingContext.results)) : undefined,
         sourceEvent: this.resolvingContext.sourceEvent
           ? JSON.parse(JSON.stringify(this.resolvingContext.sourceEvent))
           : undefined,
@@ -320,6 +321,7 @@ export class GameSession {
         targetRequest: liveTargetRequest ?? (targetRequest ? JSON.parse(JSON.stringify(targetRequest)) : undefined),
         targetPlayerKey: ctxData.targetPlayerKey,
         selections: ctxData.selections ? JSON.parse(JSON.stringify(ctxData.selections)) : undefined,
+        results: ctxData.results ? JSON.parse(JSON.stringify(ctxData.results)) : undefined,
         sourceEvent: ctxData.sourceEvent ? JSON.parse(JSON.stringify(ctxData.sourceEvent)) : undefined,
         currentAction,
         currentRequest: this.resolvingRequest,

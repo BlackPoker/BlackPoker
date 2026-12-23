@@ -7,29 +7,10 @@
 import { describe, expect, it } from "vitest";
 import { GameSession } from "../../engine/session/GameSession";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
-import { act, clearField, extraGame, extraRules, passAll, putTrump, putUnit, refresh, setHand, submit, takeCard, Trumps, waiting } from "./extraGame";
+import { act, board, extraGame, extraRules, passAll, play, refresh, resolved, submit, takeCard, waiting } from "./extraGame";
 
 const TURN_PLAYER = extraGame(1, { p1: [], p2: [] }).state.turnPlayer as "p1" | "p2";
 const OTHER = TURN_PLAYER === "p1" ? "p2" : "p1";
-
-interface Side { trumps?: string[]; field?: string[]; hand?: string[] }
-
-/** 今の番の人（me）と相手（foe）の、切札・場・手札をそろえる */
-function board(mine: Side, theirs: Side): { session: GameSession; me: any; foe: any } {
-  const session = extraGame(1, { [TURN_PLAYER]: [], [OTHER]: [] } as unknown as Trumps);
-  const set = (player: any, side: Side) => {
-    clearField(player);
-    for (const spec of side.trumps ?? []) putTrump(player, spec);
-    for (const spec of side.field ?? []) putUnit(player, spec);
-    setHand(player, side.hand ?? []);
-  };
-  const me = session.state.players[TURN_PLAYER];
-  const foe = session.state.players[OTHER];
-  set(me, mine);
-  set(foe, theirs);
-  refresh(session);
-  return { session, me, foe };
-}
 
 /** 全員でアタックし、blocked 体の兵士を、1体ずつでブロックする */
 const fight = (blocked: number) => (request: DecisionRequest) => {
@@ -50,19 +31,6 @@ const fight = (blocked: number) => (request: DecisionRequest) => {
 const attack = (session: GameSession, blocked = 0) => {
   act(session, { action: "action.attack" });
   passAll(session, fight(blocked));
-};
-const resolved = (session: GameSession, id: string) => session.state.stage.history.filter((r: any) => r.actionId === id);
-const code = (card: any) => `${card.suit}${card.rank}`;
-const play = (session: GameSession, player: any, action: string, keys: string[], target?: string) => {
-  const ids = keys.map((k) => player.hand.find((c: any) => code(c) === k).id);
-  const request = waiting(session);
-  const { catalog, patterns } = request;
-  const index = patterns.findIndex((p) =>
-    p.kind === "ACTION" && catalog.actions[p.actionSelectionRef!].actionId === action &&
-    ids.every((id) => catalog.cardSelections[p.keyCardSelectionRef!]?.cardIds.includes(id)) &&
-    (!target || catalog.targetSelections[p.targetSelectionRef!]?.targetUnitId === target));
-  if (index < 0) throw new Error(`選べない: ${action} ${keys}`);
-  submit(session, index);
 };
 
 describe("革命：サイズの大小を逆にし、ブロックされなかった兵士1体につき1枚引く", () => {
