@@ -17,7 +17,7 @@ import {
 import { getPresentationRules } from "./PresentationRules";
 import { findLifeLosses } from "./LifeLog";
 import { describeTargetChange, effectEvents, noEffectReason } from "./ResolutionLog";
-import { describeJudgeRule, describePreventedDamage, findTrumpChanges, trumpActionName } from "./TrumpLog";
+import { describeJudgeRule, describePreventedDamage, describePreventedStateChange, findTrumpChanges, trumpActionName } from "./TrumpLog";
 
 function formatCardCodeDisplay(code?: string): string {
   if (!code) return "";
@@ -117,24 +117,25 @@ export class ViewerAwareGameEventFormatter {
     let paidLifeCount = 0;
 
     /** 捨てた手札の文。見る人に見える札だけ、名前を書く */
-    const describeDiscards = (playerKey: string, cardIds: readonly string[]): string => {
+    const describeDiscards = (playerKey: string, cardIds: readonly string[], lifeCount = 0): string => {
       const nameOf = (cardId: string) => {
         const card = (prevState.players?.[playerKey]?.hand || []).find((c: any) => c.id === cardId);
         return formatCardCodeDisplay(card?.code || (card?.suit && card?.rank ? `${card.suit}${card.rank}` : cardId));
       };
       const isShared = viewerPlayerId === undefined;
-      if (viewerPlayerId === playerKey || (isShared && cardIds.length === 1)) {
+      if (viewerPlayerId === playerKey || (isShared && cardIds.length === 1 && lifeCount === 0)) {
         return `手札破棄: ${cardIds.map(nameOf).join(", ")} → 墓地`;
       }
-      // 2枚以上をまとめて捨てると、相手に見えるのは墓地の一番上の1枚だけ（公開レベル：墓地の一番上のカード）
+      // 2枚以上をまとめて捨てるか、続けてライフも払うと、相手に見えるのは墓地の一番上の1枚だけ（公開レベル：墓地の一番上のカード）
       const top = isShared ? cardIds.find((id) => id === nextState.players?.[playerKey]?.graveTopCardId) : undefined;
       return `手札破棄: ${cardIds.length}枚 → 墓地${top ? `（一番上は ${nameOf(top)}）` : ""}`;
     };
 
-    // 切札操作は即時なので、ステージに積まれない。払ったコストは、対戦の記録から書く（ほかの即時のアクションのコストは、今までどおり書かない）
+    // 切札操作と、切札で使えるようになる即時のアクションは、ステージに積まれない。払ったコストは、対戦の記録から書く（ほかの即時のアクションのコストは、今までどおり書かない）
     for (const created of canonicalEvents ?? []) {
       if (created.type !== "request.created" || created.speed !== "immediate") continue;
-      if (getPresentationRules().actions.find((a) => a.id === created.actionRef)?.type !== "trumpOperation") continue;
+      const isTrumpOperation = getPresentationRules().actions.find((a) => a.id === created.actionRef)?.type === "trumpOperation";
+      if (!isTrumpOperation && !trumpActionName(created.actionRef)) continue;
       const payer = created.controller;
       const paid = (zone: string) => (canonicalEvents ?? []).flatMap((e) =>
         e.type === "card.moved" && e.cause?.type === "cost" && e.from.kind === "zone" && e.from.playerId === payer && e.from.zone === zone ? [e.cardId] : []
@@ -145,7 +146,7 @@ export class ViewerAwareGameEventFormatter {
         u.state === "drive" && (prevState.players?.[payer]?.field || []).some((p: any) => p.unitId === u.unitId && p.state === "charge")
       ).length;
       const parts = [
-        discards.length > 0 && describeDiscards(payer, discards),
+        discards.length > 0 && describeDiscards(payer, discards, lifeCount),
         drivenCount > 0 && `防壁 ${drivenCount}枚をdrive`,
         lifeCount > 0 && `ライフ ${lifeCount}枚支払い`,
       ].filter(Boolean);
@@ -169,7 +170,7 @@ export class ViewerAwareGameEventFormatter {
           const parts: string[] = [];
 
           if (costPayment.discardedCardIds && costPayment.discardedCardIds.length > 0) {
-            parts.push(describeDiscards(req.controller, costPayment.discardedCardIds));
+            parts.push(describeDiscards(req.controller, costPayment.discardedCardIds, costPayment.lifeCount));
           }
 
           if (costPayment.drivenBulwarkUnitIds && costPayment.drivenBulwarkUnitIds.length > 0) {
@@ -282,7 +283,7 @@ export class ViewerAwareGameEventFormatter {
         );
 
         const effect = effectEvents(matchEvents, res.id || res.requestId) ?? [];
-        for (const text of noEffect ? [] : describePreventedDamage(res, prevState, effect, getPlayerName)) {
+        for (const text of noEffect ? [] : [...describePreventedDamage(res, prevState, effect, getPlayerName), ...describePreventedStateChange(res, prevState, nextState, getPlayerName)]) {
           events.push(createEvent("TRUMP_EFFECT", `[切札] ${text}`, "event", { sourceRequestId: res.id || res.requestId, flash: { badge: "切札", text } }));
         }
 
@@ -571,10 +572,10 @@ export class ViewerAwareGameEventFormatter {
         );
       };
 
-      // ダメージと、切札のアクション（革命ドローなど）で減った分は、対戦の記録から、理由ごとに書く。
-      // ライフの枚数の差で数えると、同じ解決でライフに戻った札の分だけ少なくなる（死の槍）
+      // ダメージと、切札のアクション（革命ドローなど）が入った処理は、対戦の記録から、理由ごとに書く。
+      // ライフの枚数の差で数えると、同じ解決でライフに戻った札の分だけ少なくなり（死の槍）、場に出した札もダメージに見える（防壁追加）
       const losses = findLifeLosses(canonicalEvents ?? [], pKey, prevLife);
-      if (losses.some((l) => l.kind === "damage" || l.actionName || isAfterTrump(l.at))) {
+      if (trumpStartsAt >= 0 || losses.some((l) => l.kind === "damage")) {
         for (const { kind, count, remaining, actionName, at } of losses) {
           const push = () => {
             if (kind === "draw") pushDraw(count, remaining, actionName);

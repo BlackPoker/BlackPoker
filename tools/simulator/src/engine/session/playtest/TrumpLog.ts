@@ -124,6 +124,20 @@ export function describePreventedDamage(request: any, state: any, effect: readon
     });
 }
 
+const STATE_TEXT: Record<string, string> = { charge: "チャージ状態", drive: "ドライブ状態" };
+
+/**
+ * 切札が、このアクションの効果で向きを変えることを止めていれば、その文（喪失）。止められたユニットがなければ書かない。
+ * before は切札を見る盤面（解決の前）、after は止められたユニットを見る盤面（解決の後）。
+ */
+export function describePreventedStateChange(request: any, before: any, after: any, playerName: PlayerName): string[] {
+  const abilityOf = (c: ComponentDefinition) => (c.abilities ?? []).map((a) => a.preventStateChange).find((a) => a?.actionId === request.actionId);
+  const sources = faceUpTrumpsWith(before, (c) => abilityOf(c) !== undefined, playerName);
+  const prevented = getPresentationRules().components.map(abilityOf).find((a) => a !== undefined)?.state;
+  if (sources.length === 0 || !after.players[request.controller].field.some((u: any) => u.state !== prevented)) return [];
+  return [`${sources.join("、")} が、「${request.action?.name ?? request.actionId}」で ${playerName(request.controller)} のキャラクターが${STATE_TEXT[prevented]}になるのを止めました`];
+}
+
 /** 切札で使えるようになるアクション（革命ドロー、反撃など）なら、その名前 */
 export function trumpActionName(actionId: string | undefined): string | undefined {
   const { components, actions } = getPresentationRules();

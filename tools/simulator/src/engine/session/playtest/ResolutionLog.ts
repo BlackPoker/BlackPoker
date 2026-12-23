@@ -21,9 +21,16 @@ function isConditional(actionId: string): boolean {
   return effect.length > 0 && ("guardCondition" in effect[0] || effect.every((step) => isCheck(step) || isIfOnly(step)));
 }
 
-/** 切札を選ぶアクションか。表にできる裏切札がなくても使えて、そのときは何も起きない */
-function isTrumpSelecting(actionId: string): boolean {
-  return (getPresentationRules().actions.find((a) => a.id === actionId)?.effect ?? []).some((step: any) => "selectTrump" in step);
+/** 当てはまるものを探す命令と、1つも見つからなかったときの理由。見つからなくてもリクエストでき、そのときは何も起きない */
+const NOTHING_FOUND: Record<string, string> = {
+  selectTrump: "選べるものがなく",
+  selectCards: "選べるものがなく",
+  moveMatchingUnitsToGraveyard: "当てはまるものがなく",
+};
+
+function nothingFoundReason(actionId: string): string | undefined {
+  const effect = getPresentationRules().actions.find((a) => a.id === actionId)?.effect ?? [];
+  return effect.flatMap((step) => Object.keys(step)).map((name) => NOTHING_FOUND[name]).find((reason) => reason !== undefined);
 }
 
 /**
@@ -47,7 +54,7 @@ export function noEffectReason(resolved: RequestResolvedEvent, matchEvents: read
   if (resolved.effectSkipped) return "対象を失い";
   const effect = effectEvents(matchEvents, resolved.requestId);
   if (!effect || effect.some(isTrace)) return undefined;
-  return isConditional(resolved.actionRef) ? "条件に合わず" : isTrumpSelecting(resolved.actionRef) ? "選べるものがなく" : undefined;
+  return isConditional(resolved.actionRef) ? "条件に合わず" : nothingFoundReason(resolved.actionRef);
 }
 
 const actionNameOf = (actionId: string) => getPresentationRules().actions.find((a) => a.id === actionId)?.name ?? actionId;

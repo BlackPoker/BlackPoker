@@ -12,6 +12,7 @@ import { PlayerObservationPresenter } from "../../ui/game/PlayerObservationPrese
 import { PlayerBoard } from "../../ui/game/PlayerBoard";
 import { StagePanel } from "../../ui/game/StagePanel";
 import { FogDetailPopover } from "../../ui/game/FogDetailPopover";
+import { describeTrump } from "../../ui/game/TrumpPresenter";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
 import { GameSession } from "../../engine/session/GameSession";
 
@@ -140,6 +141,13 @@ describe("盤面の切札（#734 段2）", () => {
     expect(JSON.stringify(card(marked).children[0].props.children)).toContain("③✓");
     TestRenderer.act(() => card(marked).props.onClick());
     expect(clicked).toEqual([open.unitId]);
+  });
+
+  it("能力のない切札の詳細には、使えるアクションだけが出る。「蘇生：なし」とは書かない", () => {
+    const session = extraGame(1, { p1: ["S5", "D5"], p2: [] });
+    const { trumps } = ObservationFactory.createObservation(session.state, "p1", { components: session.rulePackage.components }).players.find((p) => p.playerId === "p1")!;
+    expect(trumps.map((t) => describeTrump(t).rules.map((r) => r.name))).toEqual([["蘇生"], ["喪失", "虚脱"]]);
+    expect(describeTrump(trumps[0]).rules[0].text).toContain("自分の墓地にある♠のカードを1枚選ぶ。");
   });
 
   it("切札がなければ、切札の列は出ない", () => {

@@ -39,10 +39,15 @@ export function isTrumpUnit(unit: Pick<UnitView, "componentId"> | undefined): bo
   return getPresentationRules().components.some((c) => c.type === "trump" && c.id === unit?.componentId);
 }
 
+/** 能力のない切札の、能力の文（公式の一覧の書き方） */
+const NO_ABILITY = "なし";
+
 function rulesOf(component: ComponentDefinition | undefined): RuleText[] {
   if (!component) return [];
   const { actions } = getPresentationRules();
-  const own = component.text?.ability ? [{ name: component.name, text: component.text.ability }] : [];
+  const ability = component.text?.ability;
+  // 切札とアクションは同じ名前のことがあるので（蘇生など）、「蘇生：なし」と並べない
+  const own = ability && ability !== NO_ABILITY ? [{ name: component.name, text: ability }] : [];
   const used = (component.actions ?? []).map((id) => actions.find((a) => a.id === id)).filter((a) => a !== undefined);
   return [...own, ...used.map((a) => ({ name: a.name, text: a.text?.effect }))];
 }
