@@ -1,0 +1,37 @@
+---
+import { type Act, casePath, cases } from "../lib/catalog";
+import { rich } from "../lib/rich";
+/** 1つのアクション。押すと、公式の文と、動く図へのリンクが開く。 */
+interface Props { act: Act; first?: string }
+const { act, first } = Astro.props;
+// JavaScript が動かないときは、カードで絞れないので、使えるカードを書く。
+const key = act.cards && (act.official.find(([name]) => name === "キーカード")?.[1] ?? "手札のどのカードでも");
+// そのアクションが動く図で見られる、いちばん短い例。
+const example = cases.filter((c) => c.actions.includes(act.name)).sort((a, b) => a.actions.length - b.actions.length || a.steps.length - b.steps.length)[0];
+---
+<details data-cards={act.cards?.join(" ")} hidden={act.cards && first !== undefined && !act.cards.includes(first)}>
+  <summary>
+    <h4>{act.name}{act.ruby && <small>{act.ruby}</small>}</h4><span class="more">公式の文</span>
+    {act.group !== "free" && act.group !== "auto" && <span class="cost">{key && <b class="key" hidden set:html={rich(key)} />}{act.pair && Object.entries(act.pair).map(([from, to]) => <b data-from={from} hidden={!first?.startsWith(from)} set:html={rich(`${to}をもう1枚`)} />)}{act.cost ? "コスト：" + act.cost : act.pair ? "ほかのコストなし" : "コストなし"}{act.instant && <i>割り込まれない</i>}</span>}
+    <span class="text" set:html={rich(act.text)} />
+  </summary>
+  <dl><dt>種類</dt><dd>{act.style}</dd>{act.official.map(([name, text]) => <><dt>{name}</dt><dd set:html={rich(text)} /></>)}</dl>
+  {example && <a href={casePath(example.id)}>動く図で見る：{example.title} →</a>}
+</details>
+<style>
+  details { padding: 0 .8rem; border: 0; border-top: 1px solid #dfe3dc; }
+  summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 .6rem; padding: .5rem 0 .55rem; line-height: 1.5; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5em; margin: 0; font-size: 1.12rem; line-height: 1.4; }
+  h4 small { font-size: .74rem; font-weight: normal; letter-spacing: 0; }
+  .more { align-self: center; color: #31483c; font-size: .8rem; white-space: nowrap; }
+  .more::after { content: "＋"; margin-left: .2em; font-weight: bold; } [open] .more::after { content: "−"; }
+  .cost { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .7em; color: #4a4f48; font-size: .86rem; }
+  .cost b { color: #20211e; font-size: 1rem; }
+  .cost i { padding: 0 .5em; border-radius: 1em; background: #edf1e9; color: #1c6b48; font-style: normal; font-weight: bold; }
+  .text { grid-column: 1 / -1; white-space: pre-line; }
+  dl { grid-template-columns: 5.6em minmax(0, 1fr); gap: .25rem .6rem; margin: 0 0 .5rem; padding: .6rem .8rem; border-left: 4px solid #bdc6bb; background: #f1f1eb; font-size: .88rem; line-height: 1.6; }
+  dt { font-weight: bold; }
+  dd { white-space: pre-line; }
+  a { display: inline-block; margin-bottom: .6rem; font-size: .9rem; }
+</style>

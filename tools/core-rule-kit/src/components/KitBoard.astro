@@ -9,13 +9,22 @@ const kit = base + "kit/";
 const all = frames(c as Case);
 const now = all[0];
 const cards = Object.entries(c.table.cards);
+/** 始めのやり取りでの、2人の顔。目と口だけを描く。 */
+const faces = {
+  普通: "M13 16v3M27 16v3M15 27h10",
+  笑顔: "M11 18q2.5-4 5 0M24 18q2.5-4 5 0M13 25q7 8 14 0",
+  驚き: "M13 14v5M27 14v5M20 24a3 4 0 1 0 .01 0z",
+  泣き: "M9 17l6-3M31 17l-6-3M10 19q2.5 2 5 0M25 19q2.5 2 5 0M14 30q6-6 12 0M12.5 23v5M27.5 23v5",
+  得意: "M10 15l6 2M30 15l-6 2M12 19h4M24 19h4M14 26q8 5 12-2",
+};
+const talks = cards.some(([, card]) => card.talk);
 const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => card.owner === owner && all.some(f => f.cards[id]["data-place"] === "手札")));
 ---
 <div class="kit-frame" aria-hidden="true">
   <div class="kit-board" {...now.board} data-still data-frames={JSON.stringify(all)}>
     {(["B", "A"] as const).map(owner => <>
       <div class="row" data-owner={owner} />
-      <span class="person" data-owner={owner}>{owner}</span>
+      <span class="person" data-owner={owner}><b>{owner}</b>{talks && <svg viewBox="0 0 40 40">{Object.entries(faces).map(([mood, d]) => <path data-face={mood} d={d} />)}</svg>}</span>
       <span class="pile" data-owner={owner} />
       {["ライフ", "墓地", "手札"].filter(zone => zone !== "手札" || hands.includes(owner)).map(zone => <>
         <span class="spot" data-owner={owner} data-zone={zone} data-key={zone + owner} />
@@ -35,7 +44,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
       </div></div></div>
       <span class="tag" data-text={"paper-" + id}>{now.text["paper-" + id]}</span>
     </div>)}
-    {cards.map(([id, card]) => <div class="card" data-key={id} data-owner={card.owner} data-kind={card.kind} data-slot={card.slot} data-virtual={card.virtual && ""} {...now.cards[id]}>
+    {cards.map(([id, card]) => <div class="card" data-key={id} data-owner={card.owner} data-kind={card.kind} data-slot={card.slot} data-virtual={card.virtual && ""} data-early={card.talk && ""} {...now.cards[id]}>
       <div class="body"><div class="faces">
         <div class="front">{card.virtual && <small>仮想</small>}{card.face && <b set:html={rich(card.face)} />}</div>
         <div class="back" />
@@ -43,6 +52,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
       <span class="tag" data-text={"tag-" + id}>{now.text["tag-" + id]}</span>
     </div>)}
     <span class="speech" data-text="speech">{now.text.speech}</span>
+    {talks && <span class="reply" data-text="reply">{now.text.reply}</span>}
     <span class="note" data-key="note" hidden><span></span></span>
   </div>
 </div>
@@ -65,7 +75,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
     position: relative; height: var(--high); background: #dce2da; color: #23352b; overflow: hidden;
     font-size: clamp(10px, 2.95cqw, 15px); font-weight: bold; line-height: 1.25;
   }
-  .kit-board :is(.row, .person, .spot, .zone, .pile, .mat, .piece, .system, .pair, .paper, .card, .speech, .note) { position: absolute; }
+  .kit-board :is(.row, .person, .spot, .zone, .pile, .mat, .piece, .system, .pair, .paper, .card, .speech, .reply, .note) { position: absolute; }
   .kit-board [data-owner="A"] { --y: var(--a-front); --back: var(--a-back); --color: var(--a-color); --back-side: var(--a-back-side); }
   .kit-board [data-owner="B"] { --y: var(--b-front); --back: var(--b-back); --color: var(--b-color); --back-side: var(--b-back-side); }
   .kit-board :is(.person, [data-kind="防壁"], [data-place="墓地"], [data-place="手札"], [data-zone="墓地"], [data-zone="手札"])[data-owner] { --y: var(--back); }
@@ -92,7 +102,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   /* AとBのカードは、別の持ち物だと分かるように、裏の模様と表の枠の色を変える。 */
   .pile, .back { background: var(--back-side); }
   .pile { box-shadow: .3cqw .3cqw 0 #8b9a8e, .6cqw .6cqw 0 #6f8074; }
-  [data-empty="1"] :is(.card:not([data-virtual]), .pile, .spot, .zone, .paper), .card[data-virtual]:not([data-place="ステージ"]) { opacity: 0; }
+  [data-empty="1"] :is(.card:not([data-virtual], [data-early]), .pile, .spot, .zone, .paper), .card:is([data-virtual], [data-early]):is([data-place="これから"], [data-place="実行済み"], [data-place="打ち消し"]) { opacity: 0; }
 
   /* AとB。今動ける人（チャンスを持つ人）を光らせる。 */
   .person { left: var(--a-person); top: var(--y); width: 10cqw; height: 10cqw; transform: translate(-50%, -50%); display: grid; place-items: center;
@@ -133,7 +143,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .card[data-place="墓地"][data-owner="B"] { --x: calc(var(--b-life) - var(--i) * 1.3cqw); }
   .card:is([data-place="チャージ"], [data-place="ドライブ"]) { --x: var(--slot); }
   /* 1件目は「メイン or クイック」の区間、2件目以降は「クイックのみ」の区間に、印字を避けて置く。 */
-  .card:is([data-place="ステージ"], [data-place="実行済み"]), .paper { --x: calc(var(--stage-0) + min(var(--i), 2) * var(--stage-gap)); --to-y: var(--stage-y); }
+  .card:is([data-place="ステージ"], [data-place="実行済み"], [data-place="打ち消し"]), .paper { --x: calc(var(--stage-0) + min(var(--i), 2) * var(--stage-gap)); --to-y: var(--stage-y); }
   .body, .card .faces { height: 100%; transform-style: preserve-3d; transition: transform .7s ease-in-out; }
   .card[data-owner="B"] .body { transform: rotate(180deg); }
   .card[data-owner="A"][data-place="ドライブ"] .body { transform: rotate(90deg); }
@@ -150,7 +160,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .card[data-place="これから"] { --x: var(--a-person); --to-y: var(--back); }
   .card[data-place="これから"][data-owner="B"] { --x: var(--b-person); }
   /* 吹き出しを出してから、その場で消す。 */
-  .card[data-place="実行済み"] { transition: opacity .8s .6s; }
+  .card:is([data-place="実行済み"], [data-place="打ち消し"]) { transition: opacity .8s .6s; }
   .card[data-virtual] .front { border-style: dashed; background: #ffffffb0; color: var(--color); }
   .card .front small { transform: rotate(var(--upright, 0deg)) translateY(-1.6cqw); font-size: clamp(11px, 3.9cqw, 20px); }
   .tag { position: absolute; left: 50%; top: calc(100% - .5cqw); width: max-content; text-align: center; white-space: pre-line; transition: top .7s ease-in-out; }
@@ -207,6 +217,42 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
     font-size: clamp(12.5px, 3.75cqw, 19px); line-height: 1.3; text-align: center; transition: left .9s ease-in-out, top .9s ease-in-out, --tail-x .9s ease-in-out, --tail-y .9s ease-in-out, --tail-l .9s ease-in-out, --tail-a .9s ease-in-out; }
   /* とがった先。空いている所に置いた吹き出しから、指す物まで伸ばす。 */
   .note::after { content: ""; position: absolute; z-index: -1; left: var(--tail-x); top: var(--tail-y); width: 18px; height: var(--tail-l); background: inherit; clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; transform: translateX(-50%) rotate(var(--tail-a)); }
+
+  /* 始めのやり取り。ステージも3つの札も見せず、2人の顔と言葉、出し合うカードだけを大きく見せる。 */
+  .mat, .row, .system, .piece { opacity: 1; }
+  .kit-board { transition: background-color .8s; }
+  .mat, .row { transition: opacity .8s; }
+  [data-talk="1"] :is(.mat, .row, .system, .piece), .kit-board:not([data-talk="1"]) .card[data-early] { opacity: 0; }
+  .person svg { display: none; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .kit-board[data-talk="1"] { --card-w: 14cqw; --card-h: 19.5cqw; --a-front: 67.5cqw; background: #e3e8df linear-gradient(#e0dff0, #e3e8df 45% 60%, #d6e6da); font-size: clamp(10px, 3.1cqw, 16px); }
+  [data-talk="1"] .person { left: 11.5cqw; top: 69cqw; width: 18cqw; height: 18cqw; opacity: 1; }
+  [data-talk="1"] .person[data-owner="B"] { left: 88.5cqw; top: 12cqw; }
+  .kit-board[data-talk="1"] .person { box-shadow: none; }
+  [data-talk="1"][data-speaker="A"] .person[data-owner="A"], [data-talk="1"][data-speaker="B"] .person[data-owner="B"] { box-shadow: 0 0 0 .6cqw #fff, 0 0 0 1.5cqw var(--mark) !important; }
+  [data-talk="1"] .person > * { grid-area: 1 / 1; }
+  [data-talk="1"] .person svg { display: block; }
+  [data-talk="1"] .person b { z-index: 1; align-self: end; justify-self: start; display: grid; place-items: center; width: 6.4cqw; height: 6.4cqw; margin: 0 0 -1cqw -1cqw; border: .5cqw solid #fff; border-radius: 50%; background: var(--color); font-size: 4.2cqw; }
+  .person path { display: none; }
+  [data-mood-a="普通"] [data-owner="A"] [data-face="普通"], [data-mood-a="笑顔"] [data-owner="A"] [data-face="笑顔"], [data-mood-a="驚き"] [data-owner="A"] [data-face="驚き"], [data-mood-a="泣き"] [data-owner="A"] [data-face="泣き"], [data-mood-a="得意"] [data-owner="A"] [data-face="得意"],
+  [data-mood-b="普通"] [data-owner="B"] [data-face="普通"], [data-mood-b="笑顔"] [data-owner="B"] [data-face="笑顔"], [data-mood-b="驚き"] [data-owner="B"] [data-face="驚き"], [data-mood-b="泣き"] [data-owner="B"] [data-face="泣き"], [data-mood-b="得意"] [data-owner="B"] [data-face="得意"] { display: block; }
+  .card[data-early]:is([data-place="ステージ"], [data-place="実行済み"], [data-place="打ち消し"]) { --x: calc(22cqw + var(--i) * 18cqw); }
+  .card[data-early]:is([data-place="チャージ"], [data-kind="兵士"]) { --x: 88.5cqw; --to-y: var(--a-front); }
+  .card[data-early][data-place="これから"] { --x: 11.5cqw; --to-y: 69cqw; } .card[data-early][data-place="これから"][data-owner="B"] { --x: 88.5cqw; --to-y: 12cqw; }
+  .card[data-early] .front { font-size: 7.8cqw; }
+  .card[data-early] .front b { transform: rotate(var(--upright, 0deg)) translateY(-2.6cqw); }
+  .card[data-early] .tag { top: calc(100% + .8cqw); background: var(--color); color: #fff; line-height: 1.12; }
+  /* 打ち消されたカードには、消える前に、大きな×を付ける。実行が済んだカードは、色が抜ける（横向きは「使った後」の印なので、使わない）。吹き出しが指している間は、消さない。 */
+  .card[data-early] .front::after { content: ""; position: absolute; inset: 6%; background: linear-gradient(45deg, #0000 46%, #c22a2a 46% 54%, #0000 54%), linear-gradient(-45deg, #0000 46%, #c22a2a 46% 54%, #0000 54%); opacity: 0; }
+  .card[data-early][data-live]:is([data-place="打ち消し"], [data-place="実行済み"]) { opacity: 1; }
+  .card[data-early][data-place="打ち消し"] .front::after { opacity: 1; }
+  .card[data-early][data-place="実行済み"] .body { filter: grayscale(1) opacity(.55); }
+  .reply:empty, .kit-board:not([data-talk="1"]) .reply { display: none; }
+  [data-talk="1"] :is(.speech, .reply) { z-index: 45; width: max-content; max-width: 57cqw; padding: .35em .7em; border: 2px solid var(--color); border-radius: .8em; background: #fff; color: #1d2320; font-size: clamp(14px, 4.7cqw, 24px); line-height: 1.3; white-space: normal; text-wrap: balance; word-break: auto-phrase; }
+  [data-talk="1"][data-speaker="A"] .speech, [data-talk="1"][data-speaker="B"] .reply { --color: var(--a-color); left: 23.5cqw; right: auto; top: auto; bottom: 7cqw; }
+  [data-talk="1"][data-speaker="B"] .speech, [data-talk="1"][data-speaker="A"] .reply { --color: var(--b-color); right: 23.5cqw; left: auto; top: 6cqw; bottom: auto; }
+  [data-talk="1"] :is(.speech, .reply)::after { content: ""; position: absolute; top: calc(50% - .25em); bottom: auto; width: .5em; height: .5em; border: solid var(--color); border-width: 0 2px 2px 0; background: #fff; }
+  [data-talk="1"][data-speaker="A"] .speech::after, [data-talk="1"][data-speaker="B"] .reply::after { left: calc(-.25em - 2px); right: auto; transform: rotate(135deg); }
+  [data-talk="1"][data-speaker="B"] .speech::after, [data-talk="1"][data-speaker="A"] .reply::after { right: calc(-.25em - 2px); left: auto; transform: rotate(-45deg); }
 
   .pair { --from: var(--b-front); left: var(--slot); top: calc(var(--from) + var(--card-h) / 2); bottom: calc(var(--high) - var(--a-front) + var(--card-w) / 2); width: 0; border-left: 2px dashed var(--mark); z-index: 9; }
   .pair[data-kind="防壁"] { --from: var(--b-back); }

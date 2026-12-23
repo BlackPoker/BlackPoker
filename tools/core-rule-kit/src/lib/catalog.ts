@@ -6,7 +6,7 @@ import guide from "../data/guide.json";
 
 type Player = "A" | "B";
 /** 札の置き場所。チャージとドライブは、場での状態。 */
-export type Place = "ライフ" | "手札" | "ステージ" | "チャージ" | "ドライブ" | "墓地" | "これから" | "実行済み";
+export type Place = "ライフ" | "手札" | "ステージ" | "チャージ" | "ドライブ" | "墓地" | "これから" | "実行済み" | "打ち消し";
 export interface TableCard {
   owner: Player;
   /** 最初の手順での場所 */
@@ -20,6 +20,8 @@ export interface TableCard {
   request?: string;
   /** カードを配る前の場面で、リクエストを表す、仮想の札 */
   virtual?: boolean;
+  /** 始めのやり取り（ステージと3つの札を見せない場面）だけで使うカード */
+  talk?: boolean;
 }
 export interface BattlePair {
   attacker: string;
@@ -35,13 +37,18 @@ export interface Step {
   stage: string[];
   stagePlayers?: string[];
   passBy?: Player;
-  say?: { by: Player; text: string };
+  /** 言葉の吹き出し。reply は、もう1人の言葉 */
+  say?: { by: Player; text: string; reply?: string };
   instant?: string;
   moves?: Record<string, Place>;
   /** 動く物に付ける吹き出しを、自動の文から変えるとき。動かない物を書くと、最後に指して説明する。2つ以上は、配列で書く。 */
   notes?: Record<string, string | string[]>;
   /** 札を配る前の場面 */
   empty?: boolean;
+  /** 始めのやり取り。ステージと3つの札を見せず、2人と、出し合うカードだけを大きく見せる */
+  talk?: boolean;
+  /** 始めのやり取りでの、2人の顔 */
+  mood?: Record<Player, "普通" | "笑顔" | "驚き" | "泣き" | "得意">;
   cards: string;
   move: string;
   reason: string;
@@ -64,6 +71,27 @@ export interface Case {
   table: { life: Record<Player, number>; cards: Record<string, TableCard> };
   steps: Step[];
   battle?: BattlePair[];
+}
+/** 「手札から探す」の1項目。src/lib/actions.mjs が、公式のアクションリストから作る。 */
+export interface Act {
+  id: string;
+  name: string;
+  ruby: string;
+  /** キーカードに使えるカード */
+  cards?: string[];
+  /** 2枚使うときの、選んだマークごとの、もう1枚のマーク */
+  pair?: Record<string, string>;
+  /** どの組に出すか */
+  group: "main" | "quick" | "pair" | "odd" | "free" | "auto";
+  instant: boolean;
+  cost: string;
+  /** 短い説明が、今の公式の文と合っているか。合わないときは、text に公式の文を入れる。 */
+  fresh: boolean;
+  text: string;
+  /** 公式の文。欄の名前と中身 */
+  official: [string, string][];
+  style: string;
+  stamp: string;
 }
 export type Attributes = Record<string, string>;
 /** 手順の中の1つの動き。set は変える物と属性（空なら全部）、text は変える文字、note は at に付ける吹き出し。 */
@@ -104,5 +132,7 @@ export const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 export const rules = base.slice(0, -"core-rule-kit/".length);
 export const casePath = (id: string) => base + "reference/" + id + "/";
 export const core = rules + "core/core.html";
+/** 公式のアクションリスト。入門用のライトだけに絞って開く。 */
+export const actionList = rules + "actionlist/html/all.html?format=" + encodeURIComponent("ライト");
 /** 公式の配置図。盤面の置き場所は、これに合わせている。 */
 export const field = rules + "common/common.html#field";

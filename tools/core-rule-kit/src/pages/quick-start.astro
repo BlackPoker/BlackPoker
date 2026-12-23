@@ -5,11 +5,21 @@ import Relation from "../components/Relation.astro";
 import StageCompare from "../components/StageCompare.astro";
 import TurnOrder from "../components/TurnOrder.astro";
 import Words from "../components/Words.astro";
-import { base, casePath, field, story } from "../lib/catalog";
+import { base, casePath, field, rules, story } from "../lib/catalog";
 import { rich } from "../lib/rich";
 import type { Word } from "../lib/words";
+// 公式ルール（source/appendix/design-notes.rst）の文。変わったら、試験が教える。
+const quote = "TCGにおいて最も面白い醍醐味は、相手の行動に対して意表を突く「割り込みや打ち消し」のやり取りです。";
 // まとまりごとの、文での説明と、初めて出る言葉。順番は、src/data/guide.json の chapters と同じ。
 const texts: { body: string[]; words: Word[] }[] = [
+  {
+    body: [
+      "Aの「アップ」は、♥の数字の分だけ、兵士（攻めにも守りにも使うカード）を強くします。Bの「ダウン」は、♠の数字の分だけ弱くし、0以下になった兵士は墓地（捨て札置き場）へ移ります。「カウンター」は、相手の行動を打ち消します。数字が、打ち消したいカードの数字以上の♣を使います。どれも、A〜10のカードで使えます。",
+      "後から出したカードを、先に実行します。Bの♣9がAの♣7を打ち消したので、Bのダウンが残りました。ダウンはアップより先に実行されるので、兵士は6−6で0になって倒れます。残ったアップは、強くする兵士がもういないので、何も起きません。もしアップが先に実行されていたら、6＋4で10になり、ダウンされても4残っていました。",
+      "図では、2人とも何もしないと決めてから1件ずつ実行することと、コスト（どれも、ほかの手札を1枚捨てる）を省いています。この裏側の動きを、次のまとまりから順に見ていきます。",
+    ],
+    words: [],
+  },
   {
     body: [
       "2人をAとBに決め、中央にステージマットを置きます。ターンとチャンスの札は、それぞれを持つ人の側に、マットの「ルールシステム」と同じ文字の向きで置きます。フォーカスの札はマットの横に置き、矢印を、フォーカスを持つ人に向けます。先に動く人をAとし、3つともAに合わせます。",
@@ -21,7 +31,7 @@ const texts: { body: string[]; words: Word[] }[] = [
   {
     body: [
       "自分でリクエストすると、フォーカスは、その人に移ります。Bが割り込むと、フォーカスはBを指すので、BとAがパスしたところで1周です。解決した後は、チャンスとフォーカスを、ターンを持つ人に合わせます。ターンが替わったときは、新しくターンを持つ人に合わせます。",
-      "ここの点線の四角は、何をするかを決めていないリクエストです。実際に遊ぶときは、兵士にするカードや「エンド」のカードなどを、ステージに置いて表します。カードを置いても、解決するまでは「仮想」で、まだ現実には起きていません。Bの割り込みを解決した後、残ったAのリクエストを、もう一度2人がパスして解決する所と、ターンを終える「エンド」は省いています。エンドは6つ目のまとまりで、残りを1件ずつ解決する所は、「割り込みが3件重なったとき」の例で見られます。",
+      "ここの点線の四角は、何をするかを決めていないリクエストです。実際に遊ぶときは、兵士にするカードや「エンド」のカードなどを、ステージに置いて表します。カードを置いても、解決するまでは「仮想」で、まだ現実には起きていません。Bの割り込みを解決した後、残ったAのリクエストを、もう一度2人がパスして解決する所と、ターンを終える「エンド」は省いています。エンドは「ターンを渡す」のまとまりで、残りを1件ずつ解決する所は、「割り込みが3件重なったとき」の例で見られます。",
     ],
     words: ["割り込み"],
   },
@@ -65,16 +75,21 @@ const parts = story.chapters.map(({ name, text }, i) => ({ name, text, at: story
           <li>
             <details name="guide" data-chapter>
               <summary><h3>{name}</h3></summary>
+              {i === 0 && <>
+                <p>割り込みは、相手の行動が実行される前に、自分の行動を重ねることです。公式ルールの<a href={rules + "appendix/design-notes.html"}>設計ノート</a>には、こう書いてあります。</p>
+                <blockquote>{quote}</blockquote>
+                <p>図は、公式ルールの<a href={rules + "common/common-action.html"}>「アクション」の始めにある会話</a>を、カードで動かしたものです（数字は例です）。</p>
+              </>}
               {texts[i].body.map((body) => <p set:html={rich(body)} />)}
               {name === "次の人の番" && <TurnOrder />}
-              <Words list={texts[i].words} />
+              {texts[i].words.length > 0 && <Words list={texts[i].words} />}
             </details>
           </li>
         ))
       }
     </ol>
     <p class="fine">カードの置き場所は、<a href={field}>公式の配置図</a>と同じです（この例で使わない場所は省いています）。キットがなくても、<a href="#without-kit">トランプだけの置き方</a>で遊べます。</p>
-  </Player><Relation /><h2>次に見る</h2><div class="links">
+  </Player><Relation /><h2>次に見る</h2><p><strong>実際に遊ぶときは、<a href={base + "hand/"}>手札から探す</a>を開いておくと便利です。</strong>手札のカードを押すと、そのカードでできることが出ます。</p><div class="links">
     <a href={casePath("chain")}>割り込みが3件重なったとき →</a>
     <a href={casePath("attack")}>攻撃してみる →</a>
     <a href={base + "reference/"}>ほかの例 →</a>
@@ -90,6 +105,7 @@ const parts = story.chapters.map(({ name, text }, i) => ({ name, text, at: story
   summary { min-height: 1.9rem; }
   h3 { display: inline; }
   details p { margin: .5rem 0; line-height: 1.65; }
+  blockquote { margin: .5rem 0; padding: .6rem .8rem; border-left: 4px solid #bdc6bb; background: #f1f1eb; line-height: 1.65; }
   .fine { font-size: .9rem; }
   /* スマートフォンでは、上の「使ってみる」が見出しの代わりになる。 */
   @media (max-width: 600px), (max-height: 500px) { h1 { position: absolute; clip-path: inset(50%); } }

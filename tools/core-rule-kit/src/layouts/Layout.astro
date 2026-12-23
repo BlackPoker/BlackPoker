@@ -1,14 +1,13 @@
 ---
-import { base, rules, version } from "../lib/catalog";
+import { actionList, base, rules, version } from "../lib/catalog";
 import "../style.css";
 import officialLogo from "../../../../source/_static/blackpoker_logo.svg?no-inline";
 const { title } = Astro.props;
 const links = [
   ["quick-start/", "使ってみる"],
+  ["hand/", "手札から探す"],
   ["retrace/", "混乱したとき"],
   ["reference/", "調べる"],
-  ["learn/", "学ぶ"],
-  ["compatibility/", "対応表"],
 ];
 ---
 
@@ -44,8 +43,8 @@ const links = [
     </header>
     <main><slot /></main><footer>
       <strong class="footer-brand"><img src={officialLogo} alt="" width="24" height="24" /> BlackPoker</strong><a href={rules}>公式ルール {version.ver}</a
-      ><a href={rules + "actionlist/html/all.html"}>アクションリスト</a><a
+      ><a href={actionList}>アクションリスト（ライト）</a><a
         href="https://blackpoker.github.io/BlackPoker/develop/playtest/"
         >Simulator (開発版)</a>
-    <a href={base + "licenses/"}>アイコン・フォント・音声のライセンス</a></footer></body>
+    <a href={base + "learn/"}>深く理解する</a><a href={base + "compatibility/"}>物理キットとの対応表</a><a href={base + "licenses/"}>アイコン・フォント・音声のライセンス</a></footer></body>
 </html>

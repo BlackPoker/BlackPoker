@@ -51,9 +51,10 @@ export function settle(board: HTMLElement, frame: Frame, move: boolean) {
 export function speak(board: HTMLElement, frame: Frame) {
   clear(board);
   find(board, "note").hidden = true;
-  board.setAttribute("data-speaker", frame.board["data-speaker"]);
+  // 始めのやり取りでは、顔と、話す人の目印も、言葉と一緒に変える。
+  assign(board, frame.board["data-talk"] ? frame.board : { "data-speaker": frame.board["data-speaker"] });
   board.querySelector(".speech")!.removeAttribute("data-quiet");
-  write(board, { speech: frame.text.speech });
+  write(board, { speech: frame.text.speech, reply: frame.text.reply });
 }
 
 interface Box { left: number; top: number; right: number; bottom: number }
@@ -129,7 +130,8 @@ export function act(board: HTMLElement, frame: Frame, { set, text, at, note }: B
       ...weigh('.card[data-up="1"]:not([data-place=ライフ]) .front .pip, .card > .tag:not(:empty), .paper > .tag:not(:empty)', 40),
       ...weigh(".paper:not([data-place=away]) .faces, .card[data-virtual] small, .zone, .piece, .pair b", 10),
       ...weigh(".person", 4),
-      ...weigh(".speech", 3),
+      // 始めのやり取りでは、言葉が話の中身なので、隠さない。
+      ...weigh(".speech, .reply", board.dataset.talk ? 40 : 3),
       ...weigh(".card:not([data-place=ライフ]) .faces", 1),
       // 山札の裏と空の枠には、読む所がない。
       ...weigh(".pile, .spot, .system", 0.3),

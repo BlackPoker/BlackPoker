@@ -15,7 +15,8 @@ interface Props {
 }
 const { c, captions, parts } = Astro.props;
 const many = parts.length > 1;
-const by = c.steps.map((s) => s.passBy ?? s.say?.by);
+// 2人が同時に話す手順では、文は、どちらの言葉でもない。
+const by = c.steps.map((s) => s.passBy ?? (s.say?.reply ? undefined : s.say?.by));
 // 画面の文ごとの、音声のファイルの名前と秒数。
 const clip = (text: string) => (voice as Record<string, (string | number)[]>)[text];
 const notes = frames(c as Case).flatMap((f) => f.beats.flatMap(({ note }) => note ?? []));
@@ -114,7 +115,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       };
 
       /** 手順ごとの時間。文を読む時間を動く前と後に取り、吹き出しの時間とは別にする。音で解説するときは、音声の長さに合わせる。 */
-      const reading = (i: number) => 50 * captions[i].textContent!.trim().length;
+      const reading = (i: number) => 50 * (captions[i].textContent!.trim().length + (frames[i].board["data-talk"] ? frames[i].text.speech.length : 0));
       const heard = (clip: Clip) => (voice.checked && clip ? clip[1] * 1000 + 150 : 0);
       const before = (i: number) => heard(clips.captions[i]) || (frames[i].board["data-speaker"] ? 900 : 300) + reading(i);
       const after = (i: number) => 500 + (heard(clips.captions[i]) ? 0 : reading(i));

@@ -1,0 +1,126 @@
+---
+import Layout from "../layouts/Layout.astro";
+import source from "../../../actionlist/original/act.yaml?raw";
+import short from "../data/actions.json";
+import Action from "../components/Action.astro";
+import Words from "../components/Words.astro";
+import { actionList, base, rules } from "../lib/catalog";
+import { actions, RANKS, SUITS } from "../lib/actions.mjs";
+import { rich } from "../lib/rich";
+
+const { list, total } = actions(source, short);
+/** 始めに選んでおくカード。使い方が、押す前に分かるようにする。 */
+const first = "♥4";
+// 割り込むときは急ぐので、割り込めるものを先に出す。
+const groups = [
+  { id: "quick", name: "割り込める", when: "動ける番なら、相手の番でも", none: "このカードでは、割り込めません。" },
+  { id: "main", name: "自分の番だけ", when: "ステージで待っている行動がないとき", none: "" },
+  { id: "pair", name: "もう1枚あれば、自分の番だけ", when: "2枚使う。ステージで待っている行動がないとき", none: "" },
+  { id: "odd", name: "そのほか", when: "使えるカードは、公式の文で確かめてください", none: "" },
+];
+const free = list.filter(({ group }) => group === "free").sort((a, b) => Number(a.id === "end") - Number(b.id === "end"));
+/** 攻撃の後に続くもの。守る側が選ぶので、自動で起こることとは分けて、開いておく。 */
+const after = ["block", "damageJudge"], auto = list.filter(({ group }) => group === "auto"), fight = auto.filter(({ id }) => after.includes(id)), rest = auto.filter(({ id }) => !after.includes(id));
+const names: Record<string, string> = { "♠": "スペード", "♥": "ハート", "♦": "ダイヤ", "♣": "クラブ" };
+---
+
+<Layout title="手札から探す">
+  <div class="hand">
+    <h1>手札から探す</h1>
+    <p class="lead"><span class="picked">手札のカードを押すと、できることが出ます。</span><a href="#no-card">アタック・守り方・エンド ↓</a></p>
+    <div>
+      <form class="pick" autocomplete="off">
+        <fieldset class="suits"><legend>マーク</legend>{[...SUITS, "Joker"].map((suit) => <label><input type="radio" name="suit" value={suit} aria-label={names[suit]} checked={first.startsWith(suit)} /><span set:html={rich(suit)} /></label>)}</fieldset>
+        <fieldset class="ranks"><legend>数字</legend>{RANKS.map((rank) => <label><input type="radio" name="rank" value={rank} checked={first.slice(1) === rank} /><span>{rank}</span></label>)}</fieldset>
+      </form>
+      <section class="found">
+        <h2 aria-live="polite" class="picked"><span data-card set:html={rich(first)} />でできること</h2>
+        <noscript><h2>手札のカードで、できること</h2></noscript>
+        {groups.map(({ id, name, when, none }) => {
+          const items = list.filter(({ group }) => group === id);
+          return items.length > 0 && <div class="group" data-group={id}>
+            <h3>{name}<small>{when}</small></h3>
+            {items.map((act) => <Action act={act} first={first} />)}
+            {none && <p class="none" hidden>{none}</p>}
+          </div>;
+        })}
+        <p class="also">どのカードも、ほかのカードのコスト（手札を1枚捨てる）に使えます。</p>
+      </section>
+    </div>
+    <section id="no-card">
+      <h2>カードを使わずに、できること</h2>
+      <div class="group"><h3>自分の番だけ<small>ステージで待っている行動がないとき</small></h3>
+        {free.map((act) => <Action act={act} />)}
+      </div>
+      {fight.length > 0 && <div class="group"><h3>攻撃したとき・されたとき<small>アタックの後、この順に起こる</small></h3>
+        {fight.map((act) => <Action act={act} />)}
+      </div>}
+      <details class="auto"><summary>自動で起こること（{rest.map(({ name }) => name).join("・")}）</summary>
+        {rest.map((act) => <Action act={act} />)}
+      </details>
+    </section>
+    <section class="more">
+      <details><summary>言葉の意味を見る</summary><Words list={["兵士", "防壁", "ライフ", "ダメージ", "墓地", "コスト", "チャージ／ドライブ", "ステージ", "割り込み", "フォグ"]} /></details>
+      <p>ここに出るのは、入門用の「ライト」のアクション{list.length}個です。「強さ」は、公式ルールの「サイズ」のことです。使い方に迷ったら、「公式の文」が正しい決まりです。</p>
+      <div class="links"><a href={actionList}>ライトの一覧（公式のアクションリスト）↗</a><a href={rules + "actionlist/html/all.html"}>全部の一覧（{total}個）↗</a><a href={base + "quick-start/"}>使ってみる →</a></div>
+    </section>
+  </div>
+</Layout>
+<noscript><style is:inline>.hand [data-cards][hidden], .hand .key[hidden] { display: revert !important; } .hand .pick, .hand .picked, .hand [data-from] { display: none !important; }</style></noscript>
+<script>
+  import { rich } from "../lib/rich";
+  const page = document.querySelector<HTMLElement>(".hand")!, form = page.querySelector<HTMLFormElement>(".pick")!, found = page.querySelector<HTMLElement>(".found")!;
+  const update = () => {
+    // Joker を選んでいる間は、数字の欄が無効なので、選んである数字を直接読む。
+    const value = (name: string) => form.querySelector<HTMLInputElement>(`[name=${name}]:checked`)!.value, suit = value("suit"), joker = suit === "Joker", card = joker ? suit : suit + value("rank");
+    // Joker には、数字がない。
+    form.querySelector<HTMLFieldSetElement>(".ranks")!.disabled = joker;
+    page.querySelector("[data-card]")!.innerHTML = rich(card);
+    for (const act of page.querySelectorAll<HTMLElement>("[data-cards]")) act.hidden = !act.dataset.cards!.split(" ").includes(card);
+    for (const other of page.querySelectorAll<HTMLElement>("[data-from]")) other.hidden = other.dataset.from !== suit;
+    for (const group of page.querySelectorAll<HTMLElement>("[data-group]")) {
+      const empty = !group.querySelector("[data-cards]:not([hidden]), details:not([data-cards])"), none = group.querySelector<HTMLElement>(".none");
+      if (none) none.hidden = !empty;
+      group.hidden = empty && !none;
+    }
+  };
+  form.addEventListener("change", () => {
+    update();
+    // 下を見ている途中でカードを替えたら、できることの始めから見せる。選ぶ所は、画面の上に残っている。
+    if (found.getBoundingClientRect().top < form.getBoundingClientRect().bottom - 1) found.scrollIntoView();
+  });
+  update();
+</script>
+<style>
+  h1 { margin-bottom: .2em; font-size: clamp(1.35rem, 4vw, 2.4rem); }
+  h2 { margin: .7rem 0 .4rem; font-size: 1.3rem; }
+  .lead { margin-bottom: .4rem; } .lead a { display: inline-block; }
+  .pick { display: grid; gap: .3rem; max-width: 560px; }
+  /* 高さに余裕があれば、選ぶ所を画面の上に残す。カードを替えるたびに、上まで戻らずに済む。 */
+  @media (min-height: 540px) {
+    .pick { position: sticky; top: 0; z-index: 5; margin-inline: -.25rem; padding: .3rem .25rem; background: #faf9f5; }
+    .found, .found :global(summary) { scroll-margin-top: 9.4rem; }
+  }
+  fieldset { display: grid; gap: .3rem; margin: 0; padding: 0; border: 0; }
+  /* 見れば分かるので、読み上げのためだけに置く。 */
+  legend { position: absolute; clip-path: inset(50%); }
+  .suits { grid-template-columns: repeat(4, 1fr) 1.35fr; }
+  .ranks { grid-template-columns: repeat(7, 1fr); }
+  .ranks:disabled { opacity: .3; pointer-events: none; }
+  label { position: relative; cursor: pointer; }
+  input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  label span { display: grid; place-items: center; min-height: 42px; border: 1px solid #bdc6bb; border-radius: .35rem; background: #fff; font-size: 1.15rem; font-weight: bold; line-height: 1; }
+  .suits span { font-size: 1.35rem; } .suits label:last-child span { font-size: 1rem; }
+  input:checked + span { border-color: #31483c; background: #31483c; color: #fff; }
+  input:checked + span :global(.pip.red i) { color: #ff9db0; }
+  input:focus-visible + span { outline: 3px solid #d98200; outline-offset: 2px; }
+  section { margin-top: .6rem; }
+  h2 [data-card] { display: inline-block; margin-right: .25em; padding: .1em .35em; border: 2px solid #1c6b48; border-radius: .25em; background: #fff; font-size: 1.25em; line-height: 1.1; }
+  .group { max-width: 760px; margin-bottom: .6rem; border: 1px solid #bdc6bb; border-radius: .5rem; background: #fff; overflow: hidden; }
+  h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .7em; margin: 0; padding: .25rem .8rem; background: #1c6b48; color: #fff; font-size: 1.05rem; line-height: 1.4; }
+  [data-group="quick"] h3 { background: #a8560a; }
+  h3 small { font-size: .8rem; font-weight: normal; letter-spacing: 0; }
+  .none { margin: 0; padding: .55rem .8rem; }
+  .also, .more { font-size: .92rem; }
+  .auto, .more details { max-width: 760px; } .auto > summary, .more summary { font-weight: bold; }
+</style>

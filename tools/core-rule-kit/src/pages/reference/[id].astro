@@ -8,7 +8,7 @@ import { frames } from "../../lib/table.mjs";
 import {
   cases,
   base,
-  rules,
+  actionList,
   core,
   field,
   casePath,
@@ -47,7 +47,7 @@ const kit = kits.find((k) => k.id === c.kit)!;
       >物理キットとの対応 · {kit.status}</a>
   </p><div class="links">
     <a href={core + "#coreflowsec"}>公式コアフロー ↗</a><a
-      href={rules + "actionlist/html/all.html"}
+      href={actionList}
       >アクション定義 ({c.actions.join("・")}) ↗</a>
   </div><h2>関連ケース</h2><div class="links">
     {

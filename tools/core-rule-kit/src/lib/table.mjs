@@ -2,8 +2,10 @@
 
 /** 札を置ける場所。チャージとドライブは、場での状態。 */
 export const PLACES = ["ライフ", "手札", "ステージ", "チャージ", "ドライブ", "墓地"];
-/** 仮想の札（まだ実行していないリクエストの印）だけの場所。言う前と、実行した後。どちらも見えない。 */
-const UNSEEN = ["これから", "実行済み"];
+/** 仮想の札（まだ実行していないリクエストの印）と、始めのやり取りのカードだけの場所。言う前と、実行した後と、打ち消された後。どれも見えない。 */
+const UNSEEN = ["これから", "実行済み", "打ち消し"];
+/** カードを配る前の場面だけで使う札か。 */
+const early = (card) => Boolean(card.virtual || card.talk);
 const onField = (place) => place === "チャージ" || place === "ドライブ";
 
 /** 基礎アクションカード。1枚の紙の表と裏。 */
@@ -92,7 +94,7 @@ export function frames(c) {
       if (step.combatPhase === "blockers") return "ブロッカー";
     };
     const resolving = step.chance === "ルールシステム" && step.stage.length > 0;
-    const text = { speech: step.say?.text ?? (step.passBy ? "パス" : "") };
+    const text = { speech: step.say?.text ?? (step.passBy ? "パス" : ""), reply: step.say?.reply ?? "" };
     for (const owner of ["A", "B"]) {
       text["ライフ" + owner] = "ライフ " + count[owner];
       text["手札" + owner] = "手札 " + piles[owner].手札.length;
@@ -104,17 +106,18 @@ export function frames(c) {
         "data-turn": step.turn, "data-chance": step.chance, "data-focus": step.focus,
         "data-speaker": step.passBy ?? step.say?.by ?? "", "data-empty": step.empty ? "1" : "",
         "data-pairs": pairs.length ? step.combatPhase : "",
+        "data-talk": step.talk ? "1" : "", "data-mood-a": step.mood?.A ?? "", "data-mood-b": step.mood?.B ?? "",
       },
       cards: Object.fromEntries(ids.map((id) => {
-        const { owner, kind, request, virtual } = cards[id];
+        const { owner, kind, request, virtual, talk } = cards[id];
         const place = at[id];
         const i = place === "ステージ" ? step.stage.length - 1 - rows.get(id) : piles[owner][place]?.indexOf(id) ?? 0;
         // 見えるのは、ステージ、墓地、場の兵士、手前の人の手札。
-        const up = virtual || place === "ステージ" || place === "墓地" || (onField(place) && kind !== "防壁") || (place === "手札" && owner === "A");
-        text["tag-" + id] = onField(place) ? role(id) ?? kind : place === "ステージ" || virtual ? owner + "の\n" + request : "";
+        const up = virtual || talk || place === "ステージ" || place === "墓地" || (onField(place) && kind !== "防壁") || (place === "手札" && owner === "A");
+        text["tag-" + id] = talk && kind ? owner + "の" + kind : onField(place) ? role(id) ?? kind : place === "ステージ" || early(cards[id]) ? owner + "の\n" + request : "";
         return [id, { "data-place": place, "data-up": up ? "1" : "", "data-resolving": resolving && rows.get(id) === 0 ? "1" : "", "data-role": onField(place) && role(id) ? "1" : "",
-          // 実行した仮想の札は、ステージのその場で消える。
-          style: place === "実行済み" ? last.cards[id].style : "--i:" + i }];
+          // 実行した札と、打ち消された札は、その場で消える。
+          style: ["実行済み", "打ち消し"].includes(place) ? last.cards[id].style : "--i:" + i }];
       })),
       papers: Object.fromEntries(papers.map((id) => {
         const { names } = PAPERS[id];
@@ -158,6 +161,9 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
   const quiet = (name, ...gone) => {
     if (frame.board[name] !== last.board[name]) beats.push({ set: { board: [name], ...Object.fromEntries(gone.map((id) => ["paper-" + id, []])) }, text: words(...gone.map((id) => "paper-" + id)) });
   };
+  // 始めのやり取りでは、ステージも3つの札も見せないので、だまって変える。
+  const talk = step.talk || before.talk;
+  if (before.talk && !step.talk) beats.push({ set: { board: ["data-talk", "data-empty", "data-turn", "data-chance", "data-focus", "data-mood-a", "data-mood-b"] }, text: {} });
   quiet("data-empty");
 
   const paper = Object.keys(frame.papers).find((id) => frame.papers[id]["data-place"] !== "away" &&
@@ -207,7 +213,7 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
   }
 
   const label = { turn: "ターン", chance: "チャンス", focus: "フォーカス" };
-  const moved = Object.keys(label).filter((k) => step[k] !== before[k]);
+  const moved = talk ? [] : Object.keys(label).filter((k) => step[k] !== before[k]);
   const piece = (key) => {
     const who = step[key];
     beat(key, who === "ルールシステム" ? "だから、ルールシステムが持つ"
@@ -236,7 +242,7 @@ export function tableErrors(c) {
   const bad = (message, n) => errors.push((n === undefined ? "" : `手順${n + 1} `) + message);
   if (![c.table?.life?.A, c.table?.life?.B].every((n) => Number.isInteger(n) && n > 0)) return ["開始時のライフ"];
   for (const [id, card] of Object.entries(cards)) {
-    if (!["A", "B"].includes(card.owner) || !(card.virtual ? ["これから"] : PLACES).includes(card.at)) bad(id + " の持ち主か場所");
+    if (!["A", "B"].includes(card.owner) || !(card.virtual ? ["これから"] : card.talk ? ["これから", "チャージ"] : PLACES).includes(card.at)) bad(id + " の持ち主か場所");
   }
   // 防壁は、ライフ側から詰めて置く。ライフは、Aでは右、Bでは左にある。
   for (const owner of ["A", "B"]) {
@@ -247,7 +253,7 @@ export function tableErrors(c) {
   const parts = ["ライフ", "墓地", "手札"].flatMap((zone) => [zone + "A", zone + "B"]);
   c.steps.forEach((s, n) => {
     for (const [id, to] of Object.entries(s.moves ?? {})) {
-      if (!cards[id] || !(cards[id].virtual ? ["ステージ", ...UNSEEN] : PLACES).includes(to)) bad(`知らない札か場所 ${id}: ${to}`, n);
+      if (!cards[id] || !(early(cards[id]) ? ["ステージ", ...UNSEEN] : PLACES).includes(to)) bad(`知らない札か場所 ${id}: ${to}`, n);
     }
     if (s.stage.length !== (s.stagePlayers?.length ?? 0)) bad("ステージのプレイヤー", n);
     if (s.instant !== undefined && (!c.actions.includes(s.instant) || s.stage.includes(s.instant))) bad("即時アクション", n);
@@ -256,9 +262,11 @@ export function tableErrors(c) {
       const next = s.passBy === "A" ? "B" : "A";
       if (s.chance !== (next === s.focus ? "ルールシステム" : next)) bad("パスの後のチャンス", n);
     }
+    if (s.talk && !s.empty) bad("始めのやり取りは、カードを配る前だけ", n);
     if (s.combatPhase && !c.battle) bad("戦闘の組", n);
     for (const [at, note] of Object.entries(s.notes ?? {})) {
-      if (![note].flat().every((text) => text?.trim()) || !(at in cards || parts.includes(at) || ["mat", "system", "turn", "chance", "focus", "top"].includes(at) || /^paper-(attack|end)$/.test(at) || cards[at.replace(/^open-/, "")])) bad("吹き出し " + at, n);
+      // 空の文は、吹き出しを付けずに動かす。
+      if (![note].flat().every((text) => text === "" || text?.trim()) || !(at in cards || parts.includes(at) || ["mat", "system", "turn", "chance", "focus", "top"].includes(at) || /^paper-(attack|end)$/.test(at) || cards[at.replace(/^open-/, "")])) bad("吹き出し " + at, n);
     }
   });
   for (const pair of c.battle ?? []) if (!cards[pair.attacker] || !cards[pair.blocker]) bad("戦闘の組の札");
@@ -290,7 +298,7 @@ export function tableErrors(c) {
         slots.add(key);
       }
       const shown = place === "ステージ" || place === "墓地" || (onField(place) && card.kind === "兵士") || (place === "手札" && card.owner === "A");
-      if (place === "ステージ" && Boolean(card.virtual) !== Boolean(s.empty)) bad(id + " は、カードを配る前だけ仮想の札にします", n);
+      if (place === "ステージ" && early(card) !== Boolean(s.empty)) bad(id + " は、カードを配る前だけ仮想の札にします", n);
       if (shown && !card.virtual && !/^Joker$|^[♠♥♦♣](10|[2-9AJQK])$/.test(card.face ?? "")) bad(id + " の表", n);
       const row = rows.get(id);
       if (place === "ステージ" && (s.stage[row] !== card.request || s.stagePlayers[row] !== card.owner)) bad(`${id} とステージ`, n);

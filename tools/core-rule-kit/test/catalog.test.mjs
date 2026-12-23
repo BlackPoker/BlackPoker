@@ -3,6 +3,7 @@ import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { frames, tableErrors } from "../src/lib/table.mjs";
 import { validate } from "../src/lib/validate.mjs";
+import { actions, CARDS, costText, keyCards } from "../src/lib/actions.mjs";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const cases = readdirSync(new URL("../src/data/cases/", import.meta.url)).map(
@@ -145,25 +146,66 @@ test("使ってみる：盤面に食い違いがなく、1本の対戦として�
   assert.deepEqual([...new Set(story.steps.map((s) => s.chapter))], story.chapters.map((_, i) => i));
   assert.ok(story.steps.every((s) => s.caption.trim() && s.caption.length <= 33));
   // 再生の前に見せる説明があり、まとまりの長さがそろっている。
-  assert.ok(story.chapters.every(({ name, text }, i) => name.trim() && text.trim() && text.length <= 60 && story.steps.filter((s) => s.chapter === i).length <= 7));
+  assert.ok(story.chapters.every(({ name, text }, i) => name.trim() && text.trim() && text.length <= 60 && story.steps.filter((s) => s.chapter === i).length <= (i ? 7 : 8)));
   // 教材と同じ進み方になる。
   const flow = (steps) => steps.map((s) => [s.turn, s.chance, s.focus, ...s.stage].join(" "));
   const all = flow(story.steps);
-  assert.deepEqual(all.slice(13, 18), flow(find("soldier").steps));
-  assert.deepEqual(all.slice(17, 24), flow(find("counter").steps));
-  assert.deepEqual(all.slice(23), flow(find("turn").steps));
-  // 最初の2つのまとまりは、カードを出さずに、3つの札と、仮想のリクエストだけを動かす。
-  assert.deepEqual(story.steps.map((s) => Boolean(s.empty)), story.steps.map((s) => s.chapter < 2));
-  assert.deepEqual(all.slice(1, 13), ["A A A", "A A A リクエスト", "A B A リクエスト", "A ルールシステム A リクエスト", "A A A", "A B A リクエスト", "A B B リクエスト リクエスト", "A A B リクエスト リクエスト", "A ルールシステム B リクエスト リクエスト", "A A A リクエスト", "B B B", "A A A"]);
+  assert.deepEqual(all.slice(21, 26), flow(find("soldier").steps));
+  assert.deepEqual(all.slice(25, 32), flow(find("counter").steps));
+  assert.deepEqual(all.slice(31), flow(find("turn").steps));
+  // 1つ目のまとまりは、始めのやり取り。次の2つは、カードを出さずに、3つの札と、仮想のリクエストだけを動かす。
+  assert.deepEqual(story.steps.map((s) => Boolean(s.talk)), story.steps.map((s) => s.chapter < 1));
+  assert.deepEqual(story.steps.map((s) => Boolean(s.empty)), story.steps.map((s) => s.chapter < 3));
+  assert.deepEqual(all.slice(9, 21), ["A A A", "A A A リクエスト", "A B A リクエスト", "A ルールシステム A リクエスト", "A A A", "A B A リクエスト", "A B B リクエスト リクエスト", "A A B リクエスト リクエスト", "A ルールシステム B リクエスト リクエスト", "A A A リクエスト", "B B B", "A A A"]);
   const asks = frames(story).map((f) => ["ask-1", "ask-2", "ask-3"].map((id) => f.cards[id]["data-place"] === "ステージ" ? f.cards[id].style.slice(-1) + (f.cards[id]["data-resolving"] && "解決") : "-").join(" "));
-  assert.deepEqual(asks.slice(1, 14), ["- - -", "0 - -", "0 - -", "0解決 - -", "- - -", "- 0 -", "- 0 1", "- 0 1", "- 0 1解決", "- 0 -", "- - -", "- - -", "- - -"]);
+  assert.deepEqual(asks.slice(9, 22), ["- - -", "0 - -", "0 - -", "0解決 - -", "- - -", "- 0 -", "- 0 1", "- 0 1", "- 0 1解決", "- 0 -", "- - -", "- - -", "- - -"]);
   // 仮想の札は、配った後の場面に残らない。カードは、配る前のステージに置けない。
   const stays = structuredClone(story), early = structuredClone(story);
-  delete stays.steps[11].moves;
-  early.steps[14].empty = true;
+  delete stays.steps[19].moves;
+  early.steps[22].empty = true;
   for (const [wrong, id] of [[stays, "ask-2"], [early, "five"]]) assert.ok(tableErrors(wrong).some((text) => text.includes(id + " は、カードを配る前だけ")), id);
   const last = frames(story).at(-1);
   assert.deepEqual([last.text["ライフA"], last.text["ライフB"], last.text["手札B"], places(last).five, places(last).four], ["ライフ 6", "ライフ 5", "手札 2", "チャージ", "墓地"]);
+});
+
+test("始めのやり取り：公式ルールの会話と同じ順に重なり、後から出したほうから実行する", () => {
+  const talk = story.steps.filter((s) => s.talk), all = frames(story), ids = ["up", "down", "stop", "stop-2", "hero"];
+  const rst = (file) => readFileSync(new URL("../../../source/" + file, import.meta.url), "utf8");
+  // 画面に引いた文と会話が、公式ルールに今もあるか。変わったら、図と文を見直す。
+  const quote = readFileSync(new URL("../src/pages/quick-start.astro", import.meta.url), "utf8").match(/const quote = "([^"]+)"/)[1];
+  assert.ok(rst("appendix/design-notes.rst").includes(quote), quote);
+  const said = [...rst("common/common-action.rst").matchAll(/- \*\*([AB])(?:くん|さん)\*\*：「(.+)」/g)].map(([, by, text]) => by + text.replace(/[、。・！（）()\s]/g, ""));
+  const plain = (by, text) => by + text.replace(/[、。・！（）()\s]/g, "");
+  assert.deepEqual(talk.flatMap(({ say }) => !say ? [] : [...(say.reply ? [plain("A", say.reply)] : []), plain(say.by, say.text)]), said);
+  assert.deepEqual(talk.map((s) => s.stage.join(" ")), ["", "アップ", "ダウン アップ", "カウンター ダウン アップ", "カウンター カウンター ダウン アップ", "ダウン アップ", "", ""]);
+  assert.deepEqual(ids.map((id) => places(all[7])[id]), ["実行済み", "実行済み", "打ち消し", "実行済み", "実行済み"]);
+  // カウンターには、打ち消すカードの数字以上が要る。ダウンで、強さが0以下になる。
+  const size = (id) => Number(story.table.cards[id].face.slice(1));
+  assert.ok(size("stop") >= size("down") && size("stop-2") >= size("stop") && size("hero") - size("down") <= 0);
+  assert.ok(all.slice(8).every((f) => !f.board["data-talk"] && !f.text.reply));
+});
+
+test("手札から探す：公式のアクションリストから、カードごとにできることが出る", () => {
+  const source = readFileSync(new URL("../../actionlist/original/act.yaml", import.meta.url), "utf8"), short = read("../src/data/actions.json"), { list, total } = actions(source, short);
+  assert.ok(list.length < total && list.every(({ group }) => group !== "odd"), "キーカードの書き方が読めないアクションがあります（src/lib/actions.mjs の keyCards）");
+  // 短い説明は手で書くので、公式の文が変わったら見直す。見直すまで、画面には公式の文が出る。
+  assert.deepEqual(list.filter(({ fresh }) => !fresh).map(({ id, name, stamp }) => `${name}：src/data/actions.json の "${id}" の text を見直し、for を "${stamp}" にします`), []);
+  assert.deepEqual(Object.keys(short).filter((id) => !list.some((act) => act.id === id)), [], "公式のライトの一覧から外れたアクションです。src/data/actions.json から消します");
+  // 公式の文、注、強さや速攻のどれが変わっても、古い短い説明は画面に出ない。
+  for (const [from, to, stale] of [["1ターンに1回までこのアクションを", "1ターンに2回までこのアクションを", "attack setBulwark"], ["      actName: アップ\n", "      actName: アップ\n      actNote: ※カウンターの対象にならない。\n", "up"], ["速攻(キーカードにAが含まれる場合のみ)", "速攻", "attack mountSoldier"]]) {
+    assert.ok(source.includes(from), from);
+    const changed = actions(source.replaceAll(from, to), short).list.filter(({ fresh }) => !fresh);
+    assert.deepEqual(changed.map(({ id }) => id).sort().join(" "), stale);
+    assert.ok(changed.every(({ id, text }) => text !== short[id].text));
+  }
+  const names = (card) => list.filter(({ cards }) => cards?.includes(card)).map(({ name }) => name).join(" ");
+  for (const [card, want] of Object.entries({
+    "♥4": "防壁設置 兵士召喚 装備 アップ 防壁破壊", "♠A": "防壁設置 エース召喚 装備 ダウン 投擲", "♦10": "防壁設置 兵士召喚 装備 ツイスト 防壁破壊",
+    "♣K": "防壁設置 英雄召喚 装備 投擲", Joker: "防壁設置 サーチ",
+  })) assert.equal(names(card), want, card);
+  assert.ok(CARDS.every((card) => names(card)) && CARDS.length === 53);
+  assert.deepEqual([costText("BBL"), costText("D"), costText()], ["防壁2体を横向きに＋1点ダメージを受ける", "ほかの手札を1枚捨てる", ""]);
+  assert.deepEqual([keyCards("♡A〜10")?.cards.length, keyCards("♡A〜K と ♢A〜K")?.pair, keyCards("♠A〜10 を 2枚"), keyCards("A と J")], [10, { "♥": "♦", "♦": "♥" }, undefined, undefined]);
 });
 
 test("動きの順番：1つずつ動かすと、どの手順も最後の盤面になる", () => {
@@ -181,6 +223,7 @@ test("動きの順番：1つずつ動かすと、どの手順も最後の盤面�
       // 話す人は手順の始めに変える。重なりの番号と、解決の枠は、最後に合わせる。
       const rest = ({ style, "data-resolving": _, ...attributes }) => attributes;
       board["data-speaker"] = frame.board["data-speaker"];
+      if (frame.board["data-talk"]) Object.assign(board, frame.board);
       assert.deepEqual(board, frame.board);
       assert.deepEqual(Object.values(cards).map(rest), Object.values(frame.cards).map(rest));
       for (const [id, paper] of Object.entries(papers)) if (frame.papers[id]["data-place"] !== "away") assert.deepEqual(paper["data-name"] + paper["data-place"], frame.papers[id]["data-name"] + frame.papers[id]["data-place"]);
@@ -193,7 +236,7 @@ test("音での解説：動く図の文の全部に、音声がある", () => {
   const texts = [...cases, story].flatMap((c) => [
     ...(c.chapters?.map(({ text }) => text) ?? [c.goal]),
     ...c.steps.map((s) => s.caption ?? s.heading),
-    ...frames(c).flatMap((f) => f.beats.flatMap(({ note }) => note ?? [])),
+    ...frames(c).flatMap((f) => f.beats.flatMap(({ note }) => note || [])),
   ]);
   assert.deepEqual([...new Set(texts)].filter((text) => !voice[text]), [], "文を変えたら、音声を作り直します（README の「音での解説」）");
   assert.deepEqual(Object.keys(voice).filter((text) => !texts.includes(text)), [], "使わなくなった文が、voice.json に残っています");
