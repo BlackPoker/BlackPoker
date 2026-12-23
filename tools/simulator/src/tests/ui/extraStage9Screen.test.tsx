@@ -398,6 +398,16 @@ describe("選ぶ画面の見出し", () => {
   });
 });
 
+it("数を選ぶ画面（瞬殺）は、下の「選択中」にも、どこにもない番号を書かない", () => {
+  const b = pairBoard({ trumps: ["S7"], field: ["SJ+H5", "S9"] }, { field: ["C9"] });
+  act(b.session, { action: "action.instantKill", target: b.foe.field[0].unitId });
+  passToChoice(b.session);
+  let screen!: TestRenderer.ReactTestRenderer;
+  TestRenderer.act(() => { screen = TestRenderer.create(<DecisionPanel request={waiting(b.session)} onSubmit={() => {}} />); });
+  for (const { unitId } of b.me.field) TestRenderer.act(() => screen.root.findByProps({ "data-testid": `attacker-unit-btn-${unitId}` }).props.onClick());
+  expect(textOf(screen.root.findByProps({ "data-testid": "decision-panel-sticky-footer" }))).toContain("選択中: リアニメーター ♠J+♥5 + 一般兵 ♠9決定");
+});
+
 describe("リクエスト＆PASS の、自動の PASS", () => {
   useStoppedClock();
   const lord = { trumps: [{ card: card("SK"), face: "up" as const }], field: ["H2", "D3", "H4", "D4"].map(soldier), hand: [card("CK")] };

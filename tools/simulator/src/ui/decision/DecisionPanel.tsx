@@ -730,9 +730,9 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           return { patternIndex: idx, label: "なし (0体)", selectedValues: [] };
         }
         const isUnitSelection = eff.selectedValues.some((val: string) => unitNumberMap.has(val));
-        if (isUnitSelection && isOneUnitRequest(request)) {
-          // 自分のユニットには、持ち主の名前を付けない。自分の伏せた防壁は、札の名前まで出す
-          return { patternIndex: idx, label: nameChoiceUnit(request, eff.selectedValues[0]), selectedValues: eff.selectedValues };
+        if (isUnitSelection && request.source.type === "EFFECT_RESOLUTION" && request.source.unitChoice) {
+          // 自分のユニットには、持ち主の名前を付けない。自分の伏せた防壁は、札の名前まで出す。印に番号がないので、番号も書かない
+          return { patternIndex: idx, label: eff.selectedValues.map((id) => nameChoiceUnit(request, id)).join(" + "), selectedValues: eff.selectedValues };
         }
         if (isUnitSelection) {
           const unitLabels = eff.selectedValues.map((uId: string) => {
