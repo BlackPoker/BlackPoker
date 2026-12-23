@@ -328,7 +328,7 @@ actions:
 | `condition.characterType` | `soldier`：兵士<br>`bulwark`：防壁 |  | 動いたカードが、何のユニットだったか。<br>`moveMatchingUnitsToGraveyard`（剣の雨）で動いたユニットには、合わない。 |
 | `condition.cause` | 項目の集まり |  | 動いた原因。`actionId`（アクション）と `command`（命令の名前）で書く。<br>原因が記録されない動きもある。そのときは、書いた条件に合わず、誘発しない。 |
 | `condition.cause.actionId` | 文字 |  | 原因のアクション。<br>コストで動いたカード、キーカードとして出したカード、ダメージ判定でブロックされずに与えたダメージのカードと、`dealDamage`・`discardCards`・`createFog`・`mountUnit`・`moveUnitCardsToZoneTop` で動いたカードには、記録がない。 |
-| `condition.cause.command` | `judgeDamage`・`summonUnit`・`deployTopCardsAsUnits`・`deploySelectedCardsAsUnits`・`mountUnit`・`recruitUnitsFromLife`・`playBlackjack` |  | 原因の命令。記録があるのは、この7つだけ。 |
+| `condition.cause.command` | `judgeDamage`・`summonUnit`・`deployTopCardsAsUnits`・`deploySelectedCardsAsUnits`・`mountUnit`・`recruitUnitsFromLife`・`playBlackjack`・`takeUntilLegacyCard` |  | 原因の命令。記録があるのは、この8つだけ。 |
 | `condition.combat` | 項目の集まり |  | 戦闘での役割。`role: attacker` か `role: blocker` と書く。 |
 | `condition.combat.role` | `attacker`：アタッカー<br>`blocker`：ブロッカー |  | 役割。 |
 | `condition.card` | 項目の集まり |  | 動いたカード。`rank` に数字か、その並びを書く。`owner` に、だれのカードかを書く。<br>`rank` に範囲（`J..K`）は書けない。1つずつ並べる。 |
@@ -532,7 +532,7 @@ effect:
 | `options[].value` | 文字 | **必ず書く** | 答え。 |
 | `options[].label` | 文字 |  | 画面に出る文。 |
 
-使っているアクション：防壁補充、クイック召喚、リバース
+使っているアクション：防壁補充、クイック召喚、リバース、ツイスト
 
 <a id="selectUnits"></a>
 
@@ -979,7 +979,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `target` | `target`：対象のユニット | **必ず書く** | ユニット。 |
 | `states` | `charge`：チャージ状態<br>`drive`：ドライブ状態 の並び |  | **書いても読まれない。** 入れ替える向き。いつもチャージ状態とドライブ状態。 |
 
-使っているアクション：ツイスト
+使っているアクション：なし
 
 <a id="setUnitState"></a>
 
@@ -992,7 +992,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `target` | `target`：対象のユニット | **必ず書く** | キャラクター。 |
 | `state` | `charge`：チャージ状態<br>`drive`：ドライブ状態<br>または [選んだ結果（`selection.名前`）](#selectionRef) | **必ず書く** | 向き。 |
 
-使っているアクション：なし
+使っているアクション：ツイスト
 
 <a id="setAllUnitState"></a>
 

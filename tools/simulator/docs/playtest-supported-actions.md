@@ -52,7 +52,7 @@ BlackPoker の新ルールエンジン（`rules-vnext` YAML 定義駆動）お�
 | `action.end` | エンド | direct | normal | main | `cleanupFogs`, `endTurn` | **SUPPORTED** |
 | `action.charge` | チャージ | triggered | immediate | main | `setAllUnitState` | **SUPPORTED** |
 | `action.draw` | ドロー | triggered | normal | main | `drawFromLife` | **SUPPORTED** |
-| `action.twist` | ツイスト | direct | normal | quick | `toggleUnitState` | **SUPPORTED** |
+| `action.twist` | ツイスト | direct | normal | quick | `selectOption`, `setUnitState` | **SUPPORTED** |
 | `action.up` | アップ | direct | normal | quick | `createFog` (fog.up) | **SUPPORTED** |
 | `action.down` | ダウン | direct | normal | quick | `createFog` (fog.down) / `moveToGraveyard` | **SUPPORTED** |
 

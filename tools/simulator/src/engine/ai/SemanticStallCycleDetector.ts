@@ -319,7 +319,7 @@ export class SemanticStallCycleDetector {
    */
   public getResult(): SemanticDiagnosticResult {
     return {
-      semanticDiagnosticVersion: 2,
+      semanticDiagnosticVersion: 3,
       totalTraceCount: this.totalTraceCount,
       traceRetentionLimit: this.traceRetentionLimit,
       traceTruncated: this.totalTraceCount > this.traceRetentionLimit,

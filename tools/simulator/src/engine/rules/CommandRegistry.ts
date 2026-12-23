@@ -1431,7 +1431,7 @@ export class CommandRegistry {
     this.register("summonUnit", summonUnitHandler(this.effectInterpreter));
     this.register("removeFog", removeFogHandler());
     this.register("moveToGraveyard", moveToGraveyardHandler(this.effectInterpreter));
-    this.register("takeUntilLegacyCard", takeUntilLegacyCardHandler());
+    this.register("takeUntilLegacyCard", takeUntilLegacyCardHandler(this.effectInterpreter));
     this.register("dealDamage", dealDamageHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter));
     this.register("cancelRequest", cancelRequestHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("cleanupBattleState", cleanupBattleStateHandler());

@@ -19,13 +19,13 @@ import { PlayerKey } from "../decision/DecisionSource";
  * 診断対象の5大フィンガープリントコンテナ
  */
 export interface SemanticFingerprints {
-  /** 構造的盤面フィンガープリント (Variant S1, Turn-Aware: プレフィックス "sgf1-") */
+  /** 構造的盤面フィンガープリント (Variant S1, Turn-Aware: プレフィックス "sgf2-") */
   readonly structural: string;
-  /** 構造的盤面フィンガープリント (Variant S2, Turn-Invariant: プレフィックス "sgf1-ti-") */
+  /** 構造的盤面フィンガープリント (Variant S2, Turn-Invariant: プレフィックス "sgf2-ti-") */
   readonly structuralTurnInvariant: string;
-  /** プレイヤー観測情報フィンガープリント (プレフィックス "pof2-") */
+  /** プレイヤー観測情報フィンガープリント (プレフィックス "pof3-") */
   readonly observation: string;
-  /** 判断要求意味論フィンガープリント (プレフィックス "drsf2-") */
+  /** 判断要求意味論フィンガープリント (プレフィックス "drsf3-") */
   readonly decisionRequest: string;
   /** ポリシー入力特徴量数値フィンガープリント (プレフィックス "gpif2-") */
   readonly policyInput: string;
@@ -128,8 +128,8 @@ export class SemanticDiagnosticValidationError extends Error {
  * シミュレーション完了時に返却される診断集計結果
  */
 export interface SemanticDiagnosticResult {
-  /** セマンティック診断バージョン (契約値: 2) */
-  readonly semanticDiagnosticVersion: 2;
+  /** セマンティック診断バージョン (契約値: 3) */
+  readonly semanticDiagnosticVersion: 3;
   /** 実行中に生成された全トレースレコードの総数 */
   readonly totalTraceCount: number;
   /** 保持トレースの上限設定 */

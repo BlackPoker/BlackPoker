@@ -240,7 +240,9 @@ export class LegalPatternGenerator {
 
       const keyStr = rp.keyCards.map((c) => c.id).join(",");
       const costStr = `${rp.costPayment.discardedCardIds.join(",")}-${rp.costPayment.drivenBulwarkUnitIds.join(",")}-${rp.costPayment.sacrificedUnitIds?.join(",") || ""}-${rp.costPayment.lifeCount}`;
-      const targetStr = rp.targetSelection.targetUnitId || rp.targetSelection.targetPlayerKey || rp.targetSelection.targetRequestId || "none";
+      // リクエストとユニットの対象には持ち主（targetPlayerKey）も入っているので、先にそれぞれの ID を見る。
+      // 持ち主を先に見ると、同じ人の2つのリクエストのどちらを対象にしても、同じ名前になってしまう
+      const targetStr = rp.targetSelection.targetUnitId || rp.targetSelection.targetRequestId || rp.targetSelection.targetPlayerKey || "none";
       const patternId = `pat-${rp.action.id}-${keyStr || "nokey"}-${costStr}-${targetStr}`;
 
       return {
@@ -253,25 +255,13 @@ export class LegalPatternGenerator {
       };
     });
 
-    // 安定ソート（AI・リプレイ・テスト再現性確保）
+    // 選択肢の並び：アクション ID の文字コード順。同じアクションの中は、上で作った順（キーカード → コスト → 対象。
+    // どれも、選ぶ人から見える手札・場・ステージの並び）のまま。
+    // 札やユニットの ID と、画面の文では並べない（見えない札の大小が、並びから読めてしまうため。#718）
+    const actionIdOf = (p: LegalPattern) => actionCatalog[p.actionSelectionRef!]?.actionId || "";
     patterns.sort((a, b) => {
-      const actA = actionCatalog[a.actionSelectionRef!]?.actionId || "";
-      const actB = actionCatalog[b.actionSelectionRef!]?.actionId || "";
-      if (actA !== actB) return actA.localeCompare(actB);
-
-      const keyA = a.keyCardSelectionRef !== undefined ? cardSelectionCatalog[a.keyCardSelectionRef]?.cardIds.join(",") : "";
-      const keyB = b.keyCardSelectionRef !== undefined ? cardSelectionCatalog[b.keyCardSelectionRef]?.cardIds.join(",") : "";
-      if (keyA !== keyB) return keyA.localeCompare(keyB);
-
-      const costA = a.costPaymentRef !== undefined ? costPaymentCatalog[a.costPaymentRef]?.summary || "" : "";
-      const costB = b.costPaymentRef !== undefined ? costPaymentCatalog[b.costPaymentRef]?.summary || "" : "";
-      if (costA !== costB) return costA.localeCompare(costB);
-
-      const tgtA = a.targetSelectionRef !== undefined ? targetSelectionCatalog[a.targetSelectionRef]?.displayName || "" : "";
-      const tgtB = b.targetSelectionRef !== undefined ? targetSelectionCatalog[b.targetSelectionRef]?.displayName || "" : "";
-      if (tgtA !== tgtB) return tgtA.localeCompare(tgtB);
-
-      return a.patternId.localeCompare(b.patternId);
+      const [idA, idB] = [actionIdOf(a), actionIdOf(b)];
+      return idA === idB ? 0 : idA < idB ? -1 : 1;
     });
 
     // PASS パターンの付与（第9.2版コアフロー[3]: ステージが空でない場合のみパス可能）

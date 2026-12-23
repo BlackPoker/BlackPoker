@@ -47,6 +47,7 @@ export interface GameSessionSnapshotSessionData {
   readonly matchStartedRecorded: boolean;
   readonly lastRecordedTurnPlayer?: string;
   readonly pendingDirectFocusPlayer?: string;
+  readonly winLoseCheckDue?: boolean;
 }
 
 /**

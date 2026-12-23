@@ -645,6 +645,7 @@ export class EffectInterpreter {
           {
             targetDefinitionId: args.targetDefinitionId,
             actions: context.actions,
+            viewerPlayerKey: decisionPlayerKey,
           }
         );
 

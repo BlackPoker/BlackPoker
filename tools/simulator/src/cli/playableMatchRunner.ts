@@ -254,7 +254,16 @@ async function runPlayableMatch() {
     stateVersion: reqTwistPass2.stateVersion,
     selectedPatternRef: findPassPatternIndex(reqTwistPass2),
   });
-  console.log(`[RESOLVE] ツイストが先に解決 (LIFO順序)`);
+  if (step.type !== "WAITING_FOR_DECISION") return;
+  const reqTwistState = step.request;
+  step = session.submitDecision({
+    decisionId: reqTwistState.decisionId,
+    stateVersion: reqTwistState.stateVersion,
+    selectedPatternRef: reqTwistState.patterns.findIndex(
+      (p) => reqTwistState.catalog.effectSelections[p.effectSelectionRef!]?.selectedValues?.[0] === "drive"
+    ),
+  });
+  console.log(`[RESOLVE] ツイストが先に解決 (LIFO順序)。Player A が選んだドライブ状態になる`);
 
   // Draw 解決
   if (step.type !== "WAITING_FOR_DECISION") return;

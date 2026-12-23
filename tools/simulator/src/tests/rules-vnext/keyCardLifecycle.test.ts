@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { resumeTwist } from "./twistChoice";
 import * as path from "path";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
 import { RulePackage } from "../../domain/rules/RulePackage";
@@ -110,7 +111,7 @@ describe("Key Card Lifecycle Comprehensive Tests (Phase 21B.8.2)", () => {
     expect(state.players.p1.grave.some((g: any) => g.cards?.[0]?.id === "cost-c3")).toBe(true);
 
     // 4: 解決後は grave へ移る
-    registry.resolveRequest(req, context);
+    resumeTwist(registry, registry.resolveRequest(req, context), "drive");
     expect(state.players.p1.grave.some((c: any) => c.id === "d6-uuid")).toBe(true);
     expect(dummyBulwark.state).toBe("drive"); // ツイスト効果解決
 
@@ -519,12 +520,13 @@ describe("Key Card Lifecycle Comprehensive Tests (Phase 21B.8.2)", () => {
     expect(state.players.p2.grave.some((c) => c.id === "c5-uuid")).toBe(true);
 
     // 4. Twist 解決 (未キャンセルなので正常に解決される)
-    registry.resolveTopRequest({
+    const twistResult = registry.resolveTopRequest({
       state,
       playerKey: "p1",
       actions: rulePackage.actions,
       components: rulePackage.components,
     });
+    resumeTwist(registry, twistResult, "drive");
     expect(twistReq.status).toBe("resolved");
     expect(state.stage.requests.length).toBe(0);
     expect(dummyBulwark.state).toBe("drive");

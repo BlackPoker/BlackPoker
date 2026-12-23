@@ -489,7 +489,7 @@ export class ScenarioCompiler {
             const c = resolveCardRef(scenarioPlayer.grave[gIdx], `players.${playerKey}.grave[${gIdx}]`);
             if (c) {
               graveUnits.push({
-                unitId: `unit-grave-${playerKey}-${c.id}-${gIdx}`,
+                unitId: `unit-grave-${playerKey}-${gIdx}`,
                 id: c.id,
                 suit: c.suit,
                 rank: c.rank,

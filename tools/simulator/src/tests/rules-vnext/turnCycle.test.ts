@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { chooseTwistState } from "./twistChoice";
 import * as path from "path";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
 import { RulePackage } from "../../domain/rules/RulePackage";
@@ -394,6 +395,8 @@ describe("Turn Cycle, Charge & Draw Integration Tests (Phase 21A)", () => {
       stateVersion: step.request.stateVersion,
       selectedPatternRef: passQuickP2,
     });
+
+    step = chooseTwistState(session, "charge");
 
     // Twist 解決後: soldier-p1 が drive -> charge に切り替わり、Stage には Draw のみ残る
     expect(state.players.p1.field[0].state).toBe("charge");

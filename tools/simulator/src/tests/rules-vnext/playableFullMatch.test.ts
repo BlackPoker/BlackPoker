@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { chooseTwistState } from "./twistChoice";
 import * as path from "path";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
 import { RulePackage } from "../../domain/rules/RulePackage";
@@ -289,6 +290,8 @@ describe("Core Battle Playtest: Full Match Integration Test (Phase 21B)", () => 
       stateVersion: reqTwistPass2.stateVersion,
       selectedPatternRef: findPassPatternIndex(reqTwistPass2),
     });
+
+    step = chooseTwistState(session, "drive");
 
     // Twist 解決後: bw-p1 が charge -> drive に切り替わり、Stage には Draw のみ
     expect(state.players.p1.field.find((u: any) => u.unitId === "bw-p1").state).toBe("drive");

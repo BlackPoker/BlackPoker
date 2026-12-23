@@ -43,7 +43,7 @@ export interface DecisionTraceRecord {
   readonly runtimeDecisionId: string;
   readonly playerId: PlayerKey;
   readonly stateVersion: number;
-  /** この意思決定直前の論理ゲーム状態のハッシュ値 (State Hash v2: "sh2-...") */
+  /** この意思決定直前の論理ゲーム状態のハッシュ値 (State Hash v3: "sh3-...") */
   readonly stateHash: string;
   /** 選択可能だった合法パターン一覧 (logicalPatternKey 付き) */
   readonly legalPatterns: readonly DecisionLegalPatternSummary[];
@@ -84,7 +84,7 @@ export interface SimulationResult {
   readonly decisionTraceVersion: number;
   /** 各 Decision の決定履歴 (再現性・検証用) */
   readonly decisionTrace: readonly DecisionTraceRecord[];
-  /** 終了時論理状態のハッシュ値 (State Hash v2: "sh2-...") */
+  /** 終了時論理状態のハッシュ値 (State Hash v3: "sh3-...") */
   readonly finalStateHash?: string;
   /** ゲームセッションの公式ログ */
   readonly matchLog?: CanonicalMatchLog;
@@ -126,7 +126,7 @@ export class SimulationRunner {
     stateHash: string
   ): string {
     const stepPad = String(stepCount).padStart(6, "0");
-    const hashShort = stateHash.startsWith("sh2-") ? stateHash.slice(4, 12) : stateHash.slice(0, 8);
+    const hashShort = stateHash.replace(/^sh\d+-/, "").slice(0, 8);
     return `d2-${stepPad}-${playerId}-v${stateVersion}-${hashShort}`;
   }
 

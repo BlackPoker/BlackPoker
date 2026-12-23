@@ -38,6 +38,8 @@ export function isActiveStageRequest(request: any): boolean {
 export class ActionTargetService {
   /**
    * アクション定義と盤面状態から、選択可能なターゲット候補を列挙します。
+   * 並びは、対象の定義の順 → 場とステージの並びの順です。本当の ID では並べません
+   * （相手の伏せた防壁どうしの大小が、並びから読めてしまうため。#718）。
    */
   static enumerateTargets(
     action: ActionDefinition,
@@ -73,13 +75,6 @@ export class ActionTargetService {
       results.push(...candidates);
     }
 
-    // 安定ソート（targetDefinitionId を含めて一意ソート）
-    results.sort((a, b) => {
-      const aKey = `${a.targetDefinitionId || ""}:${a.targetType}:${a.targetPlayerKey || ""}:${a.targetUnitId || ""}:${a.targetRequestId || ""}`;
-      const bKey = `${b.targetDefinitionId || ""}:${b.targetType}:${b.targetPlayerKey || ""}:${b.targetUnitId || ""}:${b.targetRequestId || ""}`;
-      return aKey.localeCompare(bKey);
-    });
-
     return results;
   }
 
@@ -87,6 +82,9 @@ export class ActionTargetService {
    * 既存のリクエスト（targetRequest）に対して、差し替え可能なターゲット候補を列挙します。
    * 重要: 候補の適格性判定（自軍/敵軍、キーカードスート等）は、元のリクエスト（targetRequest）の
    * コントローラーおよびキーカード等のコンテキストを正（SSOT）として評価します。
+   * 候補の表示名だけは、選ぶ人（viewerPlayerKey）の目線で作ります。元のリクエストのコントローラーの目線で作ると、
+   * その人の伏せた防壁の中身が、選ぶ相手に見えてしまうためです（#718）。
+   * 並びは enumerateTargets と同じで、場とステージの並びの順です。
    */
   static enumerateReplacementTargets(
     targetRequest: ActionRequest,
@@ -95,6 +93,8 @@ export class ActionTargetService {
     options?: {
       targetDefinitionId?: string;
       actions?: readonly ActionDefinition[];
+      /** 候補を見て選ぶ人。省くと、元のリクエストのコントローラー */
+      viewerPlayerKey?: string;
     }
   ): TargetSelection[] {
     const action =
@@ -156,6 +156,7 @@ export class ActionTargetService {
           keyCards: targetRequest.keyCards,
           currentRequestId: targetRequest.id, // 変更対象リクエスト自身へのセルフターゲット禁止
           actions: options?.actions,
+          viewerPlayerKey: options?.viewerPlayerKey,
         }
       );
 
@@ -166,13 +167,6 @@ export class ActionTargetService {
         });
       }
     }
-
-    // 安定ソート（targetDefinitionId を含める）
-    candidates.sort((a, b) => {
-      const aKey = `${a.targetDefinitionId || ""}:${a.targetType}:${a.targetPlayerKey || ""}:${a.targetUnitId || ""}:${a.targetRequestId || ""}`;
-      const bKey = `${b.targetDefinitionId || ""}:${b.targetType}:${b.targetPlayerKey || ""}:${b.targetUnitId || ""}:${b.targetRequestId || ""}`;
-      return aKey.localeCompare(bKey);
-    });
 
     return candidates;
   }
@@ -240,8 +234,10 @@ export class ActionTargetService {
       keyCards?: readonly any[];
       currentRequestId?: string;
       actions?: readonly any[];
+      viewerPlayerKey?: string;
     }
   ): TargetSelection[] {
+    const viewer = (contextOptions?.viewerPlayerKey ?? requesterPlayerKey) as PlayerKey;
     const cond = targetDef.condition;
     let targetType = targetDef.type || (targetDef as any).targetType || (cond ? cond.type : undefined);
     if (!targetType && (cond?.component || cond?.componentType || cond?.characterType || targetDef.id === "target" || targetDef.id === "targetUnit")) {
@@ -265,7 +261,7 @@ export class ActionTargetService {
         const labels = PlaytestTargetPresenter.formatTarget(
           candidate,
           state,
-          requesterPlayerKey as PlayerKey
+          viewer
         );
         results.push({
           ...candidate,
@@ -297,7 +293,7 @@ export class ActionTargetService {
         const labels = PlaytestTargetPresenter.formatTarget(
           candidate,
           state,
-          requesterPlayerKey as PlayerKey
+          viewer
         );
         results.push({
           ...candidate,
@@ -328,7 +324,7 @@ export class ActionTargetService {
           const labels = PlaytestTargetPresenter.formatTarget(
             candidate,
             state,
-            requesterPlayerKey as PlayerKey
+            viewer
           );
           results.push({
             ...candidate,

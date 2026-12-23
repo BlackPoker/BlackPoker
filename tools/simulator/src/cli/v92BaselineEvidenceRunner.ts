@@ -655,12 +655,12 @@ async function main() {
     focusPlayer: "p2", // focusPlayer のみ異なる
   };
 
-  const sgf1_A = SemanticFingerprintCalculator.computeSgf1(stateA);
-  const sgf1_B = SemanticFingerprintCalculator.computeSgf1(stateB);
+  const sgf1_A = SemanticFingerprintCalculator.computeSgf2(stateA);
+  const sgf1_B = SemanticFingerprintCalculator.computeSgf2(stateB);
   const sgf1Sensitive = sgf1_A !== sgf1_B;
 
-  const sgf1Ti_A = SemanticFingerprintCalculator.computeSgf1Ti(stateA);
-  const sgf1Ti_B = SemanticFingerprintCalculator.computeSgf1Ti(stateB);
+  const sgf1Ti_A = SemanticFingerprintCalculator.computeSgf2Ti(stateA);
+  const sgf1Ti_B = SemanticFingerprintCalculator.computeSgf2Ti(stateB);
   const sgf1TiSensitive = sgf1Ti_A !== sgf1Ti_B;
 
   const pof1_A = SemanticFingerprintCalculator.computePof1(baseObs1);

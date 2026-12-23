@@ -4,6 +4,9 @@
  *
  * - 切札の置き場の名前が `trump` だった（今は `trumps`）
  * - 即時の誘発の解決には、効果を行ったかどうかが書かれていなかった（前は、必ず効果を行っていた）
+ *
+ * 選んだ手の番号（selectedPatternRef）は読み替えません。#718 で選択肢の並び順とユニットの ID が変わったので、
+ * それより前のデータの再生は、「記録と違う」と報告されて終わります（別の手を、黙って再生することはありません）。
  */
 export function upgradeDiagnosticData(data: any): any {
   if (Array.isArray(data)) return data.map(upgradeDiagnosticData);

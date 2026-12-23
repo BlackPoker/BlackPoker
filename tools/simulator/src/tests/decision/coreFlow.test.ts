@@ -899,16 +899,16 @@ describe("Core Flow Integration Tests (Phase: Core Flow & Decision Integration)"
         "system->p2(stageTopResolved)",
       ]);
 
-      // 3. takeUntilLegacyCard の unitId 生成が決定論的であり、既存 unitId と衝突しないこと
+      // 3. takeUntilLegacyCard の unitId が、対戦の中の通し番号の続きになり、同じ入力なら同じになること
       const stateA = createTestState();
       stateA.players.p1.life = [
         { id: "dup-card", suit: "S", rank: "2", value: 2 },
         { id: "legacy-a", suit: "S", rank: "A", value: 1 },
       ];
-      // 同一 baseId をあらかじめ墓地に配置して衝突回避サフィックス (#2) と決定論性を検証
+      stateA.nextUnitSeq = 7;
       stateA.players.p1.grave = [
         {
-          unitId: "unit-grave-p1-req-legacy-1-v1-dup-card",
+          unitId: "unit-p1-7",
           kind: "一般兵",
           cards: [{ id: "dup-card", suit: "S", rank: "2", value: 2 }],
           labels: [],
@@ -933,7 +933,7 @@ describe("Core Flow Integration Tests (Phase: Core Flow & Decision Integration)"
       });
 
       expect(stateA.players.p1.grave).toHaveLength(2);
-      expect(stateA.players.p1.grave[1].unitId).toBe("unit-grave-p1-req-legacy-1-v1-dup-card#2");
+      expect(stateA.players.p1.grave[1].unitId).toBe("unit-p1-8");
       expect(stateA.players.p1.grave[1].unitId).not.toBe(stateA.players.p1.grave[0].unitId);
       expect(stateB.players.p1.grave[1].unitId).toBe(stateA.players.p1.grave[1].unitId);
     });

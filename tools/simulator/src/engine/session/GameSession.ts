@@ -112,6 +112,12 @@ export class GameSession {
    * フォーカスを設定すべきリクエスト実行プレイヤー。
    */
   private pendingDirectFocusPlayer?: PlayerKey;
+  /**
+   * アクションの解決が終わり、勝敗判定[8]がまだかどうか。解決[7][13]が終わった所で立て、判定したら下ろす。
+   * コストの支払い[4]では立てないので、最後のライフを払っても、解決が終わるまで負けにならない。
+   * 始めは立てておく（ライフが0枚の盤面から始めたら、すぐに決着する）。
+   */
+  private winLoseCheckDue = true;
 
   public get stateVersion(): number {
     return this.state.stateVersion ?? this.state.version ?? 1;
@@ -224,6 +230,7 @@ export class GameSession {
       matchStartedRecorded: this.matchStartedRecorded,
       lastRecordedTurnPlayer: this.lastRecordedTurnPlayer,
       pendingDirectFocusPlayer: this.pendingDirectFocusPlayer,
+      winLoseCheckDue: this.winLoseCheckDue,
     };
   }
 
@@ -234,6 +241,8 @@ export class GameSession {
     this.matchStartedRecorded = data.matchStartedRecorded;
     this.lastRecordedTurnPlayer = data.lastRecordedTurnPlayer;
     this.pendingDirectFocusPlayer = data.pendingDirectFocusPlayer as PlayerKey | undefined;
+    // この項目のない前の版の保存では、いつでも判定していた
+    this.winLoseCheckDue = data.winLoseCheckDue ?? true;
 
     if (data.pendingDecision) {
       this.pendingDecision = JSON.parse(JSON.stringify(data.pendingDecision));
@@ -276,6 +285,16 @@ export class GameSession {
         ? this.rulePackage.actions.find((a) => a.id === ctxData.currentActionId)
         : this.resolvingRequest?.action;
 
+      // 対象は、保存した写しではなく、復元した盤面にある実物を指す。写しのままだと、続きの効果（対象変更など）が写しだけを変えてしまう。
+      // もう盤面にない対象だけは、写しを使う
+      const { targetRequest, targetComponent } = ctxData;
+      const liveTargetRequest = targetRequest && this.state.stage?.requests?.find((r: any) => r.id === targetRequest.id);
+      const liveTargetUnit =
+        targetComponent?.unitId &&
+        Object.values<any>(this.state.players || {})
+          .flatMap((p) => p?.field ?? [])
+          .find((u: any) => u.unitId === targetComponent.unitId);
+
       this.resolvingContext = {
         state: this.state,
         actions: this.rulePackage.actions,
@@ -283,12 +302,8 @@ export class GameSession {
         playerKey: ctxData.playerKey,
         keyCards: ctxData.keyCards ? JSON.parse(JSON.stringify(ctxData.keyCards)) : undefined,
         keyCard: ctxData.keyCards && ctxData.keyCards.length > 0 ? ctxData.keyCards[0] : undefined,
-        targetComponent: ctxData.targetComponent
-          ? JSON.parse(JSON.stringify(ctxData.targetComponent))
-          : undefined,
-        targetRequest: ctxData.targetRequest
-          ? JSON.parse(JSON.stringify(ctxData.targetRequest))
-          : undefined,
+        targetComponent: liveTargetUnit ?? (targetComponent ? JSON.parse(JSON.stringify(targetComponent)) : undefined),
+        targetRequest: liveTargetRequest ?? (targetRequest ? JSON.parse(JSON.stringify(targetRequest)) : undefined),
         targetPlayerKey: ctxData.targetPlayerKey,
         selections: ctxData.selections ? JSON.parse(JSON.stringify(ctxData.selections)) : undefined,
         sourceEvent: ctxData.sourceEvent ? JSON.parse(JSON.stringify(ctxData.sourceEvent)) : undefined,
@@ -533,23 +548,9 @@ export class GameSession {
       };
     }
 
-    // 1. 勝敗判定（ライフ 0 判定）
-    const finishCheck = this.checkGameFinished();
-
-    if (finishCheck) {
-      this.pendingDecision = undefined;
-      this.logRecorder.record({
-        type: "match.finished",
-        stateVersion: this.stateVersion,
-        winner: finishCheck.winner,
-        reason: finishCheck.reason,
-      });
-      this.logRecorder.finishMatch();
-      return {
-        type: "FINISHED",
-        result: finishCheck,
-      };
-    }
+    // 1. [8] 勝敗判定（即時アクションか、判断で止まっていたアクションの解決が終わっているとき）
+    const finished = this.judgeWinLose();
+    if (finished) return finished;
 
     // 2. 全員パス成立時（[12]〜[13]）の自動処理（ステージ最上段を1件だけ解決）
     let stageResolveEvent: CoreFlowEvent | null = null;
@@ -580,6 +581,7 @@ export class GameSession {
           request: this.pendingDecision,
         };
       }
+      this.winLoseCheckDue = true;
 
       // 解決後のGrave TOP選択Pendingが存在する場合はそちらを要求（勝敗判定・後続行動より優先）
       if (this.state.pendingGraveTopSelections && this.state.pendingGraveTopSelections.length > 0) {
@@ -600,21 +602,8 @@ export class GameSession {
       }
 
       // [8] 解決後の勝敗判定
-      const postFinishCheck = this.checkGameFinished();
-      if (postFinishCheck) {
-        this.pendingDecision = undefined;
-        this.logRecorder.record({
-          type: "match.finished",
-          stateVersion: this.stateVersion,
-          winner: postFinishCheck.winner,
-          reason: postFinishCheck.reason,
-        });
-        this.logRecorder.finishMatch();
-        return {
-          type: "FINISHED",
-          result: postFinishCheck,
-        };
-      }
+      const finishedAfterStage = this.judgeWinLose();
+      if (finishedAfterStage) return finishedAfterStage;
     }
 
     // 3. 誘発リクエストバッファの処理（コアフロー[5]：公式ルール第9.2版 誘発チェックフロー）
@@ -643,21 +632,9 @@ export class GameSession {
     }
 
     if (triggerResult.immediateResolvedCount > 0) {
-      const postTriggerFinishCheck = this.checkGameFinished();
-      if (postTriggerFinishCheck) {
-        this.pendingDecision = undefined;
-        this.logRecorder.record({
-          type: "match.finished",
-          stateVersion: this.stateVersion,
-          winner: postTriggerFinishCheck.winner,
-          reason: postTriggerFinishCheck.reason,
-        });
-        this.logRecorder.finishMatch();
-        return {
-          type: "FINISHED",
-          result: postTriggerFinishCheck,
-        };
-      }
+      this.winLoseCheckDue = true;
+      const finishedAfterTrigger = this.judgeWinLose();
+      if (finishedAfterTrigger) return finishedAfterTrigger;
     }
 
     // 3.2. コアフロー[10]: 直接リクエストおよびその誘発チェック[5]が完了した時点で、
@@ -865,6 +842,7 @@ export class GameSession {
         // 解決完了: ステージ解決中の場合は chancePlayer === "system" のまま advance() へ進み、
         // 勝敗判定[8] -> 誘発チェック[5] -> チャンス確認と移動[2] で手番プレイヤーへ戻す。
         // 直接即時リクエストの場合は pendingDirectFocusPlayer により[10]でフォーカスが設定される。
+        this.winLoseCheckDue = true;
         this.pendingDecision = undefined;
         this.continuation = undefined;
         this.resolvingRequest = undefined;
@@ -933,6 +911,7 @@ export class GameSession {
       // - ステージ解決中のリクエストだった場合は state.chancePlayer === "system" のまま advance() へ進み、
       //   勝敗判定[8] -> 誘発チェック[5] -> チャンス確認と移動[2] にて TP へチャンス・フォーカスが移動する。
       // - 直接即時リクエストだった場合は pendingDirectFocusPlayer により誘発チェック[5]後に[10]でフォーカスが設定される。
+      this.winLoseCheckDue = true;
       this.pendingDecision = undefined;
       this.continuation = undefined;
       this.resolvingRequest = undefined;
@@ -961,6 +940,7 @@ export class GameSession {
     ) {
       // [4]〜[10] 直接リクエスト完了後の誘発チェック[5]完了時にフォーカスをリクエスト実行プレイヤーへ設定
       this.pendingDirectFocusPlayer = requestingPlayerId;
+      if (flowEvent.type === "IMMEDIATE_ACTION_RESOLVED") this.winLoseCheckDue = true;
     } else if (flowEvent.type === "STAGE_RESOLUTION_INTERRUPTED") {
       // 直接即時アクション（サーチ等）が解決途中で効果選択を要求した場合:
       // 解決・誘発チェック完了後（[10]）にフォーカスをリクエスト実行プレイヤーへ設定するため予約し、
@@ -982,6 +962,23 @@ export class GameSession {
     // 適用成功後、判断をクリアして次のステップへ自動進行
     this.pendingDecision = undefined;
     return this.advance();
+  }
+
+  /** [8] 勝敗判定。解決が終わっていて、決着していれば、記録して終了の結果を返す */
+  private judgeWinLose(): GameSessionStep | null {
+    const result = this.winLoseCheckDue ? this.checkGameFinished() : null;
+    this.winLoseCheckDue = result !== null; // 決着した後に advance() を呼んでも、対戦は続かない
+    if (!result) return null;
+
+    this.pendingDecision = undefined;
+    this.logRecorder.record({
+      type: "match.finished",
+      stateVersion: this.stateVersion,
+      winner: result.winner,
+      reason: result.reason,
+    });
+    this.logRecorder.finishMatch();
+    return { type: "FINISHED", result };
   }
 
   /**

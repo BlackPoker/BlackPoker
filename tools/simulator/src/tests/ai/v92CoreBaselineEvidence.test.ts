@@ -149,13 +149,13 @@ describe("v9.2 Core & AI Baseline Re-Evaluation Evidence Test Suite (BP-SIM-AI-V
         focusPlayer: "p2",
       };
 
-      const sgf1_A = SemanticFingerprintCalculator.computeSgf1(stateA);
-      const sgf1_B = SemanticFingerprintCalculator.computeSgf1(stateB);
-      expect(sgf1_A).not.toBe(sgf1_B);
+      const sgf2_A = SemanticFingerprintCalculator.computeSgf2(stateA);
+      const sgf2_B = SemanticFingerprintCalculator.computeSgf2(stateB);
+      expect(sgf2_A).not.toBe(sgf2_B);
 
-      const sgf1Ti_A = SemanticFingerprintCalculator.computeSgf1Ti(stateA);
-      const sgf1Ti_B = SemanticFingerprintCalculator.computeSgf1Ti(stateB);
-      expect(sgf1Ti_A).not.toBe(sgf1Ti_B);
+      const sgf2Ti_A = SemanticFingerprintCalculator.computeSgf2Ti(stateA);
+      const sgf2Ti_B = SemanticFingerprintCalculator.computeSgf2Ti(stateB);
+      expect(sgf2Ti_A).not.toBe(sgf2Ti_B);
     });
 
     it("1.3 Observation & Decision fingerprints (pof1, drsf1, gpif1) are INVARIANT to focusPlayerId (Compatibility Gap)", () => {

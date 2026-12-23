@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { resumeTwist } from "../rules-vnext/twistChoice";
 import path from "path";
 import {
   loadRegulationCatalog,
@@ -1039,7 +1040,7 @@ class ActionExecutionHarness {
       components: this.fullRulePackage.components,
     };
     this.registry.createRequest(action, context);
-    this.registry.resolveTopRequest(context);
+    resumeTwist(this.registry, this.registry.resolveTopRequest(context), "drive");
     const ok = soldier.state === "drive";
     return { ok, summary: `Soldier state twisted to ${soldier.state}` };
   }
@@ -3690,7 +3691,13 @@ describe("Pro + RarePack Comprehensive Audit [BP-SIM-REG-5.0-K-PRO-RAREPACK-COMP
         }
 
         // 3. 終了またはStepCap到達時点のカード保存則検証
-        const finalState = session.state;
+        // サーチなどの即時アクションの途中で止まったときは、キーカードがステージではなく、解決中のリクエストにある
+        const resolving = session.resolvingRequest;
+        const onStage = session.state.stage.requests;
+        const finalState =
+          resolving && !onStage.includes(resolving)
+            ? { ...session.state, stage: { ...session.state.stage, requests: [...onStage, resolving] } }
+            : session.state;
         OfficialRegulationMatchSetup.verifyCardConservation(
           "p1",
           finalState.players.p1,

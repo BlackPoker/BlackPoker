@@ -52,8 +52,9 @@ describe("CostResolver D Cost Determinism (Gate 0)", () => {
     expect(state1.players.p1.grave).toHaveLength(2);
     expect(state2.players.p1.grave).toHaveLength(2);
 
-    expect(state1.players.p1.grave[0].unitId).toBe("unit-cost-p1-c-h1-5-0");
-    expect(state1.players.p1.grave[1].unitId).toBe("unit-cost-p1-c-s2-5-1");
+    // ID は対戦の中の通し番号。札の ID は入らない (#718)
+    expect(state1.players.p1.grave[0].unitId).toBe("unit-p1-1");
+    expect(state1.players.p1.grave[1].unitId).toBe("unit-p1-2");
 
     expect(state1.players.p1.grave).toEqual(state2.players.p1.grave);
     expect(state1.players.p1.grave[0].unitId).not.toContain("NaN");
@@ -77,6 +78,6 @@ describe("CostResolver D Cost Determinism (Gate 0)", () => {
     resolver.paySelection(costPayment, context, mockEffectInterpreter);
 
     const unitId = state.players.p1.grave[0].unitId;
-    expect(unitId).toMatch(/^unit-cost-p1-c-h1-5-0$/);
+    expect(unitId).toBe("unit-p1-1");
   });
 });

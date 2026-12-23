@@ -401,7 +401,6 @@ describe("Official Standard Post-Acceptance Bugfix: Reanimate Component Re-evalu
       const newUnit = mockContext.state.players.p1.field[0];
       expect(newUnit.componentId).toBe("character.magician");
       expect(newUnit.kind).toBe("魔術士");
-      expect(newUnit.unitId).toContain("character.magician");
 
       expect(dispatchedEvents.length).toBe(1);
       expect(dispatchedEvents[0].type).toBe("cardMoved");
@@ -541,7 +540,7 @@ describe("Official Standard Post-Acceptance Bugfix: Reanimate Component Re-evalu
       expect(size).toBe(1);
     });
 
-    it("Test 3.4: Reanimate Joker -> character.magician (魔術士, attack/defense/haste, size 0, unitId contains magician)", () => {
+    it("Test 3.4: Reanimate Joker -> character.magician (魔術士, attack/defense/haste, size 0)", () => {
       const jokerCard = { id: "JOKER-0", suit: "J", rank: "Joker", value: 0 };
       const targetCard = { id: "c-tgt", suit: "C", rank: "5", value: 5 };
       const { reanimatedUnit, session } = executeReanimateSession(jokerCard, targetCard);
@@ -549,8 +548,8 @@ describe("Official Standard Post-Acceptance Bugfix: Reanimate Component Re-evalu
       expect(reanimatedUnit).toBeDefined();
       expect(reanimatedUnit.componentId).toBe("character.magician");
       expect(reanimatedUnit.kind).toBe("魔術士");
-      expect(reanimatedUnit.unitId).toContain("character.magician");
-      expect(reanimatedUnit.unitId).not.toContain("character.soldier");
+      // ID は通し番号で、コンポーネントも札も書かない (#718)
+      expect(reanimatedUnit.unitId).toMatch(/^unit-p1-\d+$/);
       expect(reanimatedUnit.labels).toContain("attack");
       expect(reanimatedUnit.labels).toContain("defense");
       expect(reanimatedUnit.labels).toContain("haste");

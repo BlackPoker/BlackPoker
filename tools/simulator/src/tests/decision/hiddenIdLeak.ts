@@ -2,6 +2,7 @@ import { GameSession } from "../../engine/session/GameSession";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { resolveKeyCardVisibilityOnRequest } from "../../engine/rules/keyCardUtils";
+import { StateHasher } from "../../engine/simulation/StateHasher";
 
 /**
  * 見えない札の ID が、AI と画面に渡すデータに出ていないかを調べる道具。
@@ -115,4 +116,62 @@ export function findLeaks(session: GameSession, request: DecisionRequest, known:
   report(`${request.playerId} への依頼の観測`, observation, secretsFor(request.playerId));
   report(`${request.playerId} への依頼の一覧`, rest, secretsFor(request.playerId, shownByEffect(session)));
   return leaks;
+}
+
+/**
+ * 見えない札が、ID ではなく文（「♠9」「[♠9]」など）で出ていないかを調べる。見えている札と同じマークと数字のものは、区別できないので調べない。
+ * 相手のキーカードは調べない。ステージの対象の文に出る「Key: ♠9」を相手に見せるかどうかは、もりくまの判断待ち（#718）。
+ */
+export function cardNamesIn(session: GameSession, request: DecisionRequest): string[] {
+  const { state, resolvingRequest } = session;
+  const requests = [...(state.stage?.requests ?? []), ...(resolvingRequest ? [resolvingRequest] : [])];
+  const visible = new Set([...visibleCardIds(state, request.playerId, resolvingRequest), ...shownByEffect(session)]);
+  const name = (card: any) => `${({ S: "[♠♤]", H: "[♥♡]", D: "[♦♢]", C: "[♣♧]" } as any)[card.suit]}${card.rank}`;
+  const all = Object.values<any>(state.players).flatMap(cards).filter((c) => "SHDC".includes(c.suit));
+  const known = new Set([...all.filter((c) => visible.has(c.id)), ...requests.flatMap((r) => r.keyCards ?? [])].map(name));
+  const text = requestText(request);
+  return [...new Set(all.map(name))].filter((n) => !known.has(n) && new RegExp(`${n}(?![0-9])`).test(text));
+}
+
+/** 札（id とマークを持つもの）を、入れ子の中まで全部集める */
+function cards(value: any): any[] {
+  if (!value || typeof value !== "object") return [];
+  if (typeof value.id === "string" && value.suit !== undefined && !Array.isArray(value.cards)) return [value];
+  return Object.values(value).flatMap(cards);
+}
+
+/** 選ぶ人に渡すものの全部を、比べられる文字列にする（判断ごとに変わる decisionId を除く）。ブロックの割り当てが後から返す手と文も入れる */
+export function requestText(request: DecisionRequest): string {
+  const { decisionId: _, ...rest } = request;
+  const stream = request.blockAssignmentStream;
+  const later: unknown[] = [];
+  for (let i = 0; stream && i < Math.min(stream.patternCount, 30); i++) later.push(stream.instantiatePatternAt(i));
+  return JSON.stringify([rest, later]);
+}
+
+/**
+ * viewer から見えない相手の札を入れ替えた写しを作る。入れ替えるのは、手札・伏せたユニット・ライフの下の3枚・開けていないパック・レアカード。
+ * 伏せたユニットの ID も、並べたときの順が逆になる別の ID に付け替える。viewer に渡すものが、どちらかに頼っていれば、写しで変わる。
+ * 相手のキーカードは入れ替えない（見せるかどうかは、もりくまの判断待ち。#718）。
+ */
+export function withOtherHiddenCards(session: GameSession, viewer: string): { copy: GameSession; swapped: string[] } {
+  const snapshot = JSON.parse(JSON.stringify(session.createSnapshot()));
+  const { players } = snapshot.gameState;
+  const foe = players[Object.keys(players).find((k) => k !== viewer)!];
+  const down = foe.field.filter((u: any) => u.face === "down");
+  const own = [foe.hand, down.flatMap((u: any) => u.cards), foe.life.slice(-3), foe.pack?.opened ? [] : foe.pack?.cards ?? [], foe.rareCards ?? []].flat() as any[];
+  const faces = own.map(({ face: _face, ...card }) => card);
+  const byId = new Map(own.map((card, i) => [card.id, faces[(i + 1) % faces.length]]));
+  const unitIds = new Map<string, string>(down.map((u: any, i: number) => [u.unitId, `unit-swapped-${99 - i}`]));
+  const walk = (value: any): any => {
+    if (typeof value === "string") return [...unitIds].reduce((text, [from, to]) => text.split(from).join(to), value);
+    if (!value || typeof value !== "object") return value;
+    if (Array.isArray(value)) return value.map(walk);
+    const copy = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, walk(v)]));
+    return typeof value.id === "string" && value.suit !== undefined && byId.has(value.id) ? { ...copy, ...byId.get(value.id) } : copy;
+  };
+  snapshot.gameState = walk(snapshot.gameState);
+  snapshot.session = walk(snapshot.session);
+  snapshot.gameStateHash = StateHasher.hash(snapshot.gameState);
+  return { copy: GameSession.fromSnapshot(snapshot, session.rulePackage), swapped: [...byId.keys()] };
 }

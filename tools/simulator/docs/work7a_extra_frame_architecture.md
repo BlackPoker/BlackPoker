@@ -59,7 +59,7 @@
 
 ## 3. 今のコードで直す所（G-01〜G-11）
 
-11月の番号のまま、`c32bd508f` で確かめ直しました。
+11月の番号のまま、`c32bd508f` で確かめ直しました。「直した（#718 の2）」は、その後に直したものです。
 
 | 番号 | 何が起きるか | 場所 | 今 | 直す段 |
 |---|---|---|---|---|
@@ -70,18 +70,19 @@
 | G-05 | ステージの表示に、隠す前のリクエストを渡している | `CoreBattlePlaytest.tsx`、`ReplayViewerModal.tsx` から `StagePanel` | 残っている | 2。隠した後の `stageRequests` を渡す |
 | G-06 | 記録に `trump` という置き場がない。読む人に合わせて隠す処理もない | `CanonicalMatchLog.ts` の `CardZoneName`、`MatchLogRecorder.ts` の `validZones`、`ViewerAwareGameEventFormatter.formatCanonicalEvents`（`_viewerPlayerId` を使っていない） | 残っている | 1（置き場の名前。#719 の2）、2（読む人に合わせる） |
 | G-07 | 部品の一覧を渡さないので、新しい兵士を兵士と見ない | `createObservation` を呼ぶ `GraveTopCoordinator`、`LegalPatternGenerator`、`PlayerObservationPresenter`、`CoreBattlePlaytest.tsx`、`ReplayViewerModal.tsx` | 残っている | 2（兵士が増えるのは7だが、切札も同じ引数で渡る） |
-| G-08 | 盤面のハッシュに、パックとレアカードが入っていない | `StateHasher.ts` | 残っている | 1（#718 の2。ハッシュが変わるので、記録の取り直しと1回にまとめる） |
+| G-08 | 盤面のハッシュに、パックとレアカードが入っていない | `StateHasher.ts` | **直した**（#718 の2。フォグの2枚目からも入れた。循環の検出と AI の指紋も同じ） | — |
 | G-09 | 対象に切札を選べない。知らない種類の対象を書くと、**確かめずに通る** | `ActionTargetService.enumerateCandidatesForDefinition`、`ActionRequestValidator.validateActionRequest` | 残っている | 2。知らない種類は止める |
 | G-10 | コスト S と C が、画面の支払いの説明に出ない | `DecisionPanel.tsx` の `formatCostPaymentDisplay` | 残っている | 4（C）、8（S） |
-| G-11 | ① 2枚以上を同時に墓地に移すとき、1枚ずつ動き、最後の1枚が一番上に決まる。公式は「同時なら、移すカードから1枚を選んで一番上に置く」（`common-etc.rst`）。当たるのは2つ。<br>・手札を捨てる効果。**今遊べるエンドの7枚調整も同じ**<br>・コスト DD（クイックオープン）と SS（魔王召喚、巨人召喚）の支払い | `commandHandlers.ts` の `discardCardsHandler`、`CostResolver.ts` の `paySelection` と `pay` | 残っている | 1（#718 の2。番号と記録が変わるので、G-08 と同じ回に） |
-| | ② 世代交代で墓地に移したカードが、記録に出ない | `takeUntilLegacyCardHandler` | 残っている | 1（#718 の2）。「まとめて移す」には変えない（[理由](./work7a_extra_frame_rule_questions.md#6-決まらないが今の動きに合わせるもの)） |
+| G-11 | ① 2枚以上を同時に墓地に移すとき、1枚ずつ動き、最後の1枚が一番上に決まる。公式は「同時なら、移すカードから1枚を選んで一番上に置く」（`common-etc.rst`）。当たるのは2つ。<br>・手札を捨てる効果。**今遊べるエンドの7枚調整も同じ**<br>・コスト DD（クイックオープン）と SS（魔王召喚、巨人召喚）の支払い | `commandHandlers.ts` の `discardCardsHandler`、`CostResolver.ts` の `paySelection` と `pay` | **直した**（#718 の2） | — |
+| | ② 世代交代で墓地に移したカードが、記録に出ない | `takeUntilLegacyCardHandler` | **直した**（#718 の2。1枚ごとに `card.moved` を出す） | —。「まとめて移す」には変えない（[理由](./work7a_extra_frame_rule_questions.md#6-決まらないが今の動きに合わせるもの)） |
 | | ③ 全体に効く除去を1枚ずつ移していた | `moveMatchingUnitsToGraveyardHandler` | **直っている**（まとめて移し、一番上を選ぶ） | — |
 
-G-11① の、コストの直し方
+G-11① の、コストの決め方（#718 の2で、このとおりに直した）
 
 - 1回で払う DD の2枚と、SS の2体は、同時に墓地に移すとみる。**これは AI の読み**で、作者の回答ではない。作者の回答は「コスト D・DD でも暴動が誘発する」「同時に捨てた分で1回」まで（Q-010）。
 - 選ぶのは、払ったとき（効果より先）。公式の文が「カードを墓地へ移すとき」に選ぶと言っているため。
-- 今遊べるアクションに、DD と SS はない。段1では、試験用のアクションで確かめる。
+- 今遊べるアクションに、DD と SS はない。試験用のアクションで確かめてある（`graveTopOnSimultaneousMove.test.ts`）。
+- DD で捨てた2枚の名前は、ステージの Cost 欄（`paidCostSummary`）で相手にも出る。一番上に置かなかった札も出るので、クイックオープンを入れる段で隠す（G-05 と同じ所）。
 
 ### 今回、新しく見つけたもの
 
@@ -163,8 +164,8 @@ G-11① の、コストの直し方
 | `selectUnits` | 対象を取るアクションの中でも、聞くようにする。今は、聞かずに**その対象を選んだことになる**（`EffectInterpreter`）。瞬殺は兵士1体を対象に取るので、墓地に移す自分の兵士を選べず、対象の兵士が選ばれてしまう | 瞬殺 | 5 |
 | `selectUnits` | 1体以上、好きな数、「なし」を選ばせない。装備の対象にできるかの条件 | 瞬殺、幻影、修繕 | 5、6 |
 | `target`（命令の対象） | キーユニット、選んだユニット | スラッシュなど、薙払、騎士召喚 | 4、7 |
-| `discardCards` | まとめて捨てて、一番上を選ぶ（G-11①） | リセット、悪あがき、エンド | 1 |
-| コスト DD・SS の支払い（`CostResolver`） | 同上 | クイックオープン、魔王召喚、巨人召喚 | 1 |
+| `discardCards` | まとめて捨てて、一番上を選ぶ（G-11①） | リセット、悪あがき、エンド | 済み（#718 の2） |
+| コスト DD・SS の支払い（`CostResolver`） | 同上 | クイックオープン、魔王召喚、巨人召喚 | 済み（#718 の2） |
 | `moveCard`、`moveUnitCardsToZoneTop` | ライフの一番上と一番下を選べる | ドレイン、先読み | 6、7 |
 | `shuffleZone` | ライフのほかの領域 | 魔王召喚、巨人召喚 | 8 |
 

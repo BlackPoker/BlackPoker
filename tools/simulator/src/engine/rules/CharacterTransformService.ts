@@ -207,7 +207,8 @@ export class CharacterTransformService {
       } else {
         // 2枚以上構成 (装備兵など): 各カードを1枚ずつ別個の防壁に分裂 (Split)
         // 元の unitId は消滅し、確定的な新規 unitId を各防壁に付与
-        resultingUnits = sourceUnit.cards.map((c: any) => {
+        // ID は、元のユニットの ID と、分かれた順番で作る（札の ID は入れない。#718）
+        resultingUnits = sourceUnit.cards.map((c: any, index: number) => {
           const bulwarkComp = resolveComponentForUnit({
             cards: [{ ...c, face: "down" }],
             face: "down",
@@ -226,7 +227,7 @@ export class CharacterTransformService {
           const bulwarkKind = bulwarkComp.display?.kind || bulwarkComp.properties?.kind || "防壁";
 
           return {
-            unitId: `${sourceUnit.unitId}-split-${c.id}`,
+            unitId: `${sourceUnit.unitId}-split-${index + 1}`,
             kind: bulwarkKind,
             componentId: bulwarkComp.id,
             state: requestedState,

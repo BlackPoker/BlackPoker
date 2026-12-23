@@ -4,6 +4,7 @@ import { CommandRegistry, CommandContext } from "../../engine/rules/CommandRegis
 import { TriggerProcessingCoordinator } from "../../engine/rules/TriggerProcessingCoordinator";
 import { RulePackage } from "../../domain/rules/RulePackage";
 import { GraveTopCoordinator } from "../../engine/rules/GraveTopCoordinator";
+import { MatchLogRecorder } from "../../engine/log/MatchLogRecorder";
 import * as path from "path";
 
 describe("Next Generation Triggered Action Integration Test (New YAML)", () => {
@@ -91,6 +92,34 @@ describe("Next Generation Triggered Action Integration Test (New YAML)", () => {
     // ライフに残っているもの：
     expect(state.players.p1.life.length).toBe(1);
     expect(state.players.p1.life[0].rank).toBe("Joker");
+  });
+
+  it("ライフから動いた札が、墓地へも手札へも、動いた順に1枚ずつ記録に出る (#718)", () => {
+    const card = (id: string, rank: string, value: number) => ({ id, suit: "S", rank, value });
+    const state: any = {
+      players: {
+        p1: {
+          life: [card("life-2", "2", 2), card("life-7", "7", 7), card("life-K", "K", 13), card("life-3", "3", 3)],
+          hand: [], fog: [], grave: [],
+          field: [{ unitId: "u-J", componentId: "character.soldier", state: "charge", cards: [card("c-J", "J", 11)], labels: [] }],
+        },
+      },
+    };
+    const registry = new CommandRegistry();
+    registry.logRecorder = new MatchLogRecorder({ matchId: "next-generation" });
+    registry.execute("moveToGraveyard", { target: "target" }, { state, playerKey: "p1", targetComponent: state.players.p1.field[0], actions: rulePackage.actions });
+    new TriggerProcessingCoordinator().processPendingTriggers(state, rulePackage, registry);
+
+    const events = registry.logRecorder.getEvents() as any[];
+    const { requestId } = events.find((e) => e.type === "request.resolved" && e.actionRef === "action.nextGeneration");
+    const moved = events.filter((e) => e.type === "card.moved" && e.from.zone === "life");
+    expect(moved.map((e) => [e.cardId, e.to.zone, e.to.playerId, e.cause?.requestId])).toEqual([
+      ["life-2", "grave", "p1", requestId],
+      ["life-7", "grave", "p1", requestId],
+      ["life-K", "hand", "p1", requestId],
+    ]);
+    expect(state.players.p1.life.map((c: any) => c.id)).toEqual(["life-3"]);
+    expect(state.players.p1.graveTopCardId).toBe("life-7");
   });
 
   it("should NOT trigger nextGeneration when a normal card (5) goes to grave (Test B)", () => {

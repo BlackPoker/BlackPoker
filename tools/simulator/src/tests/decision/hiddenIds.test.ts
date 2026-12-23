@@ -9,7 +9,7 @@ import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { hideUnitIds, revealUnitIds } from "../../engine/decision/hiddenNames";
 import { BattleRelationPresenter } from "../../ui/game/BattleRelationPresenter";
 import { StageTargetPresenter } from "../../ui/game/StageTargetPresenter";
-import { allCardIds, findLeaks, idsIn, visibleCardIds } from "./hiddenIdLeak";
+import { allCardIds, cardIds, cardNamesIn, findLeaks, idsIn, requestText, shownByEffect, visibleCardIds, withOtherHiddenCards } from "./hiddenIdLeak";
 
 const catalog = loadRegulationCatalogForBrowser();
 const fullRulePackage = loadRulePackageForBrowser();
@@ -45,6 +45,11 @@ function choose(request: DecisionRequest, random: SeededRandom): number {
 
 const down = (unit: any) => unit.face === "down";
 
+/** 盤面にあるユニットとフォグの ID を、置き場を決め打ちせずに全部集める */
+const unitIds = (state: any): string[] =>
+  Object.values<any>(state.players).flatMap((player) => Object.values<any>(player)).filter(Array.isArray).flat()
+    .flatMap((entry: any) => [entry?.unitId, entry?.fogId]).filter(Boolean);
+
 describe("見えない札の ID は、AI と画面に渡すデータに出ない (#718)", () => {
   it.each([
     ["light-pack", 6],
@@ -60,6 +65,9 @@ describe("見えない札の ID は、AI と画面に渡すデータに出ない
       for (let step = session.advance(), n = 0; n < 250 && step.type === "WAITING_FOR_DECISION"; n++) {
         const { request } = step;
         findLeaks(session, request, known).forEach((leak) => leaks.add(leak));
+        cardNamesIn(session, request).forEach((name) => leaks.add(`${request.source.type} の文: ${name}`));
+        if (new Set(request.patterns.map((p) => p.patternId)).size !== request.patterns.length) leaks.add(`手の名前が重なっている: ${request.source.type}`);
+        idsIn(unitIds(session.state), known).forEach((id) => leaks.add(`エンジンが付けたユニットの ID に札の ID が入っている: ${id}`));
 
         // 確かめたい場面を、両方の席で本当に通ったかを数える
         const me = request.playerId;
@@ -81,9 +89,73 @@ describe("見えない札の ID は、AI と画面に渡すデータに出ない
   }, 60000);
 });
 
+/** 同じ手を選び、次の依頼を返す。相手の見えない札を入れ替えた写しでも同じ手を選び、次の依頼が同じかを調べる */
+function submitBoth(session: GameSession, selectedPatternRef: number): { step: ReturnType<GameSession["advance"]>; compared?: string; same?: boolean } {
+  const before = GameSession.fromSnapshot(JSON.parse(JSON.stringify(session.createSnapshot())), session.rulePackage);
+  const submit = (s: GameSession) => {
+    const { decisionId, stateVersion } = s.pendingDecision!;
+    return s.submitDecision({ decisionId, stateVersion, selectedPatternRef });
+  };
+  const { playerId, patterns } = session.pendingDecision!;
+  const isPass = patterns[selectedPatternRef]?.kind === "PASS";
+  const step = submit(session);
+  if (step.type !== "WAITING_FOR_DECISION") return { step };
+  const viewer = step.request.playerId;
+  if (playerId !== viewer && !isPass) return { step }; // 相手が選んだ手には、相手の札そのものが入っているので、写しでは同じ手にならない
+
+  const { copy, swapped } = withOtherHiddenCards(before, viewer);
+  // 入れ替えた札が、この手で見えるようになったか墓地へ動いたとき（ブロックした防壁のダメージ判定など）は、違って当たり前
+  const shown = new Set([...visibleCardIds(session.state, viewer, session.resolvingRequest), ...shownByEffect(session), ...Object.values<any>(session.state.players).flatMap((p) => cardIds(p.grave))]);
+  if (swapped.length < 2 || swapped.some((id) => shown.has(id))) return { step };
+  const other = submit(copy);
+  const same = other.type === "WAITING_FOR_DECISION" && requestText(other.request) === requestText(step.request);
+  return { step, compared: step.request.source.type, same };
+}
+
+describe("相手の見えない札を入れ替えても、選ぶ人に渡す依頼の全部が1文字も変わらない (#718)", () => {
+  it.each([["pro-rarePack", 4], ["standard-pack", 4], ["mast-strategy", 4]])("%s の対戦を進め、1手ごとに入れ替えて比べる", (regulationId, matches) => {
+    const compared: Record<string, number> = {};
+    const different: string[] = [];
+    for (let seed = 21; seed < 21 + matches; seed++) {
+      const session = start(regulationId, seed);
+      const random = new SeededRandom(seed);
+      let step = session.advance();
+      for (let n = 0; n < 200 && step.type === "WAITING_FOR_DECISION"; n++) {
+        const result = submitBoth(session, choose(step.request, random));
+        step = result.step;
+        if (result.compared) compared[result.compared] = (compared[result.compared] ?? 0) + 1;
+        if (result.same === false) different.push(`${seed} の ${n} 手目 ${result.compared}`);
+      }
+    }
+    expect(different).toEqual([]);
+    expect(compared.ACTION_REQUEST).toBeGreaterThan(100);
+    expect(compared.EFFECT_RESOLUTION).toBeGreaterThan(10);
+  }, 120000);
+
+  it("対象変更：元のアクションを使った人の伏せた防壁の中身が、選ぶ人の一覧の文に出ない", () => {
+    const { session, me, foe, real } = bulwarkScene();
+    play(session, "action.destroyBulwark", fieldName(session, foe, real[1]));
+    play(session, "PASS");
+    play(session, "action.changeTarget");
+    play(session, "PASS");
+    const { request } = session.advance() as any;
+    const { step, compared, same } = submitBoth(session, request.patterns.findIndex((p: any) => p.kind === "PASS"));
+    if (step.type !== "WAITING_FOR_DECISION") throw new Error("判断を待っていない");
+    expect(step.request.playerId).toBe(foe);
+    expect([compared, same]).toEqual(["EFFECT_RESOLUTION", true]);
+    expect(cardNamesIn(session, step.request)).toEqual([]);
+    // 選ぶ人の場の防壁の中身は、選ぶ人には見せる
+    const mine = session.state.players[me].field.find(down);
+    const labels = step.request.catalog.targetSelections.map((t) => t.displayName);
+    expect(labels.some((l) => l!.includes("防壁") && l!.includes("["))).toBe(true);
+    expect(step.request.catalog.targetSelections.find((t) => t.targetUnitId === fieldName(session, me, mine.unitId))!.displayName).not.toContain("[");
+  });
+});
+
 /**
  * 手番のプレイヤー me が「防壁破壊」、相手 foe が「対象変更」と「帰還」を使える場面。
- * foe の場には、伏せた防壁が3枚ある（開始時の1枚と、ここで足す2枚。足す2枚の ID は、対戦中に出した防壁と同じで、札の ID を含む）。
+ * foe の場には、伏せた防壁が3枚ある（開始時の1枚と、ここで足す2枚）。
+ * 足す2枚の ID には、わざと札の ID を入れてある。エンジンが付ける ID には入らないが、もし入っていても、渡す前に隠れることを確かめる。
  */
 function bulwarkScene() {
   const session = start("pro-rarePack", 3);
@@ -202,6 +274,19 @@ describe("隠した名前で選んでも、エンジンは正しいユニット�
     const resumed = GameSession.fromSnapshot(JSON.parse(JSON.stringify(session.createSnapshot())), session.rulePackage);
     play(resumed, "action.destroyBulwark", fieldName(session, foe, real[1]));
     expect(resumed.state.stage.requests[0].targets[0].unitId).toBe(real[1]);
+  });
+
+  it("対象変更：選んでいる途中で保存して再開しても、対象が変わる", () => {
+    const { session, me, foe, real } = bulwarkScene();
+    const mine = session.state.players[me].field.find(down).unitId;
+    play(session, "action.destroyBulwark", fieldName(session, foe, real[1]));
+    play(session, "PASS");
+    play(session, "action.changeTarget");
+    play(session, "PASS");
+    play(session, "PASS");
+    const resumed = GameSession.fromSnapshot(JSON.parse(JSON.stringify(session.createSnapshot())), session.rulePackage);
+    play(resumed, "EFFECT_SELECTION", fieldName(session, me, mine));
+    expect(resumed.state.stage.requests[0].targets[0].unitId).toBe(mine);
   });
 
   it("対象変更：効果の途中の選択でも正しく直る", () => {

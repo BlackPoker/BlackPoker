@@ -1,6 +1,6 @@
 import type { EffectInterpreter } from "./EffectInterpreter";
 import { ActionDefinition } from "../../domain/rules/RulePackage";
-import { getZoneEntries, iterateZoneCards, PLAYER_ZONES } from "../../domain/rules/PlayerZones";
+import { iterateZoneCards } from "../../domain/rules/PlayerZones";
 import { getOpponentPlayerKey, findUnitOwnerPlayerKey, resolveEffectPlayerKey } from "./playerUtils";
 import {
   isSoldierType,
@@ -30,6 +30,7 @@ import { calculateDamageJudge, applyDamageJudgeResult, cleanupTransientBattleSta
 import { isCardInGameZones, isSamePrintedCard, isCanonicalPrintedCard, isJokerCard, rankToValue } from "./cardUtils";
 import { deriveRuntimeShuffleSeed, shuffleDeterministic } from "../random/DeterministicShuffle";
 import { SeededRandom } from "../random/RandomSource";
+import { createUnitId } from "./unitIds";
 
 
 /**
@@ -82,9 +83,8 @@ export function createFogHandler(
       }
     }
 
-    const cardIdPart = keyCards.length > 0 ? `-${keyCards.map((c) => c.id).join("_")}` : "";
     const newFog = {
-      fogId: `fog-${context.playerKey}-${component}${cardIdPart}-${context.state.stateVersion || 1}`,
+      fogId: createUnitId(context.state, context.playerKey, "fog"),
       componentId: component,
       card: keyCards[0], // 互換性のため代表カード
       cards: keyCards,   // 複数キーカード
@@ -102,26 +102,25 @@ export function createFogHandler(
  * SSOT: labels / kind はコンポーネント定義（ComponentDefinition）を正とします。
  */
 export function buildFieldUnitFromComponent(params: {
+  /** 対戦の中で作るときは、createUnitId で作って必ず渡す（省けるのは、試験でユニットを1つだけ作るとき） */
+  unitId?: string;
   componentId: string;
   playerKey: string;
   card?: any;
   face?: "up" | "down" | string;
   state?: "charge" | "drive" | string;
   components?: readonly any[];
-  stateVersion?: number;
   turnCount?: number;
-  disambiguator?: string | number;
 }): any {
   const {
     componentId,
     playerKey,
+    unitId = `unit-${playerKey}-${componentId}`,
     card,
     face = "up",
     state = "charge",
     components,
-    stateVersion = 1,
     turnCount = 1,
-    disambiguator,
   } = params;
 
   // コンポーネント定義から kind, labels を動的に解決
@@ -130,10 +129,6 @@ export function buildFieldUnitFromComponent(params: {
   // labels は Component Definition を SSOT とする
   const rawLabels = compDef?.properties?.labels || compDef?.display?.labels;
   const labels = Array.isArray(rawLabels) ? [...rawLabels] : ["攻撃", "防御"];
-
-  const cardIdPart = card?.id ? `-${card.id}` : "";
-  const disamPart = disambiguator !== undefined ? `-${disambiguator}` : "";
-  const unitId = `unit-${playerKey}-${componentId}${cardIdPart}${disamPart}-${stateVersion}`;
 
   return {
     unitId,
@@ -204,13 +199,13 @@ export function summonUnitHandler(effectInterpreter?: EffectInterpreter): Comman
     }
 
     const newUnit = buildFieldUnitFromComponent({
+      unitId: createUnitId(context.state, context.playerKey),
       componentId: targetComponent,
       playerKey: context.playerKey,
       card: unitCard,
       face: face || "up",
       state: state || "charge",
       components: context.components,
-      stateVersion: context.state.stateVersion || 1,
       turnCount: context.state.turnCount ?? 1,
     });
 
@@ -340,15 +335,14 @@ export function deployTopCardsAsUnitsHandler(effectInterpreter: EffectInterprete
       if (!card) break;
 
       const newUnit = buildFieldUnitFromComponent({
+        unitId: createUnitId(context.state, targetPlayerKey),
         componentId: component,
         playerKey: targetPlayerKey,
         card,
         face,
         state,
         components: context.components,
-        stateVersion: context.state.stateVersion || 1,
         turnCount: context.state.turnCount ?? 1,
-        disambiguator: i,
       });
 
       targetPlayer.field.push(newUnit);
@@ -511,15 +505,14 @@ export function deploySelectedCardsAsUnitsHandler(effectInterpreter: EffectInter
       );
 
       const newUnit = buildFieldUnitFromComponent({
+        unitId: createUnitId(context.state, targetPlayerKey),
         componentId: unitCompDef.id,
         playerKey: targetPlayerKey,
         card: removedCard,
         face,
         state,
         components: context.components,
-        stateVersion: context.state.stateVersion || 1,
         turnCount: context.state.turnCount ?? 1,
-        disambiguator: i,
       });
 
       targetPlayer.field.push(newUnit);
@@ -862,14 +855,9 @@ export function discardCardsHandler(
         },
         context
       );
-      GraveTopCoordinator.addCardToGrave(
-        player,
-        card,
-        context.state,
-        playerKey,
-        context.logRecorder
-      );
     }
+    // 同時に墓地へ移す（2枚以上なら、持ち主が一番上を選ぶ）
+    GraveTopCoordinator.addCardsBatchToGrave(player, discarded, context.state, playerKey, context.logRecorder);
   };
 }
 
@@ -928,12 +916,32 @@ export function setAllUnitStateHandler(
 }
 
 /**
- * takeUntilLegacyCard: Joker,A,J,Q,Kが出るまでライフをめくる
+ * takeUntilLegacyCard: Joker,A,J,Q,Kが出るまでライフをめくる (1枚ずつ移し、1枚ごとに cardMoved イベントを発行)
  */
-export function takeUntilLegacyCardHandler(): CommandHandler {
+export function takeUntilLegacyCardHandler(effectInterpreter?: EffectInterpreter): CommandHandler {
   return (args, context) => {
     const player = context.state.players[context.playerKey];
     if (!player) throw new Error(`プレイヤーが見つかりません: ${context.playerKey}`);
+
+    const notifyMoved = (card: any, toZone: "grave" | "hand") =>
+      effectInterpreter?.dispatchEvent(
+        {
+          type: "cardMoved",
+          payload: {
+            card,
+            fromZone: "life",
+            toZone,
+            playerKey: context.playerKey,
+            cause: {
+              type: "effect",
+              command: "takeUntilLegacyCard",
+              actionId: context.currentAction?.id || context.currentRequest?.actionId,
+              requestId: context.currentRequest?.id,
+            },
+          },
+        },
+        context
+      );
 
     const legacyRanks = ["Joker", "A", "J", "Q", "K"];
 
@@ -955,36 +963,12 @@ export function takeUntilLegacyCardHandler(): CommandHandler {
       if (legacyRanks.includes(card.rank)) {
         // Joker,A,J,Q,K が出たら手札に加えて終了
         player.hand.push(card);
+        notifyMoved(card, "hand");
         break;
       } else {
         // 違えば墓地に送る
         const unit = {
-          unitId: (() => {
-            const existing = new Set<string>();
-            const players = context.state?.players || {};
-            for (const pKey of Object.keys(players)) {
-              const p = players[pKey];
-              if (!p) continue;
-              for (const zone of PLAYER_ZONES) {
-                for (const u of getZoneEntries(p, zone)) {
-                  if (typeof u?.unitId === "string") existing.add(u.unitId);
-                }
-              }
-            }
-            const requestId =
-              context.currentRequest?.id ||
-              (context.currentRequest as any)?.requestId ||
-              `seq-${context.state?.nextRequestSeq ?? 0}`;
-            const stateVer = context.state?.stateVersion ?? context.state?.version ?? 1;
-            const baseId = `unit-grave-${context.playerKey}-${requestId}-v${stateVer}-${card.id}`;
-            let candidate = baseId;
-            let dup = 2;
-            while (existing.has(candidate)) {
-              candidate = `${baseId}#${dup}`;
-              dup++;
-            }
-            return candidate;
-          })(),
+          unitId: createUnitId(context.state, context.playerKey),
           kind: "一般兵",
           cards: [card],
           labels: []
@@ -996,6 +980,7 @@ export function takeUntilLegacyCardHandler(): CommandHandler {
           context.playerKey,
           context.logRecorder
         );
+        notifyMoved(card, "grave");
       }
     }
   };
@@ -2899,15 +2884,14 @@ export function recruitUnitsFromLifeHandler(
         const componentId = targetCompDef?.id || "character.soldier";
 
         const soldierUnit = buildFieldUnitFromComponent({
+          unitId: createUnitId(context.state, context.playerKey),
           componentId,
           playerKey: context.playerKey,
           card,
           face: "up",
           state: "drive",
           components: context.components,
-          stateVersion: context.state.stateVersion || 1,
           turnCount: context.state.turnCount ?? 1,
-          disambiguator: i,
         });
         player.field.push(soldierUnit);
         if (effectInterpreter) {

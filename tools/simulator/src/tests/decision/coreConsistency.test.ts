@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { resumeTwist } from "../rules-vnext/twistChoice";
 import * as path from "path";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
 import { RulePackage } from "../../domain/rules/RulePackage";
@@ -97,8 +98,8 @@ describe("Core Architecture Consistency Tests (Phase 16.5)", () => {
     expect(state.players.p1.hand.length).toBe(0);
 
     // C: resolveTopRequest 実行時に二重支払いは発生せず、未配置キーカードが墓地へ移る
-    const resolveResult = registry.resolveTopRequest(context);
-    expect(resolveResult?.type).toBe("COMPLETED");
+    const resolveResult = resumeTwist(registry, registry.resolveTopRequest(context), "drive");
+    expect(resolveResult.type).toBe("COMPLETED");
     expect(req.status).toBe("resolved");
     expect(state.players.p1.hand.length).toBe(0); // 二重消費なし
     expect(state.players.p1.grave.length).toBe(2); // コスト + キーカード

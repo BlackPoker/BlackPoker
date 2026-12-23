@@ -178,7 +178,9 @@ function drainResolutionDecisions(
   registry: CommandRegistry,
   initialResult: any,
   context: CommandContext,
-  matchSeed: number = 1
+  matchSeed: number = 1,
+  /** 選択肢の値。同じ値の選択肢があれば、それを選ぶ（なければ先頭） */
+  preferredValue?: string
 ) {
   let result = initialResult;
   while (result && result.type === "WAITING_FOR_DECISION") {
@@ -212,7 +214,12 @@ function drainResolutionDecisions(
       if (patterns.length === 0) {
         throw new Error(`シナリオ実行中の中断判断に合法パターンが存在しません: ${decisionRequest?.source?.type}`);
       }
-      const chosenPattern = patterns[0];
+      const chosenPattern =
+        patterns.find(
+          (p: any) =>
+            preferredValue !== undefined &&
+            decisionRequest.catalog?.effectSelections?.[p.effectSelectionRef]?.selectedValues?.[0] === preferredValue
+        ) ?? patterns[0];
       let selectedValues: readonly string[] | undefined;
       let assignments: readonly any[] | undefined;
       let targetSelection: any;
@@ -253,10 +260,11 @@ function executeActionWithDecisions(
 function resolveTopRequestWithDecisions(
   registry: CommandRegistry,
   context: CommandContext,
-  matchSeed: number = 1
+  matchSeed: number = 1,
+  preferredValue?: string
 ) {
   const initialResult = registry.resolveTopRequest(context);
-  return drainResolutionDecisions(registry, initialResult, context, matchSeed);
+  return drainResolutionDecisions(registry, initialResult, context, matchSeed, preferredValue);
 }
 
 async function runUpScenario(rulePackage: any) {
@@ -796,7 +804,7 @@ async function runCounterScenario(rulePackage: any) {
 
 async function runTwistScenario(rulePackage: any) {
   header("シナリオ6: 「ツイスト」（キャラクターのチャージ/ドライブ状態切替）");
-  console.log("概要: Player A が「ツイスト」を一般兵（soldier-1, チャージ状態）を対象としてステージに積みます。解決時、コスト D を支払い、一般兵の状態がドライブ（drive）状態に切り替わることを検証します。");
+  console.log("概要: Player A が「ツイスト」を一般兵（soldier-1, チャージ状態）を対象としてステージに積みます。リクエストのときにコスト D を支払い、解決時に Player A がドライブ状態を選んで、一般兵がドライブ（drive）状態になることを検証します。");
 
   const twistAction = rulePackage.actions.find((a: any) => a.id === "action.twist");
   if (!twistAction) throw new Error("action.twist が見つかりません");
@@ -847,7 +855,7 @@ async function runTwistScenario(rulePackage: any) {
 
   subHeader("ステージ上のリクエストを解決");
   console.log(`\n--- ツイスト (ID: ${req.id}) の解決 ---`);
-  resolveTopRequestWithDecisions(registry, context, 6);
+  resolveTopRequestWithDecisions(registry, context, 6, "drive");
 
   subHeader("最終状態");
   logState(state);

@@ -144,14 +144,14 @@ describe("AI Self-Play Foundation, State Hash v2 & Decision Trace v2 Tests (BP-S
     };
 
     // 49.A: deep clone 同 Hash
-    it("produces identical hash (sh2-...) for deep-cloned state", () => {
+    it("produces identical hash (sh3-...) for deep-cloned state", () => {
       const cloned = JSON.parse(JSON.stringify(baseState));
       const hash1 = StateHasher.hash(baseState);
       const hash2 = StateHasher.hash(cloned);
 
       expect(hash1).toBe(hash2);
-      expect(hash1.startsWith("sh2-")).toBe(true);
-      expect(StateHasher.VERSION).toBe(2);
+      expect(hash1.startsWith("sh3-")).toBe(true);
+      expect(StateHasher.VERSION).toBe(3);
     });
 
     // 49.B: object property order 差同 Hash
@@ -574,7 +574,7 @@ describe("AI Self-Play Foundation, State Hash v2 & Decision Trace v2 Tests (BP-S
   // --------------------------------------------------------------------------
   describe("Decision Trace v2 & Deterministic Re-execution Tests", () => {
     // 49.N: 同一 seed -> Logical Trace 一致
-    it("produces identical Decision Trace v2, logicalDecisionId, logicalPatternKey and state hashes (sh2) for identical seeds", () => {
+    it("produces identical Decision Trace v2, logicalDecisionId, logicalPatternKey and state hashes (sh3) for identical seeds", () => {
       const SEED_P1 = 1001;
       const SEED_P2 = 2002;
 
@@ -607,9 +607,9 @@ describe("AI Self-Play Foundation, State Hash v2 & Decision Trace v2 Tests (BP-S
       expect(result1.totalDecisions).toBe(result2.totalDecisions);
       expect(result1.turnCount).toBe(result2.turnCount);
 
-      // Final State Hash の一致 (sh2-...)
+      // Final State Hash の一致 (sh3-...)
       expect(result1.finalStateHash).toBeDefined();
-      expect(result1.finalStateHash?.startsWith("sh2-")).toBe(true);
+      expect(result1.finalStateHash?.startsWith("sh3-")).toBe(true);
       expect(result1.finalStateHash).toBe(result2.finalStateHash);
 
       // Decision Trace レコードの検証
@@ -635,7 +635,7 @@ describe("AI Self-Play Foundation, State Hash v2 & Decision Trace v2 Tests (BP-S
 
         // State Hash v2 の一致
         expect(rec1.stateHash).toBe(rec2.stateHash);
-        expect(rec1.stateHash.startsWith("sh2-")).toBe(true);
+        expect(rec1.stateHash.startsWith("sh3-")).toBe(true);
 
         // 全 legal pattern に logicalPatternKey が存在
         for (const lp of rec1.legalPatterns) {

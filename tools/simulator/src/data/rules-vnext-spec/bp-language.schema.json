@@ -334,7 +334,7 @@
                   "x-notes": ["原因が記録されない動きもある。そのときは、書いた条件に合わず、誘発しない。"],
                   "properties": {
                     "actionId": { "type": "string", "x-ref": "action", "description": "原因のアクション。", "x-notes": ["コストで動いたカード、キーカードとして出したカード、ダメージ判定でブロックされずに与えたダメージのカードと、`dealDamage`・`discardCards`・`createFog`・`mountUnit`・`moveUnitCardsToZoneTop` で動いたカードには、記録がない。"] },
-                    "command": { "enum": ["judgeDamage", "summonUnit", "deployTopCardsAsUnits", "deploySelectedCardsAsUnits", "mountUnit", "recruitUnitsFromLife", "playBlackjack"], "description": "原因の命令。記録があるのは、この7つだけ。" }
+                    "command": { "enum": ["judgeDamage", "summonUnit", "deployTopCardsAsUnits", "deploySelectedCardsAsUnits", "mountUnit", "recruitUnitsFromLife", "playBlackjack", "takeUntilLegacyCard"], "description": "原因の命令。記録があるのは、この8つだけ。" }
                   }
                 },
                 "combat": {

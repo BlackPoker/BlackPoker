@@ -446,7 +446,7 @@ export class OfficialRegulationMatchSetup {
         } else {
           // 不適格カードは墓地へ送り再試行 (決定論的 ID 生成)
           player.grave.push({
-            unitId: `unit-preset-discard-${playerKey}-${candidateCard.id}-${discardIndex}`,
+            unitId: `unit-preset-discard-${playerKey}-${discardIndex}`,
             id: candidateCard.id,
             suit: candidateCard.suit,
             rank: candidateCard.rank,

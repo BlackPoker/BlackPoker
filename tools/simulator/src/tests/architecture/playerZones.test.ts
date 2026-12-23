@@ -88,9 +88,6 @@ interface Walker {
   readonly except?: Partial<Record<Place, string>>;
 }
 
-const KEEP_HASH = "足すと、記録してある盤面のハッシュ（sh2-）が変わる。別の Issue で版を上げて直す";
-const KEEP_CYCLE = "足すと、記録してある循環の検出の結果が変わる。別の Issue で直す";
-
 const WALKERS: Record<string, Walker> = {
   "カードを探す（isCardInGameZones）": {
     sees: (before, after) => !isCardInGameZones(CARD.id, before) && isCardInGameZones(CARD.id, after),
@@ -111,30 +108,26 @@ const WALKERS: Record<string, Walker> = {
   },
   "盤面のハッシュ（StateHasher）": {
     sees: (before, after) => StateHasher.hash(before) !== StateHasher.hash(after),
-    except: { pack: KEEP_HASH, rareCards: KEEP_HASH, fogSecondCard: KEEP_HASH },
   },
   "循環の検出（CycleStateFingerprint）": {
     sees: (before, after) => CycleStateFingerprint.compute(before) !== CycleStateFingerprint.compute(after),
-    except: { pack: KEEP_CYCLE, rareCards: KEEP_CYCLE, fogSecondCard: KEEP_CYCLE },
   },
   "持ち主から見た盤面（ObservationFactory）": {
     sees: (_before, after) =>
       JSON.stringify(ObservationFactory.createObservation(after, "p1").players).includes(CARD.id),
     except: { life: "ライフは、持ち主にも枚数しか見えない" },
   },
-  "AI の盤面の指紋（computeSgf1）": {
+  "AI の盤面の指紋（computeSgf2）": {
     sees: (before, after) =>
-      SemanticFingerprintCalculator.computeSgf1(before) !== SemanticFingerprintCalculator.computeSgf1(after),
-    except: { fogSecondCard: "足すと、記録してある指紋（sgf1）が変わる。別の Issue で直す" },
+      SemanticFingerprintCalculator.computeSgf2(before) !== SemanticFingerprintCalculator.computeSgf2(after),
   },
-  "AI の観測の指紋（computePof2）": {
+  "AI の観測の指紋（computePof3）": {
     sees: (before, after) => {
       const [a, b] = [before, after].map((state) =>
-        SemanticFingerprintCalculator.computePof2(ObservationFactory.createObservation(state, "p1"))
+        SemanticFingerprintCalculator.computePof3(ObservationFactory.createObservation(state, "p1"))
       );
       return a !== b;
     },
-    except: { fogSecondCard: "足すと、記録してある指紋（pof2）が変わる。別の Issue で直す" },
   },
   "起動条件の枚数（zoneCount）": {
     sees: (before, after, place) => {

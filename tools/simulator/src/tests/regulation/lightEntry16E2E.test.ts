@@ -83,7 +83,7 @@ describe("Official Light + Entry16 Headless E2E Tests (AT 43-50)", () => {
 
     // 終了状態または進行状態の StateHash v2 が得られること
     if (result.finalStateHash) {
-      expect(result.finalStateHash.startsWith("sh2-")).toBe(true);
+      expect(result.finalStateHash.startsWith("sh3-")).toBe(true);
     }
 
     // 決着が付いた場合の検証
