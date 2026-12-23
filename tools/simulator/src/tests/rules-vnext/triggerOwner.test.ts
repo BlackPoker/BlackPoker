@@ -102,7 +102,7 @@ describe("誘発したアクションのコントローラーは、そのアク�
       hand: [card(`${key}-hand`, "H", "9", 9)],
       field: [] as any[],
       fog: [],
-      trump: [] as any[],
+      trumps: [] as any[],
       grave: [],
     });
     const state: any = {
@@ -140,7 +140,7 @@ describe("誘発したアクションのコントローラーは、そのアク�
   };
 
   const putTrump = (state: any, player: string, componentId: string) =>
-    state.players[player].trump.push({ id: `${player}-${componentId}`, componentId, name: componentId, face: "up", zone: "trump" });
+    state.players[player].trumps.push({ id: `${player}-${componentId}`, componentId, name: componentId, face: "up", zone: "trumps" });
 
   describe.each(PLAYERS)("%s のターン", (turn) => {
     const nonTurn = other(turn);

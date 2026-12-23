@@ -28,11 +28,11 @@ actions:
       trigger: triggered
       speed: immediate
       timing: quick
-      controller: turnPlayer
-      definitionOwner: turnPlayer
     triggerCondition:
       event: actionResolved
       condition:
+        turnRelation:
+          relation: turnPlayer
         actionId: action.end
     effect:
       - selectCards:
@@ -53,11 +53,11 @@ actions:
       trigger: triggered
       speed: immediate
       timing: quick
-      controller: turnPlayer
-      definitionOwner: turnPlayer
     triggerCondition:
       event: actionResolved
       condition:
+        turnRelation:
+          relation: turnPlayer
         actionId: action.end
     effect:
       - selectCards:
@@ -76,11 +76,11 @@ actions:
       trigger: triggered
       speed: immediate
       timing: quick
-      controller: turnPlayer
-      definitionOwner: turnPlayer
     triggerCondition:
       event: actionResolved
       condition:
+        turnRelation:
+          relation: turnPlayer
         actionId: action.testPick
     effect:
       - selectCards:
@@ -99,11 +99,11 @@ actions:
       trigger: triggered
       speed: immediate
       timing: quick
-      controller: turnPlayer
-      definitionOwner: turnPlayer
     triggerCondition:
       event: actionResolved
       condition:
+        turnRelation:
+          relation: turnPlayer
         actionId: action.end
     effect:
       - selectCards:
@@ -123,11 +123,11 @@ actions:
       trigger: triggered
       speed: immediate
       timing: quick
-      controller: turnPlayer
-      definitionOwner: turnPlayer
     triggerCondition:
       event: actionResolved
       condition:
+        turnRelation:
+          relation: turnPlayer
         actionId: action.end
     effect:
       - if:
@@ -146,11 +146,11 @@ actions:
       trigger: triggered
       speed: immediate
       timing: quick
-      controller: turnPlayer
-      definitionOwner: turnPlayer
     triggerCondition:
       event: actionResolved
       condition:
+        turnRelation:
+          relation: turnPlayer
         actionId: action.end
     effect:
       - selectCards:
@@ -194,6 +194,8 @@ actions:
     triggerCondition:
       event: actionResolved
       condition:
+        turnRelation:
+          relation: nonTurnPlayer
         actionId: action.testDirect
     effect:
       - selectCards:
@@ -232,6 +234,8 @@ actions:
     triggerCondition:
       event: cardMoved
       condition:
+        turnRelation:
+          relation: turnPlayer
         fromZone: hand
         toZone: request
     effect:
