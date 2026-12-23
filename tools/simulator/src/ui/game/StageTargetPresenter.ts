@@ -29,6 +29,19 @@ export function getStageRequestDisplayIndex(
 }
 
 /**
+ * 対象の文にある「Stage TOP [req-3]」「Stage [req-2]」を、ステージの表示と同じ「STAGE TOP」「STAGE #1」に置き換える。
+ * 依頼の文（対戦 AI と再生も読む）は変えずに、画面に出すときだけ使う。ステージにない ID は、そのまま残す。
+ */
+export function withStageNumbers(text: string, stageRequestIds: readonly string[] = []): string {
+  return text.replace(/Stage (?:TOP )?\[([^\]]+)\]/g, (original, requestId) => {
+    const index = stageRequestIds.indexOf(requestId);
+    if (index < 0) return original;
+    const { isTop, label } = getStageRequestDisplayIndex(index, stageRequestIds.length);
+    return isTop ? "STAGE TOP" : label;
+  });
+}
+
+/**
  * UI Presentation 専用の Stage Target 解決プレゼンター。
  * domain/rules/RulePackage の ActionRequest / ActionRequestTarget 正式契約を直接使用し、
  * 保存済み canonical identity から人間が判別可能な番号（Unit: battleRelationMap, Request: STAGE #N / TOP）へ純粋変換します。

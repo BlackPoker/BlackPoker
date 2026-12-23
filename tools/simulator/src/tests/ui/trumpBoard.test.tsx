@@ -11,6 +11,7 @@ import { BattleRelationPresenter } from "../../ui/game/BattleRelationPresenter";
 import { PlayerObservationPresenter } from "../../ui/game/PlayerObservationPresenter";
 import { PlayerBoard } from "../../ui/game/PlayerBoard";
 import { StagePanel } from "../../ui/game/StagePanel";
+import { FogDetailPopover } from "../../ui/game/FogDetailPopover";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
 import { GameSession } from "../../engine/session/GameSession";
 
@@ -104,6 +105,21 @@ describe("盤面の切札（#734 段2）", () => {
       expect(closed).toContain("裏切札");
       expect(closed).toMatch(/クローズ\|♥\|Q/);
       expect(html(session, viewer, foe)).toContain("このターンが終わるまで表向きにできない");
+    }
+  });
+
+  it("フォグの一覧には、だれの切札が対象かも出る（2人とも裏切札を持つので）", () => {
+    const session = extraGame(1, ORDERS);
+    const me = session.state.turnPlayer, foe = me === "p1" ? "p2" : "p1";
+    setHand(session.state.players[me], ["HQ", "H3"]);
+    refresh(session);
+    playAct(session, { action: "action.close", target: session.state.players[foe].trumps[0].unitId });
+    passAll(session);
+    for (const viewer of ["p1", "p2"]) {
+      const { fogs, relations } = screen(session, viewer);
+      const shown = text(renderToStaticMarkup(<FogDetailPopover playerKey={me} playerName="" fogs={fogs} unitNumberMap={relations} onClose={() => {}} />));
+      expect(shown).toContain(`${foe === "p1" ? "Player A" : "Player B"} の 裏切札`);
+      expect(/革命|要塞/.test(shown)).toBe(false); // 名前は、持ち主の画面でも、伏せた札として書く
     }
   });
 

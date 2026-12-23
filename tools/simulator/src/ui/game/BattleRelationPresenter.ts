@@ -153,7 +153,7 @@ export class BattleRelationPresenter {
         map.set(unit.unitId, {
           unitId: unit.unitId,
           badge,
-          label: `${badge} ${humanLabel}`,
+          label: `${badge} ${pKey === "p1" ? "Player A" : "Player B"} の ${humanLabel}`, // 2人とも裏切札を持つので、だれのものかも書く
           humanLabel,
           ownerPlayerKey: pKey,
           blockedByBadges: [],

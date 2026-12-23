@@ -3,6 +3,7 @@ import type { ActionRequest } from "../../domain/rules/RulePackage";
 import type { UnitBattleDisplayInfo } from "./BattleRelationPresenter";
 import { StageTargetPresenter, getStageRequestDisplayIndex } from "./StageTargetPresenter";
 import { RichCardText } from "../common/RichCardText";
+import { cardsText } from "./TrumpPresenter";
 
 export interface StagePanelProps {
   requests: any[];
@@ -20,15 +21,6 @@ function costText(req: any, viewerPlayerId?: string): string {
   if (!summary) return req.cost ? `Cost: ${req.cost}` : "Cost: なし";
   const isHidden = discarded.length > 1 && viewerPlayerId !== undefined && viewerPlayerId !== req.controller;
   return `Cost: ${isHidden ? summary.replace(/(\$D \()[^)]*( 破棄\))/, `$1${discarded.length}枚$2`) : summary}`;
-}
-
-function formatCardCodeDisplay(code?: string): string {
-  if (!code) return "";
-  return code
-    .replace(/S/g, "♠")
-    .replace(/H/g, "♥")
-    .replace(/D/g, "♦")
-    .replace(/C/g, "♣");
 }
 
 export const StagePanel: React.FC<StagePanelProps> = ({
@@ -119,7 +111,7 @@ export const StagePanel: React.FC<StagePanelProps> = ({
 
             // Key カードの整形
             const keyCodes = Array.isArray(req.keyCards) && req.keyCards.length > 0
-              ? req.keyCards.map((c: any) => formatCardCodeDisplay(c.code || `${c.suit}${c.rank}`)).join(", ")
+              ? cardsText(req.keyCards, ", ")
               : undefined;
 
             // コスト表示の判定

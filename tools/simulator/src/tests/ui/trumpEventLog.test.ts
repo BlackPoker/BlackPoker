@@ -1,42 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { GameSession } from "../../engine/session/GameSession";
 import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/ViewerAwareGameEventFormatter";
-import { PlaytestPresentationEvent } from "../../engine/session/playtest/PlaytestPresentationEvent";
 import { ActionFeedbackComposer } from "../../engine/session/playtest/ActionFeedbackComposer";
-import { act, clearField, extraGame, isActionRequest, passAll, putTrump, putUnit, refresh, setHand, settle, submit, Trumps, waiting } from "../rules-vnext/extraGame";
+import { act, clearField, passAll, putTrump, putUnit, refresh, setHand, settle, submit } from "../rules-vnext/extraGame";
+import { battle, game, record } from "./gameLogSupport";
 import { withOtherHiddenCards } from "../decision/hiddenIdLeak";
 
 const copy = (value: any) => JSON.parse(JSON.stringify(value));
-type Log = Record<"both" | "p1" | "p2", string[]> & { events: PlaytestPresentationEvent[] };
-
-/** 1つの判断ごとに、対戦の画面と同じやり方で記録を作る。見る人は、2人とも・p1・p2 の3通り */
-function record(session: GameSession): Log {
-  const log: Log = { both: [], p1: [], p2: [], events: [] };
-  const original = session.submitDecision.bind(session);
-  session.submitDecision = (response: any) => {
-    const before = copy(session.state);
-    const seen = session.logRecorder.getMatchLog().events.length;
-    const step = original(response);
-    const after = copy(session.state);
-    const events = session.logRecorder.getMatchLog().events.slice(seen);
-    for (const viewer of ["both", "p1", "p2"] as const) {
-      const shown = ViewerAwareGameEventFormatter.formatStateTransition(before, after, viewer === "both" ? undefined : viewer, events);
-      log[viewer].push(...shown.map((e) => e.message));
-      if (viewer === "both") log.events.push(...shown);
-    }
-    return step;
-  };
-  return log;
-}
-
-/** 先攻が me、もう一方が foe。どちらの席が先攻でも同じ試験になるように、切札は2人とも同じ組で始める */
-function game(trumps: Trumps = { p1: ["-SA", "-C9"], p2: ["-SA", "-C9"] }) {
-  const session = extraGame(1, trumps);
-  const me = session.state.turnPlayer, foe = me === "p1" ? "p2" : "p1";
-  const name = { [me]: session.state.players[me].name, [foe]: session.state.players[foe].name };
-  return { session, me, foe, mine: session.state.players[me], theirs: session.state.players[foe], log: record(session), name } as const;
-}
-
 const trumpLines = (lines: string[]) => lines.filter((l) => l.startsWith("[切札]"));
 
 describe("切札の記録（#734 段2）", () => {
@@ -102,27 +72,6 @@ describe("切札の記録（#734 段2）", () => {
     passAll(session);
     for (const lines of [log.both, log.p1, log.p2]) expect(trumpLines(lines)).toEqual([`[切札] ${name[foe]} の 要塞 ♣9 が墓地へ送られました`]);
   });
-
-  /** me がアタックし、attackers の i 番目を blocks[i] がブロックする。ダメージ判定の後の誘発まで進める */
-  function battle(g: ReturnType<typeof game>, attackers: any[], blocks: (any | undefined)[]) {
-    const { session } = g;
-    refresh(session);
-    act(session, { action: "action.attack" });
-    for (let i = 0; i < 40 && (session.state.stage.requests.length > 0 || !isActionRequest(session)); i++) {
-      const q: any = waiting(session);
-      const { effectSelections } = q.catalog;
-      if (q.source.type === "ACTION_REQUEST") submit(session, q.patterns.findIndex((p: any) => p.kind === "PASS"));
-      else if (effectSelections[0]?.selectionType === "unit") {
-        submit(session, q.patterns.findIndex((p: any) => effectSelections[p.effectSelectionRef].selectedValues.length === attackers.length));
-      } else if (effectSelections.some((e: any) => e.assignments)) {
-        submit(session, q.patterns.findIndex((p: any) => attackers.every((a, n) => {
-          const chosen = effectSelections[p.effectSelectionRef].assignments?.find((x: any) => x.sourceUnitId === a.unitId)?.selectedUnitIds ?? [];
-          return chosen.join() === (blocks[n]?.unitId ?? "");
-        })));
-      } else submit(session, 0);
-      if (session.advance().type === "FINISHED") return;
-    }
-  }
 
   it("革命：判定が逆になったこと・差のダメージ・革命ドローと、要塞の反撃が、別々の行で出る", () => {
     const g = game({ p1: [], p2: [] });

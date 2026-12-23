@@ -48,7 +48,7 @@ describe("誘発したものの処理を待っているリクエスト（#734）
       expect(shown).toContain("処理待ち");
       expect(shown).toContain("レア召喚");
       expect(shown).toContain("待っています");
-      expect(shown).toMatch(/Key:(★J|JJoker)/); // レア召喚のキーカードは完全公開（act-frame.yaml の注）
+      expect(shown).toContain("Key:★J"); // レア召喚のキーカードは完全公開（act-frame.yaml の注）
       expect(shown).toContain("Cost: $S (装備兵 墓地)");
       expect(shown).not.toContain("ステージは空です");
     }

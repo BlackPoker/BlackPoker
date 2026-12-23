@@ -19,6 +19,7 @@ export type PlaytestPresentationEventKind =
   | "BULWARK_JUDGE"
   | "TRUMP_CHANGED"
   | "TRUMP_EFFECT"
+  | "TARGET_CHANGED"
   | "GENERIC";
 
 /**
@@ -54,8 +55,8 @@ export interface PlaytestPresentationEvent extends FormattedLogEntry {
   readonly calculatedDamage?: number;
   readonly remainingLifeDisplay?: string;
   readonly drawCount?: number;
-  /** 切札の行（TRUMP_CHANGED、TRUMP_EFFECT）の、印を除いた文。画面の上に出す知らせに使う */
-  readonly trumpText?: string;
+  /** 画面の上に出す知らせの、右の印と文。切札の動き、対象の変更、効果を発揮しなかったことなど、記録の行だけでは気づきにくいもの */
+  readonly flash?: { readonly badge: string; readonly text: string };
   readonly timestamp?: string;
 }
 

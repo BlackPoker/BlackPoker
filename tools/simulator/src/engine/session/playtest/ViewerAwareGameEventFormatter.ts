@@ -15,15 +15,36 @@ import {
 } from "./PlaytestPresentationEvent";
 import { getPresentationRules } from "./PresentationRules";
 import { findLifeLosses } from "./LifeLog";
+import { describeTargetChange, findNoEffects } from "./ResolutionLog";
 import { describeJudgeRule, describePreventedDamage, findTrumpChanges } from "./TrumpLog";
 
 function formatCardCodeDisplay(code?: string): string {
   if (!code) return "";
+  if (/joker$/i.test(code)) return "★Joker";
   return code
     .replace(/S/gi, "♠")
     .replace(/H/gi, "♡")
     .replace(/D/gi, "♢")
     .replace(/C/gi, "♣");
+}
+
+/** ライフの枚数の文。10枚以上は、持ち主のほかには「10枚以上」とだけ答える（common-etc.rst）。viewer がないときは、2人で見る記録 */
+function formatLifeCount(count: number, owner: string, viewer: string | undefined): string {
+  return count >= 10 && viewer !== owner ? "10枚以上" : `${count}枚`;
+}
+
+/**
+ * ダメージ判定の行に書く、兵士の名前（英雄、エースなど）。場にいなければ、墓地に行ったユニットから引く
+ * （2枚以上が墓地に行くと、一番上を選んでから判定の記録が出るので、もう場にいない）。
+ */
+function soldierName(unitId: string, ...states: any[]): string {
+  for (const state of states) {
+    for (const player of Object.values<any>(state?.players ?? {})) {
+      const unit = [...(player?.field ?? []), ...(player?.grave ?? [])].find((u: any) => u?.unitId === unitId);
+      if (unit?.kind) return getUnitDisplayName(unit, player.field);
+    }
+  }
+  return "兵士";
 }
 
 /**
@@ -180,6 +201,12 @@ export class ViewerAwareGameEventFormatter {
     }
 
     // 2. Stage リクエスト解決の検知
+    const noEffects = findNoEffects(canonicalEvents ?? []);
+    for (const { requestId, controller, actionName, reason, isResolved } of noEffects) {
+      if (isResolved) continue; // 下の [RESOLVE] の行に書く
+      const text = `「${actionName}」は${reason}、効果を発揮しませんでした`;
+      events.push(createEvent("GENERIC", `[RESOLVE] ${text} (発動者: ${getPlayerName(controller)})`, "event", { sourceRequestId: requestId, flash: { badge: "不発", text } }));
+    }
     const calculatedDamageByPlayer: Record<string, number> = {};
     const prevStageHistory = prevState.stage?.history || [];
     const nextStageHistory = nextState.stage?.history || [];
@@ -227,12 +254,15 @@ export class ViewerAwareGameEventFormatter {
           continue;
         }
 
+        const noEffect = noEffects.find((n) => n.requestId === (res.id || res.requestId));
+        const resolvedText = noEffect ? `${noEffect.reason}、効果を発揮せずに解決されました` : "解決されました";
         events.push(
           createEvent(
             "ACTION_RESOLVED",
-            `[RESOLVE] 「${actName}」が解決されました (発動者: ${cName})`,
+            `[RESOLVE] 「${actName}」${noEffect ? "は" : "が"}${resolvedText} (発動者: ${cName})`,
             "event",
             {
+              ...(noEffect && { flash: { badge: "不発", text: resolvedText } }),
               actorPlayerId: res.controller,
               actorName: cName,
               actionId: res.actionId,
@@ -246,11 +276,13 @@ export class ViewerAwareGameEventFormatter {
         );
 
         for (const text of describePreventedDamage(res, prevState, getPlayerName)) {
-          events.push(createEvent("TRUMP_EFFECT", `[切札] ${text}`, "event", { sourceRequestId: res.id || res.requestId, trumpText: text }));
+          events.push(createEvent("TRUMP_EFFECT", `[切札] ${text}`, "event", { sourceRequestId: res.id || res.requestId, flash: { badge: "切札", text } }));
         }
 
         const remainingCount = nextState.stage?.requests?.length || 0;
-        if (remainingCount > 0) {
+        // 即時のアクションはステージに積まれないので、除いたとは書かない
+        const isImmediate = (res.action ?? getPresentationRules().actions.find((a) => a.id === res.actionId))?.request?.speed === "immediate";
+        if (!isImmediate && remainingCount > 0) {
           const topRemaining = nextState.stage.requests[nextState.stage.requests.length - 1];
           const topRemainingName = topRemaining.action?.name || topRemaining.actionId;
           events.push(
@@ -272,7 +304,7 @@ export class ViewerAwareGameEventFormatter {
           for (const combat of combats) {
             const atkPlayerName = getPlayerName(combat.attackerPlayerKey);
             const atkCard = formatCardCodeDisplay(combat.attackerCardCode);
-            const atkLabel = `${atkPlayerName} の一般兵 [${atkCard}]`;
+            const atkLabel = `${atkPlayerName} の${soldierName(combat.attackerUnitId, prevState, nextState)} [${atkCard}]`;
 
             if (combat.combatType === "unblocked") {
               const dmg = combat.directDamageAmount ?? combat.attackerInitialSize;
@@ -297,7 +329,7 @@ export class ViewerAwareGameEventFormatter {
             } else if (combat.combatType === "soldierVsSoldiers") {
               const blkPlayerName = getPlayerName(combat.blockerPlayerKey || "");
               const blkLabels = (combat.blockerCardCodes || []).map(
-                (code) => `${blkPlayerName} の一般兵 [${formatCardCodeDisplay(code)}]`
+                (code, i) => `${blkPlayerName} の${soldierName(combat.blockerUnitIds[i], prevState, nextState)} [${formatCardCodeDisplay(code)}]`
               );
               events.push(
                 createEvent(
@@ -319,7 +351,7 @@ export class ViewerAwareGameEventFormatter {
               );
               const judgeRule = describeJudgeRule(combat, prevState, getPlayerName);
               if (judgeRule) {
-                events.push(createEvent("TRUMP_EFFECT", `[切札] ${judgeRule}`, "event", { sourceRequestId: res.id || res.requestId, trumpText: judgeRule }));
+                events.push(createEvent("TRUMP_EFFECT", `[切札] ${judgeRule}`, "event", { sourceRequestId: res.id || res.requestId, flash: { badge: "切札", text: judgeRule } }));
               }
               if (combat.differenceDamage) {
                 const { targetPlayerKey, amount } = combat.differenceDamage;
@@ -377,7 +409,7 @@ export class ViewerAwareGameEventFormatter {
               events.push(
                 createEvent(
                   "BULWARK_JUDGE",
-                  `[BULWARK_JUDGE] 防壁判定: printed rank ${combat.bulwarkRank || "?"} ${combat.bulwarkMatched ? "一致" : "不一致"}`,
+                  `[BULWARK_JUDGE] 防壁判定: 防壁数字 ${combat.bulwarkRank || "?"} ${combat.bulwarkMatched ? "一致" : "不一致"}`,
                   "info"
                 )
               );
@@ -467,7 +499,16 @@ export class ViewerAwareGameEventFormatter {
     for (const change of findTrumpChanges(prevState, nextState, viewerPlayerId, getPlayerName, canonicalEvents)) {
       events.push(createEvent("TRUMP_CHANGED", `[切札] ${change.text}`, "event", {
         actorPlayerId: change.playerKey as PlayerKey, actorName: getPlayerName(change.playerKey),
-        unitId: change.unitId, unitLabel: change.label, toState: change.to, sourceRequestId: change.requestId, trumpText: change.text,
+        unitId: change.unitId, unitLabel: change.label, toState: change.to, sourceRequestId: change.requestId, flash: { badge: "切札", text: change.text },
+      }));
+    }
+
+    // 3.6. リクエストの対象が変わった
+    for (const changed of canonicalEvents ?? []) {
+      if (changed.type !== "request.target.changed") continue;
+      const { actionName, change } = describeTargetChange(changed, prevState, viewerPlayerId);
+      events.push(createEvent("TARGET_CHANGED", `[対象変更] ${getPlayerName(changed.controller)} の「${actionName}」の対象が変わりました: ${change}`, "event", {
+        requestId: changed.requestId, sourceRequestId: changed.cause?.requestId, flash: { badge: "対象変更", text: `「${actionName}」の対象: ${change}` },
       }));
     }
 
@@ -478,9 +519,7 @@ export class ViewerAwareGameEventFormatter {
       const nextLife = Array.isArray(nextState.players?.[pKey]?.life) ? nextState.players[pKey].life.length : 0;
       const pName = getPlayerName(pKey);
 
-      // 相手のライフ表示: 10以上なら "10枚以上" とし正確枚数を秘匿
-      const isOpponent = viewerPlayerId && pKey !== viewerPlayerId;
-      const displayLife = (count: number) => (isOpponent && count >= 10 ? "10枚以上" : `${count}枚`);
+      const displayLife = (count: number) => formatLifeCount(count, pKey, viewerPlayerId);
       const source = (actionName?: string) => (actionName ? `「${actionName}」で ` : "");
 
       const pushDraw = (drawCount: number, remaining: number, actionName?: string) => {
@@ -623,7 +662,7 @@ export class ViewerAwareGameEventFormatter {
   static formatCanonicalEvents(
     canonicalEvents: readonly CanonicalGameEvent[],
     state?: any,
-    _viewerPlayerId?: PlayerKey,
+    viewerPlayerId?: PlayerKey,
     startIndex = 0
   ): PlaytestPresentationEvent[] {
     const events: PlaytestPresentationEvent[] = [];
@@ -682,10 +721,11 @@ export class ViewerAwareGameEventFormatter {
           deck: "デッキ",
         };
         const zoneDisplay = zoneNames[shuf.zone] || shuf.zone;
+        const count = shuf.zone === "life" ? formatLifeCount(shuf.cardCount, shuf.playerId, viewerPlayerId) : `${shuf.cardCount}枚`;
         events.push(
           createEvent(
             "ACTION_RESOLVED",
-            `[シャッフル] ${actorName} が${zoneDisplay} (${shuf.cardCount}枚) をシャッフルしました`,
+            `[シャッフル] ${actorName} が${zoneDisplay} (${count}) をシャッフルしました`,
             "action",
             {
               actorPlayerId: shuf.playerId,

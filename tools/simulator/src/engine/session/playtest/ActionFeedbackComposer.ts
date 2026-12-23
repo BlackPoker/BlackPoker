@@ -119,18 +119,19 @@ export class ActionFeedbackComposer {
 
         consumedIndices.add(i);
 
-        // このアクションで切札が動いた・切札の能力が働いたときは、それを書く（全部は記録に出るので、1つ目だけ）
-        const trumpEvents = events.flatMap((e, j) => (e.trumpText && ev.requestId && e.sourceRequestId === ev.requestId ? [j] : []));
-        if (trumpEvents.length > 0) {
-          trumpEvents.forEach((j) => consumedIndices.add(j));
+        // このアクションで起きた、知らせる文のあること（切札が動いた、対象が変わったなど）を書く。全部は記録に出るので、1つ目だけ
+        const noted = events.flatMap((e, j) => (e.flash && ev.requestId && e.sourceRequestId === ev.requestId ? [j] : []));
+        if (noted.length > 0) {
+          noted.forEach((j) => consumedIndices.add(j));
+          const { flash, id } = events[noted[0]];
           items.push({
-            id: `flash-${ev.id}-${events[trumpEvents[0]].id}`,
+            id: `flash-${ev.id}-${id}`,
             category: "action",
             actorName: ev.actorName,
             actionName: ev.actionName,
             mainText: `${ev.actorName || "プレイヤー"}「${ev.actionName || "アクション"}」`,
-            subText: `→ ${events[trumpEvents[0]].trumpText}`,
-            detailBadge: "切札",
+            subText: flash === ev.flash ? flash!.text : `→ ${flash!.text}`,
+            detailBadge: flash!.badge,
           });
           continue;
         }
@@ -277,10 +278,10 @@ export class ActionFeedbackComposer {
         continue;
       }
 
-      // 4.5. アクションと結び付かない切札の動き
-      if (ev.trumpText) {
+      // 4.5. アクションと結び付かない、知らせる文のあること
+      if (ev.flash) {
         consumedIndices.add(i);
-        items.push({ id: `flash-${ev.id}`, category: "state", actorName: ev.actorName, mainText: ev.trumpText, detailBadge: "切札" });
+        items.push({ id: `flash-${ev.id}`, category: "state", actorName: ev.actorName, mainText: ev.flash.text, detailBadge: ev.flash.badge });
         continue;
       }
 

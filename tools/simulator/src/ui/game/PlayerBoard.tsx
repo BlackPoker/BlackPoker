@@ -259,6 +259,7 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
           playerName={name}
           fogs={playerFog}
           unitNumberMap={battleRelationMap}
+          isViewer={isViewer}
           onClose={() => setShowFogModal(false)}
         />
       )}

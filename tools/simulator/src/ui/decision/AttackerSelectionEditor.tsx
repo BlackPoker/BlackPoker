@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { RichCardText } from "../common/RichCardText";
+import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 
 export interface AttackerSelectionEditorProps {
   request: DecisionRequest;
@@ -62,6 +63,14 @@ export function buildUnitSetSelectionModel(request: Readonly<DecisionRequest>): 
     candidateUnitIds: Array.from(candidateSet),
     patternMap,
   };
+}
+
+/** だれも選ばずに決めると、どうなるか。使える回数に限りがあるアクションなら、その分を使うことも書く */
+function emptySelectionWarning(source: DecisionRequest["source"]): string {
+  const action = getPresentationRules().actions.find((a) => source.type === "EFFECT_RESOLUTION" && a.id === source.sourceActionId);
+  const { scope, max } = action?.request?.usageLimit ?? {};
+  const used = scope === "turn" && max === 1 ? "1ターンに1回までなので、このターンはもう使えません。" : "";
+  return `0体のまま決定すると、だれも選ばずに「${action?.name ?? "アクション"}」を解決します。${used}`;
 }
 
 export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = ({
@@ -154,6 +163,12 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
           </button>
         </div>
       </div>
+
+      {isCurrentValid && selectedIds.length === 0 && (
+        <div data-testid="empty-selection-warning" className="text-[11px] font-mono text-amber-700 font-bold">
+          {emptySelectionWarning(request.source)}
+        </div>
+      )}
 
       <div className="text-[10px] font-mono text-zinc-500">
         盤面の兵士または下記をタップして選択・解除してください

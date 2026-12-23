@@ -9,6 +9,7 @@ import { AttackerSelectionEditor, buildUnitSetSelectionModel } from "./AttackerS
 import { BattleRelationPresenter, type UnitBattleDisplayInfo } from "../game/BattleRelationPresenter";
 import { RichCardText } from "../common/RichCardText";
 import { CardView } from "../game/CardView";
+import { withStageNumbers } from "../game/StageTargetPresenter";
 import { describeTrump, isTrumpUnit } from "../game/TrumpPresenter";
 import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { describeDecisionKind } from "./decisionKinds";
@@ -125,6 +126,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
 
   const catalog = request.catalog;
   const patterns = request.patterns;
+  const stageText = (text: string) => withStageNumbers(text, request.observation?.stageRequestRefs);
   const decisionKind = describeDecisionKind(request);
   const isChoiceLayout = decisionKind.layout === "choice";
 
@@ -249,6 +251,9 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     }
     return Array.from(refs);
   }, [patternsFilteredByAction, catalog.cardSelections]);
+
+  // キーカードを使わない手もあるときだけ、任意
+  const isKeyOptional = patternsFilteredByAction.some((p) => p.keyCardSelectionRef === undefined);
 
   // 3. 選択中アクション + キーカードで絞り込まれたパターン
   const patternsFilteredByKey = useMemo(() => {
@@ -733,7 +738,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
 
       return {
         patternIndex: idx,
-        label: eff.summary || "選択肢",
+        label: stageText(eff.summary || "選択肢"),
         selectedValues: [],
       };
     });
@@ -1427,11 +1432,11 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
                   <span className="text-zinc-500">Target:</span>
                   {selectedTarget ? (
                     <span className="font-bold text-zinc-950 bg-white border border-zinc-300 px-1 py-0.5 rounded">
-                      <RichCardText text={selectedTarget.displayName} />
+                      <RichCardText text={stageText(selectedTarget.displayName)} />
                     </span>
                   ) : availableTargetRefs.length === 1 ? (
                     <span className="font-bold text-zinc-950 bg-white border border-zinc-300 px-1 py-0.5 rounded">
-                      <RichCardText text={catalog.targetSelections[availableTargetRefs[0]]?.displayName || "自動選択"} />
+                      <RichCardText text={stageText(catalog.targetSelections[availableTargetRefs[0]]?.displayName || "自動選択")} />
                     </span>
                   ) : (
                     <span className="font-bold text-amber-700 bg-amber-50 border border-amber-300 px-1.5 py-0.5 rounded">
@@ -1548,7 +1553,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500">
-                2. キーカード（任意）
+                2. キーカード{isKeyOptional ? "（任意）" : ""}
                 {needsKeySelection && (
                   <span className="text-amber-700 font-bold ml-1.5">[要選択]</span>
                 )}
@@ -1770,7 +1775,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
                   >
                     <div className="flex items-center justify-between w-full">
                       <span className="font-bold text-xs leading-snug">
-                        <RichCardText text={target?.primaryLabel || target?.displayName || ""} />
+                        <RichCardText text={stageText(target?.primaryLabel || target?.displayName || "")} />
                       </span>
                       {isSelected && (
                         <span className="text-[9px] font-mono font-bold px-1 rounded bg-zinc-950 text-white shrink-0 ml-1">
@@ -1784,7 +1789,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
                           isSelected ? "text-zinc-700 font-medium" : "text-zinc-500"
                         }`}
                       >
-                        <RichCardText text={target.secondaryLabel} />
+                        <RichCardText text={stageText(target.secondaryLabel)} />
                       </span>
                     )}
                   </button>
