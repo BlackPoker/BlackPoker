@@ -192,9 +192,14 @@ test("アクションの種類：公式の種類のとおりに動き、どこ�
   // 例にするアクションの、公式の種類（トリガー-スピード-タイミング）に、その名前がある。
   types.chapters.forEach(({ name, example }, i) => assert.equal(official().find((act) => act.name === example).style.split("-")[i >> 1], name, example));
   assert.ok(types.steps.every((s) => s.caption.trim() && s.caption.length <= 33) && types.chapters.every(({ text, title }) => text.length <= 60 && title.length <= 14));
-  const all = frames(types), of = (chapter) => types.steps.map((s, n) => ({ ...s, n })).filter((s) => s.chapter === chapter), flow = (chapter) => of(chapter).map((s) => [s.turn, s.chance, s.focus, ...s.stage].join(" "));
+  const all = frames(types), of = (chapter) => types.steps.map((s, n) => ({ ...s, n })).filter((s) => s.chapter === chapter), flow = (chapter) => of(chapter).filter((s) => !s.sum).map((s) => [s.turn, s.chance, s.focus, ...s.stage].join(" "));
   // どのまとまりも、前から続けずに、新しい場面で始まる。
-  assert.ok(types.chapters.every((_, i) => of(i)[0].scene && of(i).length <= 5));
+  assert.ok(types.chapters.every((_, i) => of(i)[0].scene && of(i).length <= 6));
+  // どのまとまりも、最後の1手順は「つまり」。盤面は、その前の手順のまま、動かさない。
+  assert.ok(types.steps.every((s, n) => !!s.sum === (types.steps[n + 1]?.chapter !== s.chapter) && !!s.sum === s.caption.startsWith("つまり、")));
+  for (const n of types.steps.keys()) if (types.steps[n].sum) {
+    assert.deepEqual([all[n].beats, all[n].cards, all[n].board], [[], all[n - 1].cards, { ...all[n - 1].board, "data-speaker": "" }]);
+  }
   assert.deepEqual(types.chapters.map((_, i) => flow(i)), [
     ["B A B 兵士召喚", "B A B カウンター 兵士召喚", "B A A カウンター 兵士召喚"],
     ["A ルールシステム A ダウン", "A ルールシステム A", "A ルールシステム A", "A A A"],
@@ -220,8 +225,9 @@ test("アクションの種類：公式の種類のとおりに動き、どこ�
   }
   assert.match(types.table.cards["b-soldier"].face, /[AJQK]/);
   const moving = structuredClone(types), lost = structuredClone(types);
-  moving.steps[7].moves = { five: "ステージ" };
-  lost.steps[7].scene.unknown = "手札";
+  const first = types.steps.findIndex((s) => s.chapter === 2);
+  moving.steps[first].moves = { five: "ステージ" };
+  lost.steps[first].scene.unknown = "手札";
   for (const [wrong, text] of [[moving, "新しい場面では札を動かせません"], [lost, "場面の、知らない札か場所"]]) assert.ok(tableErrors(wrong).some((error) => error.includes(text)), text);
 });
 

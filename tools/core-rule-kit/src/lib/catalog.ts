@@ -48,6 +48,8 @@ export interface Step {
   notes?: Record<string, string | string[]>;
   /** 前の手順から続けずに、盤面を並べ直して始める、新しい場面。table の at と違う場所に置く札だけを書く。 */
   scene?: Record<string, Place>;
+  /** まとまりの終わりに、盤面の上に大きく出す「つまり」の手順。caption は「つまり、」で始める。 */
+  sum?: boolean;
   /** 札を配る前の場面 */
   empty?: boolean;
   /** 始めのやり取り。ステージと3つの札を見せず、2人と、出し合うカードだけを大きく見せる */

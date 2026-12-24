@@ -1,11 +1,11 @@
 {
   "chapters": [
-    { "name": "直接", "title": "自分で起こす", "example": "カウンター", "text": "自分でリクエストして起こします。フォーカスの矢印も見てください。" },
-    { "name": "誘発", "title": "自動で起こる", "example": "世代交代", "text": "条件を満たすと、自動で起こります。だれも言っていないのに、起こる所を見てください。" },
-    { "name": "通常", "title": "ステージで待つ", "example": "兵士召喚", "text": "ステージに置き、2人ともパスしてから解決します。待っている所を見てください。" },
-    { "name": "即時", "title": "すぐ解決する", "example": "防壁設置", "text": "ステージに置かずに、すぐ解決します。ステージが空のままなのを見てください。" },
-    { "name": "クイック", "title": "いつでも起こせる", "example": "ダウン", "text": "チャンスがあれば、いつでも起こせます。同じカードを、2つの場面で見てください。" },
-    { "name": "メイン", "title": "自分のターンで、空のときだけ", "example": "兵士召喚", "text": "自分のターンで、ステージも空のときだけ起こせます。2つの場面で見てください。" }
+    { "name": "直接", "title": "自分で起こす", "example": "カウンター", "text": "だれが起こすかの話です。「直接」は、自分でリクエストして起こすアクションです。" },
+    { "name": "誘発", "title": "自動で起こる", "example": "世代交代", "text": "だれが起こすかの話です。「誘発」は、条件を満たすと、自動で起こるアクションです。" },
+    { "name": "通常", "title": "ステージで待つ", "example": "兵士召喚", "text": "どう解決するかの話です。「通常」は、ステージに置き、2人ともパスしてから解決します。" },
+    { "name": "即時", "title": "すぐ解決する", "example": "防壁設置", "text": "どう解決するかの話です。「即時」は、ステージに置かずに、すぐ解決します。" },
+    { "name": "クイック", "title": "いつでも起こせる", "example": "ダウン", "text": "いつ起こせるかの話です。「クイック」は、チャンスがあれば、いつでも起こせます。" },
+    { "name": "メイン", "title": "自分のターンで、空のときだけ", "example": "兵士召喚", "text": "いつ起こせるかの話です。「メイン」は、自分のターンで、ステージも空なら起こせます。" }
   ],
   "actions": ["兵士召喚", "カウンター", "ダウン", "世代交代", "防壁設置"],
   "table": {
@@ -29,28 +29,34 @@
     }
   },
   "steps": [
-    { "chapter": 0, "caption": "Bのターン。Bの♥6が、ステージで待っています。", "turn": "B", "chance": "A", "focus": "B", "stage": ["兵士召喚"], "stagePlayers": ["B"], "scene": {"b-key": "ステージ", "b-wall": "ドライブ", "b-damage": "墓地", "nine": "手札"}, "notes": {"chance": "今、動けるのはA"} },
+    { "chapter": 0, "caption": "Bのターン。Bの♥6が、ステージで待っています。", "turn": "B", "chance": "A", "focus": "B", "stage": ["兵士召喚"], "stagePlayers": ["B"], "scene": {"b-key": "ステージ", "b-wall": "ドライブ", "b-damage": "墓地", "nine": "手札"}, "notes": {"chance": ["今、動けるのはA", "起こすかどうかは、Aが決める"]} },
     { "chapter": 0, "caption": "Aが、自分で「カウンター」をリクエスト。これが「直接」です。", "turn": "B", "chance": "A", "focus": "B", "stage": ["カウンター", "兵士召喚"], "stagePlayers": ["A", "B"], "say": {"by": "A", "text": "♥6にカウンター"}, "moves": {"spare": "墓地", "nine": "ステージ"}, "notes": {"nine": "自分で言って、カードを出す"} },
     { "chapter": 0, "caption": "自分で起こすと、フォーカスは、その人（A）を指します。", "turn": "B", "chance": "A", "focus": "A", "stage": ["カウンター", "兵士召喚"], "stagePlayers": ["A", "B"], "notes": {"focus": "リクエストしたAへ"} },
+    { "chapter": 0, "caption": "つまり、起こすかどうかを、自分で決めるアクションです。", "turn": "B", "chance": "A", "focus": "A", "stage": ["カウンター", "兵士召喚"], "stagePlayers": ["A", "B"], "sum": true },
     { "chapter": 1, "caption": "Aの「ダウン」が、Bの♥A（強さ1）を狙っています。", "turn": "A", "chance": "ルールシステム", "focus": "A", "stage": ["ダウン"], "stagePlayers": ["A"], "scene": {"eight": "ステージ", "spare": "墓地", "five": "手札"}, "notes": {"eight": "2人ともパスして、実行する所"} },
     { "chapter": 1, "caption": "1−8で、0以下。♥Aの兵士は倒れて、墓地へ行きます。", "turn": "A", "chance": "ルールシステム", "focus": "A", "stage": [], "checking": true, "moves": {"b-soldier": "墓地", "eight": "墓地"}, "notes": {"eight": "", "b-soldier": "A・J・Q・K・Jokerが、場から墓地へ行くと…"} },
     { "chapter": 1, "caption": "Bの「世代交代」が、自動で起こりました。これが「誘発」です。", "turn": "A", "chance": "ルールシステム", "focus": "A", "stage": [], "checking": true, "instant": "世代交代", "moves": {"heir-1": "墓地", "heir-2": "手札"}, "notes": {"heir-1": "ライフの上から、A・J・Q・K・Jokerが出るまで、墓地へ", "heir-2": "♠Qが出た！ 手札へ", "focus": "自動だから、Bへは動かない"} },
     { "chapter": 1, "caption": "済んだら、チャンスは、ターンを持つAへ戻ります。", "turn": "A", "chance": "A", "focus": "A", "stage": [] },
+    { "chapter": 1, "caption": "つまり、起こるかどうかを、選べないアクションです。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "sum": true },
     { "chapter": 2, "caption": "Aのターン。ステージは空です。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "scene": {"five": "手札"}, "notes": {"mat": "ここが、ステージ"} },
     { "chapter": 2, "caption": "「兵士召喚」は「通常」。ステージに置いて、待ちます。", "turn": "A", "chance": "A", "focus": "A", "stage": ["兵士召喚"], "stagePlayers": ["A"], "say": {"by": "A", "text": "♠5で兵士召喚"}, "moves": {"wall": "ドライブ", "damage": "墓地", "five": "ステージ"}, "notes": {"five": "まだ、兵士になっていない"} },
     { "chapter": 2, "caption": "Aはパス。ここで、Bは割り込めます。", "turn": "A", "chance": "B", "focus": "A", "stage": ["兵士召喚"], "stagePlayers": ["A"], "passBy": "A", "notes": {"lane-over": "Bは、ここに重ねられる"} },
     { "chapter": 2, "caption": "Bもパス。2人ともパスしたので、解決（実行）します。", "turn": "A", "chance": "ルールシステム", "focus": "A", "stage": ["兵士召喚"], "stagePlayers": ["A"], "passBy": "B" },
     { "chapter": 2, "caption": "ここではじめて、♠5が兵士になりました。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "moves": {"five": "チャージ"} },
+    { "chapter": 2, "caption": "つまり、相手が割り込めるアクションです。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "sum": true },
     { "chapter": 3, "caption": "Aのターン。ステージは空です。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "scene": {"new-wall": "手札"}, "notes": {"mat": "ここが、ステージ"} },
     { "chapter": 3, "caption": "「防壁設置」は「即時」。ステージに置かず、すぐ解決します。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "instant": "防壁設置", "say": {"by": "A", "text": "防壁設置"}, "moves": {"damage": "墓地", "new-wall": "チャージ"}, "notes": {"mat": "ステージは、空のまま"} },
     { "chapter": 3, "caption": "待たないので、Bは割り込めません。Aが続けて動けます。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "notes": {"chance": "チャンスは、Aのまま"} },
+    { "chapter": 3, "caption": "つまり、相手が割り込めないアクションです。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "sum": true },
     { "chapter": 4, "caption": "Bのターン。ステージには、もう1件あります。", "turn": "B", "chance": "A", "focus": "B", "stage": ["兵士召喚"], "stagePlayers": ["B"], "scene": {"b-key": "ステージ", "b-wall": "ドライブ", "b-damage": "墓地", "eight": "手札"}, "notes": {"chance": "今、動けるのはA"} },
-    { "chapter": 4, "caption": "「ダウン」は「クイック」。相手のターンでも、上に置けます。", "turn": "B", "chance": "A", "focus": "A", "stage": ["ダウン", "兵士召喚"], "stagePlayers": ["A", "B"], "say": {"by": "A", "text": "♥Aにダウン"}, "moves": {"spare": "墓地", "eight": "ステージ"}, "notes": {"eight": "クイックだから、上に置ける", "focus": "リクエストしたAへ"} },
+    { "chapter": 4, "caption": "「ダウン」は「クイック」。相手のターンでも、上に置けます。", "turn": "B", "chance": "A", "focus": "A", "stage": ["ダウン", "兵士召喚"], "stagePlayers": ["A", "B"], "say": {"by": "A", "text": "♥Aにダウン"}, "moves": {"spare": "墓地", "eight": "ステージ"}, "notes": {"eight": "クイックだから、割り込める", "focus": "リクエストしたAへ"} },
     { "chapter": 4, "caption": "場面を替えて、Aのターン。ステージは空です。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "scene": {"eight": "手札"}, "notes": {"turn": "今度は、Aのターン"} },
     { "chapter": 4, "caption": "同じ「ダウン」を、空のステージにも置けます。", "turn": "A", "chance": "A", "focus": "A", "stage": ["ダウン"], "stagePlayers": ["A"], "say": {"by": "A", "text": "♥Aにダウン"}, "moves": {"spare": "墓地", "eight": "ステージ"}, "notes": {"eight": "一番下にも置ける", "lane-quick": "クイック：チャンスがあれば、空でも、上でも"} },
+    { "chapter": 4, "caption": "つまり、自分が割り込むときにも、使えるアクションです。", "turn": "A", "chance": "A", "focus": "A", "stage": ["ダウン"], "stagePlayers": ["A"], "sum": true },
     { "chapter": 5, "caption": "Bのターン。ステージには、もう1件あります。", "turn": "B", "chance": "A", "focus": "B", "stage": ["兵士召喚"], "stagePlayers": ["B"], "scene": {"b-key": "ステージ", "b-wall": "ドライブ", "b-damage": "墓地", "five": "手札"}, "notes": {"chance": "今、動けるのはA"} },
-    { "chapter": 5, "caption": "「兵士召喚」は「メイン」。Aは、今は起こせません。", "turn": "B", "chance": "A", "focus": "B", "stage": ["兵士召喚"], "stagePlayers": ["B"], "notes": {"turn": "だめ：今は、Bのターン", "lane-no": "だめ：ステージが空ではない"} },
+    { "chapter": 5, "caption": "「兵士召喚」は「メイン」。割り込みには、使えません。", "turn": "B", "chance": "A", "focus": "B", "stage": ["兵士召喚"], "stagePlayers": ["B"], "notes": {"turn": "だめ：今は、Bのターン", "lane-no": "だめ：ステージが空ではない"} },
     { "chapter": 5, "caption": "場面を替えて、Aのターン。ステージは空です。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "scene": {"five": "手札"}, "notes": {"turn": "今度は、Aのターン", "mat": "ステージも、空"} },
-    { "chapter": 5, "caption": "これなら起こせます。ステージに置くなら、いつも一番下です。", "turn": "A", "chance": "A", "focus": "A", "stage": ["兵士召喚"], "stagePlayers": ["A"], "say": {"by": "A", "text": "♠5で兵士召喚"}, "moves": {"wall": "ドライブ", "damage": "墓地", "five": "ステージ"}, "notes": {"five": "一番下に置く", "lane-main": "メイン：自分のターンで、ステージが空のときだけ"} }
+    { "chapter": 5, "caption": "これなら起こせます。ステージに置くなら、いつも一番下です。", "turn": "A", "chance": "A", "focus": "A", "stage": ["兵士召喚"], "stagePlayers": ["A"], "say": {"by": "A", "text": "♠5で兵士召喚"}, "moves": {"wall": "ドライブ", "damage": "墓地", "five": "ステージ"}, "notes": {"five": "一番下に置く", "lane-main": "メイン：自分のターンで、ステージが空のときだけ"} },
+    { "chapter": 5, "caption": "つまり、自分が割り込むときには、使えないアクションです。", "turn": "A", "chance": "A", "focus": "A", "stage": ["兵士召喚"], "stagePlayers": ["A"], "sum": true }
   ]
 }

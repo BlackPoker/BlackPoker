@@ -10,13 +10,14 @@ interface Props {
   c: Case | Story;
   /** 手順ごとの短い文 */
   captions: string[];
-  /** 再生の前に、何をするかを見せるまとまり。at は始めの手順の番号。2つ以上なら、まとまりごとに止まる。title は名前の言い換え、eg は例にするアクションと、その種類。 */
-  parts: { name: string; at: number; text: string; title?: string; eg?: { name: string; style: string } }[];
+  /** 再生の前に、何をするかを見せるまとまり。at は始めの手順の番号。2つ以上なら、まとまりごとに止まる。title は名前の言い換え、ask は何の話か、eg は例にするアクションと、その種類。 */
+  parts: { name: string; at: number; text: string; title?: string; ask?: string; eg?: { name: string; style: string } }[];
   /** 番号ではなく、名前で選ぶ。まとまりは、どこから見てもよい。 */
   named?: boolean;
 }
 const { c, captions, parts, named } = Astro.props;
 const many = parts.length > 1;
+const part = (i: number) => parts.findLastIndex(({ at }) => at <= i);
 // 2人が同時に話す手順では、文は、どちらの言葉でもない。
 const by = c.steps.map((s) => s.passBy ?? (s.say?.reply ? undefined : s.say?.by));
 // 画面の文ごとの、音声のファイルの名前と秒数。
@@ -30,17 +31,18 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       {parts.map(({ name, at }, i) => <button data-at={at} data-name={name} aria-label={named ? name : `${i + 1} ${name}`}>{!named && <b>{i + 1}</b>}<span>{name}</span></button>)}
     </div>}
     <div class="captions" aria-live="polite">
-      {parts.map(({ name, title }, i) => <p data-title data-off={i ? "" : undefined}>{title ? `${name}：${title}` : many ? `${i + 1}．${name}` : "これから見ること"}</p>)}
-      {captions.map((text, i) => <p data-caption data-by={by[i]} data-off><b class="who">{by[i]}</b><span>{!many && <small>{i + 1}/{captions.length}</small>}<span set:html={rich(text)} /></span></p>)}
+      {parts.map(({ name, title, ask }, i) => <p data-title data-off={i ? "" : undefined}>{title ? <span><small class="ask">{ask}</small>{name}：{title}</span> : many ? `${i + 1}．${name}` : "これから見ること"}</p>)}
+      {captions.map((text, i) => <p data-caption data-by={by[i]} data-off><b class="who">{by[i]}</b><span>{c.steps[i].sum ? <><small class="ask">{parts[part(i)].ask}</small>{parts[part(i)].name}は、つまり？<span class="unseen">{text}</span></> : <>{!many && <small>{i + 1}/{captions.length}</small>}<span set:html={rich(text)} /></>}</span></p>)}
     </div>
     <div class="view">
       <KitBoard c={c} />
-      {parts.map(({ name, at, text, eg }, i) => <div class="start" data-part={at} hidden={i > 0}><div>
-        <p set:html={rich(text)} />
+      {parts.map(({ name, at, text, ask, eg }, i) => <div class="start" data-part={at} hidden={i > 0}><div>
+        <p set:html={ask ? rich(text).replace(/^(.+?。)/, "<span>$1</span>") : rich(text)} />
         {eg && <p class="eg">例：{eg.name}<span>（{eg.style.split("-").map((word, k) => <>{k > 0 && "-"}{word === name ? <mark>{word}</mark> : word}</>)}）</span></p>}
         <button data-go>▶ 再生する<small data-time /></button>
         {many && !named && <button class="plain" data-through>止めずに、最後まで見る</button>}
       </div></div>)}
+      {captions.map((text, i) => c.steps[i].sum && <div class="start sum" data-sum={i} hidden><div><b>つまり</b><p set:html={rich(text.replace("つまり、", ""))} /></div></div>)}
     </div>
     <div class="controls">
       <button data-prev>← 前へ</button><button data-play>▶ 再生</button><button data-next>次へ →</button>
@@ -82,7 +84,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       const list = <T extends HTMLElement>(selector: string) => [...this.querySelectorAll<T>(selector)];
       const board = this.querySelector<HTMLElement>(".kit-board")!, movie = this.querySelector<HTMLElement>(".movie")!;
       const captions = list("[data-caption]"), titles = list("[data-title]"), panels = list("[data-panel]");
-      const chapters = list<HTMLButtonElement>("[data-at]"), cards = list("[data-type]"), covers = list("[data-part]"), at = covers.map((cover) => Number(cover.dataset.part));
+      const chapters = list<HTMLButtonElement>("[data-at]"), cards = list("[data-type]"), covers = list("[data-part]"), sums = list("[data-sum]"), at = covers.map((cover) => Number(cover.dataset.part));
       const texts = list<HTMLDetailsElement>("[data-chapter]"), wide = window.matchMedia("(min-width: 900px)");
       const named = this.hasAttribute("data-named");
       const [prev, play, next] = ["prev", "play", "next"].map((name) => get<HTMLButtonElement>(name));
@@ -138,6 +140,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
         captions.forEach((caption, n) => caption.toggleAttribute("data-off", ready !== undefined || n !== i));
         titles.forEach((title, n) => title.toggleAttribute("data-off", ready !== n));
         covers.forEach((cover, n) => (cover.hidden = ready !== n));
+        for (const sum of sums) sum.hidden = ready !== undefined || Number(sum.dataset.sum) !== i;
         const step = ready === undefined ? i : at[ready];
         panels.forEach((panel, n) => (panel.hidden = n !== step));
         prev.disabled = step === 0;
@@ -152,7 +155,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       };
       const label = () => {
         const done = !moving && ready === undefined, part = at.indexOf(this.index + 1);
-        play.textContent = playing ? "❚❚ 止める" : done && this.index === last ? `↺ ${named ? chapters[0].dataset.name + "へ戻る" : "もう一度"}` : done && part > 0 ? named ? `▶ ${chapters[part].dataset.name}へ` : `▶ ${part + 1}へ進む` : "▶ 再生";
+        play.textContent = playing ? "❚❚ 止める" : done && this.index === last ? `↺ ${named ? chapters[0].dataset.name + "へ" : "もう一度"}` : done && part > 0 ? named ? `▶ ${chapters[part].dataset.name}へ` : `▶ ${part + 1}へ進む` : "▶ 再生";
         // 動いている間は、読み上げを続けて割り込ませない。
         captions[0].parentElement!.setAttribute("aria-live", playing ? "off" : "polite");
       };
@@ -340,6 +343,9 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
   @keyframes new-line { 0%, 25% { background: #ffd968; color: #231c05; } }
   .captions p > span { text-wrap: balance; word-break: auto-phrase; }
   .captions small { margin-right: .6em; font-size: .8rem; opacity: .85; }
+  .captions .ask { display: block; line-height: 1.2; }
+  /* 盤面の上の「つまり」を、読み上げソフトでも、ここで読む。 */
+  .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .who { display: grid; flex: none; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; background: #fff; color: var(--by); }
   .who:empty { display: none; }
   .captions :global(.pip) { padding: 0 .18em .04em; border-radius: .2em; background: #fff; color: #151515; }
@@ -350,12 +356,19 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
   .start { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: .8rem; border-radius: 0 0 .5rem .5rem; background: #1d2923b0; }
   .start > div { display: grid; justify-items: center; gap: .7rem; width: min(100%, 23rem); padding: 1rem 1.1rem .8rem; border-radius: .6rem; background: #fff; box-shadow: 0 4px 16px #0006; text-align: center; }
   .start p { margin: 0; font-size: 1.08rem; font-weight: bold; line-height: 1.55; text-wrap: pretty; text-align: left; }
+  /* 1文目は、何の話か。 */
+  .start p:first-child :global(span:first-child:not(.pip)) { display: block; color: #a8560a; }
   .start .eg { padding: .35rem .7rem; border-radius: .4rem; background: #edf1e9; font-size: 1rem; }
   .eg span { display: inline-block; } .eg mark { padding: .1em .3em; border-radius: .25em; background: #ffd968; color: #231c05; }
   .start button { min-height: 50px; padding: .4rem 1.6rem; border-color: #a8560a; border-radius: 2rem; background: #a8560a; font-size: 1.1rem; }
   .start button small { margin-left: .7em; font-size: .8rem; font-weight: normal; letter-spacing: 0; }
   .start .plain { min-height: 36px; padding: .2rem .8rem; border: 0; background: none; color: #31483c; font-size: .88rem; font-weight: normal; text-decoration: underline; text-underline-offset: .25em; }
-  @media (min-width: 900px) and (max-height: 700px) { .start > div { gap: .45rem; padding: .7rem .9rem .5rem; } }
+  /* 終わりの「つまり」。後ろに、終わったときの盤面が見える。 */
+  .sum { background: #1d292366; animation: sum .35s ease-out; } @keyframes sum { from { opacity: 0; } }
+  .sum > div { gap: .5rem; border: 3px solid #d98200; }
+  .sum b { padding: .1rem .9rem; border-radius: 2rem; background: #ffd968; color: #231c05; font-size: 1rem; }
+  .sum p { font-size: 1.3rem; line-height: 1.5; text-align: center; text-wrap: balance; word-break: auto-phrase; }
+  @media (min-width: 900px) and (max-height: 700px) { .start > div { gap: .45rem; padding: .6rem .9rem .5rem; } [data-named] .start:not(.sum) p { font-size: 1rem; line-height: 1.45; } }
   .controls { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: .4rem; margin: 0; padding: .45rem 0; background: #faf9f5; }
   .controls button { min-height: 46px; padding: .3rem; }
   .controls button:not([data-play]) { background: #fff; color: #242522; }
@@ -396,7 +409,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
     .movie { position: static; display: grid; grid-template: "board chapters" auto "board captions" auto "board controls" 1fr / auto minmax(0, 1fr); column-gap: .8rem; width: 100%; max-width: none; margin: 0; }
     .view { grid-area: board; }
     .movie :global(.kit-frame) { width: min(max(240px, calc((100svh - var(--rest, 62px)) / .812)), max(270px, calc(100vw - 310px))); margin: 0; border: 1px solid #bdc6bb; border-radius: .5rem; }
-    .start { border-radius: .5rem; }
+    .start { border-radius: .5rem; } [data-named] .start:not(.sum) p { line-height: 1.45; }
     .chapters { grid-area: chapters; } .captions { grid-area: captions; border-radius: .5rem; } .controls { grid-area: controls; position: static; align-self: start; }
   }
 </style>

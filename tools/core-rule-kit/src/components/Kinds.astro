@@ -6,30 +6,32 @@ import { actionList, base, kinds } from "../lib/catalog";
 import { actions } from "../lib/actions.mjs";
 
 /** アクションの種類の見方。順番は、公式のアクションリスト（トリガー、スピード、タイミング）と、src/data/kinds.json の chapters と同じ。lanes は、マットに置ける所（下、上）。 */
-const groups: { ask: string; when?: string; pair: { lanes?: number; flow?: "stage" | "straight"; text: string; like: string }[] }[] = [
+const groups: { ask: string; when?: string; pair: { lanes?: number; flow?: "stage" | "straight"; text: string; more?: string; like: string }[] }[] = [
   { ask: "だれが起こす？", pair: [
-    { text: "自分でリクエストする。即時でも、フォーカスは、その人を指す。", like: "兵士召喚、カウンター、サーチ" },
-    { text: "条件を満たすと、自動で起こる。起こっただけでは、フォーカスは動かない。", like: "チャージ、ドロー、世代交代" },
+    { text: "自分でリクエストして起こす。", more: "即時でも、フォーカスは、その人を指す。", like: "兵士召喚、カウンター、サーチ" },
+    { text: "条件を満たすと、自動で起こる。", more: "起こっただけでは、フォーカスは動かない。", like: "チャージ、ドロー、世代交代" },
   ] },
   { ask: "どう解決する？", pair: [
     { flow: "stage", text: "ステージに置き、2人ともパスしてから解決する。", like: "兵士召喚、カウンター、ドロー" },
-    { flow: "straight", text: "ステージに置かずに、すぐ解決する。相手は割り込めない。", like: "サーチ、防壁設置、チャージ" },
+    { flow: "straight", text: "ステージに置かずに、すぐ解決する。", like: "サーチ、防壁設置、チャージ" },
   ] },
   { ask: "いつ起こせる？", when: "（直接のとき）", pair: [
-    { lanes: 2, text: "チャンスがあれば、いつでも。ステージが空でなくても起こせるので、割り込める。", like: "ダウン、アップ、ツイスト" },
+    { lanes: 2, text: "チャンスがあれば、いつでも。ステージが空でなくても起こせる。", like: "ダウン、アップ、ツイスト" },
     { lanes: 1, text: "自分のターンで、ステージが空のときだけ。ステージに置くなら、いつも一番下。", like: "兵士召喚、アタック、エンド" },
   ] },
 ];
 const { list } = actions(source, short);
-const parts = kinds.chapters.map(({ name, title, text, example }, i) => ({ name, title, text, at: kinds.steps.findIndex((s) => s.chapter === i), eg: { name: example!, style: list.find((act) => act.name === example)!.style } }));
+/** 終わりの「つまり」。図と同じ文を使う。 */
+const sums = kinds.steps.filter((s) => s.sum).map((s) => s.caption.replace("アクションです。", "。"));
+const parts = kinds.chapters.map(({ name, title, text, example }, i) => ({ name, title, text, ask: groups[i >> 1].ask + (groups[i >> 1].when ?? ""), at: kinds.steps.findIndex((s) => s.chapter === i), eg: { name: example!, style: list.find((act) => act.name === example)!.style } }));
 ---
 <section id="kinds">
   <h2>アクションの種類の見方</h2>
-  <p>公式のアクションリストには、サーチなら<span class="type">「直接-即時-クイック」</span>のように、種類が書いてあります。3つの言葉が分かれば、動き方が分かります。図の上の名前か「動きで見る」を押すと、その種類の動きが見られます。</p>
+  <p>公式のアクションリストには、サーチなら<span class="type">「直接-即時-クイック」</span>のように、種類が書いてあります。サーチは「自分で起こす、すぐ解決する、いつでも起こせる」アクションです。つまり、相手に割り込まれず、自分が割り込むときにも使えます。図の上の名前か「動きで見る」を押すと、その種類の動きが見られます。</p>
   <Player c={kinds} captions={kinds.steps.map((s) => s.caption)} parts={parts} named>
     {groups.map(({ ask, when, pair }, g) => <div class="kind">
       <h3>{ask}{when && <small>{when}</small>}</h3>
-      {pair.map(({ lanes, flow, text, like }, k) => <div class="card" data-type>
+      {pair.map(({ lanes, flow, text, more, like }, k) => <div class="card" data-type>
         <b>{kinds.chapters[2 * g + k].name}</b>
         {lanes && <svg viewBox="0 0 150 34" aria-hidden="true">
           <rect class="mat" x="1" y="4" width="148" height="26" /><path class="line" d="M52 7v20" stroke-dasharray="3 3" />
@@ -42,6 +44,8 @@ const parts = kinds.chapters.map(({ name, title, text, example }, i) => ({ name,
           <circle class="done" cx="134" cy="17" r="13" /><path class="tick" d="M128 17l5 5 8-10" />
         </svg>}
         <span>{text}</span>
+        <strong>{sums[2 * g + k]}</strong>
+        {more && <span>{more}</span>}
         <small>例：{like}</small>
         <button data-watch hidden aria-label={kinds.chapters[2 * g + k].name + "を、動きで見る"}>▶ 動きで見る</button>
       </div>)}
@@ -59,6 +63,7 @@ const parts = kinds.chapters.map(({ name, title, text, example }, i) => ({ name,
   /* 今、図で見せている種類。 */
   .card[data-now] { border-color: #d98200; box-shadow: 0 0 0 2px #d98200; }
   .card b { font-size: 1.05rem; color: #31483c; }
+  .card strong { padding: .3rem .45rem; border-radius: .3rem; background: #fff0c2; color: #231c05; font-weight: bold; line-height: 1.45; }
   .card small { margin-top: auto; color: #55605a; font-size: .85rem; font-weight: normal; letter-spacing: 0; }
   .card button { min-height: 40px; padding: .2rem .4rem; border-color: #a8560a; background: #fff; color: #a8560a; font-size: .95rem; }
   svg { display: block; width: 100%; max-width: 190px; height: auto; }
