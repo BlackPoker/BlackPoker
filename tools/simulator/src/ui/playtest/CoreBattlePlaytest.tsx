@@ -43,7 +43,7 @@ import {
 } from "../../engine/playtest/HumanVsPolicyController";
 import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/ViewerAwareGameEventFormatter";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
-import { describeEmptyChoice } from "../../engine/session/playtest/EmptyChoice";
+import { describeEmptyChoice, describeSelfDamage } from "../../engine/session/playtest/EmptyChoice";
 import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { DecisionPolicy } from "../../engine/simulation/DecisionPolicy";
 import { GameStatusBar } from "../game/GameStatusBar";
@@ -2112,6 +2112,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       canUndo={canUndo}
       disabled={isModalOpen}
       describeEmptyChoice={(actionId, payment, keyCardIds) => describeEmptyChoice(actionId, gameState, currentStep.request.playerId, payment, keyCardIds)}
+      describeSelfDamage={(actionId, targetRequestId) => describeSelfDamage(actionId, targetRequestId, gameState)}
     />
 
   ) : isAiProcessing ? (

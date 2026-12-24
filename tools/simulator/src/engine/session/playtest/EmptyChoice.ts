@@ -2,8 +2,9 @@ import type { PlayerKey } from "../../../domain/decision/DecisionSource";
 import type { ActionDefinition } from "../../../domain/rules/RulePackage";
 import { ActionTargetService } from "../../rules/ActionTargetService";
 import { CommandRegistry } from "../../rules/CommandRegistry";
+import { ExpressionEvaluator } from "../../rules/ExpressionEvaluator";
 import { findSelectableUnits } from "../../rules/selectableUnits";
-import { getPresentationRules } from "./PresentationRules";
+import { effectStepsOf, getPresentationRules } from "./PresentationRules";
 
 /** 払うコスト（依頼の catalog.costPayments の1つ） */
 interface Payment {
@@ -101,6 +102,14 @@ function findEmptyChoice(
 export function paysOnlyCost(...args: Parameters<typeof findEmptyChoice>): boolean {
   const empty = findEmptyChoice(...args);
   return Boolean(empty?.hasNoEffect && empty.action.cost);
+}
+
+/** 自分が受けるダメージが、対象にするリクエストで決まるアクションの、その点数の知らせ（相殺）。キーカードは、2人とも見えている */
+export function describeSelfDamage(actionId: string, targetRequestId: string | undefined, state: any): string | undefined {
+  const damage = effectStepsOf(actionId).find(([name, args]) => name === "dealDamage" && args.target === "self" && `${args.amount}`.startsWith("targetRequest."))?.[1];
+  const targetRequest = state.stage?.requests?.find((r: any) => r.id === targetRequestId);
+  if (!damage || !targetRequest) return undefined;
+  return `自分が ${new ExpressionEvaluator().resolveBindingValue(damage.amount, { state, targetRequest } as any)} ダメージを受けます`;
 }
 
 /** 効果の初めに選ぶものが、今1つもないときの知らせ */

@@ -6,6 +6,7 @@ import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { GameSession } from "../../engine/session/GameSession";
+import { describeSelfDamage } from "../../engine/session/playtest/EmptyChoice";
 import { DecisionPanel } from "../../ui/decision/DecisionPanel";
 import { describeTrump } from "../../ui/game/TrumpPresenter";
 import { act, extraRules, fieldOf, findPattern, pass, play, submit, waiting } from "../rules-vnext/extraGame";
@@ -21,7 +22,7 @@ const open = (session: GameSession, action?: string) => {
   const sent: number[] = [];
   let screen!: TestRenderer.ReactTestRenderer;
   const actionRef = action === undefined ? undefined : request.patterns[findPattern(request, { action })].actionSelectionRef;
-  TestRenderer.act(() => { screen = TestRenderer.create(<DecisionPanel request={request} onSubmit={(r) => sent.push(r.selectedPatternRef!)} initialActionRef={actionRef} />); });
+  TestRenderer.act(() => { screen = TestRenderer.create(<DecisionPanel request={request} onSubmit={(r) => sent.push(r.selectedPatternRef!)} initialActionRef={actionRef} describeSelfDamage={(id, target) => describeSelfDamage(id, target, session.state)} />); });
   const buttons = () => screen.root.findAllByType("button");
   return {
     sent,
@@ -84,6 +85,20 @@ describe("リクエストするときに、対象を選ぶ画面", () => {
     const text = open(b.session, `action.${id}`).text();
     for (const part of ["アップ", "♥3", "♥4"]) expect(text).toContain(part);
     expect(text).not.toMatch(/req-/);
+  });
+
+  it("相殺：対象ごとに、自分が受ける点数が出る。キーカードが2枚なら合計。悪あがきには出ない", () => {
+    const b = pairBoard({ field: ["S5", "-D7", "-D8"], hand: ["S7", "S9", "H3", "C2"] }, { trumps: ["D4", "C10"], hand: ["C9"] });
+    play(b.session, b.me, "action.swordRain", ["S7", "S9"]);
+    act(b.session, { action: "action.up", key: b.me.hand.find((c: any) => c.rank === "3").id });
+    pass(b.session);
+    const damages = (action: string) => [...open(b.session, action).text().matchAll(/自分が (\d+) ダメージを受けます/g)].map((m) => m[1]).sort();
+    expect([damages("action.reckoning"), damages("action.lastDitch")]).toEqual([["16", "3"], []]);
+
+    const life = b.foe.life.length;
+    const { patterns, catalog } = waiting(b.session);
+    submit(b.session, patterns.findIndex((p) => p.kind === "ACTION" && catalog.actions[p.actionSelectionRef!].actionId === "action.reckoning" && catalog.targetSelections[p.targetSelectionRef!].targetRequestId === b.session.state.stage.requests.find((r: any) => r.actionId === "action.swordRain").id));
+    expect(life - b.foe.life.length).toBe(16);
   });
 
   it("休戦：アタックが対象に出る", () => {

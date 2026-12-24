@@ -49,6 +49,8 @@ export interface DecisionPanelProps {
   readonly disabled?: boolean;
   /** 効果で選ぶものが今1つもないアクションの知らせ（EmptyChoice.ts）。盤面が要るので、対戦の画面から渡す */
   readonly describeEmptyChoice?: (actionId: string, payment?: CostPayment, keyCardIds?: readonly string[]) => string | undefined;
+  /** 対象にするリクエストで決まる、自分が受けるダメージの知らせ（EmptyChoice.ts） */
+  readonly describeSelfDamage?: (actionId: string, targetRequestId?: string) => string | undefined;
 }
 
 /** 一覧で分類を書くアクションの種類。ここにない種類（今までの7形式のもの）は、分類を書かない */
@@ -144,6 +146,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   canUndo,
   disabled,
   describeEmptyChoice,
+  describeSelfDamage,
 }) => {
 
   const catalog = request.catalog;
@@ -1850,6 +1853,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
               {availableTargetRefs.map((targetRef) => {
                 const target = catalog.targetSelections[targetRef];
                 const isSelected = selectedTargetRef === targetRef;
+                const selfDamage = selectedAction && describeSelfDamage?.(selectedAction.actionId, target?.targetRequestId);
                 return (
                   <button
                     key={targetRef}
@@ -1886,6 +1890,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
                         <RichCardText text={stageText(target.secondaryLabel)} />
                       </span>
                     )}
+                    {selfDamage && <span className="text-[10px] font-bold leading-tight mt-0.5">{selfDamage}</span>}
                   </button>
                 );
               })}
