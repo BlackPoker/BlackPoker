@@ -441,6 +441,14 @@ ${nestList.type}
 ${trumpTitle}
 --------------------------------------------------------------------------------
 
+#if(${trump.image})
+## PDF で見出しと表だけがページの下に残らないように、表の直後の改ページを禁じる
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
+#end
 #if(${trump.format})
 .. csv-table::
    :header-rows: 1
@@ -468,6 +476,12 @@ ${rstFn.cnv(${trump.frame})}
 #end
 #end
 
+#if(${trump.image})
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
+
+#end
 #define( $trumpContent )
 #if(${trump.trumpKey.trim()})
 **ユニット条件:** ${trump.trumpKey}
