@@ -434,9 +434,11 @@ actList:
       actActCond: |-
         自分の表切札に「援軍」がある
       actEffect: |-
-        ライフの一番上から2枚カードをめくり1枚を兵士としてチャージ状態で場に出し、もう1枚をライフの一番下に移す。
+        ライフの一番上から2枚を見て、1枚を兵士として表向きかつチャージ状態で場に出し、残りをライフの一番下に移す。
       since: ex3.10.0
-      update: v8.2
+      update: v8.2, v9.2
+      devNote: |-
+        v9.2: 「めくり」ではカードを公開するとも読めたため、「見て」に変更。あわせて、兵士を表向きで出すことを明記。
 
   - type: 切札♡3 誘惑
     acts:
@@ -1864,6 +1866,22 @@ trumpList:
       image: tarot/Pictorial_Key_to_the_Tarot_13_Death
       devNote: |-
         「for Jack」で追加された。
+
+  - type: 未割当の切札
+    trumps:
+    - frame: |-
+        ・エクストラ
+      trumpName: 未割当の切札
+      ruby: みわりあてのきりふだ
+      trumpId: unassignedTrump
+      trumpType: 表切札
+      trumpKey: その他(表向き)
+      trumpNote: ※個別の定義がないカードを示す。
+      trumpAbility: |
+        なし
+      since: v9.2
+      devNote: |-
+        v9.2: 個別の定義がないカードも、表向きなら表切札として扱うため追加。
 
   - type: 裏切札
     trumps:

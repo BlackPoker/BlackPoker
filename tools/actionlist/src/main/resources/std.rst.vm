@@ -473,6 +473,10 @@ ${rstFn.cnv(${trump.frame})}
 **ユニット条件:** ${trump.trumpKey}
 
 #end
+#if(${trump.trumpNote})
+**特記事項:** ${trump.trumpNote}
+
+#end
 #if(${trump.trumpLabel})
 **ラベル:** ${trump.trumpLabel}
 

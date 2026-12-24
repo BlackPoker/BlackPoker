@@ -154,6 +154,15 @@
 {\Large\bf ${texFn.cnv(${row.trumpKey.replace('切札', '')}).replace('\normalsize', '\Large')}} {\Large\bf ${texFn.cnv(${row.trumpName})}} %Trumpタイトル
 \vspace{1mm} %余白追加
 
+#if(${row.trumpNote})
+%特記事項
+\vspace{1mm}%余白追加
+\hrule height 0.1mm depth 0mm width 66.5mm %罫線
+\vspace{1mm}%余白追加
+
+${texFn.cnv(${row.trumpNote})}
+#end
+
 \vspace{1mm}%余白追加
 \hrule height 0.1mm depth 0mm width 66.5mm %罫線
 \vspace{1mm}%余白追加

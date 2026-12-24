@@ -957,6 +957,10 @@
                           th:utext="${#sfn.cnvHtml(row.trumpKey)}"></span><br>
                       </small>
                     </div>
+                    <small th:if="${not #strings.isEmpty(row.trumpNote)}"><br>
+                      <span class="note-mark"></span>
+                      <span th:text="${#strings.startsWith(row.trumpNote,'※')} ?${#strings.substring(row.trumpNote,1)} :${row.trumpNote}"></span>
+                    </small>
                   </div>
                   <div class="panel-body">
                     <span th:if="${not #strings.isEmpty(row.trumpLabel)}"> （ラベル）<br></span>

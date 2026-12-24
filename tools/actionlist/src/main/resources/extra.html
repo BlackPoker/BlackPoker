@@ -709,6 +709,10 @@
                 <span th:if="${#strings.contains(row.trumpKey, '♣')}" class="club-lg"></span>
                 <span th:text="${#sfn.removeSuit(row.trumpKey)}"></span> <span th:text="${row.trumpName}"
                   class="act-title"></span>
+                <small th:if="${not #strings.isEmpty(row.trumpNote)}"><br>
+                  <span class="note-mark"></span>
+                  <span th:text="${#strings.startsWith(row.trumpNote,'※')} ?${#strings.substring(row.trumpNote,1)} :${row.trumpNote}"></span>
+                </small>
               </div>
               <div class="panel-body">
                 (能力)<br> <span th:utext="${#sfn.cnvHtml(row.trumpAbility)}"></span>
