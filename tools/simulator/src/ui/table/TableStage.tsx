@@ -29,7 +29,8 @@ export const TableStage: React.FC<TableStageProps> = ({ requests, waitingRequest
       {rows.length === 0 ? (
         <div className="bp-stage-empty" data-testid="stage-panel-empty">ステージ</div>
       ) : (
-        <div className="bp-stage-row" data-testid="stage-panel-requests">
+        <div className={`bp-stage-row ${rows.length > 2 ? "bp-stage-many" : ""}`} data-testid="stage-panel-requests">
+          {requests.length > 1 && <span className="bp-tag bp-stage-count">{requests.length}件</span>}
           {rows.map((req) => {
             const isWaiting = req === waitingRequest;
             const { isTop, label } = isWaiting ? { isTop: false, label: "処理待ち" } : getStageRequestDisplayIndex(requests.indexOf(req), requests.length);

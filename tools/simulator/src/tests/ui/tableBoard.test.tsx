@@ -14,12 +14,12 @@ import { StagePanel } from "../../ui/game/StagePanel";
 import { UnitDetailModal } from "../../ui/game/UnitDetailModal";
 import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { validateAndNormalizePreferences } from "../../ui/preferences/PlaytestUserPreferences";
-import { linkPath } from "../../ui/table/TableArrows";
+import { linkPath, TableArrows } from "../../ui/table/TableArrows";
 import { TableBoard, tableLinks } from "../../ui/table/TableBoard";
-import { CARD_HEIGHT, fanCards, fogAngle, handPlacedTilt, handRoom, pileLayers, rowScale, rowWidth, sideRooms, stackStep, TABLE_WIDTH, unitWidth } from "../../ui/table/tableLayout";
+import { CARD_HEIGHT, fanCards, fogAngle, handPlacedTilt, handRoom, pileLayers, rowScale, rowWidth, sideRooms, stackStep, TABLE_WIDTH, TRUMP_STEP, unitWidth } from "../../ui/table/tableLayout";
 import { allCardIds, idsIn, visibleCardIds, withOtherHiddenCards } from "../decision/hiddenIdLeak";
 import { openPlaytest, useStoppedClock } from "../fixtures/extraOpening/playtestScreen";
-import { act as playAct, arm, board, extraGame, extraRules, fog, passAll, refresh, setHand, unitOf } from "../rules-vnext/extraGame";
+import { act as playAct, arm, board, extraGame, extraRules, fog, passAll, refresh, setHand, takeCard, unitOf } from "../rules-vnext/extraGame";
 
 /** 対戦の画面が、卓に渡しているもの */
 function table(session: GameSession, viewer: string, extra: object = {}) {
@@ -129,10 +129,28 @@ describe("卓に並ぶもの", () => {
       const { root } = render(session, viewer);
       const [zone] = byId(root, `table-fog-${myKey}`);
       expect(cardsOf(zone)).toEqual(["♥3", "♠4"]);
-      expect(textOf(zone)).toMatch(/アップ↑3→ 一般兵 ♠5.*ダウン↓4→ 一般兵 ♥9/);
+      expect(textOf(zone)).toMatch(/アップ↑3♥3→ 一般兵 ♠5ダウン↓4♠4→ 一般兵 ♥9$/);
+      expect(zone.props["aria-label"]).toContain("アップ ↑3 ♥3 → 一般兵 ♠5");
       expect(byId(root, `table-fog-${foeKey}`)).toHaveLength(0);
-      expect(byId(byId(root, `unit-card-${unitOf(me, "S5").unitId}`)[0], "fog-chip").map(textOf)).toEqual(["↑3"]);
-      expect(byId(byId(root, `unit-card-${unitOf(foe, "H9").unitId}`)[0], "fog-chip").map(textOf)).toEqual(["↓4"]);
+      expect(byId(byId(root, `unit-card-${unitOf(me, "S5").unitId}`)[0], "fog-chip").map(textOf)).toEqual(["↑3♥3"]);
+      expect(byId(byId(root, `unit-card-${unitOf(foe, "H9").unitId}`)[0], "fog-chip").map(textOf)).toEqual(["↓4♠4"]);
+    }
+    // 3つからは札を省く（兵士の札の数字を隠さない）。読み上げには残す
+    fog(me, unitOf(me, "S5"), 4, "H4");
+    fog(me, unitOf(me, "S5"), 8, "H8");
+    const [soldier] = byId(render(session, myKey).root, `unit-card-${unitOf(me, "S5").unitId}`);
+    expect(byId(soldier, "fog-chip").map(textOf)).toEqual(["↑3", "↑4", "↑8"]);
+    expect(soldier.props["aria-label"]).toContain("↑3 ♥3 ↑4 ♥4 ↑8 ♥8");
+  });
+
+  it("フォースのフォグは、キーカードが2枚とも出て、対象を取らないので傾けない", () => {
+    const { session, me, myKey, foeKey } = board({ field: ["S5"] });
+    me.fog.push({ id: "force", componentId: "fog.force", cards: [takeCard(me, "H8"), takeCard(me, "H9")], bindings: { target: "self.soldiers", amount: 17 } });
+    for (const [viewer, target] of [[myKey, "自分の兵士全て"], [foeKey, `${myKey === "p1" ? "Player A" : "Player B"} の兵士全て`]] as const) {
+      const [zone] = byId(render(session, viewer).root, `table-fog-${myKey}`);
+      expect(cardsOf(zone)).toEqual(["♥8", "♥9"]);
+      expect(textOf(zone).endsWith(`フォース↑17♥8+♥9→ ${target}`)).toBe(true);
+      expect(zone.findAll((n) => n.props.className === "bp-fog-cards").map((n) => n.props.style.transform)).toEqual(["rotate(0deg)"]);
     }
   });
 
@@ -159,6 +177,50 @@ describe("卓に並ぶもの", () => {
     ]) as any;
     expect(tableLinks([], relations)).toEqual([{ from: "unit:b", to: "unit:a", kind: "block" }]);
     expect(tableLinks([{ id: "r2", targets: [{ type: "request", requestId: "r1" }, { type: "player", playerId: "p1" }] }] as any)).toEqual([{ from: "req:r2", to: "req:r1", kind: "target" }]);
+  });
+
+  it("ステージのリクエストが2件以上なら、件数を出す（並びきらないときに、隠れていると分かる）", () => {
+    const { session, myKey } = board({});
+    const request = (id: string) => ({ id, actionId: "action.up", controller: myKey, action: { name: "アップ" }, keyCards: [], targets: [] });
+    const count = (ids: string[]) => render(session, myKey, { requests: ids.map(request) }).root.findAll((n) => n.type === "span" && /bp-stage-count/.test(n.props.className ?? "")).map(textOf);
+    expect([count(["a"]), count(["a", "b", "c"])]).toEqual([[], ["3件"]]);
+  });
+
+  it("矢印は、見えている所どうしを結ぶ。横に送って隠れたリクエストには引かず、送ったら引き直す", () => {
+    let shift = 0;
+    const box = (x: number, y: number, size: number) => ({ getBoundingClientRect: () => ({ x, y, left: x, right: x + size, width: size, height: size }) });
+    const anchors: [string, () => object][] = [["req:a", () => box(100 - shift, 0, 20)], ["req:b", () => box(300 - shift, 0, 20)], ["unit:u", () => box(100, 200, 20)]];
+    const listeners: Record<string, () => void> = {};
+    const parentElement = {
+      querySelector: () => box(50, 0, 200),
+      querySelectorAll: () => anchors.map(([anchor, at]) => ({ dataset: { anchor }, ...at() })),
+      addEventListener: (type: string, run: () => void) => void (listeners[type] = run),
+      removeEventListener: () => {},
+    };
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    const links = [{ from: "req:a", to: "unit:u", kind: "target" }, { from: "req:b", to: "unit:u", kind: "target" }] as const;
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => void (renderer = TestRenderer.create(<TableArrows links={links} />, { createNodeMock: () => ({ ...box(0, 0, 500), parentElement }) })));
+    const paths = () => renderer.root.findAll((n) => n.props.className === "bp-arrow-target").map((n) => n.props.d);
+    expect(paths()).toEqual(["M110.0 17.0 L110.0 202.5"]);
+    shift = 200;
+    act(() => listeners.scroll());
+    expect(paths()).toEqual(["M110.0 17.0 L110.0 202.5"]); // 隠れた1件目の代わりに、見えるようになった2件目から引く
+    shift = 70;
+    act(() => listeners.scroll());
+    expect(paths()).toHaveLength(1);
+    expect(paths()[0]).toMatch(/^M23\d/);
+    vi.unstubAllGlobals();
+  });
+
+  it("切札への矢印は、下の切札とライフに隠れない所を指す", () => {
+    const { session, me, myKey } = board({ trumps: ["SA", "D7"] });
+    const cards = byId(render(session, myKey).root, `player-board-trumps-${myKey}`)[0].findAll((n) => n.type === "button");
+    cards.forEach((card, i) => {
+      expect(card.props["data-anchor"]).toBeUndefined(); // 札の全体の真ん中は、隠れている
+      expect(card.findAll((n) => n.props.className === "bp-trump-anchor").map((n) => n.props["data-anchor"])).toEqual([`unit:${me.trumps[i].unitId}`]);
+    });
+    expect(TRUMP_STEP).toBeGreaterThan(CARD_HEIGHT / 2); // 上の札も、真ん中を押せる
   });
 
   it("切札のない形式では、切札の置き場所を出さない", () => {
@@ -235,6 +297,33 @@ describe("卓の札を押す", () => {
     expect(root.findByType(UnitDetailModal).props).toMatchObject({ isOpen: true, unitDisplayName: "一般兵", showCardDetails: true });
   });
 
+  it("選んでいる間の Enter は「決定」に渡し、Space で選ぶ。マウスで押しても、フォーカスは移らない", () => {
+    const { session, me, myKey } = board({ field: ["S5", "H9"] });
+    const { unitId } = arm(me, "H9", "D4");
+    const picked: string[] = [];
+    const { root } = render(session, myKey, { unitSelectionMarkers: new Map([[unitId, { badge: "①", isSelected: false }]]), onUnitClick: (id: string) => picked.push(id) });
+    const [armed] = byId(root, `unit-card-${unitId}`);
+    const send = (node: TestRenderer.ReactTestInstance, key: string) => {
+      const event = { key, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+      act(() => node.props.onKeyDown(event));
+      return event.stopPropagation.mock.calls.length > 0;
+    };
+    expect(send(armed, "Enter")).toBe(false);
+    expect(picked).toEqual([]);
+    expect(send(armed, " ")).toBe(true);
+    expect(picked).toEqual([unitId]);
+    expect(send(byId(armed, "multi-card-detail-button")[0], "Enter")).toBe(true); // 「詳細」の Enter は、選ぶことにも「決定」にもしない
+    const down = { preventDefault: vi.fn() };
+    armed.props.onMouseDown(down);
+    expect(down.preventDefault).toHaveBeenCalled();
+    click(byId(armed, "multi-card-detail-button")[0]);
+    expect(root.findByType(UnitDetailModal).props.isOpen).toBe(true);
+    // 選ぶものでなければ、Enter でも窓が開く
+    const { root: other } = render(session, myKey);
+    expect(send(byId(other, `unit-card-${unitId}`)[0], "Enter")).toBe(true);
+    expect(other.findByType(UnitDetailModal).props.isOpen).toBe(true);
+  });
+
   it("墓地、パック、フォグ、切札を押すと、窓が開いて閉じられる", () => {
     const { session, me, myKey } = board({ field: ["S5"], trumps: ["SA"] });
     fog(me, unitOf(me, "S5"), 3, "H3");
@@ -243,7 +332,7 @@ describe("卓の札を押す", () => {
     const opens: [string, TestRenderer.ReactTestInstance][] = [
       ["墓地", byId(own, `table-grave-${myKey}`)[0]],
       ["パック", own.findAll((n) => n.type === "button" && /のパック/.test(n.props["aria-label"] ?? ""))[0]],
-      ["アップ", own.findAll((n) => n.type === "button" && /^フォグ/.test(n.props["aria-label"] ?? ""))[0]],
+      ["アップ", byId(own, `table-fog-${myKey}`)[0]],
       ["革命ドロー", byId(own, "trump-card-0")[0]],
     ];
     for (const [word, button] of opens) {
@@ -265,6 +354,21 @@ describe("卓の札を押す", () => {
     me.field.push(later);
     act(() => renderer.update(table(session, myKey)));
     expect([isNew(me.field[0].unitId), isNew(later.unitId)]).toEqual([false, true]);
+  });
+
+  it("相手の伏せたユニットは、前のユニットが離れて番号がずれても、動かさず、傾きも変えない", () => {
+    const { session, foe, myKey } = board({}, { field: ["H9"] });
+    const down = extraGame(1, { p1: [], p2: [] }).state.players.p1.field.find((u: any) => u.face === "down");
+    foe.field.push({ ...down, unitId: "unit-down" });
+    const renderer = render(session, myKey);
+    const bulwark = () => byId(byId(renderer.root, `player-board-${myKey === "p1" ? "p2" : "p1"}`)[0], "player-board-bulwark-row")[0].findAll((n) => n.props["data-state"])[0];
+    const look = () => [bulwark().props.className.split(" ").includes("bp-new"), byId(bulwark(), "unit-card-visual-slot")[0].props.style.transform];
+    const [before, id] = [look(), bulwark().props["data-testid"]];
+    foe.field.shift();
+    act(() => renderer.update(table(session, myKey)));
+    expect(bulwark().props["data-testid"]).not.toBe(id); // 画面に渡る番号は、ずれている
+    expect(look()).toEqual(before);
+    expect(before[0]).toBe(false);
   });
 });
 

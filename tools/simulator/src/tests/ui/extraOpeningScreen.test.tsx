@@ -329,6 +329,10 @@ describe("共有 URL と、再生", () => {
     expect(inViewer()).toEqual(live);
     // 誘発したものの処理を待っているリクエストを、対戦の画面と再生の画面の両方で、ステージの部品に渡している（中身は waitingRequest.test.tsx）
     expect([...s.root.findAllByType(TableBoard), ...viewer.findAllByType(StagePanel)].map((n) => "waitingRequest" in n.props)).toEqual([true, true]);
+    // 見た目を一覧にしても、対戦の画面から同じものを渡している（スマートフォンも、この一覧）
+    await s.call(() => (s.root.findByType(MobileHeaderMenu).props as any).onSelectBoardStyle("list"));
+    expect(s.root.findAllByType(PlayerBoard).map((b) => b.props.hasTrumpZone)).toEqual([true, true, true, true]);
+    expect(s.root.findAllByType(StagePanel).map((n) => "waitingRequest" in n.props)).toEqual([true, true]);
     expect(textOf(viewer)).toMatch(/FOCUS:\s*Player [AB]/);
   });
 });

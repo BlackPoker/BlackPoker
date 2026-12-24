@@ -38,10 +38,14 @@ export const TableArrows: React.FC<{ links: readonly TableLink[] }> = ({ links }
     const table = ref.current?.parentElement;
     if (!ref.current || !table) return;
     const origin = ref.current.getBoundingClientRect();
+    const stage = table.querySelector(".bp-stage-row")?.getBoundingClientRect();
     const boxes = new Map<string, Box>();
     for (const element of table.querySelectorAll<HTMLElement>("[data-anchor]")) {
       const r = element.getBoundingClientRect();
-      boxes.set(element.dataset.anchor!, { x: r.x + r.width / 2 - origin.x, y: r.y + r.height / 2 - origin.y, reach: Math.min(r.width, r.height) / 2 });
+      // ステージに並びきらず、横に送らないと見えないリクエストには、線を引かない
+      const middle = r.x + r.width / 2;
+      if (stage && element.dataset.anchor!.startsWith("req:") && (middle < stage.left || middle > stage.right)) continue;
+      boxes.set(element.dataset.anchor!, { x: middle - origin.x, y: r.y + r.height / 2 - origin.y, reach: Math.min(r.width, r.height) / 2 });
     }
     const next = links.flatMap(({ from, to, kind }) => {
       const [a, b] = [boxes.get(from), boxes.get(to)];
@@ -53,10 +57,15 @@ export const TableArrows: React.FC<{ links: readonly TableLink[] }> = ({ links }
 
   useLayoutEffect(measure);
   useEffect(() => {
-    if (typeof ResizeObserver === "undefined" || !ref.current) return;
+    const table = ref.current?.parentElement;
+    if (typeof ResizeObserver === "undefined" || !ref.current || !table) return;
     const observer = new ResizeObserver(measure);
     observer.observe(ref.current);
-    return () => observer.disconnect();
+    table.addEventListener("scroll", measure, true); // ステージを横に送ったとき
+    return () => {
+      observer.disconnect();
+      table.removeEventListener("scroll", measure, true);
+    };
   }, [measure]);
 
   return (

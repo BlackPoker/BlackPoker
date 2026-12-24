@@ -16,7 +16,7 @@ const SIDE_MARGIN = 0.15;
 /** 切札がライフの下から横に出る長さ */
 export const TRUMP_PEEK = 0.66;
 /** 2枚目からの切札を、縦にずらす長さ。1枚目の数字とマークが読める */
-export const TRUMP_STEP = 0.58;
+export const TRUMP_STEP = 0.72;
 
 /** 重ねた札を、1枚ごとにずらす長さ。後ろの札の、角の数字とマークが見える */
 export function stackStep(cardCount: number): number {
@@ -83,7 +83,7 @@ export function fanCards(count: number, room: number): FanCard[] {
   });
 }
 
-/** フォグの傾き。対象の方へ向ける。対象を取らないフォグは傾けない（公式ルール「フォグの置き方」） */
+/** フォグの傾き。対象の方へ向ける。対象を取らないフォグ（フォースなど）は傾けない（公式ルール「フォグの置き方」） */
 export function fogAngle(target: "own" | "opponent" | "none"): number {
   return target === "own" ? 58 : target === "opponent" ? 32 : 0;
 }

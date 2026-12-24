@@ -3,7 +3,7 @@ import type { FogView, UnitView } from "../../domain/decision/PlayerObservation"
 import { getUnitDisplayName } from "../../engine/rules/characterUtils";
 import { RichCardText } from "../common/RichCardText";
 import type { UnitBattleDisplayInfo } from "../game/BattleRelationPresenter";
-import { cardsText, unitMarks } from "../game/TrumpPresenter";
+import { cardsText, fogCards, unitMarks } from "../game/TrumpPresenter";
 import { describeUnitAppearance } from "../game/UnitPresenter";
 import { PlayingCard } from "./PlayingCard";
 import { CARD_HEIGHT, handPlacedTilt, stackStep, unitWidth } from "./tableLayout";
@@ -17,6 +17,8 @@ export interface TableUnitProps {
   readonly marker?: { readonly badge: string; readonly isSelected: boolean };
   readonly battle?: UnitBattleDisplayInfo;
   readonly owner: string;
+  /** 手で置いたような傾きの元。置き場所が変わらない間は、同じ傾きにする */
+  readonly tiltName: string;
   /** 今、場に置かれたばかりか。描き始めの1回だけ見る */
   readonly isNew?: boolean;
   readonly onSelect?: () => void;
@@ -32,7 +34,7 @@ export const SelectionBadge: React.FC<{ marker: { readonly badge: string; readon
   ) : null;
 
 /** 場のユニット。チャージは縦、ドライブは横、伏せた札は裏向きに置く */
-export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCardDetails, marker, battle, owner, isNew = false, onSelect, onOpen }) => {
+export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCardDetails, marker, battle, owner, tiltName, isNew = false, onSelect, onOpen }) => {
   const [animatesIn] = useState(isNew);
   const { isBulwark, isFaceDown, isDrive, isHidden, displaySize } = describeUnitAppearance(unit, showCardDetails);
   const cards = unit.cards ?? [];
@@ -47,6 +49,13 @@ export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCar
   const printedSize = cards.reduce((sum, c) => sum + ("value" in c ? c.value || 0 : 0), 0);
   const sizeChange = typeof displaySize === "number" && !isBulwark ? Math.sign(displaySize - printedSize) : 0;
   const act = isSelectable ? onSelect! : onOpen;
+  // 3つからは札を省いて、兵士の札の数字を隠さない。札はフォグの置き場所と「詳細」に出る
+  const showsFogCards = fogs.length < 3;
+  const chips = fogs.flatMap((f) => {
+    const amount: number | undefined = f.bindings?.amount;
+    return amount === undefined ? [] : [{ isUp: amount >= 0, text: `${amount >= 0 ? "↑" : "↓"}${Math.abs(amount)}`, card: cardsText(fogCards(f)) }];
+  });
+  const roleText = role === "attacker" ? "アタック" : role === "blocker" ? `ブロック${battle?.targetHumanLabel ? ` → ${battle.targetHumanLabel}` : ""}` : "";
 
   return (
     <div
@@ -55,12 +64,16 @@ export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCar
       data-testid={`unit-card-${unit.unitId}`}
       data-anchor={`unit:${unit.unitId}`}
       data-state={isDrive ? "drive" : "charge"}
-      aria-label={[title, known, isBulwark ? "" : `サイズ${isHidden ? "?" : displaySize}`, isDrive ? "ドライブ状態" : "チャージ状態"].filter(Boolean).join(" ")}
+      aria-label={[title, known, isBulwark ? "" : `サイズ${isHidden ? "?" : displaySize}`, isDrive ? "ドライブ状態" : "チャージ状態", ...chips.map((c) => `${c.text} ${c.card}`), ...marks, roleText].filter(Boolean).join(" ")}
+      aria-pressed={isSelectable ? marker!.isSelected : undefined}
       className={`bp-unit ${animatesIn ? "bp-new" : ""} ${isSelectable ? "bp-selectable" : ""} ${marker?.isSelected ? "bp-selected" : ""} ${role ? `bp-role-${role}` : ""}`}
       style={{ width: byCard(unitWidth(cards.length, isDrive)), height: byCard(CARD_HEIGHT) }}
       onClick={act}
+      // マウスで押した札にフォーカスを残さない。残すと、次の Enter（決定）が、この札を押したことになる
+      onMouseDown={(e) => e.preventDefault()}
       onKeyDown={(e) => {
-        if (e.key !== "Enter" && e.key !== " ") return;
+        // 選んでいる間の Enter は、画面の「Enter = 決定」に渡す。選ぶのは Space
+        if (e.key !== " " && (e.key !== "Enter" || isSelectable)) return;
         e.preventDefault();
         e.stopPropagation();
         act();
@@ -69,7 +82,7 @@ export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCar
       <div
         className="bp-unit-cards"
         data-testid="unit-card-visual-slot"
-        style={{ width: byCard(1 + spread), height: byCard(CARD_HEIGHT), transform: `translate(-50%, -50%) rotate(${((isDrive ? 90 : 0) + handPlacedTilt(unit.unitId)).toFixed(2)}deg)` }}
+        style={{ width: byCard(1 + spread), height: byCard(CARD_HEIGHT), transform: `translate(-50%, -50%) rotate(${((isDrive ? 90 : 0) + handPlacedTilt(tiltName)).toFixed(2)}deg)` }}
       >
         {/* cards[0] がキーカード。いちばん手前に置き、2枚目からは後ろから角の数字を出す */}
         {cards.map((card, i) => {
@@ -86,12 +99,9 @@ export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCar
 
       {marker && <SelectionBadge marker={marker} />}
 
-      {(role === "attacker" || role === "blocker") && (
+      {roleText && (
         <div className="bp-label bp-role">
-          <span className="bp-tag bp-tag-role">
-            {role === "attacker" ? "アタック" : "ブロック"}
-            {role === "blocker" && battle?.targetHumanLabel && <> → <RichCardText text={battle.targetHumanLabel} /></>}
-          </span>
+          <span className="bp-tag bp-tag-role"><RichCardText text={roleText} /></span>
         </div>
       )}
 
@@ -101,12 +111,11 @@ export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCar
             {marks.map((mark) => <span key={mark} className="bp-tag bp-tag-mark">{mark}</span>)}
           </span>
         )}
-        {fogs.length > 0 && (
-          <span className="bp-tags">
-            {fogs.map((f, i) => {
-              const amount: number | undefined = f.bindings?.amount;
-              return amount === undefined ? null : <span key={i} data-testid="fog-chip" className={`bp-tag ${amount >= 0 ? "bp-up" : "bp-down"}`}>{`${amount >= 0 ? "↑" : "↓"}${Math.abs(amount)}`}</span>;
-            })}
+        {chips.length > 0 && (
+          <span className="bp-tags bp-chips">
+            {chips.map((c, i) => (
+              <span key={i} data-testid="fog-chip" className={`bp-tag ${c.isUp ? "bp-up" : "bp-down"}`}>{c.text}{showsFogCards && c.card && <span className="bp-tag-card"><RichCardText text={c.card} /></span>}</span>
+            ))}
           </span>
         )}
         <span className="bp-tag">
@@ -114,7 +123,7 @@ export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCar
           {isBulwark ? known && <span className="bp-tag-card"><RichCardText text={known} /></span> : <b className={sizeChange > 0 ? "bp-up" : sizeChange < 0 ? "bp-down" : ""}>{isHidden ? "?" : displaySize}</b>}
         </span>
         {isSelectable && cards.length > 1 && !isHidden && (
-          <button type="button" className="bp-tag bp-tag-button" data-testid="multi-card-detail-button" onClick={(e) => { e.stopPropagation(); onOpen(); }}>
+          <button type="button" className="bp-tag bp-tag-button" data-testid="multi-card-detail-button" onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onOpen(); }}>
             詳細
           </button>
         )}
