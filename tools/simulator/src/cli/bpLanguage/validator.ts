@@ -368,6 +368,10 @@ function checkActionLinks(action: any, visits: readonly Visit[], { requestableAc
       if (id?.["x-ref"] === "selectionDecl" && id.default) declareSelection(id.default, path);
     }
     if (path[path.length - 1] === "selectUnits" && value.max < (value.min ?? 0)) add([...path, "max"], "max は、min 以上の数を書く");
+    if (path[path.length - 1] === "selectCards" && value.top !== undefined && value.zone !== "life") add([...path, "top"], "top は、zone: life のときだけ書ける");
+    if (path[path.length - 1] === "moveCard" && value.fromPosition !== undefined && (value.from !== "life" || value.card !== undefined || value.target !== undefined)) {
+      add([...path, "fromPosition"], "fromPosition は、from: life で、card も target も書かないときだけ書ける");
+    }
     if (path[path.length - 1] === "sameSuitAsTarget" && !targetTypes.includes("unit")) add(path, "「sameSuitAsTarget」があるのに、ユニットの対象（targets）がない");
     if (schema["x-expression"] === "condition" && typeof value === "string") {
       for (const problem of checkCondition(value)) add(path, problem);
@@ -376,21 +380,31 @@ function checkActionLinks(action: any, visits: readonly Visit[], { requestableAc
       }
     }
     if (path[path.length - 1] === "requestAction") {
-      for (const at of selections.get(value.key.replace(/^selection\./, "")) ?? []) {
+      const requested = requestableActions.get(value.action);
+      const parts = [["target", "対象", requested.targets?.length > 0], ["key", "キーカード", requested.key !== undefined]] as const;
+      for (const [part, label, isNeeded] of parts) {
+        if (isNeeded && value[part] === undefined) add(path, `「${part}」がない。「${value.action}」には${label}が要る`);
+        if (!isNeeded && value[part] !== undefined) add([...path, part], `「${value.action}」に${label}はないので、「${part}」は書けない`);
+      }
+      for (const at of (requested.key && value.key && selections.get(value.key.replace(/^selection\./, ""))) ?? []) {
         const step = at[at.length - 1] === "id" ? at.slice(0, -1) : at;
         const args = step.slice(base.length).reduce((node, part) => node?.[part], action);
-        const problem = findKeySelectionProblem(args, requestableActions.get(value.action));
+        const problem = findKeySelectionProblem(args, requested);
         if (problem) add([...path, "key"], problem);
       }
     }
     if (typeof value !== "string") continue;
 
     switch (schema["x-ref"]) {
-      case "requestableAction":
-        if (areDisjointTargets(targets[0]?.condition, requestableActions.get(value).targets[0].condition)) {
+      case "requestableAction": {
+        const [requestedTarget] = requestableActions.get(value).targets ?? [];
+        if (!requestedTarget) {
+          if (path[path.length - 2] === "checkActionTarget") add(path, `「${value}」に対象はないので、対象にできるかは調べられない`);
+        } else if (areDisjointTargets(targets[0]?.condition, requestedTarget.condition)) {
           add(path, `このアクションの対象の条件と、「${value}」の対象の条件の、両方に当てはまるユニットがない`);
         }
         break;
+      }
       case "selectionDecl":
         declareSelection(value, path);
         break;
@@ -455,7 +469,7 @@ export function validateRuleDocument(doc: any, names: KnownNames): LanguageIssue
     if (candidates && ![...candidates].includes(value)) {
       issues.push({ path, message: `「${value}」がない。${listCandidates(value, [...candidates])}` });
     } else if (schema["x-ref"] === "requestableAction" && !names.requestableActions.has(value)) {
-      issues.push({ path, message: `「${value}」は、効果の中でリクエストできない。できるのは、直接・通常で、ユニットを対象に取り、キーカードが1枚の、キーユニットも回数の制限もないアクションだけ` });
+      issues.push({ path, message: `「${value}」は、効果の中でリクエストできない。できるのは、直接・通常で、キーユニットのないアクションのうち、ユニットを対象に取りキーカードが1枚のものか、対象もキーカードもないもの。使える回数が決まっているものは、usageLimit に counts: direct があるときだけ` });
     }
   }
 

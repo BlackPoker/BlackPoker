@@ -80,6 +80,8 @@ export type ActionDefinition = {
     usageLimit?: {
       scope?: "turn" | "match" | string;
       max?: number;
+      /** direct なら、直接のリクエストだけを数える。書かなければ、効果の中ではリクエストできない（isRequestableFromEffect） */
+      counts?: "direct";
     };
   };
   cost?: string;

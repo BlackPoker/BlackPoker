@@ -1,4 +1,4 @@
-# どの切札にも関わるもの：裏切札と、切札操作のアクション
+# どの切札にも関わるもの：裏切札と、未割当の切札と、切札操作のアクション
 components:
   - id: trump.secretTrump
     name: 裏切札
@@ -10,6 +10,22 @@ components:
       cards:
         count: 1
       face: down
+
+  # 表切札のスクリプトがない札（♠6、Joker など）を表にしたとき（#672）。札の名前は並べない。切札を足すと、その札は自然に外れる
+  - id: trump.unassignedTrump
+    name: 未割当の切札
+    ruby: みわりあてのきりふだ
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+      face: up
+      otherwise: true
+
+    text:
+      ability: なし
 
   - id: fog.closeFog
     name: クローズ

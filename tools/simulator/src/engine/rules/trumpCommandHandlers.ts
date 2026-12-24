@@ -116,7 +116,7 @@ export function moveMatchingTrumpsToGraveHandler(effectInterpreter: EffectInterp
   };
 }
 
-/** setMatchingTrumpFace: 自分の切札のうち、カードが当てはまるものを、表か裏にする */
+/** setMatchingTrumpFace: 自分の切札のうち、カードが当てはまるものを、表か裏にする（休戦、追撃） */
 export function setMatchingTrumpFaceHandler(abilityEvaluator: AbilityEvaluator, effectInterpreter: EffectInterpreter): CommandHandler {
   return (args, context) => {
     const { face, card } = args;

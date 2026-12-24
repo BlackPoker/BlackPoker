@@ -24,7 +24,8 @@ describe("BP言語の検査", () => {
   it("表切札の能力の文は、公式の一覧の trumpAbility と同じ", () => {
     const official = parse(readFileSync(new URL("../../../../actionlist/original/act-frame.yaml", import.meta.url), "utf8"));
     const abilityOf = (name: string) => official.trumpList.flatMap((entry: any) => entry.trumps ?? []).find((t: any) => t.trumpName === name)?.trumpAbility.trim();
-    const trumps = files.flatMap((f) => parse(f.text).components ?? []).filter((c: any) => c.type === "trump" && c.unitCondition?.face === "up");
+    const trumps = files.flatMap((f) => parse(f.text).components ?? []).filter((c: any) => c.type === "trump" && c.unitCondition?.face === "up")
+      .filter((c: any) => c.id !== "trump.unassignedTrump"); // 公式の一覧には、まだない（#672 の反映を待つ）
     expect(trumps.length).toBeGreaterThanOrEqual(2);
     expect(trumps.map((t) => [t.name, t.text?.ability])).toEqual(trumps.map((t) => [t.name, abilityOf(t.name)]));
   });
@@ -85,6 +86,10 @@ describe("BP言語の検査", () => {
     expect(problems("ace", "bulwark", "ace").join("\n")).toContain("前の命令でもう選んでいる");
   });
 
+  it("使える回数が決まっているアクションは、直接のリクエストだけを数えると書いてあるときだけ、効果の中でリクエストできる（#671。ほかの回数の制限は免除しない）", () => {
+    expect(problemsAfter("examples/attack.yaml", "        counts: direct\n", "")).toEqual([expect.stringMatching(/^examples\/pursuit\.yaml:.*「action\.attack」は、効果の中でリクエストできない/)]);
+  });
+
   describe("わざと間違えると、場所と理由が出る", () => {
     const cases: [string, string, string, string, string][] = [
       ["項目の名前", "examples/rare-draw.yaml", "activationCondition:", "activationCondtion:", "「activationCondition」の間違い？"],
@@ -139,7 +144,13 @@ describe("BP言語の検査", () => {
       ["キーユニットのラベル", "examples/slash.yaml", "      label: スラッシュ\n\n    targets", "      label: スラッシュッ\n\n    targets", "「スラッシュ」の間違い？"],
       ["キーユニットのないアクションの keyUnit.size", "examples/down.yaml", "target.size - key.rankValue", "keyUnit.size - key.rankValue", "「keyUnit.size」があるのに、keyUnit がない"],
       ["誘発するアクションのキーユニット", "examples/revolution.yaml", "    triggerCondition:", "    keyUnit:\n      characterType: soldier\n    triggerCondition:", "誘発するアクションに「keyUnit」は書けない"],
-      ["効果の中でリクエストできないアクション", "examples/repair.yaml", "- requestAction:\n                action: action.mountSoldier", "- requestAction:\n                action: action.attack", "効果の中でリクエストできない"],
+      ["効果の中でリクエストできないアクション", "examples/repair.yaml", "- requestAction:\n                action: action.mountSoldier", "- requestAction:\n                action: action.search", "効果の中でリクエストできない"],
+      ["対象もキーカードもないアクションに、対象を書く", "examples/pursuit.yaml", "action: action.attack", "action: action.attack\n          target: target", "「action.attack」に対象はないので、「target」は書けない"],
+      ["対象もキーカードもないアクションに、キーカードを書く", "examples/repair.yaml", "- requestAction:\n                action: action.mountSoldier", "- requestAction:\n                action: action.attack", "「action.attack」にキーカードはないので、「key」は書けない"],
+      ["対象とキーカードがいるアクションに、どちらも書かない", "examples/pursuit.yaml", "action: action.attack", "action: action.mountSoldier", "「key」がない。「action.mountSoldier」にはキーカードが要る"],
+      ["対象のないアクションの対象にできるかを調べる", "examples/repair.yaml", "- checkActionTarget:\n          action: action.mountSoldier", "- checkActionTarget:\n          action: action.attack", "「action.attack」に対象はないので"],
+      ["ライフのほかから、一番上の何枚かを見る", "examples/reinforcement.yaml", "zone: life\n          top: 2", "zone: grave\n          top: 2", "top は、zone: life のときだけ書ける"],
+      ["選んだカードと、ライフの一番上の両方を書く", "examples/reinforcement.yaml", "fromPosition: top", "fromPosition: top\n          card: selection.reinforcement", "fromPosition は、from: life で"],
       ["効果の中でリクエストするのが、対象のないアクション", "examples/repair.yaml", "- requestAction:\n                action: action.mountSoldier", "- requestAction:\n                action: action.summonSoldier", "「action.summonSoldier」は、効果の中でリクエストできない"],
       ["効果の中でリクエストするのが、リクエストを対象に取るアクション", "examples/repair.yaml", "- requestAction:\n                action: action.mountSoldier", "- requestAction:\n                action: action.counter", "「action.counter」は、効果の中でリクエストできない"],
       ["対象にできるかを調べるのが、対象のないアクション", "examples/repair.yaml", "- checkActionTarget:\n          action: action.mountSoldier", "- checkActionTarget:\n          action: action.summonSoldier", "「action.summonSoldier」は、効果の中でリクエストできない"],

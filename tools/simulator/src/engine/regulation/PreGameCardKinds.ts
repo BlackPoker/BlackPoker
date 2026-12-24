@@ -24,7 +24,7 @@
 import type { FrameSetupDefinition } from "../../domain/regulation/RegulationDefinition";
 import type { ComponentDefinition } from "../../domain/rules/RulePackage";
 import type { InGameCard } from "./OfficialRegulationMatchSetup";
-import { getTrumpFaceUpComponent } from "../rules/trumpUtils";
+import { getTrumpFaceUpComponent, isNamedTrumpCard } from "../rules/trumpUtils";
 import { SCENARIO_HAND_ERROR_TEXTS } from "./PhysicalCardReservation";
 import { AutomaticPickArgs, pickBySeed, PreGameCardCandidate, SelectionErrorTexts } from "./PreGameCardSelection";
 import { RareCardSelectionService } from "./RareCardSelectionService";
@@ -45,6 +45,11 @@ export interface PreGameCardKind {
   readonly toZoneEntry?: (card: InGameCard, seat: PreGameSeat, index?: number) => unknown;
   /** 使ってよい札。書かなければ、デッキのどの札でもよい */
   readonly isSelectable?: (candidate: PreGameCardCandidate, components: readonly ComponentDefinition[]) => boolean;
+  /**
+   * 使ってよい札のうち、勧める札。画面では先に並べ、残りは分けて並べる。自動で選ぶときは、この中からだけ選ぶ。
+   * 書かなければ、使ってよい札を分けない
+   */
+  readonly isPreferred?: (candidate: PreGameCardCandidate, components: readonly ComponentDefinition[]) => boolean;
   /** 選ばずに始めたときに使う札。書かなければ、選ばずに始めると止まる */
   readonly defaultSelections?: (deckProfile: SimulatorDeckProfile) => readonly CardOccurrenceSelection[] | undefined;
   /** AI の席や、自動で選ぶ対戦での選び方。いつも同じ札になるようにする（`pickBySeed` が使える） */
@@ -66,8 +71,10 @@ export const PRE_GAME_CARD_KINDS = [
     zone: "trumps",
     // 2枚とも伏せて置く。ID は相手に渡ることもあるので、札の名前を入れない
     toZoneEntry: (card, seat, index = 0) => ({ unitId: `trump-${seat}-${index + 1}`, face: "down", cards: [card] }),
-    // 表にしたときに、フレームに入っている切札になる札だけ。札の一覧は、ここに書かない
+    // 表にしたときに、フレームに入っている切札になる札だけ。未割当の切札があるフレームなら、どの札でもよい（#672）。札の一覧は、ここに書かない
     isSelectable: (candidate, components) => getTrumpFaceUpComponent({ cards: [candidate] }, components) !== undefined,
+    // 能力もアクションもない未割当の切札は、選べるが、勧めない
+    isPreferred: isNamedTrumpCard,
     pickAutomatically: (args) => pickBySeed({ ...args, label: "切札", seedLabel: "trump-auto" }),
     usedInScenario: false,
     shareUrlKeys: { p1: "tr1", p2: "tr2" },

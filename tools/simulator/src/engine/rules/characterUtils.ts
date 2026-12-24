@@ -351,6 +351,16 @@ export function matchesEachCondition(cards: readonly any[], conditions: readonly
 }
 
 /**
+ * 当てはまる定義の全部。`unitCondition.otherwise` のもの（未割当の切札）は、ほかに当てはまるものがないときだけ返す。
+ * 1つの定義だけを見る `matchesUnitCondition` では、ほかの定義に当てはまるかが分からない。何のユニットかを決めるときは、こちらを使う。
+ */
+export function findMatchingComponents(components: readonly ComponentDefinition[], params: Parameters<typeof matchesUnitCondition>[1]): ComponentDefinition[] {
+  const matching = components.filter((component) => matchesUnitCondition(component, params));
+  const own = matching.filter((component) => !component.unitCondition?.otherwise);
+  return own.length > 0 ? own : matching;
+}
+
+/**
  * 盤面に配置されるユニット情報から、合致する ComponentDefinition を厳格に解決します。
  * 
  * 制約:
@@ -371,9 +381,7 @@ export function resolveComponentForUnit(params: {
     throw new Error("resolveComponentForUnit: コンポーネント定義一覧が空または無効です (fail-closed)");
   }
 
-  const matching = components.filter((comp) =>
-    matchesUnitCondition(comp, { cards, face, zone, componentType })
-  );
+  const matching = findMatchingComponents(components, { cards, face, zone, componentType });
 
   if (matching.length === 0) {
     const cardSummary = cards.map((c) => `${c?.suit || ""}${c?.rank || ""}`).join(", ");

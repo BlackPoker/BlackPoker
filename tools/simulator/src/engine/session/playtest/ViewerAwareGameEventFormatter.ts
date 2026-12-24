@@ -15,7 +15,7 @@ import {
   PlaytestPresentationEventKind,
   createDeterministicPresentationEventId,
 } from "./PlaytestPresentationEvent";
-import { getPresentationRules } from "./PresentationRules";
+import { effectStepsOf, getPresentationRules } from "./PresentationRules";
 import { findLifeLosses, LifeLoss } from "./LifeLog";
 import { actionNameOf, describeTargetChange, effectEvents, noEffectReason, targetSparedReason } from "./ResolutionLog";
 import { describeSearchedZone } from "./SearchedZone";
@@ -544,9 +544,15 @@ export class ViewerAwareGameEventFormatter {
     if (prevState.turnPlayer === nextState.turnPlayer) {
       // コストでなければ、効果で変わっている。効果は、遷移の中で最初に解決しているリクエストのもの
       const resolvingAt = indexOf((e) => e.type === "request.resolve.started" || e.type === "request.resolved");
-      // 向きが変わったことは、対戦の記録に残らない。同じ効果で、リクエストを無効にするか、切札を裏にしていれば、その後に書く（休戦）
-      const trumpIds = new Set(["p1", "p2"].flatMap((key) => (nextState.players?.[key]?.trumps ?? []).map((t: any) => t.unitId)));
-      const before = (canonicalEvents ?? []).map((e) => e.type === "request.cancelled" || (e.type === "unit.transformed" && trumpIds.has(e.sourceUnitId))).lastIndexOf(true);
+      // 向きが変わったことは、対戦の記録に残らない。向きを変える命令より前に、リクエストを無効にする命令か、切札の向きを変える命令があれば、
+      // その出来事の後に書く（休戦は、無効 → 裏 → チャージ。追撃は、チャージが先）
+      const resolving = canonicalEvents?.[resolvingAt] as { actionRef?: string } | undefined;
+      const steps = effectStepsOf(resolving?.actionRef).map(([name]) => name);
+      const earlier = steps.slice(0, Math.max(0, steps.findIndex((name) => /^set(All)?UnitState$/.test(name))));
+      const isTrump = (unitId: string) => ["p1", "p2"].some((key) => (nextState.players?.[key]?.trumps ?? []).some((t: any) => t.unitId === unitId));
+      const isEarlier = (e: CanonicalGameEvent) =>
+        e.type === "request.cancelled" ? earlier.includes("cancelRequest") : e.type === "unit.transformed" && isTrump(e.sourceUnitId) && earlier.some((name) => /TrumpFace$/.test(name));
+      const before = (canonicalEvents ?? []).map(isEarlier).lastIndexOf(true);
       const effectAt = before < 0 ? resolvingAt : before + 0.5;
       /** 兵士や防壁に変わったユニットの向きは、変わったこと（5.4）のすぐ後に書く */
       const transformedAt = new Map((canonicalEvents ?? []).flatMap((e, i) => (e.type === "unit.transformed" ? [[e.sourceUnitId, i + 0.5] as const] : [])));
@@ -775,13 +781,14 @@ export class ViewerAwareGameEventFormatter {
       }));
     }
 
-    // 5.35. 手札から、ライフの一番上か一番下を選んで置いた札（先読み）。札の名前は、本人だけが見る
+    // 5.35. 手札から、ライフの一番上か一番下を選んで置いた札（先読み）と、ライフの上から見て、一番下に移した札（援軍）。札の名前は、本人だけが見る
     for (const [index, moved] of (canonicalEvents ?? []).entries()) {
-      if (moved.type !== "card.moved" || !moved.lifePosition || moved.from.kind !== "zone" || moved.from.zone !== "hand") continue;
+      if (moved.type !== "card.moved" || !moved.lifePosition || moved.from.kind !== "zone" || !["hand", "life"].includes(moved.from.zone)) continue;
       at = index;
       const { playerId } = moved.from;
       const card = viewerPlayerId === playerId ? nextState.players?.[playerId]?.life?.find((c: any) => c.id === moved.cardId) : undefined;
-      const text = `${getPlayerName(playerId)} が手札1枚${card ? `（${formatCardCodeDisplay(`${card.suit}${card.rank}`)}）` : ""}をライフの${moved.lifePosition === "top" ? "一番上" : "一番下"}に置きました`;
+      const [from, verb] = moved.from.zone === "hand" ? ["手札", "置き"] : ["ライフの上から見た", "移し"];
+      const text = `${getPlayerName(playerId)} が${from}1枚${card ? `（${formatCardCodeDisplay(`${card.suit}${card.rank}`)}）` : ""}をライフの${moved.lifePosition === "top" ? "一番上" : "一番下"}に${verb}ました`;
       events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", {
         actorPlayerId: playerId as PlayerKey, actorName: getPlayerName(playerId), sourceRequestId: moved.cause?.requestId, flash: { badge: "ライフへ", text },
       }));

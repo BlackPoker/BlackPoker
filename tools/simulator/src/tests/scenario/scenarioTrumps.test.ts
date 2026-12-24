@@ -19,6 +19,7 @@ import { loadRulePackageForBrowser } from "../../engine/rules/BrowserRuleLoader"
 import { ScenarioAuthoringResolver } from "../../engine/scenario/ScenarioAuthoringResolver";
 import { ScenarioCompiler } from "../../engine/scenario/ScenarioCompiler";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
+import { resolveTrumpComponent } from "../../engine/rules/trumpUtils";
 import {
   decodeScenarioDefinitionV1FromUrlParam,
   encodeScenarioDefinitionV1ToLegacyUrlParam,
@@ -130,9 +131,12 @@ describe("置けない切札は、わけを出して止める", () => {
     ]);
   });
 
-  it("表にしても切札にならない札は、伏せていても置けない", () => {
-    expect(errorsOf(define({ trumps: ["-H2"] }))).toEqual([
-      "UNSUPPORTED_COMPONENT players.p1.trumps[0] ♥2 は切札として使えません (このフレームに、当てはまる切札がありません)。",
+  it("未割当の切札（#672）がないフレームでは、表にしても切札にならない札は、伏せていても置けない", () => {
+    const extra = catalog.frames.get("extra")!;
+    const frames = new Map([...catalog.frames, ["extra", { ...extra, components: extra.components!.filter((id) => id !== "trump.unassignedTrump") }]]);
+    const outcome = ScenarioCompiler.compile(define({ trumps: ["-S6"] }), { ...catalog, frames }, fullRulePackage, { allowUnimplemented: true });
+    expect(outcome.type === "VALIDATION_ERROR" && outcome.errors.map((e) => `${e.code} ${e.path} ${e.message}`)).toEqual([
+      "UNSUPPORTED_COMPONENT players.p1.trumps[0] ♠6 は切札として使えません (このフレームに、当てはまる切札がありません)。",
     ]);
   });
 
@@ -248,10 +252,11 @@ describe("前に作った、切札のない共有 URL", () => {
 });
 
 describe("段が進んで切札が増えたら、フレームの定義を足すだけで置ける", () => {
-  it("♥2 を条件にした切札を足すと、置けるようになる", () => {
+  it("♠6 を条件にした切札を足すと、未割当の切札ではなく、その切札になる", () => {
     const more = addTrumps(catalog, fullRulePackage);
-    const outcome = ScenarioCompiler.compile(define({ trumps: ["H2", "-SA"] }), more.catalog, more.fullRulePackage, { allowUnimplemented: true });
-    expect(outcome.type).toBe("READY");
+    const outcome = ScenarioCompiler.compile(define({ trumps: ["S6", "-SA"] }), more.catalog, more.fullRulePackage, { allowUnimplemented: true });
+    if (outcome.type !== "READY") throw new Error(JSON.stringify(outcome.errors));
+    expect(resolveTrumpComponent(outcome.state.players.p1.trumps[0], outcome.session.rulePackage.components)?.name).toBe("はやて");
   });
 });
 

@@ -4,7 +4,7 @@
  * 公式の文は tools/actionlist/original/act-frame.yaml の♠K・♡K の acts・chars・trumps と、act.yaml の attack・end・nextGeneration・armedsoldier。
  * 2枚のユニットの動きは source/common/common-component.rst、領域の公開レベルは source/common/public-level.csv、墓地の一番上は source/common/common-etc.rst。
  * 作者の答えは docs/work7a_extra_frame_rule_questions.md の Q-008（探し方と、♢K を抜いた残りの兵士。#675）・Q-013（巨人のアタック）。
- * 巨人がアタックした後の扱い（U-02）は、追撃（#671）を作るときに、追撃のアタックと合わせて決める。
+ * 巨人がアタックした後の扱い（U-02）のうち、追撃のアタックと合わさるところは、extraPursuit.test.ts にある。
  */
 import { describe, expect, it } from "vitest";
 import { loadOfficialDefinitions } from "../../cli/support/officialYamlParity";
@@ -718,7 +718,7 @@ describe("巨人：自分のターンに可能な限りアタックアクショ�
     expect(choices(b.session)).toEqual(["", "S5"]);
   });
 
-  it("アタックの後で、もう一度チャージ状態になっても、アタックは1ターンに1回なので、もう一度はしない。エンドできる（U-02。追撃を作るときに、追撃のアタックと合わせて決める。#671）", () => {
+  it("アタックの後で、もう一度チャージ状態になっても、アタックは1ターンに1回なので、もう一度はしない。エンドできる（追撃のアタックもあるときは、extraPursuit.test.ts。#671）", () => {
     const b = pairBoard({ field: ["HK+DK", "-C10"], trumps: ["D9"] });
     act(b.session, { action: "action.attack" });
     passAll(b.session);

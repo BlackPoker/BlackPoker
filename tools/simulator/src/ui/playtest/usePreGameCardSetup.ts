@@ -20,6 +20,8 @@ export interface PreGameCardSetupEntry {
   readonly confirmed?: SelectionsBySeat;
   /** 使ってよい札。書かなければ、デッキのどの札でもよい */
   readonly isSelectable?: (candidate: PreGameCardCandidate) => boolean;
+  /** 勧める札。先に並べる。書かなければ、分けない */
+  readonly isPreferred?: (candidate: PreGameCardCandidate) => boolean;
   readonly onConfirm?: (selections: SelectionsBySeat) => void;
   readonly onReset?: () => void;
 }

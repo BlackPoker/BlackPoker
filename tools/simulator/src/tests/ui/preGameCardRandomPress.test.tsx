@@ -193,12 +193,10 @@ describe("対戦の前に札を選ぶ画面で、でたらめにボタンを押�
   it(`${seeds.length} 回、${PRESS_COUNT} 個ずつ押しても、相手の選んだ札（切札を含む）は、相手の見る画面に出ない`, async () => {
     const leaks: string[] = [];
     const visited: Record<string, number> = {};
-    // フレームの切札が、全部選べる（足りないと、違う札を選べず、調べたことにならない）
-    const trumps = extraFrame.components!.filter((id) => id.startsWith("trump.") && id !== "trump.secretTrump");
-    expect(trumps.length).toBeGreaterThanOrEqual(28);
+    // どの札でも切札に選べる（#672）（足りないと、違う札を選べず、調べたことにならない）
     const trial = await openPlaytest("?preview=mast");
     await trial.call(() => (setup(trial).props as any).onSelectEnvironment("official:mast-extra"));
-    expect(buttons(trial, (id, n) => id === "trump-candidate-card" && !n.props.disabled)).toHaveLength(trumps.length);
+    expect(buttons(trial, (id, n) => id === "trump-candidate-card" && !n.props.disabled)).toHaveLength(54);
     trial.close();
 
     for (const seed of seeds) {

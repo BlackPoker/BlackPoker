@@ -78,7 +78,8 @@ export function shownByEffect(session: GameSession): Set<string> {
     const opponent = who === "opponent" || who === "targetPlayer";
     const key = Object.keys(state.players).find((k) => (k !== resolvingRequest.controller) === opponent)!;
     const zones = (Array.isArray(args.zone) ? args.zone : [args.zone ?? "hand"]).map((z: string) => (z === "rare" ? "rareCards" : z));
-    return new Set(zones.flatMap((z: string) => cardIds(state.players[key][z])));
+    // 「一番上から2枚」（援軍）なら、見せるのはその枚数だけ
+    return new Set(zones.flatMap((z: string) => cardIds(state.players[key][z]).slice(0, args.top)));
   }
   // 徴募：めくった札のうち、ライフの一番下へ戻す順番を決めているもの
   if (step.recruitUnitsFromLife) return new Set(cardIds(resolvingContext?.selections?._recruitExcessCards));

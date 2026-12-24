@@ -19,9 +19,20 @@ describe("公式の YAML との一致", () => {
   let official: OfficialDefinitions;
   let simulator: SimulatorDefinitions;
 
+  /** ♡5 追撃を、まだ足していないときの Simulator と、そのときの未対応の一覧（作っている途中のフレームの検査に使う） */
+  let withoutPursuit: SimulatorDefinitions;
+  const PURSUIT_UNSUPPORTED = { ...PARITY_UNSUPPORTED, partialFrames: ["extra"], actions: ["pursuit"], trumps: ["h5"] };
+  const withExtra = (change: (f: any) => any): SimulatorDefinitions => ({ ...simulator, frames: simulator.frames.map((f) => (f.id === "extra" ? change(f) : f)) });
+
   beforeAll(async () => {
     official = loadOfficialDefinitions();
     simulator = await loadSimulatorDefinitions();
+    const isKept = (id: string) => id !== "action.pursuit" && id !== "trump.h5";
+    withoutPursuit = {
+      ...withExtra((f) => ({ ...f, actions: f.actions.filter(isKept), components: f.components.filter(isKept) })),
+      actions: simulator.actions.filter((a) => isKept(a.id)),
+      componentIds: simulator.componentIds.filter(isKept),
+    };
   });
 
   /** 公式側の写しを書き換えて比べる */
@@ -114,10 +125,9 @@ describe("公式の YAML との一致", () => {
   });
 
   it("切札が、全部そろったフレームに入ったら出す", () => {
-    const lines = compareChanged((o) => {
-      find(o.actFrame, "trumpList", "trumps", "trumpId", "c9").frame = "・ストラテジー\n・エクストラ";
-      find(o.actFrame, "trumpList", "trumps", "trumpId", "h5").frame = "・ストラテジー\n・エクストラ";
-    });
+    const copy = structuredClone(official) as any;
+    for (const id of ["c9", "h5"]) find(copy.actFrame, "trumpList", "trumps", "trumpId", id).frame = "・ストラテジー\n・エクストラ";
+    const lines = compareWithOfficial(copy, withoutPursuit, PARITY_EXCEPTIONS, PURSUIT_UNSUPPORTED);
     expect(lines).toContain("フレーム strategy の 切札 trump.fortress: 公式=あり / シミュレーター=なし");
     // まだ足していない切札でも、全部そろったフレームに入るものは、未対応の一覧に置いておけない
     expect(lines).toContain("フレーム strategy の 切札 trump.h5: 公式=あり / シミュレーター=なし");
@@ -125,13 +135,8 @@ describe("公式の YAML との一致", () => {
   });
 
   describe("作っている途中のフレーム（#734）", () => {
-    const withExtra = (change: (f: any) => any) => ({
-      ...simulator,
-      frames: simulator.frames.map((f: any) => (f.id === "extra" ? change(f) : f)),
-    });
-
     it("一覧にあるものを、もう足していたら落とす", () => {
-      const lines = compareWithOfficial(official, withExtra((f) => ({ ...f, actions: [...f.actions, "action.pursuit"] })));
+      const lines = compareWithOfficial(official, simulator, PARITY_EXCEPTIONS, PURSUIT_UNSUPPORTED);
       expect(lines).toContain("フレーム extra の アクション action.pursuit: 公式=なし / シミュレーター=あり");
       expect(lines).toContain("古い未対応: アクション pursuit は、公式にないか、もう対応フォーマット・フレームに入っています");
     });
@@ -140,12 +145,8 @@ describe("公式の YAML との一致", () => {
       expect(compareWithOfficial(official, withExtra((f) => ({ ...f, components: ["trump.revolution"] })))).toContain(
         "フレーム extra の 切札 trump.fortress: 公式=あり / シミュレーター=なし"
       );
-      expect(
-        compareWithOfficial(official, simulator, PARITY_EXCEPTIONS, {
-          ...PARITY_UNSUPPORTED,
-          trumps: PARITY_UNSUPPORTED.trumps.filter((id) => id !== "h5"),
-        })
-      ).toEqual([
+      expect(compareWithOfficial(official, withoutPursuit, PARITY_EXCEPTIONS, PURSUIT_UNSUPPORTED)).toEqual([]);
+      expect(compareWithOfficial(official, withoutPursuit, PARITY_EXCEPTIONS, { ...PURSUIT_UNSUPPORTED, trumps: [] })).toEqual([
         "フレーム extra の 切札 trump.h5: 公式=あり / シミュレーター=なし",
         expect.stringMatching(/^trump\.h5 の 切札の定義（.*）: 公式=あり \/ シミュレーター=なし$/),
       ]);
@@ -153,7 +154,7 @@ describe("公式の YAML との一致", () => {
 
     it("全部足したら、作っている途中の印を消すまで落とす", () => {
       const lines = compareWithOfficial(official, simulator, PARITY_EXCEPTIONS, {
-        ...PARITY_UNSUPPORTED, actions: [], characters: [], fogs: [], trumps: [],
+        ...PARITY_UNSUPPORTED, partialFrames: ["extra"],
       });
       expect(lines).toContain(
         "古い未対応: 作っている途中のフレーム extra は、公式か Simulator にないか、もう全部足してあります"
@@ -172,9 +173,9 @@ describe("公式の YAML との一致", () => {
   });
 
   it("公式に増えた未対応のアクションと、公式から消えた未対応を出す", () => {
-    const lines = compareChanged((o) => {
-      act(o.actFrame, "pursuit").actId = "pursuit2";
-    });
+    const copy = structuredClone(official) as any;
+    act(copy.actFrame, "pursuit").actId = "pursuit2";
+    const lines = compareWithOfficial(copy, withoutPursuit, PARITY_EXCEPTIONS, PURSUIT_UNSUPPORTED);
     // エクストラを Simulator に足した（#734）ので、フレームの顔ぶれの違いとしても出る
     expect(lines).toEqual([
       "フレーム extra の アクション action.pursuit2: 公式=あり / シミュレーター=なし",

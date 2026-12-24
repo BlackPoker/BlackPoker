@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadRegulationCatalogForBrowser } from "../../engine/regulation/BrowserRegulationLoader";
 import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { decodeScenarioDefinitionV1FromUrlParam } from "../../ui/scenario/ScenarioShareUrl";
+import { OTHER_CARDS, TRUMP_CARDS } from "../fixtures/extraOpening/trumpCards";
 import { openPlaytest, textOf } from "./playtestScreen";
 
 type Screen = Awaited<ReturnType<typeof openPlaytest>>;
@@ -52,8 +53,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** act-frame.yaml の切札のうち、♠A のほかの、今ある分（#734・#736・#739・#741・#743・#746・#748） */
-const REST = ["♠2 スラッシュ", "♠3 ドレイン", "♠4 威圧", "♠5 蘇生", "♠7 瞬殺", "♠J リアニメーター", "♠K 魔王", "♥3 誘惑", "♥4 休戦", "♥7 ファントム", "♥8 救済", "♥J 破砕士", "♥K 巨人", "♦A 防壁追加", "♦3 交渉", "♦4 相殺", "♦5 喪失", "♦8 修繕", "♦9 充足", "♦J 策士", "♣4 スイッチ", "♣5 内乱", "♣7 手札補充", "♣8 リセット", "♣9 要塞", "♣10 悪あがき", "♣J 騎士"];
+/** 能力やアクションのある切札（act-frame.yaml の切札のうち、今ある分）のうち、♠A のほか */
+const REST = TRUMP_CARDS.map(({ label, name }) => `${label} ${name}`).filter((text) => text !== "♠A 革命");
+/** 能力もアクションもない札（#672）。Joker は、2枚あっても1行 */
+const OTHERS = [...OTHER_CARDS.map((c) => c.label), "Joker"].map((label) => `${label} 未割当の切札`);
 
 describe("切札を置く欄", () => {
   it("切札のない形式は7つ", () => expect(WITHOUT_TRUMPS).toHaveLength(7));
@@ -71,16 +74,17 @@ describe("切札を置く欄", () => {
     }
   );
 
-  it("どちらのプレイヤーにも、カードと表裏を選んで置ける。置ける札は、フレームに入っている切札だけ", async () => {
+  it("どちらのプレイヤーにも、カードと表裏を選んで置ける。どの札でも置け、能力やアクションのある切札が先に、分けて並ぶ", async () => {
     const screen = await openBuilder("official:mast-extra");
     await press(screen, P1);
     expect(textOf(editors(screen)[0])).toContain("切札 (Trump: 0 / 2枚)");
-    expect(options(selects(screen)[0])).toEqual(["♠A 革命", ...REST]);
+    const groups = () => selects(screen)[0].findAllByType("optgroup").map((g) => [g.props.label, options(g)]);
+    expect(groups()).toEqual([["能力やアクションのある切札", ["♠A 革命", ...REST]], ["ほかのカード（未割当の切札）", OTHERS]]);
     expect(options(selects(screen)[1])).toEqual(["表 (Up)", "裏 (Down)"]);
 
     await place(screen, "♠A 革命", "表 (Up)");
     // もう置いた切札は、選べる札から外れる
-    expect(options(selects(screen)[0])).toEqual(REST);
+    expect(options(selects(screen)[0])).toEqual([...REST, ...OTHERS]);
     await press(screen, P2);
     await place(screen, "♣9 要塞", "裏 (Down)");
     await place(screen, "♠A 革命", "表 (Up)");
@@ -98,6 +102,40 @@ describe("切札を置く欄", () => {
       { card: { suit: "C", rank: "9" }, face: "down" },
       { card: { suit: "S", rank: "A" }, face: "up" },
     ]);
+    screen.unmount();
+  });
+
+  it("未割当の切札も置ける。Joker はデッキに2枚あるので、2枚まで置ける", async () => {
+    const screen = await openBuilder("official:mast-extra");
+    await press(screen, P1);
+    await place(screen, "Joker 未割当の切札", "表 (Up)");
+    expect(options(selects(screen)[0])).toEqual(["♠A 革命", ...REST, ...OTHERS]);
+    await place(screen, "Joker 未割当の切札", "裏 (Down)");
+    expect(placed(screen)).toEqual(["★J 未割当の切札", "★J 裏切札（表にすると 未割当の切札）"]);
+    // レアカードも Joker なら、足りないので、わけを出す
+    expect(textOf(screen.modal())).toContain("[DUPLICATE_CARD]");
+    screen.unmount();
+  });
+
+  it("未割当の切札を置いた共有 URL を開くと、同じものが置いてあり、始められる", async () => {
+    const from = await openBuilder("official:mast-extra");
+    await press(from, P1);
+    await place(from, "Joker 未割当の切札", "表 (Up)");
+    await place(from, "♠A 革命", "裏 (Down)");
+    await press(from, P2);
+    await place(from, "♠6 未割当の切札", "裏 (Down)");
+    await openSettings(from);
+    await press(from, "この初期盤面を共有");
+    const url = from.lastUrl();
+    from.unmount();
+
+    const screen = await openPlaytest(url);
+    await press(screen, P1);
+    expect(placed(screen)).toEqual(["★J 未割当の切札", "♠A 裏切札（表にすると 革命）"]);
+    await press(screen, P2);
+    expect(placed(screen)).toEqual(["♠6 裏切札（表にすると 未割当の切札）"]);
+    const [begin] = screen.modal().findAll((n) => n.type === "button" && textOf(n) === "初期盤面で対戦開始");
+    expect([begin.props.disabled, textOf(screen.modal())]).toEqual([false, expect.not.stringMatching(/DUPLICATE|AMBIGUOUS/)]);
     screen.unmount();
   });
 

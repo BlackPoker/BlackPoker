@@ -89,7 +89,8 @@
       "additionalProperties": false,
       "properties": {
         "scope": { "enum": ["turn"], "enumDescriptions": ["1ターンの間"], "default": "turn", "description": "数える期間。", "x-notes": ["コードが数えるのは `turn` だけ。`match`（1試合の間）と書くと、制限がなくなる。"] },
-        "max": { "type": "integer", "minimum": 1, "default": 1, "description": "回数。" }
+        "max": { "type": "integer", "minimum": 1, "default": 1, "description": "回数。" },
+        "counts": { "enum": ["direct"], "enumDescriptions": ["直接のリクエストだけを数える。ほかのアクションの効果でリクエストされた分（追撃のアタック）は数えず、回数を使い切った後でもリクエストできる"], "x-omit": "ほかのアクションの効果（`requestAction`）では、リクエストできない", "description": "何を数えるか。" }
       }
     },
     "key": {
@@ -558,10 +559,11 @@
     "unitCondition": {
       "title": "キャラクターや切札になる条件（`unitCondition`）",
       "description": "カードと表裏から、どのキャラクターか、どの切札かを決める条件。1つの置き方が、2つに当てはまるとエラーになる。",
-      "x-notes": ["切札には必ず書く。何の切札かは、表裏とカードから毎回決める。表向きの切札が、どれにも当てはまらないとエラーになる。"],
+      "x-notes": ["切札には必ず書く。何の切札かは、表裏とカードから毎回決める。表向きの切札が、どれにも当てはまらないとエラーになる（`otherwise: true` の定義がフレームにあれば、それになる）。"],
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "otherwise": { "enum": [true], "enumDescriptions": ["同じ置き場の、ほかの定義のどれにも当てはまらないときだけ、これになる（未割当の切札）"], "x-omit": "ほかの定義に関係なく決まる", "description": "ほかに当てはまるものがないときだけの定義か。札の名前を並べずに「それ以外の札」を書くときに使う。" },
         "cards": {
           "type": "object",
           "additionalProperties": false,
@@ -1000,6 +1002,7 @@
               "description": "カードを探す場所。並べて書くと、全部から探す。",
               "anyOf": [{ "$ref": "#/definitions/cardZone" }, { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/cardZone" } }]
             },
+            "top": { "type": "integer", "minimum": 1, "x-omit": "全部のカードを見る", "description": "一番上から見る枚数。見たカードの中からだけ選ぶ（例：援軍）。`zone: life` のときだけ書ける。" },
             "count": { "type": "integer", "minimum": 1, "default": 1, "description": "枚数。" },
             "optional": { "type": "boolean", "default": false, "description": "`true` なら、選ばないこともできる（「2枚捨ててもよい」）。このときは、`count` 枚に足りなければ、聞かずに進む。" },
             "condition": { "$ref": "#/definitions/cardFilter", "x-omit": "どのカードでもよい", "description": "条件。" },
@@ -1152,12 +1155,13 @@
             "`to: grave` では、墓地の一番上を選ばせない。"
           ],
           "properties": {
-            "card": { "$ref": "#/definitions/selectionRef", "x-omit": "`from` にあるカードが1枚なら、それ。0枚なら何もしない。2枚以上あればエラーになる", "description": "動かすカード。" },
+            "card": { "$ref": "#/definitions/selectionRef", "x-omit": "`fromPosition` があれば、そこのカード。なければ、`from` にあるカードが1枚なら、それ。0枚なら何もしない。2枚以上あればエラーになる", "description": "動かすカード。" },
             "target": { "$ref": "#/definitions/selectionRef", "description": "`card` の別の書き方。" },
             "from": {
               "description": "動かす前の場所。並べて書いたときは、カードがある場所を探す（`card` が要る）。",
               "anyOf": [{ "$ref": "#/definitions/cardZone" }, { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/cardZone" } }]
             },
+            "fromPosition": { "enum": ["top"], "enumDescriptions": ["一番上の1枚"], "x-omit": "`card` で決める", "description": "カードを選ばずに、`from: life` のどのカードを動かすか。なければ、何もしない（例：援軍の残りの1枚）。" },
             "to": { "$ref": "#/definitions/cardZone", "description": "動かした後の場所。" },
             "position": { "enum": ["top", "bottom"], "enumDescriptions": ["一番上", "一番下"], "default": "bottom", "description": "`to: life` のとき、ライフのどこに置くか。ほかの場所では、書いても変わらない。" },
             "player": { "$ref": "#/definitions/nearPlayer", "default": "self", "description": "だれのカードか。", "x-notes": ["`targetPlayer` などと書いても、エラーが出ずに**自分のカードが動く**ので、検査で止める。"] }
@@ -1275,19 +1279,19 @@
         },
         "deploySelectedCardsAsUnits": {
           "x-group": "unit",
-          "title": "墓地から選んだカードを、キャラクターとして出す",
-          "description": "墓地から選んだカードを、1枚ずつキャラクターとして場に出す。",
+          "title": "選んだカードを、キャラクターとして出す",
+          "description": "墓地かライフから選んだカードを、1枚ずつキャラクターとして場に出す。",
           "type": "object",
           "additionalProperties": false,
           "required": ["selection"],
           "properties": {
             "selection": { "type": "string", "x-ref": "selectionId", "description": "選んだ結果の `id`。`selection.` は付けない。" },
             "selectionId": { "type": "string", "x-ref": "selectionId", "description": "`selection` の別の書き方。" },
-            "player": { "$ref": "#/definitions/nearPlayer", "default": "self", "description": "だれの墓地から、だれの場に出すか。" },
+            "player": { "$ref": "#/definitions/nearPlayer", "default": "self", "description": "だれの墓地（ライフ）から、だれの場に出すか。" },
             "component": { "type": "string", "x-ref": "component", "x-omit": "カードと表裏から決まるキャラクター", "description": "何として出すか。カードが条件に合わなければエラーになる。" },
             "face": { "$ref": "#/definitions/face", "default": "up" },
             "state": { "$ref": "#/definitions/unitState", "default": "charge" },
-            "fromZone": { "enum": ["grave"], "enumDescriptions": ["墓地"], "default": "grave", "description": "出す前の場所。" },
+            "fromZone": { "enum": ["grave", "life"], "enumDescriptions": ["墓地", "ライフ"], "default": "grave", "description": "出す前の場所。" },
             "expectedCount": { "type": "integer", "minimum": 0, "default": 1, "description": "枚数の上限。超えるとエラーになる。", "x-notes": ["名前と違い、「ちょうど」ではない。少なくてもエラーにならない。"] },
             "maxCount": { "type": "integer", "minimum": 0, "description": "`expectedCount` の別の書き方。" }
           }
@@ -1557,7 +1561,7 @@
         "setMatchingTrumpFace": {
           "x-group": "state",
           "title": "当てはまる自分の切札を、表か裏にする",
-          "description": "コントローラーの切札から、`card` に合うものを、`face` の向きにする。なければ、何もしない。もうその向きのものと、表向きにできないもの（クローズが付いている）は、そのままにする。",
+          "description": "コントローラーの切札から、`card` に合うものを、`face` の向きにする（例：追撃の「自分の切札にある♡5を裏向きにする」）。なければ、何もしない。もうその向きのものと、表向きにできないもの（クローズが付いている）は、そのままにする。",
           "type": "object",
           "additionalProperties": false,
           "required": ["card", "face"],
@@ -1660,7 +1664,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["action", "target", "resultId"],
-          "x-notes": ["`action` に書けるのは、`requestAction` と同じアクションだけ。このアクションの対象と、`action` の対象が、場と切札、自分と相手で食い違うものは、検査で止める。", "見るのは、対象の条件だけ。コストや、キーカードを持っているかは見ない。", "対象の条件がキーカードで変わるとき（装備の「スートが等しい」）は、キーカードにできるカードのどれか1枚で対象にできればよい。スートのない魔術士は、装備の対象にできない。"],
+          "x-notes": ["`action` に書けるのは、`requestAction` でリクエストできて、ユニットを対象に取るアクションだけ。このアクションの対象と、`action` の対象が、場と切札、自分と相手で食い違うものは、検査で止める。", "見るのは、対象の条件だけ。コストや、キーカードを持っているかは見ない。", "対象の条件がキーカードで変わるとき（装備の「スートが等しい」）は、キーカードにできるカードのどれか1枚で対象にできればよい。スートのない魔術士は、装備の対象にできない。"],
           "properties": {
             "action": { "type": "string", "x-ref": "requestableAction", "description": "調べるアクション。" },
             "target": { "$ref": "#/definitions/unitWord", "description": "調べるユニット。" },
@@ -1670,15 +1674,15 @@
         "requestAction": {
           "x-group": "request",
           "title": "効果の中で、ほかのアクションをリクエストする",
-          "description": "対象のユニットを対象に、選んだ自分の墓地のカードをキーカードにして、`action` をリクエストする。コストは払わない。リクエストした後は、ふつうのリクエストと同じで、ステージに積まれ、無効にもされる。",
+          "description": "`action` をリクエストする。ユニットを対象に取るアクションなら、対象のユニットを対象に、選んだ自分の墓地のカードをキーカードにする（修繕の装備）。対象もキーカードもないアクションなら、`action` だけを書く（追撃のアタック）。コストは払わない。リクエストした後は、ふつうのリクエストと同じで、ステージに積まれ、無効にもされる。",
           "type": "object",
           "additionalProperties": false,
-          "required": ["action", "target", "key"],
-          "x-notes": ["リクエストできるのは、直接・通常で、ユニットを対象に取り、キーカードが1枚の、キーユニットも回数の制限もないアクションだけ。ほかは検査で止める。", "`key` は、`selectCards`（`zone: grave`、`count` は 1）で、自分の墓地から選んだものだけ。`condition` は、`action` のキーカードの条件に合わせる（装備なら `sameSuitAsTarget: true`）。合わないカードも選べる書き方は、検査で止める（`condition.component` は調べない）。", "手番、チャンス、起動条件は見ない。対象とキーカードが `action` の条件に合わなければ、エラーになる。先に `checkActionTarget` で調べる。", "カードを選んでいなければ、リクエストしない。"],
+          "required": ["action"],
+          "x-notes": ["リクエストできるのは、直接・通常で、キーユニットのないアクションのうち、ユニットを対象に取りキーカードが1枚のものか、対象もキーカードもないもの。使える回数が決まっているアクションは、`usageLimit` に `counts: direct` があるときだけ。ほかは検査で止める。", "`key` は、`selectCards`（`zone: grave`、`count` は 1）で、自分の墓地から選んだものだけ。`condition` は、`action` のキーカードの条件に合わせる（装備なら `sameSuitAsTarget: true`）。合わないカードも選べる書き方は、検査で止める（`condition.component` は調べない）。", "手番、チャンス、起動条件は見ない。対象とキーカードが `action` の条件に合わなければ、エラーになる。先に `checkActionTarget` で調べる。", "カードを選んでいなければ、リクエストしない。"],
           "properties": {
             "action": { "type": "string", "x-ref": "requestableAction", "description": "リクエストするアクション。" },
-            "target": { "$ref": "#/definitions/unitWord", "description": "対象にするユニット。" },
-            "key": { "$ref": "#/definitions/selectionRef", "description": "キーカード。`selectCards` で、自分の墓地から選んだもの。" },
+            "target": { "$ref": "#/definitions/unitWord", "x-omit": "対象のないアクション", "description": "対象にするユニット。" },
+            "key": { "$ref": "#/definitions/selectionRef", "x-omit": "キーカードのないアクション", "description": "キーカード。`selectCards` で、自分の墓地から選んだもの。" },
             "resultId": { "type": "string", "x-ref": "resultDecl", "x-omit": "結果を残さない", "description": "リクエストしたか（`true`・`false`）を残す名前。`ifResult` で使う。" }
           }
         },

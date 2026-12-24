@@ -135,7 +135,7 @@ const CardPicker: React.FC<{
   readonly onTouch: () => void;
   readonly onPick: (selections: readonly CardOccurrenceSelection[]) => void;
 }> = ({ entry, stepTitle, deckProfile, showsAiNote, usedElsewhere, onTouch, onPick }) => {
-  const { count, isSelectable } = entry;
+  const { count, isSelectable, isPreferred } = entry;
   const { label } = entry.kind;
   const panel = PRE_GAME_CARD_PANELS[entry.kind.field];
   const { testId } = panel;
@@ -147,7 +147,7 @@ const CardPicker: React.FC<{
   const candidates = useMemo(() => enumerateCandidates(deckProfile), [deckProfile]);
 
   // 候補カードのスート別グループ化
-  const groupedCandidates = useMemo(() => {
+  const groupBySuit = (cards: readonly PreGameCardCandidate[]) => {
     const groups: { suit: string; label: string; cards: PreGameCardCandidate[] }[] = [
       { suit: "S", label: "スペード (♠)", cards: [] },
       { suit: "H", label: "ハート (♥)", cards: [] },
@@ -155,12 +155,18 @@ const CardPicker: React.FC<{
       { suit: "C", label: "クラブ (♣)", cards: [] },
       { suit: "J", label: "ジョーカー (★)", cards: [] },
     ];
-    for (const c of candidates) {
+    for (const c of cards) {
       const g = groups.find((grp) => grp.suit === c.suit) || groups[4];
       g.cards.push(c);
     }
     return groups.filter((g) => g.cards.length > 0);
-  }, [candidates]);
+  };
+  // 勧める札がある種類では、使ってよいほかの札を、後ろに分けて並べる。使えない札は、今までどおり先の並びに灰色で出す
+  const isOther = (c: PreGameCardCandidate) => Boolean(panel.otherCardsTitle && isPreferred && !isPreferred(c) && (!isSelectable || isSelectable(c)));
+  const mainGroups = groupBySuit(candidates.filter((c) => !isOther(c)));
+  const others = candidates.filter(isOther);
+  const otherGroups = groupBySuit(others);
+  const chosenOthers = others.filter((c) => selectedCandidateIds.includes(c.id)).map((c) => c.displayLabel);
 
   // 選べない札と、その理由
   const unavailableReasons = new Map<string, string>();
@@ -192,6 +198,65 @@ const CardPicker: React.FC<{
 
   const hint = panel.hint(selectedCandidateIds.length, count);
 
+  /** 1つのスートの候補 */
+  const renderGroup = (group: (typeof mainGroups)[number]) => (
+    <div key={group.suit} className="flex flex-col gap-1">
+      <div className="text-[10px] font-bold text-zinc-500">{group.label}</div>
+      <div className="grid grid-cols-7 sm:grid-cols-13 gap-1">
+        {group.cards.map((candidate) => {
+          const isSelected = selectedCandidateIds.includes(candidate.id);
+          const unavailableReason = unavailableReasons.get(candidate.id);
+          const isUnavailable = unavailableReason !== undefined;
+          const isRed = isRedSuit(candidate.suit);
+          const isJoker = candidate.suit === "J";
+          const suitSymbol = isJoker ? "★" : formatOfficialSuitSymbol(candidate.suit);
+
+          return (
+            <button
+              key={candidate.id}
+              type="button"
+              data-testid={`${testId}-candidate-card`}
+              disabled={isUnavailable}
+              onClick={() => handleToggleCandidate(candidate.id)}
+              aria-label={candidate.displayLabel}
+              title={unavailableReason}
+              className={`min-h-[44px] min-w-[36px] p-1 rounded-lg border text-xs font-bold transition flex flex-col items-center justify-center select-none ${
+                isUnavailable
+                  ? "bg-zinc-100 text-zinc-400 border-zinc-200 cursor-not-allowed opacity-40 shadow-none"
+                  : isSelected
+                  ? "bg-zinc-950 text-white border-zinc-950 shadow-md ring-2 ring-zinc-950 ring-offset-1 cursor-pointer"
+                  : "bg-white hover:bg-zinc-100 text-zinc-900 border-zinc-200 shadow-sm cursor-pointer"
+              }`}
+            >
+              <span
+                className={`bp-card-suit text-[16px] leading-none ${
+                  isUnavailable
+                    ? "text-zinc-400"
+                    : isSelected
+                    ? "text-white"
+                    : isRed
+                    ? "text-[#a22041] bp-card-suit-red"
+                    : "text-zinc-900"
+                }`}
+              >
+                {suitSymbol}
+              </span>
+              <span
+                className={`bp-card-rank text-[12px] font-bold leading-none ${
+                  isUnavailable ? "text-zinc-400" : isSelected ? "text-white" : "text-zinc-900"
+                }`}
+              >
+                {candidate.rank}
+              </span>
+              {candidate.occurrence > 0 && (
+                <span className="text-[8px] font-sans opacity-75 leading-none mt-0.5">#{candidate.occurrence + 1}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
   return (
     <div
       data-testid={`${testId}-setup-panel`}
@@ -217,64 +282,17 @@ const CardPicker: React.FC<{
 
       {/* カード選択候補グリッド */}
       <div className="flex flex-col gap-2.5 max-h-[300px] overflow-y-auto pr-1">
-        {groupedCandidates.map((group) => (
-          <div key={group.suit} className="flex flex-col gap-1">
-            <div className="text-[10px] font-bold text-zinc-500">{group.label}</div>
-            <div className="grid grid-cols-7 sm:grid-cols-13 gap-1">
-              {group.cards.map((candidate) => {
-                const isSelected = selectedCandidateIds.includes(candidate.id);
-                const unavailableReason = unavailableReasons.get(candidate.id);
-                const isUnavailable = unavailableReason !== undefined;
-                const isRed = isRedSuit(candidate.suit);
-                const isJoker = candidate.suit === "J";
-                const suitSymbol = isJoker ? "★" : formatOfficialSuitSymbol(candidate.suit);
-
-                return (
-                  <button
-                    key={candidate.id}
-                    type="button"
-                    data-testid={`${testId}-candidate-card`}
-                    disabled={isUnavailable}
-                    onClick={() => handleToggleCandidate(candidate.id)}
-                    aria-label={candidate.displayLabel}
-                    title={unavailableReason}
-                    className={`min-h-[44px] min-w-[36px] p-1 rounded-lg border text-xs font-bold transition flex flex-col items-center justify-center select-none ${
-                      isUnavailable
-                        ? "bg-zinc-100 text-zinc-400 border-zinc-200 cursor-not-allowed opacity-40 shadow-none"
-                        : isSelected
-                        ? "bg-zinc-950 text-white border-zinc-950 shadow-md ring-2 ring-zinc-950 ring-offset-1 cursor-pointer"
-                        : "bg-white hover:bg-zinc-100 text-zinc-900 border-zinc-200 shadow-sm cursor-pointer"
-                    }`}
-                  >
-                    <span
-                      className={`bp-card-suit text-[16px] leading-none ${
-                        isUnavailable
-                          ? "text-zinc-400"
-                          : isSelected
-                          ? "text-white"
-                          : isRed
-                          ? "text-[#a22041] bp-card-suit-red"
-                          : "text-zinc-900"
-                      }`}
-                    >
-                      {suitSymbol}
-                    </span>
-                    <span
-                      className={`bp-card-rank text-[12px] font-bold leading-none ${
-                        isUnavailable ? "text-zinc-400" : isSelected ? "text-white" : "text-zinc-900"
-                      }`}
-                    >
-                      {candidate.rank}
-                    </span>
-                    {candidate.occurrence > 0 && (
-                      <span className="text-[8px] font-sans opacity-75 leading-none mt-0.5">#{candidate.occurrence + 1}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+        {mainGroups.map(renderGroup)}
+        {otherGroups.length > 0 && (
+          <details data-testid={`${testId}-other-candidates`} className="rounded-lg border border-zinc-200 bg-white p-2">
+            <summary className="py-2 cursor-pointer text-[11px] font-bold text-zinc-700">
+              {panel.otherCardsTitle}
+              {/* 畳んであっても、選んだ札が分かるように */}
+              {chosenOthers.length > 0 && <span className="ml-1 text-zinc-950">{`選択中: ${chosenOthers.join("、")}`}</span>}
+            </summary>
+            <div className="mt-2 flex flex-col gap-2.5">{otherGroups.map(renderGroup)}</div>
+          </details>
+        )}
       </div>
 
       {/* アクションフッター */}
