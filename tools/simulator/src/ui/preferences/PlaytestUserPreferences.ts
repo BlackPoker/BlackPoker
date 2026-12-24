@@ -34,7 +34,11 @@ export interface PlaytestUserPreferences {
   readonly schemaVersion: 1;
   fontScale: FontScalePercentage;
   graveTopSelectionMode?: "manual" | "auto";
+  /** デスクトップの盤面の見た目。table は実際の対戦のような卓、list は一覧。狭い画面はいつも一覧 */
+  boardStyle?: BoardStyle;
 }
+
+export type BoardStyle = "table" | "list";
 
 /**
  * localStorage 保存キー
@@ -48,6 +52,7 @@ export const DEFAULT_PLAYTEST_USER_PREFERENCES: PlaytestUserPreferences = {
   schemaVersion: 1,
   fontScale: "100%",
   graveTopSelectionMode: "manual",
+  boardStyle: "table",
 };
 
 /**
@@ -82,10 +87,13 @@ export function validateAndNormalizePreferences(raw: unknown): PlaytestUserPrefe
     graveTopSelectionMode = obj.graveTopSelectionMode;
   }
 
+  const boardStyle: BoardStyle = obj.boardStyle === "list" ? "list" : "table";
+
   return {
     schemaVersion: 1,
     fontScale,
     graveTopSelectionMode,
+    boardStyle,
   };
 }
 

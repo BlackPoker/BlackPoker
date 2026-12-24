@@ -7,7 +7,7 @@ export interface FogDetailPopoverProps {
   playerKey: string;
   playerName: string;
   fogs: readonly any[];
-  unitNumberMap?: Map<string, { badge: string; label: string }>;
+  unitNumberMap?: ReadonlyMap<string, { badge: string; label: string }>;
   /** 見ている人のフォグか。省くと、見ている人のフォグとして出す */
   isViewer?: boolean;
   onClose: () => void;

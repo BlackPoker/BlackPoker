@@ -1,0 +1,243 @@
+import React from "react";
+import type { FogView, UnitView } from "../../domain/decision/PlayerObservation";
+import { FOG_GROUP_TARGETS } from "../../domain/rules/FogTargets";
+import { RichCardText } from "../common/RichCardText";
+import type { PlayerBoardViewModel } from "../game/PlayerObservationPresenter";
+import { cardsText, describeFog, describeTrump, fogCards } from "../game/TrumpPresenter";
+import { trumpLabel } from "../game/TrumpZone";
+import { isBulwarkUnit } from "../game/UnitPresenter";
+import { graveTopLabel } from "../game/ZoneModals";
+import { PlayingCard } from "./PlayingCard";
+import { fanCards, fogAngle, fogStep, handPlacedTilt, handRoom, pileLayers, rowScale, rowWidth, sideRooms, TABLE_WIDTH, TRUMP_PEEK, TRUMP_STEP, unitWidth } from "./tableLayout";
+import { BattleRelationMap, fogsOn, OpenDetail, SelectionMarkers } from "./tableTypes";
+import { SelectionBadge, TableUnit } from "./TableUnit";
+
+export interface TableSideProps {
+  readonly playerKey: string;
+  readonly viewModel: PlayerBoardViewModel;
+  readonly isTop: boolean;
+  readonly hasTrumpZone: boolean;
+  readonly allPlayersFog: readonly FogView[];
+  readonly markers?: SelectionMarkers;
+  readonly battleRelationMap?: BattleRelationMap;
+  readonly onUnitClick?: (unitId: string) => void;
+  readonly onOpen: OpenDetail;
+  /** 直前まで場になかったユニットか */
+  readonly isNewUnit: (unitId: string) => boolean;
+}
+
+const len = (length: number): string => `calc(var(--c) * ${Number(length.toFixed(3))})`;
+
+/** 卓の真ん中の線から、兵士の列（とライフ）、防壁の列（と墓地）の上まで */
+const SOLDIER_TOP = 0.82;
+const BULWARK_TOP = 2.46;
+const PACK = { left: 0.6, top: 0.27, angle: -42 };
+const RARE = { left: 1.04, top: 0.75, angle: -42 };
+
+const Label: React.FC<{ children: React.ReactNode; className?: string; style?: React.CSSProperties }> = ({ children, className = "", style }) => (
+  <div className={`bp-label ${className}`} style={style}>
+    <span className="bp-tag">{children}</span>
+  </div>
+);
+
+/** 山札の厚み。下の札のふちを影で重ねる */
+const pileShadow = (layers: number): string =>
+  Array.from({ length: layers }, (_, i) => `${len(0.008 * (i + 1))} ${len(0.012 * (i + 1))} 0 ${i % 2 === 0 ? "#cfc8ba" : "#8d8577"}`)
+    .concat(`${len(0.05)} ${len(0.09)} ${len(0.12)} rgba(0,0,0,.55)`)
+    .join(", ");
+
+/** 札の束（ライフ、墓地、パック）。0枚なら、置く場所の枠だけ */
+const Pile: React.FC<{ count: number | undefined; card?: any; owner: string; name: string }> = ({ count, card, owner, name }) =>
+  count === 0 ? (
+    <div className="bp-empty">{name}</div>
+  ) : (
+    <PlayingCard card={card} faceDown={!card} owner={owner} style={{ boxShadow: pileShadow(pileLayers(count)) }} />
+  );
+
+/** 卓の片側。自分側の向きで組み立て、相手側は全体を180度回す（公式の配置図と同じ） */
+export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTop, hasTrumpZone, allPlayersFog, markers, battleRelationMap, onUnitClick, onOpen, isNewUnit }) => {
+  const { fieldUnits, isViewer, handCount, handCards, pack, rareCount = 0 } = viewModel;
+  const fog: readonly FogView[] = viewModel.fog ?? [];
+  const trumps = viewModel.trumps ?? [];
+  const showsTrumpZone = hasTrumpZone || trumps.length > 0;
+  const soldiers = (fieldUnits as readonly UnitView[]).filter((u) => !isBulwarkUnit(u));
+  const bulwarks = (fieldUnits as readonly UnitView[]).filter(isBulwarkUnit);
+  const widthOf = (units: readonly UnitView[]) => rowWidth(units.map((u) => unitWidth(u.cards?.length ?? 1, u.state === "drive")));
+  const rooms = sideRooms({ hasTrumpZone: showsTrumpZone, hasPack: Boolean(pack), fogCount: fog.length });
+  const soldierWidth = Math.min(widthOf(soldiers), rooms.soldiers);
+  const bulwarkWidth = Math.min(widthOf(bulwarks), rooms.bulwarks);
+  const fan = fanCards(handCount, handRoom(bulwarkWidth, rooms.fieldRight));
+  const rareCard = viewModel.canViewRareCards ? viewModel.rareCards?.[0] : undefined;
+  const graveTop = graveTopLabel(viewModel);
+  // 場の枠は、フォグの枠の右まで。ユニットが増えたら、並んだ分だけ左へ広げる
+  const zoneLeft = Math.min(rooms.fogLeft + 1.35, TABLE_WIDTH - rooms.fieldRight - Math.max(soldierWidth, bulwarkWidth) - 0.12);
+  const showsFogZone = fog.length > 0 || zoneLeft >= rooms.fogLeft + 1.25;
+
+  const row = (units: readonly UnitView[], top: number, room: number, testId: string) => (
+    <div className="bp-row" data-testid={testId} style={{ right: len(rooms.fieldRight), top: len(top), "--card": len(rowScale(widthOf(units), room)) } as React.CSSProperties}>
+      {units.map((unit) => (
+        <TableUnit
+          key={unit.unitId}
+          unit={unit}
+          field={fieldUnits}
+          fogs={fogsOn(allPlayersFog, unit)}
+          showCardDetails={isViewer || unit.face !== "down"}
+          marker={markers?.get(unit.unitId)}
+          battle={battleRelationMap?.get(unit.unitId)}
+          owner={playerKey}
+          isNew={isNewUnit(unit.unitId)}
+          onSelect={onUnitClick ? () => onUnitClick(unit.unitId) : undefined}
+          onOpen={() => onOpen({ kind: "unit", playerKey, unitId: unit.unitId })}
+        />
+      ))}
+    </div>
+  );
+
+  const fogTarget = (f: FogView): "own" | "opponent" | "none" => {
+    const target = f.bindings?.target;
+    if (!target) return "none";
+    return FOG_GROUP_TARGETS.has(target) || [...fieldUnits, ...trumps].some((u) => u.unitId === target) ? "own" : "opponent";
+  };
+
+  return (
+    <section
+      data-testid={`player-board-${playerKey}`}
+      aria-label={`${viewModel.name} の場`}
+      className={`bp-side ${isTop ? "bp-side-top" : "bp-side-bottom"} ${viewModel.isChancePlayer ? "bp-side-chance" : ""}`}
+    >
+      {/* 場とフォグの枠（公式の配置図の点線） */}
+      <div className="bp-zone" style={{ left: len(zoneLeft), right: len(rooms.fieldRight - 0.12), top: len(SOLDIER_TOP - 0.14), bottom: len(0.3) }}><span>場</span></div>
+      {showsFogZone && <div className="bp-zone" style={{ left: len(rooms.fogLeft), width: len(1.25), top: len(SOLDIER_TOP - 0.14), height: len(1.65) }}><span>フォグ</span></div>}
+
+      {/* 切札。ライフの下に差し込み、半分を場の側に出す */}
+      <div data-testid={`player-board-trumps-${playerKey}`}>
+        {trumps.map((unit, i) => {
+          const trump = describeTrump(unit);
+          const marker = markers?.get(unit.unitId);
+          const isSelectable = Boolean(marker && onUnitClick);
+          const chips = fogsOn(allPlayersFog, unit);
+          return (
+            <button
+              key={i}
+              type="button"
+              data-testid={`trump-card-${i}`}
+              data-anchor={`unit:${unit.unitId}`}
+              data-face={trump.isFaceUp ? "up" : "down"}
+              aria-label={trumpLabel(trump)}
+              className={`bp-spot bp-trump ${isSelectable ? "bp-selectable" : ""} ${marker?.isSelected ? "bp-selected" : ""}`}
+              style={{ right: len(0.15 + TRUMP_PEEK), top: len(SOLDIER_TOP - 0.08 + i * TRUMP_STEP), zIndex: i }}
+              onClick={() => (isSelectable ? onUnitClick!(unit.unitId) : onOpen({ kind: "trump", playerKey, unitId: unit.unitId }))}
+            >
+              <PlayingCard card={trump.isFaceUp ? trump.cards[0] : undefined} owner={playerKey} />
+              {marker && <SelectionBadge marker={marker} />}
+              <span className="bp-label bp-trump-name">
+                {trump.isFaceUp ? (
+                  <span className="bp-tag">{trump.name}</span>
+                ) : (
+                  <>
+                    <span className="bp-tag">{trump.cardText ? <>伏 <span className="bp-tag-card"><RichCardText text={trump.cardText} /></span></> : "裏切札"}</span>
+                    {trump.faceUpName && <span className="bp-tag">{trump.faceUpName}</span>}
+                  </>
+                )}
+                {chips.map((f, n) => <span key={n} data-testid="trump-fog" className="bp-tag bp-tag-mark">{describeFog(f)?.name ?? "フォグ"} <RichCardText text={cardsText(fogCards(f))} /></span>)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="bp-spot bp-life" data-anchor={`player:${playerKey}`} style={{ right: len(0.15), top: len(SOLDIER_TOP) }}>
+        <Pile count={viewModel.lifeCount} owner={playerKey} name="ライフ" />
+        <Label className="bp-pile-name">ライフ <b>{viewModel.lifeDisplay}</b></Label>
+      </div>
+
+      <button type="button" className="bp-spot bp-grave" data-testid={`table-grave-${playerKey}`} aria-label={`${viewModel.name} の墓地 ${viewModel.graveCount}枚`} style={{ right: len(0.15), top: len(BULWARK_TOP) }} onClick={() => onOpen({ kind: "grave", playerKey })}>
+        <div style={{ transform: `rotate(${handPlacedTilt(`${playerKey}${viewModel.graveCount}`).toFixed(2)}deg)` }}>
+          <Pile count={viewModel.graveCount} card={viewModel.graveTopCard} owner={playerKey} name="墓地" />
+        </div>
+        <Label className="bp-pile-name">墓地 <b>{viewModel.graveCount}</b>{graveTop && <span className="bp-tag-card"><RichCardText text={graveTop} /></span>}</Label>
+      </button>
+
+      <div data-testid="player-board-field-section">
+        {row(soldiers, SOLDIER_TOP, rooms.soldiers, "player-board-soldier-row")}
+        {row(bulwarks, BULWARK_TOP, rooms.bulwarks, "player-board-bulwark-row")}
+      </div>
+
+      {fog.length > 0 && (
+        <div data-testid={`table-fog-${playerKey}`}>
+          {fog.map((f, i) => {
+            const amount: number | undefined = f.bindings?.amount;
+            const targetName = battleRelationMap?.get(f.bindings?.target)?.targetLabel ?? battleRelationMap?.get(f.bindings?.target)?.humanLabel;
+            const name = describeFog(f)?.name ?? (amount === undefined ? "フォグ" : amount > 0 ? "アップ" : "ダウン");
+            return (
+              <button
+                key={f.fogId || i}
+                type="button"
+                className="bp-spot bp-fog"
+                aria-label={`フォグ ${name} ${cardsText(fogCards(f))}`}
+                style={{ left: len(rooms.fogLeft + 0.25 + i * fogStep(fog.length)), top: len(SOLDIER_TOP + 0.15 + (i % 2) * 0.1), zIndex: i }}
+                onClick={() => onOpen({ kind: "fog", playerKey })}
+              >
+                <div style={{ transform: `rotate(${fogAngle(fogTarget(f))}deg)` }}>
+                  <PlayingCard card={fogCards(f)[0]} owner={f.ownerPlayerId ?? playerKey} />
+                </div>
+                <Label className="bp-pile-name">
+                  {name}
+                  {amount !== undefined && <b className={amount >= 0 ? "bp-up" : "bp-down"}>{`${amount >= 0 ? "↑" : "↓"}${Math.abs(amount)}`}</b>}
+                  {targetName && <span className="bp-fog-target">→ <RichCardText text={targetName} /></span>}
+                </Label>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {rareCount > 0 && (
+        <div className="bp-spot bp-rare" aria-label={`レアカード ${rareCount}枚`} style={{ left: len(RARE.left), top: len(RARE.top) }}>
+          <div style={{ transform: `rotate(${RARE.angle}deg)` }}>
+            {rareCard ? (
+              <div className="bp-peek">
+                <PlayingCard faceDown owner={playerKey} />
+                <PlayingCard card={rareCard} owner={playerKey} className="bp-peek-face" />
+              </div>
+            ) : (
+              <PlayingCard faceDown owner={playerKey} />
+            )}
+          </div>
+          <Label className="bp-rare-name">レア {rareCard ? <span className="bp-tag-card"><RichCardText text={cardsText([rareCard])} /></span> : <b>{rareCount}</b>}</Label>
+        </div>
+      )}
+
+      {pack && (
+        <button type="button" className="bp-spot bp-pack" aria-label={`${viewModel.name} のパック ${pack.count}枚 ${pack.opened ? "開封済" : "未開封"}`} style={{ left: len(PACK.left), top: len(PACK.top) }} onClick={() => onOpen({ kind: "pack", playerKey })}>
+          <div style={{ transform: `rotate(${PACK.angle}deg)` }}>
+            <Pile count={pack.count} owner={playerKey} name="パック" />
+          </div>
+          <Label className="bp-pack-name">パック <b>{pack.count}</b> {pack.opened ? "開封済" : "未開封"}</Label>
+        </button>
+      )}
+
+      {/* 手札。自分の手札は表、相手の手札は裏向きで枚数だけ */}
+      <div className="bp-hand" data-testid={isViewer ? "player-board-hand-section" : `table-hand-back-${playerKey}`} aria-label={`手札 ${handCount}枚`}>
+        {fan.map(({ x, y, angle }, i) => {
+          const card = isViewer ? handCards[i] : undefined;
+          return (
+            <div key={card?.cardInstanceId ?? i} className="bp-hand-card" style={{ left: len(x), top: len(y), transform: `rotate(${angle.toFixed(2)}deg)` }}>
+              <PlayingCard card={card} faceDown={!card || Boolean(card.faceDown)} owner={playerKey} />
+            </div>
+          );
+        })}
+        <Label className="bp-hand-name">手札 <b>{handCount}</b></Label>
+      </div>
+
+      <div className="bp-label bp-plate" data-testid="player-board-header">
+        <span className="bp-plate-name">{viewModel.name}</span>
+        <span className="bp-plate-key">{playerKey.toUpperCase()}</span>
+        {viewModel.openingOrder && <span className="bp-plate-mark">{viewModel.openingOrder}</span>}
+        {viewModel.isTurnPlayer && <span className="bp-plate-mark">TURN</span>}
+        {viewModel.isChancePlayer && <span className="bp-plate-mark bp-plate-chance">CHANCE</span>}
+        {viewModel.isFocusPlayer && <span className="bp-plate-mark bp-plate-focus">FOCUS</span>}
+      </div>
+    </section>
+  );
+};

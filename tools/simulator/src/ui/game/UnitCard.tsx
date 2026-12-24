@@ -7,6 +7,7 @@ import { getUnitDisplayName } from "../../engine/rules/characterUtils";
 import { formatCardCode, formatOfficialSuitSymbol, isJokerCard, isRedSuit } from "../../engine/rules/cardUtils";
 import { RichCardText } from "../common/RichCardText";
 import { cardsText, unitMarks } from "./TrumpPresenter";
+import { describeUnitAppearance } from "./UnitPresenter";
 
 
 export interface UnitCardProps {
@@ -35,29 +36,10 @@ export const UnitCard: React.FC<UnitCardProps> = ({
   battleDisplayInfo,
   onClick,
 }) => {
-  const isBulwark = propIsBulwark ?? (unit.componentId === "character.bulwark" || unit.kind === "防壁");
-  const isFaceDown = propIsFaceDown ?? (unit.face === "down");
-  const isDrive = unit.state === "drive";
+  const { isBulwark, isFaceDown, isDrive, isHidden: isHiddenFromViewer, displaySize, bulwarkRank } = describeUnitAppearance(unit, showCardDetails, propIsBulwark, propIsFaceDown);
   const battleRole = battleDisplayInfo?.role || unit.battle?.role;
   const unitDisplayName = getUnitDisplayName(unit, field);
   const [showDetailModal, setShowDetailModal] = useState(false);
-
-  // サイズ合計の計算（兵士のみ）
-  const isHiddenFromViewer = isFaceDown && !showCardDetails;
-  const baseSize = Array.isArray(unit.cards) && !isHiddenFromViewer
-    ? unit.cards.reduce((sum: number, c: any) => sum + (c.value || 0), 0)
-    : 0;
-
-  // Engine の calculateUnitSize 結果 (currentSize) や unit.size があればそれを優先
-  const unitSizeVal = unit.currentSize !== undefined ? unit.currentSize : unit.size;
-  const displaySize = unitSizeVal !== undefined
-    ? unitSizeVal
-    : (isHiddenFromViewer ? "?" : baseSize);
-
-  // 防壁の記載数字（本人には見える、相手には秘匿）
-  const bulwarkRank = Array.isArray(unit.cards) && unit.cards.length > 0 && !isHiddenFromViewer
-    ? unit.cards[0].rank || unit.cards[0].code || ""
-    : "";
 
   const isClickable = !!onClick && !!selectionMarker;
 

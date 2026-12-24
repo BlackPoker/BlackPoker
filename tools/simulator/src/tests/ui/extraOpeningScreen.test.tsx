@@ -9,6 +9,7 @@ import { PlayerBoard } from "../../ui/game/PlayerBoard";
 import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
 import { PassAndPlayOverlay } from "../../ui/game/PassAndPlayOverlay";
 import { StagePanel } from "../../ui/game/StagePanel";
+import { TableBoard } from "../../ui/table/TableBoard";
 import { ReplayViewerModal } from "../../ui/replay/ReplayViewerModal";
 import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { idsIn } from "../decision/hiddenIdLeak";
@@ -301,8 +302,8 @@ describe("共有 URL と、再生", () => {
     const inViewer = () => viewer.findAll((n) => n.props.players?.p2?.life)[0]?.props.players;
     expect(inViewer()).toBeDefined();
     // 切札が0枚になっても欄が残るように、対戦の画面も再生の画面も、切札のある形式だと盤面に伝える（#752）
-    const boards = s.root.findAllByType(PlayerBoard);
-    expect(boards.length).toBeGreaterThan(viewer.findAllByType(PlayerBoard).length);
+    const boards = [...s.root.findAllByType(TableBoard), ...viewer.findAllByType(PlayerBoard)];
+    expect(boards).toHaveLength(3); // 対戦の画面は卓が1つ、再生の画面は一覧の盤面が2つ（#740）
     expect(boards.map((b) => b.props.hasTrumpZone)).toEqual(boards.map(() => true));
     const last = viewer.findAll((n) => n.type === "input" && n.props.type === "range")[0];
     const goTo = (index: number) => s.call(() => last.props.onChange({ target: { value: String(index) } }));
@@ -327,7 +328,7 @@ describe("共有 URL と、再生", () => {
     await goTo(last.props.max);
     expect(inViewer()).toEqual(live);
     // 誘発したものの処理を待っているリクエストを、対戦の画面と再生の画面の両方で、ステージの部品に渡している（中身は waitingRequest.test.tsx）
-    expect(s.root.findAllByType(StagePanel).map((n) => "waitingRequest" in n.props)).toEqual([true, true]);
+    expect([...s.root.findAllByType(TableBoard), ...viewer.findAllByType(StagePanel)].map((n) => "waitingRequest" in n.props)).toEqual([true, true]);
     expect(textOf(viewer)).toMatch(/FOCUS:\s*Player [AB]/);
   });
 });

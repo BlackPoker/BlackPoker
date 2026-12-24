@@ -16,7 +16,7 @@ export interface StagePanelProps {
 }
 
 /** 払ったコストの文。2枚以上まとめて捨てた札は、払った人のほかには枚数だけ（相手に見えるのは、墓地の一番上の1枚だけ） */
-function costText(req: any, viewerPlayerId?: string): string {
+export function costText(req: any, viewerPlayerId?: string): string {
   const discarded = req.selectedCostPayment?.discardedCardIds ?? [];
   const summary: string | undefined = req.paidCostSummary || req.selectedCostPayment?.summary;
   if (!summary) return req.cost ? `Cost: ${req.cost}` : "Cost: なし";

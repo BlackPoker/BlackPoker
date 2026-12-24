@@ -93,6 +93,7 @@ describe("PlaytestUserPreferences (Phase 4A)", () => {
         schemaVersion: 1,
         fontScale: "100%",
         graveTopSelectionMode: "manual",
+        boardStyle: "table",
       });
     });
   });
@@ -104,12 +105,14 @@ describe("PlaytestUserPreferences (Phase 4A)", () => {
           schemaVersion: 1,
           fontScale: scale,
           graveTopSelectionMode: "auto" as const,
+          boardStyle: "list" as const,
         };
         const result = validateAndNormalizePreferences(input);
         expect(result).toEqual({
           schemaVersion: 1,
           fontScale: scale,
           graveTopSelectionMode: "auto",
+          boardStyle: "list",
         });
       }
     });
@@ -169,6 +172,7 @@ describe("PlaytestUserPreferences (Phase 4A)", () => {
         schemaVersion: 1,
         fontScale: "130%",
         graveTopSelectionMode: "auto",
+        boardStyle: "list",
       });
 
       const loaded = loadPlaytestUserPreferences();
@@ -176,6 +180,7 @@ describe("PlaytestUserPreferences (Phase 4A)", () => {
         schemaVersion: 1,
         fontScale: "130%",
         graveTopSelectionMode: "auto",
+        boardStyle: "list",
       });
 
       const raw = mockStorage.getItem(PLAYTEST_PREFERENCES_STORAGE_KEY);
@@ -184,6 +189,7 @@ describe("PlaytestUserPreferences (Phase 4A)", () => {
         schemaVersion: 1,
         fontScale: "130%",
         graveTopSelectionMode: "auto",
+        boardStyle: "list",
       });
     });
 
@@ -330,6 +336,7 @@ describe("PlaytestUserPreferences (Phase 4A)", () => {
         schemaVersion: 1,
         fontScale: "100%",
         graveTopSelectionMode: "auto",
+        boardStyle: "table",
       });
     });
 
