@@ -9,6 +9,7 @@ import { GameSession } from "../../engine/session/GameSession";
 import { PlayerObservation } from "../../domain/decision/PlayerObservation";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { act, Board, board, canPlay, code, extraRules, findPattern, pass, passAll, play, putTrump, refresh, resolved, saveAndLoad, setGrave, settle, setHand, submit, takeCard, waiting } from "./extraGame";
+import { allCardIds, cardNamesIn, findLeaks, idsIn } from "../decision/hiddenIdLeak";
 
 /** ユニットや墓地のまとまりを、札にばらす */
 const cardsOf = (entries: any[]): any[] => entries.flatMap((e) => e.cards ?? [e]);
@@ -371,6 +372,7 @@ describe("クイック防壁設置：手札からカード1枚を、防壁とし
     const { session, me } = board({ trumps: ["DA"], hand: ["H7", "H8", "H9"] });
     const life = me.life.length;
     quickSet(session, me, "H7");
+    choose(session, "H7");
     expect(me.life).toHaveLength(life - 1);
     const { catalog, patterns } = waiting(session);
     const picks = patterns.map((p) => code(me.hand.find((c: any) => c.id === catalog.effectSelections[p.effectSelectionRef!].selectedValues![0])));
@@ -420,9 +422,83 @@ describe("クイック防壁設置：手札からカード1枚を、防壁とし
     setLife(me, "S8");
     refresh(session);
     quickSet(session, me, "H7");
+    expect(me.life).toEqual([]);
+    choose(session, "S8"); // ライフが0枚でも、墓地の一番上を選んでから進む
     submit(session, 0);
     expect(fieldOf(me)).toEqual(["H8"]);
     expect(session.advance()).toMatchObject({ type: "FINISHED", result: { winner: foeKey } });
+  });
+
+  // もりくまの回答（2026-12-24）：コストの D と L の2枚は、同時に墓地へ行く。払った人が、一番上を選ぶ（common-etc.rst「墓地の一番上のカードの扱い」）
+  describe("コスト DL の2枚は、同時に墓地へ移る", () => {
+    /** 手札の♡7と、ライフの一番上の♠K で払ったところ */
+    const pay = (theirs: Parameters<typeof board>[1] = {}, prepare: (b: Board) => void = () => {}) => {
+      const b = board({ trumps: ["DA"], hand: ["H7", "H8", "H9"] }, theirs);
+      stackLife(b.me, "SK");
+      refresh(b.session);
+      prepare(b);
+      const known = allCardIds(b.session.state);
+      quickSet(b.session, b.me, "H7");
+      return { ...b, known };
+    };
+    const graveSeenBy = (session: GameSession, viewer: "p1" | "p2", owner: "p1" | "p2") => seenBy(session, viewer).players.find((p) => p.playerId === owner)!.grave.map((c: any) => `${c.suit}${c.rank}`);
+
+    it.each([["手札の札", "H7", "SK"], ["ライフの札", "SK", "H7"]])("%sを一番上に選べる。相手に見えるのは、その1枚だけ。防壁を選ぶのは、その後", (_, chosen, other) => {
+      const { session, me, myKey, foeKey } = pay();
+      expect(waiting(session)).toMatchObject({ playerId: myKey, source: { type: "ZONE_TOP_SELECTION", playerId: myKey } });
+      expect(choices(session)).toEqual(["H7", "SK"]);
+      expect([codes(me.grave).slice(-2), me.graveTopCardId, me.field]).toEqual([["H7", "SK"], undefined, []]);
+
+      choose(session, chosen);
+      expect(top(me)).toBe(chosen);
+      expect(graveSeenBy(session, foeKey, myKey)).toEqual([chosen]);
+      expect(graveSeenBy(session, myKey, myKey)).toEqual(expect.arrayContaining([chosen, other]));
+      expect([waiting(session).playerId, waiting(session).source.type]).toEqual([myKey, "EFFECT_RESOLUTION"]);
+
+      submit(session, 0);
+      expect([fieldOf(me), stateOf(me), codes(me.hand), top(me)]).toEqual([["H8"], ["charge"], ["H9"], chosen]);
+      expect(session.state.stage.history.at(-1)).toMatchObject({ actionId: "action.quickSetBulwark", status: "resolved" });
+    });
+
+    it("相手の番に払っても、選ぶのは払った人", () => {
+      const b = pay({}, (x) => {
+        toFoesTurn(x);
+        act(x.session, { action: "action.end" });
+        pass(x.session);
+      });
+      expect(b.session.state.turnPlayer).toBe(b.foeKey);
+      expect([waiting(b.session).playerId, choices(b.session)]).toEqual([b.myKey, ["H7", "SK"]]);
+      choose(b.session, "H7");
+      settle(b.session);
+      expect([top(b.me), fieldOf(b.me)]).toEqual(["H7", ["H8"]]);
+    });
+
+    it("選ぶ前に、相手に見えるものに、2枚の名前も ID も出ない。選んだ後も、選ばなかった1枚は出ない", () => {
+      const { session, me, myKey, foeKey, known } = pay();
+      const ids = me.grave.slice(-2).flatMap((u: any) => u.cards).map((c: any) => c.id);
+      expect(ids).toHaveLength(2);
+      const seen = () => seenBy(session, foeKey);
+      expect([idsIn(seen(), ids), graveSeenBy(session, foeKey, myKey)]).toEqual([[], []]);
+      expect(findLeaks(session, waiting(session), known)).toEqual([]);
+      choose(session, "SK");
+      expect(idsIn(seen(), ids)).toEqual([ids[1]]);
+      expect(findLeaks(session, waiting(session), known)).toEqual([]);
+      submit(session, 0);
+      act(session, { action: "action.end" });
+      pass(session);
+      const request = waiting(session);
+      expect(request.playerId).toBe(foeKey);
+      expect([findLeaks(session, request, known), cardNamesIn(session, request)]).toEqual([[], []]);
+    });
+
+    it("選んでいる途中で保存して戻しても、続けられる", () => {
+      const { session, myKey } = pay();
+      const restored = saveAndLoad(session);
+      expect(choices(restored)).toEqual(["H7", "SK"]);
+      choose(restored, "H7");
+      settle(restored);
+      expect([top(restored.state.players[myKey]), fieldOf(restored.state.players[myKey])]).toEqual(["H7", ["H8"]]);
+    });
   });
 });
 

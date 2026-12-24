@@ -5,14 +5,15 @@ import { RulePackage } from "../../domain/rules/RulePackage";
 import { CommandRegistry } from "../../engine/rules/CommandRegistry";
 import { MatchLogRecorder } from "../../engine/log/MatchLogRecorder";
 import { GameSession } from "../../engine/session/GameSession";
+import { CostResolver } from "../../engine/rules/CostResolver";
 
 /**
- * 手札を捨てる効果と、コスト DD・SS の支払いで、墓地の一番上を選ぶ（#718）
+ * 手札を捨てる効果と、コスト DD・SS・DL の支払いで、墓地の一番上を選ぶ（#718、#755）
  *
  * source/common/common-etc.rst「墓地の一番上のカードの扱い」:
  * 「複数のカードを同時に墓地へ移す場合は、移動するカードの中から任意の1枚を選んで一番上に置いて公開してください。」
  *
- * DD と SS は今遊べるアクションにないので、試験用のアクションで確かめる。
+ * コストの2枚が同時に墓地へ行くことは、もりくまの回答（2026-12-24）。どのアクションでも同じなので、試験用のアクションで確かめる。
  */
 describe("2枚以上を同時に墓地に移すと、一番上を選ぶ（#718）", () => {
   let base: RulePackage;
@@ -142,6 +143,34 @@ describe("2枚以上を同時に墓地に移すと、一番上を選ぶ（#718�
       choose(session, ["a1"]);
       expect(session.state.players.p1.graveTopCardId).toBe("a1");
       expect(session.state.players.p1.field).toEqual([]);
+    });
+
+    it.each(["normal", "immediate"])("DL（%s）：手札の札とライフの札から選ぶ。効果より先に選ぶ", (speed) => {
+      const session = new GameSession(createState(hand(1)), withTestAction("DL", speed));
+      expectAsksTop(request(session, "action.test"), ["h2", "p1-life1"]);
+      expect(session.state.players.p2.life).toHaveLength(3);
+      choose(session, ["h2"]);
+      expect([session.state.players.p1.graveTopCardId, graveCards(session)]).toEqual(["h2", ["h2", "p1-life1"]]);
+      expect(session.state.players.p2.life).toHaveLength(speed === "normal" ? 3 : 2);
+    });
+
+    it.each([["D", "h2"], ["L", "p1-life1"], ["BL", "p1-life1"], ["BD", "h2"]])("%s：墓地へ行くのは1枚なので、選ばずに一番上になる", (cost, top) => {
+      const session = new GameSession(createState(hand(1), [{ ...unit("wall", [card("w1", "9", 9)], "character.bulwark"), kind: "防壁", face: "down" }]), withTestAction(cost, "normal"));
+      expect(request(session, "action.test").request.source.type).toBe("ACTION_REQUEST");
+      expect([session.state.players.p1.graveTopCardId, graveCards(session)]).toEqual([top, [top]]);
+    });
+
+    it("DL の出来事は、2枚とも墓地へ移してから起こす。手札を捨てた数は、D の枚数だけ", () => {
+      const state = createState(hand(1));
+      const seen: any[] = [];
+      const dispatchEvent = ({ type, payload }: any) => seen.push([type, payload.card?.id ?? payload.count, payload.fromZone, payload.cause, graveCount()]);
+      const graveCount = () => state.players.p1.grave.length;
+      new CostResolver().pay("DL", { state, playerKey: "p1", components: base.components }, { dispatchEvent });
+      expect(seen).toEqual([
+        ["cardMoved", "h2", "hand", { type: "cost", symbol: "D" }, 2],
+        ["handDiscarded", 1, undefined, { type: "cost" }, 2],
+        ["cardMoved", "p1-life1", "life", { type: "cost", symbol: "L" }, 2],
+      ]);
     });
 
     it("墓地に移した記録は、1枚ずつ、コストとして残る", () => {

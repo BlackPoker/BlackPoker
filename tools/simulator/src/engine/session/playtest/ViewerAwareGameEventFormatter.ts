@@ -178,7 +178,7 @@ export class ViewerAwareGameEventFormatter {
       };
       const isShared = viewerPlayerId === undefined;
       if (viewerPlayerId === playerKey || (isShared && cardIds.length === 1 && lifeCount === 0)) return cardIds.map(nameOf).join(", ");
-      // 2枚以上をまとめて捨てるか、続けてライフも払うと、相手に見えるのは墓地の一番上の1枚だけ（公開レベル：墓地の一番上のカード）
+      // 2枚以上をまとめて捨てるか、ライフも一緒に払うと、相手に見えるのは、払った人が選んだ墓地の一番上の1枚だけ（公開レベル：墓地の一番上のカード）。選ぶ前は、どれも見えない
       const top = isShared ? cardIds.find((id) => id === nextState.players?.[playerKey]?.graveTopCardId) : undefined;
       return top ? `一番上は ${nameOf(top)}` : "";
     };
