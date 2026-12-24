@@ -1867,6 +1867,19 @@ trumpList:
       devNote: |-
         「for Jack」で追加された。
 
+  - type: 裏切札
+    trumps:
+    - frame: |-
+        ・エクストラ
+      trumpName: 裏切札
+      ruby: うらきりふだ
+      trumpId: secretTrump
+      trumpType: 裏切札
+      trumpKey: 全て(裏向き)
+      trumpAbility: |
+        なし
+      since: v8.1
+
   - type: 未割当の切札
     trumps:
     - frame: |-
@@ -1882,16 +1895,3 @@ trumpList:
       since: v9.2
       devNote: |-
         v9.2: 個別の定義がないカードも、表向きなら表切札として扱うため追加。
-
-  - type: 裏切札
-    trumps:
-    - frame: |-
-        ・エクストラ
-      trumpName: 裏切札
-      ruby: うらきりふだ
-      trumpId: secretTrump
-      trumpType: 裏切札
-      trumpKey: 全て(裏向き)
-      trumpAbility: |
-        なし
-      since: v8.1
