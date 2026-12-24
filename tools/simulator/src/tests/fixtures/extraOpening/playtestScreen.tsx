@@ -1,6 +1,7 @@
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { afterEach, beforeEach, vi } from "vitest";
+import { resetPreferencesInMemoryForTesting } from "../../../ui/preferences/PlaytestUserPreferences";
 import { CoreBattlePlaytest } from "../../../ui/playtest/CoreBattlePlaytest";
 
 export type Node = TestRenderer.ReactTestInstance;
@@ -39,6 +40,7 @@ export function useStoppedClock() {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   });
   afterEach(() => {
+    resetPreferencesInMemoryForTesting(); // 画面の設定（一覧の盤面など）を、次の試験に残さない
     act(() => opened.forEach((renderer) => renderer.unmount()));
     opened.clear();
     vi.useRealTimers();
