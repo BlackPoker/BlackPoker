@@ -28,6 +28,7 @@ import { withGradualBlocks } from "./withGradualBlocks";
 import { withoutCostOnlyActions } from "./withoutCostOnlyActions";
 import { DecisionDNA } from "../../domain/ai/DecisionDNATypes";
 import extraStudentJson from "../../data/ai/extra-student.json";
+import packStudentJson from "../../data/ai/pack-student.json";
 
 export const GEN9_R4_V72_SUPPORTED_REGULATION_ID = "standard-pack";
 export const GEN9_COST_PREVIEW_V73_SUPPORTED_REGULATION_ID = "standard-pack";
@@ -35,6 +36,7 @@ export const GEN9_R4_V72B_SUPPORTED_REGULATION_ID = "standard-pack";
 export const GEN9_COST_V73B_SUPPORTED_REGULATION_ID = "standard-pack";
 export const GEN9_R4_V72C_SUPPORTED_REGULATION_ID = "standard-pack";
 export const GEN9_COST_V73C_SUPPORTED_REGULATION_ID = "standard-pack";
+export const PACK_STUDENT_SUPPORTED_REGULATION_ID = "standard-pack";
 export const EXTRA_STUDENT_SUPPORTED_REGULATION_ID = "mast-extra";
 
 /**
@@ -239,6 +241,15 @@ export class PlaytestPolicyFactory {
           TACTICAL_FEATURE_ENCODER_VERSION_V73,
           "v7.2c"
         );
+      }
+
+      case "pack-student": {
+        if (regulationId !== PACK_STUDENT_SUPPORTED_REGULATION_ID) {
+          throw new Error(
+            `対戦で育てた AI は公式レギュレーション ${PACK_STUDENT_SUPPORTED_REGULATION_ID} 専用です (現在の環境: ${regulationId ?? "undefined"})`
+          );
+        }
+        return withGradualBlocks(new GenomePolicy(packStudentJson as DecisionDNA, undefined, true));
       }
 
       case "extra-student": {
