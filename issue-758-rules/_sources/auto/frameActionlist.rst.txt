@@ -3019,12 +3019,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`革命<かくめい>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3093,12 +3102,21 @@ v9.0: チャリオットから破砕士に名称変更。
 スラッシュ (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3160,12 +3178,21 @@ v9.0: チャリオットから破砕士に名称変更。
 ドレイン (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3226,12 +3253,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`威圧<いあつ>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3293,12 +3329,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`蘇生<そせい>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3359,12 +3404,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`瞬殺<しゅんさつ>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3425,12 +3479,21 @@ v9.0: チャリオットから破砕士に名称変更。
 リアニメーター (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3498,12 +3561,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`魔王<まおう>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3569,12 +3641,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`援軍<えんぐん>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3635,12 +3716,21 @@ v9.0: チャリオットから破砕士に名称変更。
 誘惑 (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3703,12 +3793,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`休戦<きゅうせん>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3769,12 +3868,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`追撃<ついげき>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3835,12 +3943,21 @@ v9.0: チャリオットから破砕士に名称変更。
 ファントム (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3902,12 +4019,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`救済<きゅうさい>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -3968,12 +4094,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`破砕士<はさいし>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4042,12 +4177,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`巨人<きょじん>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4112,12 +4256,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`防壁追加<ぼうへきついか>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4179,12 +4332,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`交渉<こうしょう>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4246,12 +4408,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`相殺<そうさい>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4312,12 +4483,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`喪失<そうしつ>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4379,12 +4559,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`修繕<しゅうぜん>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4445,12 +4634,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`充足<じゅうそく>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4512,12 +4710,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`策士<さくし>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4586,12 +4793,21 @@ v9.0: チャリオットから破砕士に名称変更。
 スイッチ (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4653,12 +4869,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`内乱<ないらん>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4720,12 +4945,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`手札補充<てふだほじゅう>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4786,12 +5020,21 @@ v9.0: チャリオットから破砕士に名称変更。
 リセット (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4852,12 +5095,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`要塞<ようさい>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4918,12 +5170,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`悪あがき<わるあがき>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35
@@ -4984,12 +5245,21 @@ v9.0: チャリオットから破砕士に名称変更。
 :ruby:`騎士<きし>` (表切札)
 --------------------------------------------------------------------------------
 
+.. raw:: latex
+
+   \let\bptableend\sphinxattableend
+   \def\sphinxattableend{\nobreak\bptableend}
+
 
 .. csv-table::
    :header-rows: 1
 
    エントリー16, パック, レアパック, ストラテジー, エクストラ, ドラフト
    ×, ×, ×, ×, ◯, ◯
+
+.. raw:: latex
+
+   \let\sphinxattableend\bptableend
 
 .. list-table::
    :widths: 65 35

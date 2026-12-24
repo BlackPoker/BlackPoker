@@ -15,10 +15,10 @@
   \item \spxentry{アップ(アクション)}, \hyperpage{49}
   \item \spxentry{アップ(フォグ)}, \hyperpage{61}
   \item \spxentry{い\textbar{}威圧(アクション)}, \hyperpage{78}
-  \item \spxentry{い\textbar{}威圧(切札)}, \hyperpage{105}
+  \item \spxentry{い\textbar{}威圧(切札)}, \hyperpage{106}
   \item \spxentry{い\textbar{}一般兵(キャラクター)}, 
 		\hyperpage{59}
-  \item \spxentry{う\textbar{}裏切札(切札)}, \hyperpage{119}
+  \item \spxentry{う\textbar{}裏切札(切札)}, \hyperpage{120}
   \item \spxentry{え\textbar{}英雄(キャラクター)}, 
 		\hyperpage{59}
   \item \spxentry{え\textbar{}英雄召喚(アクション)}, 
@@ -32,7 +32,7 @@
 
   \indexspace
 
-  \item \spxentry{か\textbar{}革命(切札)}, \hyperpage{103}
+  \item \spxentry{か\textbar{}革命(切札)}, \hyperpage{104}
   \item \spxentry{か\textbar{}革命ドロー(アクション)}, 
 		\hyperpage{77}
   \item \spxentry{カウンター(アクション)}, \hyperpage{50}
@@ -41,7 +41,7 @@
   \item \spxentry{き\textbar{}帰還(アクション)}, \hyperpage{55}
   \item \spxentry{き\textbar{}騎士(キャラクター)}, 
 		\hyperpage{100}
-  \item \spxentry{き\textbar{}騎士(切札)}, \hyperpage{118}
+  \item \spxentry{き\textbar{}騎士(切札)}, \hyperpage{119}
   \item \spxentry{き\textbar{}騎士再生(アクション)}, 
 		\hyperpage{96}
   \item \spxentry{き\textbar{}騎士召喚(アクション)}, 
@@ -50,13 +50,13 @@
   \item \spxentry{き\textbar{}起動条件}, \hyperpage{28}
   \item \spxentry{き\textbar{}起動条件(コア)}, \hyperpage{125}
   \item \spxentry{き\textbar{}救済(アクション)}, \hyperpage{85}
-  \item \spxentry{き\textbar{}救済(切札)}, \hyperpage{110}
+  \item \spxentry{き\textbar{}救済(切札)}, \hyperpage{111}
   \item \spxentry{き\textbar{}休戦(アクション)}, \hyperpage{83}
   \item \spxentry{き\textbar{}休戦(切札)}, \hyperpage{109}
   \item \spxentry{き\textbar{}休息(アクション)}, \hyperpage{90}
   \item \spxentry{き\textbar{}巨人(キャラクター)}, 
 		\hyperpage{99}
-  \item \spxentry{き\textbar{}巨人(切札)}, \hyperpage{111}
+  \item \spxentry{き\textbar{}巨人(切札)}, \hyperpage{112}
   \item \spxentry{き\textbar{}巨人召喚(アクション)}, 
 		\hyperpage{87}
   \item \spxentry{き\textbar{}虚脱(アクション)}, \hyperpage{89}
@@ -97,7 +97,7 @@
   \item \spxentry{こ\textbar{}効果}, \hyperpage{28}
   \item \spxentry{こ\textbar{}効果(コア)}, \hyperpage{126}
   \item \spxentry{こ\textbar{}交渉(アクション)}, \hyperpage{88}
-  \item \spxentry{こ\textbar{}交渉(切札)}, \hyperpage{112}
+  \item \spxentry{こ\textbar{}交渉(切札)}, \hyperpage{113}
   \item \spxentry{コアフロー}, \hyperpage{129}
   \item \spxentry{コスト}, \hyperpage{28}
   \item \spxentry{コントローラー}, \hyperpage{126}
@@ -124,23 +124,23 @@
   \item \spxentry{し\textbar{}修繕(アクション)}, \hyperpage{89}
   \item \spxentry{し\textbar{}修繕(切札)}, \hyperpage{114}
   \item \spxentry{じ\textbar{}充足(アクション)}, \hyperpage{90}
-  \item \spxentry{じ\textbar{}充足(切札)}, \hyperpage{114}
+  \item \spxentry{じ\textbar{}充足(切札)}, \hyperpage{115}
   \item \spxentry{し\textbar{}瞬殺(アクション)}, \hyperpage{79}
-  \item \spxentry{し\textbar{}瞬殺(切札)}, \hyperpage{106}
+  \item \spxentry{し\textbar{}瞬殺(切札)}, \hyperpage{107}
   \item \spxentry{シナリオ構築}, \hyperpage{10}
   \item \spxentry{シナリオ手札}, \hyperpage{10}
   \item \spxentry{スイッチ(アクション)}, \hyperpage{93}
-  \item \spxentry{スイッチ(切札)}, \hyperpage{115}
+  \item \spxentry{スイッチ(切札)}, \hyperpage{116}
   \item \spxentry{ステージ}, \hyperpage{29}, \hyperpage{123}
   \item \spxentry{スピード}, \hyperpage{27}
   \item \spxentry{スピード(コア)}, \hyperpage{124}
   \item \spxentry{スラッシュ(アクション)}, \hyperpage{77}
-  \item \spxentry{スラッシュ(切札)}, \hyperpage{104}
+  \item \spxentry{スラッシュ(切札)}, \hyperpage{105}
   \item \spxentry{せ\textbar{}世代交代(アクション)}, 
 		\hyperpage{45}
   \item \spxentry{そ\textbar{}相殺(アクション)}, \hyperpage{89}
   \item \spxentry{そ\textbar{}相殺(切札)}, \hyperpage{113}
-  \item \spxentry{そ\textbar{}喪失(切札)}, \hyperpage{113}
+  \item \spxentry{そ\textbar{}喪失(切札)}, \hyperpage{114}
   \item \spxentry{そ\textbar{}装備(アクション)}, \hyperpage{48}
   \item \spxentry{そ\textbar{}装備兵(キャラクター)}, 
 		\hyperpage{60}
@@ -172,7 +172,7 @@
   \item \spxentry{チャージ(アクション)}, \hyperpage{43}
   \item \spxentry{チャンス}, \hyperpage{29}, \hyperpage{122}
   \item \spxentry{つ\textbar{}追撃(アクション)}, \hyperpage{84}
-  \item \spxentry{つ\textbar{}追撃(切札)}, \hyperpage{109}
+  \item \spxentry{つ\textbar{}追撃(切札)}, \hyperpage{110}
   \item \spxentry{つ\textbar{}剣の雨(アクション)}, 
 		\hyperpage{55}
   \item \spxentry{ツイスト(アクション)}, \hyperpage{49}
@@ -180,7 +180,7 @@
   \item \spxentry{て\textbar{}手札}, \hyperpage{15}
   \item \spxentry{て\textbar{}手札補充(アクション)}, 
 		\hyperpage{94}
-  \item \spxentry{て\textbar{}手札補充(切札)}, \hyperpage{116}
+  \item \spxentry{て\textbar{}手札補充(切札)}, \hyperpage{117}
   \item \spxentry{て\textbar{}転生召喚(アクション)}, 
 		\hyperpage{80}
   \item \spxentry{デッキ}, \hyperpage{16}
@@ -258,7 +258,7 @@
 
   \item \spxentry{ま\textbar{}魔王(キャラクター)}, 
 		\hyperpage{98}
-  \item \spxentry{ま\textbar{}魔王(切札)}, \hyperpage{107}
+  \item \spxentry{ま\textbar{}魔王(切札)}, \hyperpage{108}
   \item \spxentry{ま\textbar{}魔王召喚(アクション)}, 
 		\hyperpage{81}
   \item \spxentry{ま\textbar{}魔王の囁き(アクション)}, 
@@ -278,12 +278,12 @@
   \item \spxentry{ゆ\textbar{}誘発条件}, \hyperpage{28}
   \item \spxentry{ゆ\textbar{}誘発条件(コア)}, \hyperpage{125}
   \item \spxentry{誘惑(アクション)}, \hyperpage{82}
-  \item \spxentry{誘惑(切札)}, \hyperpage{108}
+  \item \spxentry{誘惑(切札)}, \hyperpage{109}
   \item \spxentry{ユニット}, \hyperpage{14}, \hyperpage{21}, 
 		\hyperpage{123}
   \item \spxentry{ユニットカード}, \hyperpage{14}
   \item \spxentry{ユニット条件}, \hyperpage{14}, \hyperpage{21}
-  \item \spxentry{よ\textbar{}要塞(切札)}, \hyperpage{117}
+  \item \spxentry{よ\textbar{}要塞(切札)}, \hyperpage{118}
 
   \indexspace
 
