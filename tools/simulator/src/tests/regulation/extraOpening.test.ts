@@ -204,11 +204,9 @@ describe("ほかの入口でも、同じように始まる", () => {
     }
   });
 
-  it("大量の対戦：作りかけの形式は、許すと書いたときだけ始まり、最後まで進む", async () => {
+  it("大量の対戦：最後まで進む", async () => {
     const options = { catalog, fullRulePackage, preGameSelections: selectPreGameCardsAutomatically };
-    const allowed = { ...options, allowPreview: true } as any;
-    await expect(OfficialRegulationMatchFactory.createSession("mast-extra", 1, options)).rejects.toThrow(/mast.*extra/);
-    const session = await OfficialRegulationMatchFactory.createSession("mast-extra", 1, allowed);
+    const session = await OfficialRegulationMatchFactory.createSession("mast-extra", 1, options);
     const random = new SeededRandom(1);
     const result = SimulationRunner.run(session, { p1: new RandomPolicy(random.fork(), "a"), p2: new RandomPolicy(random.fork(), "b") }, { maxDecisions: 5000 });
     expect(result.completed).toBe(true);
@@ -216,7 +214,7 @@ describe("ほかの入口でも、同じように始まる", () => {
 
     const batch = BatchSimulationRunner.run({
       matchCount: 2, baseSeed: 734, maxDecisionsPerMatch: 40,
-      sessionFactory: OfficialRegulationMatchFactory.createSessionFactory("mast-extra", allowed),
+      sessionFactory: OfficialRegulationMatchFactory.createSessionFactory("mast-extra", options),
       policyFactory: () => ({ p1: new FirstLegalPolicy(), p2: new FirstLegalPolicy() }),
     } as any) as any;
     expect(batch.failures).toEqual([]);

@@ -73,7 +73,7 @@ describe.each([...PAIRS, UNASSIGNED])("%s と %s", (...pair) => {
   });
 
   it("共有 URL で開くと、同じ組を選んだ状態になる", () => {
-    const url = buildPlaytestShareUrl("https://example.test/playtest/?preview=mast", { environmentId: "official:mast-extra", mode: "humanVsHuman", seedInput: "7", ...selections }, catalog);
+    const url = buildPlaytestShareUrl("https://example.test/playtest/", { environmentId: "official:mast-extra", mode: "humanVsHuman", seedInput: "7", ...selections }, catalog);
     const parsed = parsePlaytestShareUrl(url, catalog) as any;
     expect(parsed.kind).toBe("READY");
     expect(parsed.config.trumpSelections).toEqual(selections.trumpSelections);

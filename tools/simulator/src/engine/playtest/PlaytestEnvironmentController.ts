@@ -162,12 +162,15 @@ export const FORMAT_PRESENTATION_ORDER: Record<string, number> = {
   mast: 400,
 };
 
+/** 同じフォーマットの中での、フレームの順。公式の frame.yaml の順と同じ（マスターは、ストラテジー → エクストラ） */
+const FRAME_PRESENTATION_ORDER: readonly string[] = ["entry16", "pack", "rarePack", "strategy", "extra"];
+
 /**
  * プレビューモード時に例外的に表示・対戦を許可する未公開レギュレーションIDのホワイトリスト。
  * 意図しない全未実装環境の無制限な許可を防ぐため、明示的に列挙します。
- * （※ mast-extra は、エクストラフレームを作っている途中）
+ * （※ mast-extra の正式公開（#757）に伴い、現在は未公開環境なし）
  */
-export const PREVIEW_ALLOWED_REGULATION_IDS = new Set<string>(["mast-extra"]);
+export const PREVIEW_ALLOWED_REGULATION_IDS = new Set<string>([]);
 
 export function isAllowedPreviewRegulation(regulationId: string): boolean {
   return PREVIEW_ALLOWED_REGULATION_IDS.has(regulationId);
@@ -177,7 +180,7 @@ export function isAllowedPreviewRegulation(regulationId: string): boolean {
  * レギュレーションカタログから、実装済み（simulatorImplemented === true）の公式環境を動的に列挙します。
  * options.includeUnimplemented が true の場合は、ホワイトリストで明示的に許可された未公開プレビュー環境のみを含めて列挙します。
  * Core Battle（擬似環境）を常に先頭に含み、公式環境はFormat難易度順（Light < Standard < Pro < Master）に決定論的ソートされます。
- * 同一 Format 内は意味論を持たない決定論的 tie-break（regId.localeCompare）により順序付けされ、
+ * 同一 Format 内は公式の frame.yaml のフレームの順（FRAME_PRESENTATION_ORDER）、それも同じなら regId.localeCompare により順序付けされ、
  * Catalog の Map 登録順に依存しません。
  */
 export function getAvailableEnvironments(
@@ -196,6 +199,7 @@ export function getAvailableEnvironments(
   const officialCandidates: {
     readonly option: EnvironmentOption;
     readonly formatOrder: number;
+    readonly frameOrder: number;
     readonly regId: string;
   }[] = [];
 
@@ -221,6 +225,7 @@ export function getAvailableEnvironments(
           setupRequirements: getPreGameCardCounts(validation.frame?.setup),
         },
         formatOrder,
+        frameOrder: FRAME_PRESENTATION_ORDER.indexOf(reg.frameId),
         regId: reg.id,
       });
     }
@@ -229,6 +234,9 @@ export function getAvailableEnvironments(
   officialCandidates.sort((a, b) => {
     if (a.formatOrder !== b.formatOrder) {
       return a.formatOrder - b.formatOrder;
+    }
+    if (a.frameOrder !== b.frameOrder) {
+      return a.frameOrder - b.frameOrder;
     }
     return a.regId.localeCompare(b.regId);
   });

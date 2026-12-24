@@ -54,7 +54,7 @@ describe("選べる形式", () => {
 
   it("共有 URL で、この AI のまま渡せる", () => {
     const config = { version: 1, environmentId: "official:mast-extra", mode: "humanVsAi", humanSeat: "p1", policyId: ID, seedInput: "7" } as const;
-    const url = new URL(buildPlaytestShareUrl("https://example.test/playtest/?preview=mast", config, catalog));
+    const url = new URL(buildPlaytestShareUrl("https://example.test/playtest/", config, catalog));
     const result = parsePlaytestShareUrl(url.search, catalog) as any;
     expect(result).toMatchObject({ kind: "READY", config });
     expect(result.warnings.join()).not.toMatch(/AI|FirstLegal/);
@@ -90,7 +90,7 @@ describe("画面", () => {
   afterEach(() => void vi.unstubAllGlobals());
 
   it("形式を選ぶだけで、対戦設定も初期盤面設定も、この AI になる。形式を戻せば、いつもの AI に戻る", async () => {
-    const { root, call } = await openPlaytest("?preview=mast");
+    const { root, call } = await openPlaytest("");
     const setup = () => root.findByType(MatchSetupScreen).props as any;
     expect(setup().policyId).toBe("playtestConservative");
     await call(() => setup().onSelectEnvironment("official:mast-extra"));
@@ -122,7 +122,7 @@ describe("画面", () => {
   const LIGHT = "official:light-entry16", STANDARD = "official:standard-pack", EXTRA = "official:mast-extra", USUAL = "playtestConservative";
 
   it("初期盤面設定の中だけで形式を替えても、この AI になる。共有 URL にも、この AI が入る。外の形式と AI は食い違わない", async () => {
-    const screen = await openPlaytest("?preview=mast");
+    const screen = await openPlaytest("");
     const { setup, modal, outside, inside, open, close, chooseInside, share, canStart } = parts(screen);
     await screen.call(() => (setup().props as any).onSelectMatchMode("humanVsAi"));
     await screen.call(() => (setup().props as any).onSelectEnvironment(LIGHT));
@@ -147,7 +147,7 @@ describe("画面", () => {
   });
 
   it("初期盤面設定でほかの AI を選んで共有しても、その AI のまま", async () => {
-    const screen = await openPlaytest("?preview=mast");
+    const screen = await openPlaytest("");
     const { setup, outside, inside, open, close, chooseInside, choosePolicyInside, share } = parts(screen);
     await screen.call(() => (setup().props as any).onSelectMatchMode("humanVsAi"));
     await screen.call(() => (setup().props as any).onSelectEnvironment(LIGHT));
@@ -162,7 +162,7 @@ describe("画面", () => {
   });
 
   it("共有したあとに外の形式を替えて、場面を開き直しても、場面の形式の AI になる", async () => {
-    const screen = await openPlaytest("?preview=mast");
+    const screen = await openPlaytest("");
     const { setup, outside, inside, open, close, chooseInside, share } = parts(screen);
     await screen.call(() => (setup().props as any).onSelectMatchMode("humanVsAi"));
     await open();
@@ -184,7 +184,7 @@ describe("画面", () => {
   });
 
   it("初期盤面設定で形式を替えて、何もせずに閉じて開き直すと、外の形式で使える AI に戻る", async () => {
-    const screen = await openPlaytest("?preview=mast");
+    const screen = await openPlaytest("");
     const { setup, inside, open, close, chooseInside } = parts(screen);
     await screen.call(() => (setup().props as any).onSelectMatchMode("humanVsAi"));
     await screen.call(() => (setup().props as any).onSelectEnvironment(LIGHT));
@@ -196,7 +196,7 @@ describe("画面", () => {
   });
 
   it.each([ID, "firstLegal"])("マスター＋エクストラの場面の共有 URL を開くと、共有した AI（%s）のままになる", async (policyId) => {
-    const first = await openPlaytest("?preview=mast");
+    const first = await openPlaytest("");
     const { setup, open, share } = parts(first);
     for (const change of [() => (setup().props as any).onSelectEnvironment(EXTRA), () => (setup().props as any).onSelectMatchMode("humanVsAi"), () => (setup().props as any).onSelectPolicyId(policyId)]) await first.call(change);
     await open();
@@ -206,16 +206,14 @@ describe("画面", () => {
     expect(second.screen()).not.toMatch(/FirstLegal\) を設定しました/);
   });
 
-  it("マスター＋エクストラを選べない人（preview なし）には、AI の一覧に出さない", async () => {
-    for (const search of ["", "?preview=mast"]) {
-      const screen = await openPlaytest(search);
-      const { setup, modal, open, policiesIn } = parts(screen);
-      await screen.call(() => (setup().props as any).onSelectMatchMode("humanVsAi"));
-      const outside = policiesIn(setup());
-      await open();
-      const all = PLAYTEST_POLICY_OPTIONS.map((o) => o.id).filter((id) => search !== "" || id !== ID);
-      expect([outside, policiesIn(modal())]).toEqual([all, all]);
-    }
+  it("対戦の設定でも、初期盤面設定でも、AI の一覧に全部の AI が出る", async () => {
+    const screen = await openPlaytest("");
+    const { setup, modal, open, policiesIn } = parts(screen);
+    await screen.call(() => (setup().props as any).onSelectMatchMode("humanVsAi"));
+    const outside = policiesIn(setup());
+    await open();
+    const all = PLAYTEST_POLICY_OPTIONS.map((o) => o.id);
+    expect([outside, policiesIn(modal())]).toEqual([all, all]);
   });
 
   it("人対 AI で30回選ぶまで（または決着まで）止まらない。AI の手札と、伏せた切札は、ID でも名前でも、画面に出ない", async () => {
@@ -233,7 +231,7 @@ describe("画面", () => {
       look(this.state.players, new Set([...visibleCardIds(this.state, "p1", this.resolvingRequest), ...shownByEffect(this)]));
       return step;
     });
-    const { root, call, press, buttons, screen } = await openPlaytest("?preview=mast");
+    const { root, call, press, buttons, screen } = await openPlaytest("");
     const setup = () => root.findByType(MatchSetupScreen).props as any;
     for (const change of [
       () => setup().onSelectEnvironment("official:mast-extra"), () => setup().onSelectMatchMode("humanVsAi"),

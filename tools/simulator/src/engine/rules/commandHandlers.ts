@@ -465,7 +465,7 @@ export function deploySelectedCardsAsUnitsHandler(effectInterpreter: EffectInter
         ? findPhysicalCardInGrave(targetPlayer.grave, cardId)?.card
         : ZoneCardResolver.resolveCanonicalCardById(targetPlayer.life, cardId, "life");
       if (!card) {
-        throw new Error(`deploySelectedCardsAsUnits: 選択されたカード (${cardId}) が ${fromZone} に存在しません (stale selection fail-closed)`);
+        throw new Error(`deploySelectedCardsAsUnits: 選択されたカード (${cardId}) が${fromZone === "life" ? "ライフ" : "墓地"}に存在しません (stale selection fail-closed)`);
       }
       let targetCompDef: any;
       if (explicitCompDef !== undefined) {

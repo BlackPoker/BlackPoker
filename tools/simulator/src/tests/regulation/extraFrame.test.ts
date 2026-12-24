@@ -59,11 +59,12 @@ describe("エクストラフレーム", () => {
     expect(pkg.components.map((c) => c.id)).toEqual(catalog.formats.get("mast")!.components);
   });
 
-  it("まだ公開しない。プレビューのときだけ一覧に出る", () => {
-    expect(RegulationValidator.validateRegulation(catalog, "mast-extra")).toMatchObject({ recommended: true, simulatorImplemented: false });
-    const ids = (includeUnimplemented: boolean) => getAvailableEnvironments(catalog, { includeUnimplemented }).map((e) => e.id);
-    expect(ids(false)).not.toContain("official:mast-extra");
-    expect(ids(true)).toContain("official:mast-extra");
+  it("公開している。ふつうの一覧に「公式」と出る。プレビューの一覧でも同じ（#757）", () => {
+    expect(RegulationValidator.validateRegulation(catalog, "mast-extra")).toMatchObject({ recommended: true, simulatorImplemented: true });
+    for (const includeUnimplemented of [false, true]) {
+      const found = getAvailableEnvironments(catalog, { includeUnimplemented }).filter((e) => e.regulationId === "mast-extra");
+      expect(found.map((e) => [e.id, e.name])).toEqual([["official:mast-extra", "マスター + エクストラ (公式)"]]);
+    }
   });
 
   it("画面の読み込みでも、同じ中身になる", () => {

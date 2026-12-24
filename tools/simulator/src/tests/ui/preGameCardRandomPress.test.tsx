@@ -53,9 +53,9 @@ const STARTS: { environment: string; a: [any, any]; b: [any, any] }[] = [
 const urlFor = ({ environment, a, b }: (typeof STARTS)[number], index: number) => {
   const [p1, p2] = [a[index === 1 ? 1 : 0], b[index === 2 ? 1 : 0]];
   const fields = Object.keys(p1);
-  if (fields.length === 0) return "?preview=mast";
+  if (fields.length === 0) return "";
   const selections = Object.fromEntries(fields.map((f) => [f, { p1: p1[f], p2: p2[f] }]));
-  const url = buildPlaytestShareUrl("https://example.test/playtest/?preview=mast", { environmentId: environment, mode: "humanVsHuman", seedInput: "7", ...selections } as any, loadRegulationCatalogForBrowser());
+  const url = buildPlaytestShareUrl("https://example.test/playtest/", { environmentId: environment, mode: "humanVsHuman", seedInput: "7", ...selections } as any, loadRegulationCatalogForBrowser());
   return new URL(url).search;
 };
 
@@ -120,7 +120,7 @@ async function pressRandomly(seed: number, presses: number) {
   const next = random(seed);
   const open = async (search: string) => {
     const w = await openPlaytest(search);
-    if (search === "?preview=mast") {
+    if (search === "") {
       await w.call(() => (setup(w).props as any).onSelectEnvironment("official:mast-extra"));
       await w.call(() => (setup(w).props as any).onSelectMatchMode("humanVsHuman"));
       await w.call(() => (setup(w).props as any).onSeedModeChange("manual"));
@@ -194,7 +194,7 @@ describe("対戦の前に札を選ぶ画面で、でたらめにボタンを押�
     const leaks: string[] = [];
     const visited: Record<string, number> = {};
     // どの札でも切札に選べる（#672）（足りないと、違う札を選べず、調べたことにならない）
-    const trial = await openPlaytest("?preview=mast");
+    const trial = await openPlaytest("");
     await trial.call(() => (setup(trial).props as any).onSelectEnvironment("official:mast-extra"));
     expect(buttons(trial, (id, n) => id === "trump-candidate-card" && !n.props.disabled)).toHaveLength(54);
     trial.close();

@@ -24,7 +24,7 @@ const boardOf = (players: any) => (["p1", "p2"] as const).map((k) => {
 
 /** 2人とも、この切札を選んで、画面から始める。1枚目を表にして、先攻の最初の番まで進める */
 async function openMatch(trump: string) {
-  const s = await openPlaytest("?preview=mast");
+  const s = await openPlaytest("");
   const setup = () => s.root.findByType(MatchSetupScreen).props as any;
   for (const change of [() => setup().onSelectEnvironment("official:mast-extra"), () => setup().onSelectMatchMode("humanVsHuman"), () => setup().onSeedModeChange("manual"), () => setup().onSeedInputChange("757")]) await s.call(change);
   for (const seat of ["p1", "p2"]) {

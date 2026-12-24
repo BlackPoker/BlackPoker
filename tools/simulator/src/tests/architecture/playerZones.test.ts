@@ -342,7 +342,6 @@ describe("プレイヤーの置き場の一覧（#719）", () => {
         trumpSelections: regulationId.includes("extra") ? { p1: trumps, p2: trumps } : undefined,
         catalog,
         fullRulePackage: rulePackage,
-        allowUnimplemented: true, // mast-extra は、作っている途中（#734）
       });
       if (outcome.type !== "READY") throw new Error(`${outcome.type}: ${outcome.setupNotice.message}`);
       check(outcome.session.state);

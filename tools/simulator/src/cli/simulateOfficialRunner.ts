@@ -18,7 +18,7 @@ function parseArgs(args: string[]): { regulationId: string; seed: number; maxDec
   let regulationId = "light-entry16";
   let seed = 42;
   let maxDecisions = 300;
-  // 作っている途中の形式（マスター＋エクストラ）は、画面の ?preview= と同じく、--preview を付けたときだけ動かす
+  // 作っている途中の形式は、画面の ?preview= と同じく、--preview を付けたときだけ動かす
   const allowPreview = args.includes("--preview");
 
   for (let i = 0; i < args.length; i++) {

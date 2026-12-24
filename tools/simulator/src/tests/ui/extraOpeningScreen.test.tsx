@@ -82,7 +82,7 @@ async function chooseFor(s: Screen, seat: "p1" | "p2") {
 
 /** 画面で全部選んで始める */
 async function startFromScreen(seed: number, { isDesktop = true, mode = "humanVsHuman" } = {}) {
-  const s = await open("?preview=mast", isDesktop);
+  const s = await open("", isDesktop);
   await s.call(() => s.setup().onSelectEnvironment("official:mast-extra"));
   await s.call(() => s.setup().onSelectMatchMode(mode));
   // 始め方だけを確かめるので、最初のターンに2枚目の切札を表にしない AI にする
@@ -113,17 +113,19 @@ afterEach(() => {
 });
 
 describe("画面から始めて、1ターン目に入る", () => {
-  it("?preview= を付けない画面には、エクストラも切札の欄も出ない", async () => {
-    const s = await open("");
-    expect(s.setup().environmentOptions.map((o: any) => o.id)).not.toContain("official:mast-extra");
-    for (const { id } of s.setup().environmentOptions) {
-      await s.call(() => s.setup().onSelectEnvironment(id));
-      expect(s.screen()).not.toMatch(/切札|trump/i);
+  it("ふつうの画面でも、公開の前に配った ?preview=mast の画面でも、一覧の最後に「公式」と出る。切札の欄は、エクストラを選んだときだけ出る", async () => {
+    for (const search of ["", "?preview=mast"]) {
+      const s = await open(search);
+      expect(s.setup().environmentOptions.at(-1)).toMatchObject({ id: "official:mast-extra", name: "マスター + エクストラ (公式)" });
+      for (const { id } of s.setup().environmentOptions) {
+        await s.call(() => s.setup().onSelectEnvironment(id));
+        expect([id, /切札|trump/i.test(s.screen())]).toEqual([id, id === "official:mast-extra"]);
+      }
     }
   });
 
   it("能力やアクションのある切札が先に並び、ほかの札は、その下の、畳んだ欄から選べる（#672）。選び終わるまで始められず、理由が出る。先に選んだ札は、後の欄で選べない", async () => {
-    const s = await open("?preview=mast");
+    const s = await open("");
     await s.call(() => s.setup().onSelectEnvironment("official:mast-extra"));
     const others = s.root.findByProps({ "data-testid": "trump-other-candidates" });
     const cardsIn = (node: typeof others) => node.findAll((n) => n.type === "button" && n.props["data-testid"] === "trump-candidate-card" && !n.props.disabled).map((n) => n.props["aria-label"]);
@@ -275,7 +277,7 @@ describe("共有 URL と、再生", () => {
     const params = new URL(url).searchParams;
     expect([params.get("env"), params.get("tr1"), params.get("tr2")]).toEqual(["official:mast-extra", "S.A.0,S.5.0", "C.9.0,D.5.0"]);
     expect(url).not.toMatch(/D\.7|H\.8|S\.8|C\.7/);
-    expect(params.get("preview")).toBe("mast"); // ないと、開いた人の画面に形式が出ない
+    expect(params.get("preview")).toBeNull();
 
     const opened = await open(`?${params}`);
     expect(opened.setup().confirmedTrumpSelections).toMatchObject({

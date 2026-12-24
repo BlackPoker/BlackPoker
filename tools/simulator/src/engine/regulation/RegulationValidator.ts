@@ -67,6 +67,7 @@ export class RegulationValidator {
       "pro:rarePack",
       "pro:strategy",
       "mast:strategy",
+      "mast:extra",
     ]);
     const simulatorImplemented = IMPLEMENTED_COMBINATIONS.has(`${formatId}:${frameId}`);
 

@@ -3819,7 +3819,7 @@ describe("Pro + RarePack Comprehensive Audit [BP-SIM-REG-5.0-K-PRO-RAREPACK-COMP
       expect(browserValidation.simulatorImplemented).toBe(true);
     });
 
-    it("7.2 (必須 17): Production available environments includes official:pro-rarePack (exactly 6 items including Core Battle)", () => {
+    it("7.2 (必須 17): Production available environments includes official:pro-rarePack (exactly 9 items including Core Battle)", () => {
       const envs = getAvailableEnvironments(catalog);
       const proEnv = envs.find(
         (e) => e.regulationId === "pro-rarePack" || e.id === "official:pro-rarePack"
@@ -3827,10 +3827,10 @@ describe("Pro + RarePack Comprehensive Audit [BP-SIM-REG-5.0-K-PRO-RAREPACK-COMP
       expect(proEnv).toBeDefined();
       expect(proEnv?.isOfficial).toBe(true);
 
-      expect(envs).toHaveLength(8);
+      expect(envs).toHaveLength(9);
       const officialIds = envs.filter((e) => e.isOfficial).map((e) => e.regulationId);
       expect(officialIds.sort()).toEqual(
-        ["light-entry16", "light-pack", "standard-pack", "standard-rarePack", "pro-rarePack", "pro-strategy", "mast-strategy"].sort()
+        ["light-entry16", "light-pack", "standard-pack", "standard-rarePack", "pro-rarePack", "pro-strategy", "mast-strategy", "mast-extra"].sort()
       );
     });
 

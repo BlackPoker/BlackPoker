@@ -167,6 +167,7 @@ describe("PlaytestEnvironmentController (Phase 2.4.1)", () => {
         "official:pro-rarePack",
         "official:pro-strategy",
         "official:mast-strategy",
+        "official:mast-extra",
       ]);
 
       // Core Battle が先頭

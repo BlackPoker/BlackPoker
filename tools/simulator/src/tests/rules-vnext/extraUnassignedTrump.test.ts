@@ -94,7 +94,7 @@ describe("切札に選べる札", () => {
 
   it("共有 URL と、初期盤面設定でも使える。同じ盤面になる", () => {
     const selections = chooseCards([toCard("S6"), spare("JJoker")], BOTH);
-    const url = buildPlaytestShareUrl("https://example.test/playtest/?preview=mast", { environmentId: "official:mast-extra", mode: "humanVsHuman", seedInput: "7", ...selections }, catalog);
+    const url = buildPlaytestShareUrl("https://example.test/playtest/", { environmentId: "official:mast-extra", mode: "humanVsHuman", seedInput: "7", ...selections }, catalog);
     const parsed = parsePlaytestShareUrl(url, catalog) as any;
     expect([parsed.kind, parsed.config.trumpSelections]).toEqual(["READY", selections.trumpSelections]);
     expect(attempt(selections).type).toBe("READY");
