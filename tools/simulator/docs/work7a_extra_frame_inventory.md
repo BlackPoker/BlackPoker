@@ -72,8 +72,8 @@
 | 28 | ♣9 | 要塞 | `c9` | `trump.fortress` | 相手の、♠のキーカードを含むアクションの効果から、ダメージを受けない（効果を発揮する直前に、自分の場にキャラクターがいるとき） | 1：反撃 | 2 | SIM-09 | — | L1821-1834 |
 | 29 | ♣10 | 悪あがき | `c10` | `trump.c10` | なし | 1：悪あがき | 5 | SIM-12 | 済み #757 | L1838-1851 |
 | 30 | ♣J | 騎士 | `cJ` | `trump.cJ` | なし | 4：騎士召喚、クイック騎士召喚、薙払、騎士再生 | 7 | SIM-14 | — | L1855-1868 |
-| 31 | （裏向き） | 裏切札 | `secretTrump` | `trump.secretTrump` | なし | — | 2 | SIM-02、SIM-09 | — | L1888-1897 |
-| 32 | （個別の切札がない札。表向き） | 未割当の切札 | `unassignedTrump` | `trump.unassignedTrump` | なし | — | 2 | SIM-02、SIM-09 | 済み #757 | L1872-1884 |
+| 31 | （裏向き） | 裏切札 | `secretTrump` | `trump.secretTrump` | なし | — | 2 | SIM-02、SIM-09 | — | L1872-1881 |
+| 32 | （個別の切札がない札。表向き） | 未割当の切札 | `unassignedTrump` | `trump.unassignedTrump` | なし | — | 2 | SIM-02、SIM-09 | 済み #757 | L1885-1897 |
 
 - シミュレーターの ID は `trump.` ＋公式の ID です。♠A と♣9 だけは、前から `trump.revolution` と `trump.fortress` です（対応は `officialYamlParity.ts` の `TRUMP_ID_MAP`）。
 - 切札そのもののラベルは、どれにもありません。
