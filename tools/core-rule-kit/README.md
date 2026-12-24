@@ -55,4 +55,4 @@ Webの版数・発行日は、公式ルールと同じ `tools/actionlist/origina
 
 ## 公開
 
-`KIT_BASE` に末尾が `/core-rule-kit/` の公開パスを設定してビルドします。PRでは既存のverify_publish_toolsで型、データ、ビルドを検証します。refresh_docsの公式ルールビルドで同じSHAの成果物にキットを同梱し、既存の排他制御・リリース照合で公開します。キット単独で同期する操作はありません。Issueブランチ確認はdocs-only、正式版は既存のmaster公開手順を使用します。Simulatorのリンクは開発版を明示します。
+`KIT_BASE` に末尾が `/core-rule-kit/` の公開パスを設定してビルドします。PRでは既存のverify_publish_toolsで型、データ、ビルドを検証します。refresh_docsの公式ルールビルドで同じSHAの成果物にキットを同梱し、既存の排他制御・リリース照合で公開します。キット単独で同期する操作はありません。Issueブランチ確認はdocs-only、正式版は既存のmaster公開手順を使用します。
