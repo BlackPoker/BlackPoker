@@ -89,6 +89,16 @@ describe("エクストラの練習相手のブロック", () => {
       GenomeScorer.score(features, dna).forEach((p, i) => expect(scores[i]).toBeCloseTo(p.score, 9));
     }
   });
+
+  it("先に済ませるのは、そう指定したときだけ。前からある AI の点は、最後の桁まで変えない", () => {
+    const { request } = attacked(2, 3, 1);
+    const spy = vi.spyOn(GenomeScorer, "foldContext");
+    new GenomePolicy(extraStudentJson as any).choose(request);
+    expect(spy).not.toHaveBeenCalled();
+    new GenomePolicy(extraStudentJson as any, undefined, true).choose(request);
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
 });
 
 describe("withGradualBlocks", () => {
