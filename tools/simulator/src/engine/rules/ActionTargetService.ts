@@ -288,23 +288,7 @@ export class ActionTargetService {
         });
         if (!evalResult.isValid) continue;
 
-        const candidate: TargetSelection = {
-          targetType: "request",
-          targetPlayerKey: req.controller,
-          targetRequestId: req.id,
-          targetDefinitionId: targetDef.id,
-        };
-        const labels = PlaytestTargetPresenter.formatTarget(
-          candidate,
-          state,
-          viewer
-        );
-        results.push({
-          ...candidate,
-          displayName: labels.displayName,
-          primaryLabel: labels.primaryLabel,
-          secondaryLabel: labels.secondaryLabel,
-        });
+        results.push(this.describeRequestCandidate(req, targetDef.id, state, viewer));
       }
     } else if (targetType === "unit") {
       for (const { unit, ownerKey, zone } of listPlacedUnits(state)) {
@@ -335,6 +319,19 @@ export class ActionTargetService {
     const candidate: TargetSelection = { targetType: "unit", targetPlayerKey, targetUnitId, targetDefinitionId };
     const { displayName, primaryLabel, secondaryLabel } = PlaytestTargetPresenter.formatTarget(candidate, state, viewer, components);
     return { ...candidate, displayName, primaryLabel, secondaryLabel };
+  }
+
+  private static describeRequestCandidate(request: ActionRequest, targetDefinitionId: string | undefined, state: any, viewer: PlayerKey): TargetSelection {
+    const candidate: TargetSelection = { targetType: "request", targetPlayerKey: request.controller, targetRequestId: request.id, targetDefinitionId };
+    const { displayName, primaryLabel, secondaryLabel } = PlaytestTargetPresenter.formatTarget(candidate, state, viewer);
+    return { ...candidate, displayName, primaryLabel, secondaryLabel };
+  }
+
+  /** selectRequest の候補：ステージのリクエストのうち、今解決しているもの（resolvingId）のほかで、matches に合うもの。並びは、ステージの並び */
+  static enumerateStageRequests(state: any, resolvingId: string | undefined, matches: (request: ActionRequest) => boolean, viewer: PlayerKey): TargetSelection[] {
+    return ((state.stage?.requests ?? []) as ActionRequest[])
+      .filter((request) => request.id !== resolvingId && isActiveStageRequest(request) && matches(request))
+      .map((request) => this.describeRequestCandidate(request, undefined, state, viewer));
   }
 
   /** selectTrump の候補：playerKey の切札のうち、turnTo の向きに変えられるもの。並びは、切札の置き場の並び */

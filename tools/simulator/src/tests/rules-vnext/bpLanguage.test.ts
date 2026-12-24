@@ -162,6 +162,12 @@ describe("BP言語の検査", () => {
       ["移ったユニットの種類", "examples/knight.yaml", "        component: character.knight\n        fromZone", "        component: character.knigth\n        fromZone", "「character.knight」の間違い？"],
       ["解決するときに調べる切札", "examples/knight.yaml", "を参照。\n\n    effect:\n      - checkActiveComponent:\n          relation: self\n          component: trump.cJ", "を参照。\n\n    effect:\n      - checkActiveComponent:\n          relation: self\n          component: trump.cj", "「trump.cj」がない"],
       ["調べた結果の名前", "examples/knight.yaml", "を参照。\n\n    effect:\n      - checkActiveComponent:\n          relation: self\n          component: trump.cJ\n          resultId: isTrumpFaceUp", "を参照。\n\n    effect:\n      - checkActiveComponent:\n          relation: self\n          component: trump.cJ\n          resultId: isFaceUp", "isTrumpFaceUp"],
+      ["リクエストのキーカードの枚数の書き忘れ", "examples/reckoning.yaml", "          keyCards:\n            min: 1\n", "          keyCards: {}\n", "「count」「min」のどれかを書く"],
+      ["リクエストの対象がないのに、そのキーカードの合計", "examples/sword-rain.yaml", "maxSize: keyCards.totalRankValue", "maxSize: 3\n      - dealDamage:\n          target: self\n          amount: targetRequest.keyCards.totalRankValue", "リクエストの対象（targets）がない"],
+      ["選んでいないリクエストを、無効にする", "examples/strategist.yaml", "target: selection.cancelled", "target: selection.canceled", "を選ぶ命令が、前にない"],
+      ["選ぶリクエストの条件の言葉", "examples/strategist.yaml", "targetRequest.keyCards.first.rankValue <= key.rankValue", "targetRequest.key.rankValue <= key.rankValue", "という言葉はない"],
+      ["捨てるカードの言葉", "examples/last-ditch.yaml", "cards: all", "cards: every", "書けない"],
+      ["裏にする切札の数字の書き忘れ", "examples/retreat.yaml", '            suit: heart\n            rank: "4"\n          face: down', "            suit: heart\n          face: down", "「rank」がない"],
       ["1つの項目に命令を2つ", "examples/up.yaml", "      - createFog:", "      - cleanupFogs: {}\n        createFog:", "1 つだけ書く"],
     ];
     it.each(cases)("%s", (_label, file, before, after, expected) => {

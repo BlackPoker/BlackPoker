@@ -15,8 +15,8 @@ import { PlayerObservationPresenter } from "../../ui/game/PlayerObservationPrese
 import { StageTargetPresenter } from "../../ui/game/StageTargetPresenter";
 import { describeTrump, unitRules } from "../../ui/game/TrumpPresenter";
 import { UnitCard } from "../../ui/game/UnitCard";
-import { act, Board, fieldOf, play, refresh, setGrave, settle, submit, waiting } from "../rules-vnext/extraGame";
-import { pairBoard, PAIRS, passToChoice, strategistRules } from "../rules-vnext/extraPairs";
+import { act, Board, extraRules, fieldOf, play, refresh, setGrave, settle, submit, waiting } from "../rules-vnext/extraGame";
+import { pairBoard, PAIRS, passToChoice } from "../rules-vnext/extraPairs";
 
 const official = parse(readFileSync(new URL("../../../../actionlist/original/act-frame.yaml", import.meta.url), "utf8"));
 const itemsOf = (list: string, items: string): any[] => official[list].flatMap((entry: any) => entry[items] ?? []);
@@ -29,7 +29,7 @@ const ORIGIN = { reanimator: "reincarnationSummon", wallBreaker: "pulverize", st
 const DECIDE = "決定して解決する";
 const textOf = (node: any): string => (typeof node === "string" ? node : (node.children ?? []).map(textOf).join(""));
 const plain = (element: React.ReactElement) => renderToStaticMarkup(element).replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-const observe = (session: GameSession, viewer: string) => ObservationFactory.createObservation(session.state, viewer, { components: strategistRules.components });
+const observe = (session: GameSession, viewer: string) => ObservationFactory.createObservation(session.state, viewer, { components: extraRules.components });
 const boardText = (session: GameSession, viewer: string, owner: string) =>
   plain(<PlayerBoard playerKey={owner} viewModel={PlayerObservationPresenter.buildPlayerViewModel(owner, observe(session, viewer), session.state, viewer as any)} />);
 
@@ -95,13 +95,13 @@ describe.each(PAIRS.map((p) => [p.title, p] as const))("盤面の%s", (title, { 
     expect(shown).toContain(same(officialAct(ORIGIN[id]).actEffect));
   });
 
-  it("切札の詳細に、4つのアクションの公式の文が出る。クイックの「参照」には、すぐ上にある参照先の文を続けない（策士は、カウンター策士召喚のほかの4つ）", () => {
+  it("切札の詳細に、アクションの公式の文が、公式の順に全部出る。クイックの「参照」には、すぐ上にある参照先の文を続けない", () => {
     const { session, myKey } = pairBoard({ trumps: [trump] });
     const { name, rules } = describeTrump(observe(session, myKey).players.find((p) => p.playerId === myKey)!.trumps[0]);
     const { trumpName } = itemsOf("trumpList", "trumps").find((t) => t.trumpId === `${trump[0].toLowerCase()}J`);
     expect(name).toBe(trumpName);
     const p = PAIRS.find((x) => x.id === id)!;
-    expect(rules.map((r) => [r.name, same(r.text!)])).toEqual([p.summon, p.quick, ORIGIN[id], p.revive].map((a) => [officialAct(a).actName, same(officialAct(a).actEffect)]));
+    expect(rules.map((r) => [r.name, same(r.text!)])).toEqual([p.summon, p.quick, ...(id === "strategist" ? ["counterSummonStrategist"] : []), ORIGIN[id], p.revive].map((a) => [officialAct(a).actName, same(officialAct(a).actEffect)]));
   });
 
   it("対象の一覧と、ステージの Target に、2枚の札の名前が出る", () => {

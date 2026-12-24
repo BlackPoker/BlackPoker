@@ -77,12 +77,16 @@ export function nameSearchZone(request: Request, zone: string): string {
   return `${zoneLabel(zone)}（${isUnseen ? "見たら、シャッフルします" : `${searchedCard(request)} があります`}）`;
 }
 
+/** 効果の途中で、ステージのリクエストを1つ選んでいるか（カウンター策士召喚） */
+export const isRequestChoice = ({ source }: Request): boolean => source?.type === "EFFECT_RESOLUTION" && source.effectStepId === "selectRequest";
+
 /** 選んだものを使う命令ごとの、選んだものがどうなるか。書いていない命令では、何も書かない */
 const USES: Readonly<Record<string, (args: any) => string | undefined>> = {
   discardCards: () => "捨てる",
   moveSelectedUnitsToGraveyard: () => "墓地へ移す",
   moveSelectedUnitsToLife: ({ position }) => `ライフの${position === "top" ? "一番上" : "一番下"}へ移す`,
   deploySelectedCardsAsUnits: () => "場に出す",
+  cancelRequest: () => "無効にする",
   moveCard: ({ to }) => (to === "life" ? "ライフに置く" : undefined),
 };
 
@@ -92,7 +96,7 @@ function useOfSelection({ source }: Request): string | undefined {
   const steps = effectStepsOf(source.sourceActionId);
   const selectionIds = steps.filter(([name]) => name === source.effectStepId).map(([, args]) => args.id ?? "discardCards");
   const uses = new Set(selectionIds.map((id) =>
-    steps.flatMap(([name, args]) => (args.selection === id || [args.units, args.cards, args.card].includes(`selection.${id}`) ? USES[name]?.(args) ?? [] : []))[0]
+    steps.flatMap(([name, args]) => (args.selection === id || [args.units, args.cards, args.card, args.target].includes(`selection.${id}`) ? USES[name]?.(args) ?? [] : []))[0]
   ));
   return uses.size === 1 ? [...uses][0] : undefined;
 }
@@ -106,6 +110,7 @@ function describeWhatToChoose(request: Request): string | undefined {
   }
   const use = useOfSelection(request);
   if (isOneUnitRequest(request)) return `${use ?? ""}1体を、${describeChoiceFields(request)}の場から選びます。盤面をタップしても選べます。`;
+  if (isRequestChoice(request)) return `${use ?? ""}リクエストを、ステージから1つ選びます。`;
   const position = request.source.type === "EFFECT_RESOLUTION" ? request.source.lifePosition : undefined;
   if (position) return `ライフの${position === "top" ? "一番上" : "一番下"}に置く自分のカードを、上になるものから1枚ずつ選びます。選んだ順は、相手には見えません。`;
   if (isUnitOrderRequest(request)) {

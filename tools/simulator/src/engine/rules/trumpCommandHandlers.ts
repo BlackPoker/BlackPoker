@@ -101,15 +101,27 @@ export function moveTrumpToGraveHandler(expressionEvaluator: ExpressionEvaluator
   };
 }
 
+/** 自分の切札のうち、カードが card に当てはまるもの */
+const findMatchingTrumps = (card: any, context: CommandContext): PlacedUnit[] =>
+  listPlacedUnits(context.state).filter(({ unit, ownerKey, zone }) =>
+    zone === "trump" && ownerKey === context.playerKey && unit.cards.some((c: any) => matchesSuit(c.suit, card.suit) && matchesRank(c.rank, rankToValue(c.rank), card.rank)));
+
 /** moveMatchingTrumpsToGrave: 自分の切札のうち、表裏とカードが当てはまるものを、墓地に移す */
 export function moveMatchingTrumpsToGraveHandler(effectInterpreter: EffectInterpreter): CommandHandler {
   return (args, context) => {
     const { face, card } = args;
-    for (const placed of listPlacedUnits(context.state)) {
-      const { unit, ownerKey, zone } = placed;
-      if (zone !== "trump" || ownerKey !== context.playerKey || (face && unit.face !== face)) continue;
-      if (unit.cards.some((c: any) => matchesSuit(c.suit, card.suit) && matchesRank(c.rank, rankToValue(c.rank), card.rank))) discardTrump(placed, effectInterpreter, context);
+    for (const placed of findMatchingTrumps(card, context)) {
+      if (!face || placed.unit.face === face) discardTrump(placed, effectInterpreter, context);
     }
+  };
+}
+
+/** setMatchingTrumpFace: 自分の切札のうち、カードが当てはまるものを、表か裏にする */
+export function setMatchingTrumpFaceHandler(abilityEvaluator: AbilityEvaluator, effectInterpreter: EffectInterpreter): CommandHandler {
+  return (args, context) => {
+    const { face, card } = args;
+    if (face !== "up" && face !== "down") throw new Error(`setMatchingTrumpFace: face が up でも down でもありません: ${face} (fail-closed)`);
+    for (const placed of findMatchingTrumps(card, context)) turnTrump(placed, face, abilityEvaluator, effectInterpreter, context);
   };
 }
 

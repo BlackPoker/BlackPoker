@@ -15,6 +15,9 @@ export function resolveKeyCardRankValueBySuit(context: CommandContext, suit: str
   return card.value !== undefined ? card.value : rankToValue(card.rank);
 }
 
+/** キーカードの数字の合計 */
+const sumRankValues = (cards: readonly any[]): number => cards.reduce((sum, c) => sum + (c.value !== undefined ? c.value : rankToValue(c.rank)), 0);
+
 /**
  * 条件式判定やバインディング値の評価・解決を担当します。
  */
@@ -123,8 +126,7 @@ export class ExpressionEvaluator {
     }
 
     if (token === "keyCards.totalRankValue" || token === "keyCards.sumRankValue") {
-      const cards = context.keyCards || (context.keyCard ? [context.keyCard] : []);
-      return cards.reduce((sum, c) => sum + (c.value !== undefined ? c.value : rankToValue(c.rank)), 0);
+      return sumRankValues(context.keyCards || (context.keyCard ? [context.keyCard] : []));
     }
 
     if (token === "keyCards.spade.rankValue") {
@@ -139,6 +141,10 @@ export class ExpressionEvaluator {
       const targetCards: any[] = context.targetComponent?.cards ?? [];
       const keyCards = context.keyCards ?? (context.keyCard ? [context.keyCard] : []);
       return keyCards.filter((key) => targetCards.some((card) => isSamePrintedCard(card, key))).length;
+    }
+
+    if (token === "targetRequest.keyCards.totalRankValue") {
+      return sumRankValues(context.targetRequest?.keyCards ?? []);
     }
 
     if (token === "targetRequest.keyCards.count") {
@@ -177,8 +183,10 @@ export class ExpressionEvaluator {
         return context.keyCard.value !== undefined ? context.keyCard.value : rankToValue(context.keyCard.rank);
       }
       if (value === "keyCards.totalRankValue" || value === "keyCards.sumRankValue") {
-        const cards = context.keyCards || (context.keyCard ? [context.keyCard] : []);
-        return cards.reduce((sum, c) => sum + (c.value !== undefined ? c.value : rankToValue(c.rank)), 0);
+        return sumRankValues(context.keyCards || (context.keyCard ? [context.keyCard] : []));
+      }
+      if (value === "targetRequest.keyCards.totalRankValue" && context.targetRequest) {
+        return sumRankValues(context.targetRequest.keyCards ?? []);
       }
       if (value === "-key.rankValue" && context.keyCard) {
         const val = context.keyCard.value !== undefined ? context.keyCard.value : rankToValue(context.keyCard.rank);

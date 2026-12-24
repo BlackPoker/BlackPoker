@@ -25,6 +25,7 @@ describe("2枚組の兵士を場に置く", () => {
   it.each([
     ["reanimator", "SJ+H5", "リアニメーター", "action.reincarnationSummon"],
     ["wallBreaker", "D10+HJ", "破砕士", "action.pulverize"],
+    ["strategist", "DJ+C5", "策士", "action.strategistPredict"],
     ["knight", "CJ+S2", "騎士", "action.knightSweep"],
   ])("%s（%s）。どちらの札が先でもよい。共有 URL で開いても、サイズ11で、キーユニットの能力が使える", (kind, cards, title, action) => {
     const result = compile([unit(kind, cards), unit("bulwark", "S9", "down")]);
@@ -59,9 +60,5 @@ describe("2枚組の兵士を場に置く", () => {
 
   it("同じ J を、切札と場の両方には置けない", () => {
     expect(errorOf([unit("reanimator", "SJ+H5")], ["SJ"])).toMatch(/SJ|♠J/);
-  });
-
-  it("♢J はまだフレームにないので（#673）、策士は置けない", () => {
-    expect(errorOf([unit("strategist", "DJ+C5")])).toContain("strategist");
   });
 });

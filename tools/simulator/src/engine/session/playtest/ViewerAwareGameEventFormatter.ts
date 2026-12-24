@@ -543,7 +543,11 @@ export class ViewerAwareGameEventFormatter {
     // E-4: #eset 等の末尾 slice を廃止し、getUnitDisplayName とプレイヤー名を正規利用
     if (prevState.turnPlayer === nextState.turnPlayer) {
       // コストでなければ、効果で変わっている。効果は、遷移の中で最初に解決しているリクエストのもの
-      const effectAt = indexOf((e) => e.type === "request.resolve.started" || e.type === "request.resolved");
+      const resolvingAt = indexOf((e) => e.type === "request.resolve.started" || e.type === "request.resolved");
+      // 向きが変わったことは、対戦の記録に残らない。同じ効果で、リクエストを無効にするか、切札を裏にしていれば、その後に書く（休戦）
+      const trumpIds = new Set(["p1", "p2"].flatMap((key) => (nextState.players?.[key]?.trumps ?? []).map((t: any) => t.unitId)));
+      const before = (canonicalEvents ?? []).map((e) => e.type === "request.cancelled" || (e.type === "unit.transformed" && trumpIds.has(e.sourceUnitId))).lastIndexOf(true);
+      const effectAt = before < 0 ? resolvingAt : before + 0.5;
       /** 兵士や防壁に変わったユニットの向きは、変わったこと（5.4）のすぐ後に書く */
       const transformedAt = new Map((canonicalEvents ?? []).flatMap((e, i) => (e.type === "unit.transformed" ? [[e.sourceUnitId, i + 0.5] as const] : [])));
       for (const pKey of ["p1", "p2"]) {

@@ -7,7 +7,7 @@ import { formatCardCode, formatCardDisplay, formatCardList, formatSuitSymbol, fo
 import { BlockAssignmentEditor } from "./BlockAssignmentEditor";
 import { isBlockAssignmentRequest } from "./blockAssignmentUtils";
 import { AttackerSelectionEditor, buildUnitSetSelectionModel } from "./AttackerSelectionEditor";
-import { cardSearchOf, EffectChoiceNote, isOneUnitRequest, isUnitOrderRequest, nameChoiceUnit, nameOwnUnit, nameSearchZone, RequiredFirstNote, UnitOrderProgress } from "./EffectChoiceNote";
+import { cardSearchOf, EffectChoiceNote, isOneUnitRequest, isRequestChoice, isUnitOrderRequest, nameChoiceUnit, nameOwnUnit, nameSearchZone, RequiredFirstNote, UnitOrderProgress } from "./EffectChoiceNote";
 import { BattleRelationPresenter, type UnitBattleDisplayInfo } from "../game/BattleRelationPresenter";
 import { RichCardText } from "../common/RichCardText";
 import { CardView } from "../game/CardView";
@@ -1215,6 +1215,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     const isUnitOrder = isUnitOrderRequest(request);
     // アタックとブロックは、専用の見出しと並べ方で分かるので、効果の文は出さない
     const isBattleSelection = isBlockAssignment || (isUnitSetSelection && request.source.type === "EFFECT_RESOLUTION" && !request.source.unitChoice);
+    const isRequestSelection = isRequestChoice(request);
     const isTrumpSelection = isUnitSelection && [...unitNumberMap.keys()].length > 0 && [...unitNumberMap.keys()].every((id) => trumpUnits.has(id));
 
     const headerTitle =
@@ -1223,6 +1224,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         ? "ブロッカー指定"
         : isTrumpSelection
         ? "切札を選択"
+        : isRequestSelection
+        ? "リクエストを選択"
         : isUnitOrder
         ? "並べる順番を選択"
         : isOneUnitRequest(request)
@@ -1245,6 +1248,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       ? "見る領域:"
       : isTrumpSelection
       ? "切札を選択（盤面をタップまたは下記から選択）:"
+      : isRequestSelection
+      ? "ステージのリクエスト:"
       : isUnitSelection && !isOneUnitRequest(request)
       ? "対象ユニットを選択（盤面をタップまたは下記から選択）:"
       : "選択肢（盤面をタップまたは下記から選択）:";

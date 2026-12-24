@@ -25,7 +25,8 @@ const TRUMP_PAIRS = [["SA", "-C9"], ["-SA", "C9"], ["S4", "-DA"], ["DA", "-S5"],
   ["S7", "-C5"], ["H7", "-C8"], ["C8", "-D9"], ["C5", "-H7"], ["D9", "-S7"], ["C7", "-C5"], ["C8", "-H7"],
   ["S3", "-H8"], ["H8", "-D8"], ["D8", "-S3"], ["S3", "-H7"],
   ["SJ", "-HJ"], ["HJ", "-CJ"], ["CJ", "-SJ"], ["SJ", "-C8"], ["HJ", "-S2"], ["CJ", "-C4"], ["SJ", "-H7"],
-  ["SK", "-HK"], ["HK", "-SK"], ["SK", "-D9"], ["HK", "-H7"], ["SK", "-S3"], ["HK", "-S7"]];
+  ["SK", "-HK"], ["HK", "-SK"], ["SK", "-D9"], ["HK", "-H7"], ["SK", "-S3"], ["HK", "-S7"],
+  ["D4", "-H4"], ["C10", "-DJ"], ["DJ", "-D4"], ["H4", "-C10"], ["DJ", "-C5"], ["C10", "-D4"], ["D4", "-SJ"], ["DJ", "-H7"]];
 
 function start(regulationId: string, seed: number): GameSession {
   // 切札の組と、どちらを表にするかは、種で変える
@@ -68,7 +69,7 @@ describe("見えない札の ID は、AI と画面に渡すデータに出ない
     ["light-pack", 6],
     ["standard-rarePack", 6],
     ["mast-strategy", 6],
-    ["mast-extra", 36],
+    ["mast-extra", TRUMP_PAIRS.length],
   ])("%s の対戦を進め、両方の席で、依頼の全部と観測を調べる", (regulationId, matches) => {
     const leaks = new Set<string>();
     const seen = new Set<string>();
@@ -103,7 +104,7 @@ describe("見えない札の ID は、AI と画面に渡すデータに出ない
       ...(/pack/i.test(regulationId) ? ["相手のパックを開けた後"] : []),
       ...(/extra/.test(regulationId) ? ["相手の裏切札がある", "相手の表切札がある"] : [])];
     expect(["p1", "p2"].flatMap((p) => scenes.map((s) => `${p} ${s}`)).filter((s) => !seen.has(s))).toEqual([]);
-  }, 60000);
+  }, 120000);
 });
 
 /** 同じ手を選び、次の依頼を返す。相手の見えない札を入れ替えた写しでも同じ手を選び、次の依頼が同じかを調べる */

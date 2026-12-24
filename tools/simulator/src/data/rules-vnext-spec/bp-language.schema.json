@@ -219,10 +219,11 @@
         "keyCards": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["count"],
+          "x-needsOne": ["count", "min"],
           "x-for": "request",
-          "description": "リクエストのキーカードの枚数。`count` に枚数か、その並びを書く（例：`count: [1, 2]`）。",
+          "description": "リクエストのキーカードの枚数。`count` に枚数か、その並びを書く（例：`count: [1, 2]`）。「キーカードがある」は `min: 1`。",
           "properties": {
+            "min": { "type": "integer", "minimum": 1, "description": "この枚数以上。" },
             "count": { "description": "枚数。並べて書くと、どれかでよい。", "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } }] }
           }
         },
@@ -801,14 +802,15 @@
       "anyOf": [
         { "type": "integer", "minimum": 0 },
         {
-          "enum": ["key.rankValue", "-key.rankValue", "keyCards.totalRankValue", "keyCards.sumRankValue", "keyCards.spade.rankValue", "keyCards.diamond.rankValue"],
+          "enum": ["key.rankValue", "-key.rankValue", "keyCards.totalRankValue", "keyCards.sumRankValue", "keyCards.spade.rankValue", "keyCards.diamond.rankValue", "targetRequest.keyCards.totalRankValue"],
           "enumDescriptions": [
             "キーカード（1枚目）の数字",
             "キーカード（1枚目）の数字に、マイナスを付けた数",
             "キーカード全部の数字の合計",
             "`keyCards.totalRankValue` と同じ",
             "♠のキーカードの数字。2枚以上あれば1枚目、なければ0",
-            "♢のキーカードの数字。2枚以上あれば1枚目、なければ0"
+            "♢のキーカードの数字。2枚以上あれば1枚目、なければ0",
+            "対象のリクエストの、キーカード全部の数字の合計"
           ],
           "x-ref": "word"
         }
@@ -836,6 +838,7 @@
         "keyCards.diamond.rankValue": "♢のキーカードの数字",
         "keyCards.sameAsTarget.count": "キーカードのうち、対象のユニット（切札）のカードと、スートと数字が同じものの枚数",
         "targetRequest.keyCards.count": "対象のリクエストの、キーカードの枚数",
+        "targetRequest.keyCards.totalRankValue": "対象のリクエストの、キーカード全部の数字の合計",
         "targetRequest.keyCards.first.rankValue": "対象のリクエストの、キーカード（1枚目）の数字",
         "targetRequest.keyCard.rankValue": "`targetRequest.keyCards.first.rankValue` と同じ",
         "self.hand.count": "コントローラーの手札の枚数",
@@ -1049,6 +1052,19 @@
             "turnTo": { "enum": ["up", "down"], "enumDescriptions": ["裏切札のうち、表向きにできるもの（クローズの付いたものを除く）", "表切札"], "description": "変える向き。" }
           }
         },
+        "selectRequest": {
+          "x-group": "select",
+          "title": "ステージのリクエストを1つ選ぶ",
+          "description": "ステージのリクエストのうち、`condition` に合うものから、1つをコントローラーに選ばせる。1つだけなら、聞かずにそれを選ぶ。1つもなければ、何も選ばずに進む。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "condition"],
+          "x-notes": ["`targets` の対象と違い、選ぶのは、効果を発揮するとき。リクエストするときに、選べるものがなくてもよい。", "今解決しているリクエスト自身は、選べない。自分のほかのリクエストは選べる。", "`uncounterable: true` のアクションも選べる。"],
+          "properties": {
+            "id": { "type": "string", "x-ref": "selectionDecl", "description": "選んだ結果の名前。`cancelRequest` で使う。" },
+            "condition": { "$ref": "#/definitions/condition", "description": "選べるリクエストの条件の式。`targetRequest.` で始まる言葉は、調べているリクエストを指す。" }
+          }
+        },
         "selectActionTarget": {
           "x-group": "select",
           "title": "リクエストの新しい対象を選ぶ",
@@ -1118,7 +1134,7 @@
           "required": ["cards"],
           "properties": {
             "player": { "$ref": "#/definitions/playerRef", "default": "self", "description": "だれの手札か。" },
-            "cards": { "$ref": "#/definitions/selectionRef", "description": "捨てるカード。" },
+            "cards": { "description": "捨てるカード。", "anyOf": [{ "$ref": "#/definitions/selectionRef" }, { "enum": ["all"], "enumDescriptions": ["手札を全部、同時に"] }] },
             "cause": { "type": "string", "default": "action", "description": "記録に残す理由。" },
             "resultId": { "type": "string", "x-ref": "resultDecl", "x-omit": "結果を残さない", "description": "1枚でも捨てたか（`true`・`false`）を残す名前。`ifResult` で使う。" }
           }
@@ -1538,6 +1554,24 @@
             "face": { "$ref": "#/definitions/face" }
           }
         },
+        "setMatchingTrumpFace": {
+          "x-group": "state",
+          "title": "当てはまる自分の切札を、表か裏にする",
+          "description": "コントローラーの切札から、`card` に合うものを、`face` の向きにする。なければ、何もしない。もうその向きのものと、表向きにできないもの（クローズが付いている）は、そのままにする。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["card", "face"],
+          "properties": {
+            "card": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["suit", "rank"],
+              "description": "切札のカード。",
+              "properties": { "suit": { "$ref": "#/definitions/suitCondition" }, "rank": { "$ref": "#/definitions/rankCondition" } }
+            },
+            "face": { "$ref": "#/definitions/face" }
+          }
+        },
         "setAllTrumpFace": {
           "x-group": "state",
           "title": "全部の切札を表か裏にする",
@@ -1651,11 +1685,14 @@
         "cancelRequest": {
           "x-group": "request",
           "title": "リクエストを無効にする",
-          "description": "対象のリクエストをステージから取り除き、キーカードを墓地に移す。",
+          "description": "対象のリクエストか、`selectRequest` で選んだリクエストをステージから取り除き、キーカードを、リクエストしたプレイヤーの墓地に移す。効果は行わない。選んだものがなければ、何もしない。",
           "type": "object",
           "additionalProperties": false,
           "required": ["target"],
-          "properties": { "target": { "$ref": "#/definitions/requestWord", "description": "リクエスト。" } }
+          "x-notes": ["`uncounterable: true` が止めるのは、対象の条件に `counterableOnly: true` と書いたアクションだけ。この命令は、どのリクエストも無効にする。"],
+          "properties": {
+            "target": { "description": "リクエスト。", "anyOf": [{ "$ref": "#/definitions/requestWord" }, { "$ref": "#/definitions/selectionRef" }] }
+          }
         },
         "matchRequestKeyCards": {
           "x-group": "request",

@@ -124,7 +124,7 @@ describe("画面から始めて、1ターン目に入る", () => {
   it("選べる切札は、フレームにある表切札だけ。選び終わるまで始められず、理由が出る。先に選んだ札は、後の欄で選べない", async () => {
     const s = await open("?preview=mast");
     await s.call(() => s.setup().onSelectEnvironment("official:mast-extra"));
-    expect(s.candidates("trump").sort()).toEqual(["♠A", "♠2", "♠3", "♠4", "♠5", "♠7", "♠J", "♠K", "♥3", "♥7", "♥8", "♥J", "♥K", "♦A", "♦3", "♦5", "♦8", "♦9", "♣4", "♣5", "♣7", "♣8", "♣9", "♣J"].sort());
+    expect(s.candidates("trump").sort()).toEqual(["♠A", "♠2", "♠3", "♠4", "♠5", "♠7", "♠J", "♠K", "♥3", "♥4", "♥7", "♥8", "♥J", "♥K", "♦A", "♦3", "♦4", "♦5", "♦8", "♦9", "♦J", "♣4", "♣5", "♣7", "♣8", "♣9", "♣10", "♣J"].sort());
     expect(s.canStart()).toBe(false);
     expect(textOf(s.root.findByProps({ "data-testid": "setup-warning-text" }))).toMatch(/切札の選択を完了してください/);
     // 公式の順：切札 → 手札 → レアカード

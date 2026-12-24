@@ -333,6 +333,8 @@ function checkActionLinks(action: any, visits: readonly Visit[], { requestableAc
   const results = new Set<string>();
 
   const checkWord = (path: RulePath, word: string) => {
+    // selectRequest の条件の式では、targetRequest は、対象でなく、調べているリクエストを指す
+    const isCandidate = path[path.length - 2] === "selectRequest";
     const has = (...types: string[]) => targetTypes.some((t) => types.includes(t as string));
     if (/^-?key\./.test(word) && (key?.count ?? 1) > 1) {
       add(path, `キーカードが2枚以上のときは、「${word}」ではなく keyCards. で始まる言葉を使う`);
@@ -348,7 +350,7 @@ function checkActionLinks(action: any, visits: readonly Visit[], { requestableAc
     const head = word.split(".")[0];
     const problem =
       ((head === "target" || word === "keyCards.sameAsTarget.count") && !has("unit") && "ユニット") ||
-      (head === "targetRequest" && !has("request") && "リクエスト") ||
+      (head === "targetRequest" && !isCandidate && !has("request") && "リクエスト") ||
       ((head === "targetPlayer" || head === "targetOwner") && !has("unit", "player") && "ユニットかプレイヤー");
     if (problem) add(path, `「${word}」があるのに、${problem}の対象（targets）がない`);
     const missing =

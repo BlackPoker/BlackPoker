@@ -111,6 +111,7 @@ describe("StableIdentityEncoder & Hash Collision Diagnostics (Feature Schema v4)
         "selectUnitCardOrder",
         "selectActionTarget",
         "selectTrump",
+        "selectRequest",
         "selectUnitOrder",
         "searchCard",
         "zoneTopSelection",

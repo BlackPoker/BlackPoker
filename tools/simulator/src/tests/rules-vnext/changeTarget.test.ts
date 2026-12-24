@@ -115,8 +115,8 @@ describe("BP-SIM-REG-5.0-F-R1-PRO-CHANGE-TARGET: Pro Action Change Target & Hard
       expect(proFormat.actions).toHaveLength(31);
     });
 
-    it("1.4: Total actions count is 92 including action.changeTarget and action.reverse", () => {
-      expect(rulePackage.actions).toHaveLength(92); // エクストラで、act-frame.yaml の「切札操作」の4つ（#734）と、切札 ♠4・♠5・♢A・♢5 の6つ（#736）、切札 ♠2・♡3・♢3・♣4 の8つ（#739）、切札 ♠7・♡7・♢9・♣5・♣7・♣8 の9つ（#741）、切札 ♠3・♡8・♢8 の3つ（#743）、2枚組の兵士の切札 ♠J・♡J・♢J・♣J の4つずつ（#746。♢J はまだフレームに入れていない）、切札 ♠K・♡K の3つ（#748）を足した
+    it("1.4: Total actions count is 96 including action.changeTarget and action.reverse", () => {
+      expect(rulePackage.actions).toHaveLength(96); // エクストラで、act-frame.yaml の「切札操作」の4つ（#734）と、切札 ♠4・♠5・♢A・♢5 の6つ（#736）、切札 ♠2・♡3・♢3・♣4 の8つ（#739）、切札 ♠7・♡7・♢9・♣5・♣7・♣8 の9つ（#741）、切札 ♠3・♡8・♢8 の3つ（#743）、2枚組の兵士の切札 ♠J・♡J・♢J・♣J の4つずつ（#746）、切札 ♠K・♡K の3つ（#748）、相殺・休戦・悪あがき・カウンター策士召喚（#757）を足した
       expect(rulePackage.actions.map((a) => a.id)).toContain("action.changeTarget");
       expect(rulePackage.actions.map((a) => a.id)).toContain("action.reverse");
     });

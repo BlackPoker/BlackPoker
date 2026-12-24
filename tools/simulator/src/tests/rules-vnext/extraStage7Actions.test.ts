@@ -3,19 +3,19 @@
  *
  * 公式の文は tools/actionlist/original/act-frame.yaml の♠J・♡J・♢J・♣J の acts・chars・trumps と、act.yaml の mountSoldier・armedsoldier・nextGeneration。
  * 2枚以上のユニットの動きは source/common/common-component.rst、墓地の一番上は source/common/common-etc.rst。
- * 作者の答えは docs/work7a_extra_frame_rule_questions.md の Q-007（召喚の1）・Q-014（再生）。♢J は、カウンター策士召喚の文（#673）を待つので、まだ選べる切札ではない（Q-005）。
+ * 作者の答えは docs/work7a_extra_frame_rule_questions.md の Q-007（召喚の1）・Q-014（再生）。カウンター策士召喚は extraCancelActions.test.ts。
  */
 import { describe, expect, it } from "vitest";
 import { loadOfficialDefinitions } from "../../cli/support/officialYamlParity";
 import { AbilityEvaluator } from "../../engine/rules/AbilityEvaluator";
 import { resolveComponentForUnit } from "../../engine/rules/characterUtils";
 import { GameSession } from "../../engine/session/GameSession";
-import { act, arm, Board, canPlay, code, codes, extraRules, fieldOf, findPattern, fog, name, pass, passAll, play, putUnit, refresh, resolved, setGrave, setHand, settle, Side, submit, takeCard, toFoesTurn, unitOf, waiting } from "./extraGame";
-import { choices, choose, expectSameCards, graveTop, pairBoard, pairSaveAndLoad, PAIRS, passToChoice, stage, strategistRules, trumpsOf } from "./extraPairs";
+import { act, arm, Board, canPlay, code, codes, extraRules, fieldOf, findPattern, fog, name, pass, passAll, play, putUnit, refresh, resolved, saveAndLoad, setGrave, setHand, settle, Side, submit, takeCard, toFoesTurn, unitOf, waiting } from "./extraGame";
+import { choices, choose, expectSameCards, graveTop, pairBoard, PAIRS, passToChoice, stage, trumpsOf } from "./extraPairs";
 
-const definition = (id: string): any => strategistRules.actions.find((a) => a.id === `action.${id}`);
-const component = (id: string): any => strategistRules.components.find((c) => c.id === id);
-const sizeOf = (session: GameSession, unit: any): number => new AbilityEvaluator().calculateUnitSize(unit, session.state, strategistRules.components);
+const definition = (id: string): any => extraRules.actions.find((a) => a.id === `action.${id}`);
+const component = (id: string): any => extraRules.components.find((c) => c.id === id);
+const sizeOf = (session: GameSession, unit: any): number => new AbilityEvaluator().calculateUnitSize(unit, session.state, extraRules.components);
 const pairOf = (player: any): any => player.field.find((u: any) => u.cards.length === 2 && u.componentId !== "character.armedSoldier");
 const kindAt = (player: any, card: string) => unitOf(player, card)?.kind;
 const isSame = (text: string) => text.replace(/\s+/g, "");
@@ -49,7 +49,7 @@ describe("公式の文を、そのまま持つ", () => {
 describe("2枚組の兵士", () => {
   const resolve = (cards: string) => {
     const { me } = pairBoard({});
-    return resolveComponentForUnit({ cards: cards.split("+").map((c) => takeCard(me, c)), face: "up", zone: "field", componentType: "character", components: strategistRules.components }).id;
+    return resolveComponentForUnit({ cards: cards.split("+").map((c) => takeCard(me, c)), face: "up", zone: "field", componentType: "character", components: extraRules.components }).id;
   };
 
   it.each(PAIRS.map((p) => [p.trump, p] as const))("%s と、決まったスートの2〜10の2枚だけが、その兵士になる。どちらが先でもよい", (trump, { id, key, suits, wrongKeys }) => {
@@ -288,7 +288,7 @@ describe("リアニメーター召喚：1. 墓地にあるカードを1枚選び
   it("選んでいる途中で保存して戻しても、続けられる", () => {
     const b = start(["S9", "HK"]);
     passToChoice(b.session);
-    const other = pairSaveAndLoad(b.session);
+    const other = saveAndLoad(b.session);
     choose(b.session, "S9");
     choose(other, "HK");
     for (const s of [b.session, other]) settle(s);
@@ -712,7 +712,7 @@ describe.each(PAIRS.map((p) => [p.title, p] as const))("%s再生：場から墓�
     setGrave(b.foe, "C7");
     refresh(b.session);
     // 今は、世代交代が先に解決して（#745）、めくれた札が一番上になる。再生が先のときを見るために、世代交代を除く
-    const rules = { ...strategistRules, actions: strategistRules.actions.filter((a) => a.id !== "action.nextGeneration") };
+    const rules = { ...extraRules, actions: extraRules.actions.filter((a) => a.id !== "action.nextGeneration") };
     b.session = GameSession.fromSnapshot(JSON.parse(JSON.stringify(b.session.createSnapshot())), rules);
     b.foe = b.session.state.players[b.foeKey];
     act(b.session, { action: "action.slash", target: b.foe.field[0].unitId });
@@ -828,17 +828,12 @@ describe("再生の、効果の途中と、ほかのアクションとの組み�
   });
 });
 
-describe("♢J を入れても、ほかの切札の動きは変わらない", () => {
-  it("今のエクストラには、♢J（策士）のアクションも切札も入っていない（Q-005、#673）", () => {
-    const has = (id: string) => [...extraRules.actions, ...extraRules.components].some((x) => x.id === id);
-    expect(["action.summonStrategist", "action.counterSummonStrategist", "trump.dJ", "action.summonReanimator", "trump.sJ", "trump.hJ", "trump.cJ"].map(has)).toEqual([false, false, false, true, true, true, true]);
-  });
-
+describe("切札のアクションの一覧", () => {
   it("切札のアクションは、どれも、自分の表切札か、決まった兵士がいるときにしか起きない。一覧に入っているだけでは使えない", () => {
-    const own = strategistRules.components.filter((c) => c.type === "trump").flatMap((c) => c.actions ?? []);
+    const own = extraRules.components.filter((c) => c.type === "trump").flatMap((c) => c.actions ?? []);
     expect(own.length).toBeGreaterThan(40);
     const open = own.filter((id) => {
-      const a: any = strategistRules.actions.find((x) => x.id === id);
+      const a: any = extraRules.actions.find((x) => x.id === id);
       return !JSON.stringify([a.activationCondition ?? {}, a.triggerCondition ?? {}]).includes('"activeComponent"') && !a.keyUnit?.component && !a.triggerCondition?.condition?.component;
     });
     expect(open).toEqual([]);

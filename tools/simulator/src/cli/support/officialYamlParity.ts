@@ -83,19 +83,13 @@ export const PARITY_UNSUPPORTED: UnsupportedList = {
   frames: ["draft"],
   partialFrames: ["extra"],
   actions: [
-    // 定義はある。カウンター策士召喚（#673）がそろったら、フレームに入れる
-    "summonStrategist", "quickSummonStrategist", "strategistPredict", "strategistRevive",
     // 公式の文面を待つもの（docs/work7a_extra_frame_rule_questions.md の2章）
     "pursuit", // 追撃：#671
-    "retreat", "reckoning", "counterSummonStrategist", "lastDitch", // 休戦、相殺、カウンター策士召喚、悪あがき：#673
     "summonReinforcement", // 援軍：#674
   ],
-  characters: ["strategist"],
+  characters: [],
   fogs: [],
-  trumps: [
-    "h2", "h4", "h5",
-    "d4", "dJ", "c10",
-  ],
+  trumps: ["h2", "h5"],
 };
 
 /** 公式の id と Simulator の id が違うもの */

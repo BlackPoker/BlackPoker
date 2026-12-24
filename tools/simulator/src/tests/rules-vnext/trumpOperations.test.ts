@@ -96,7 +96,7 @@ describe("種類は「切札操作」。魔術士がいても、クローズの 
     const costs = Object.fromEntries(refresh(session).catalog.actions.map((a) => [a.actionId, a.cost]));
     expect(costs).toMatchObject({ "action.quickOpen": "DD", "action.close": "D" });
     expect(costs["action.up"]).toBeUndefined();
-    expect(extraRules.actions.filter((a) => a.type === "trumpOperation").map((a) => a.name)).toEqual(["クイックオープン", "メインオープン", "クローズ", "切札破壊", "リアニメーター再生", "破砕士再生", "騎士再生"]); // 再生も、公式の種類は「切札操作」（#746）
+    expect(extraRules.actions.filter((a) => a.type === "trumpOperation").map((a) => a.name)).toEqual(["クイックオープン", "メインオープン", "クローズ", "切札破壊", "リアニメーター再生", "破砕士再生", "策士再生", "騎士再生"]); // 再生も、公式の種類は「切札操作」（#746）
   });
 });
 

@@ -138,8 +138,8 @@ describe("BP言語の仕様書とコードのずれ", () => {
 
   it("数の言葉が、コードと同じ", () => {
     const amountWords: string[] = languageSchema.definitions.amount.anyOf[1].enum;
-    // 数ではない言葉（対象とキーユニットを指す言葉）を除く
-    const inCode = comparedWords(evaluatorFile, "value").filter((w) => !w.startsWith("target") && w !== "keyUnit");
+    // 数ではない言葉（対象とキーユニットを指す言葉。target・targetOwner・targetRequest・keyUnit）を除く
+    const inCode = comparedWords(evaluatorFile, "value").filter((w) => !/^(target\w*|keyUnit)$/.test(w));
     expect(sorted(amountWords)).toEqual(sorted(inCode));
   });
 

@@ -11,6 +11,7 @@ import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
 import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { ScenarioBuilderModal } from "../../ui/scenario/ScenarioBuilderModal";
 import { loadRegulationCatalogForBrowser } from "../../engine/regulation/BrowserRegulationLoader";
+import { extraFrame } from "../fixtures/extraOpening/extraMatch";
 import { buildPlaytestShareUrl } from "../../ui/playtest/PlaytestShareUrl";
 import { Node, openPlaytest, passTime, textOf, useStoppedClock } from "../fixtures/extraOpening/playtestScreen";
 
@@ -192,10 +193,12 @@ describe("対戦の前に札を選ぶ画面で、でたらめにボタンを押�
   it(`${seeds.length} 回、${PRESS_COUNT} 個ずつ押しても、相手の選んだ札（切札を含む）は、相手の見る画面に出ない`, async () => {
     const leaks: string[] = [];
     const visited: Record<string, number> = {};
-    // 切札が24枚ある（act-frame.yaml の切札のうち、今ある分。#748 で2枚増えた）（足りないと、違う札を選べず、調べたことにならない）
+    // フレームの切札が、全部選べる（足りないと、違う札を選べず、調べたことにならない）
+    const trumps = extraFrame.components!.filter((id) => id.startsWith("trump.") && id !== "trump.secretTrump");
+    expect(trumps.length).toBeGreaterThanOrEqual(28);
     const trial = await openPlaytest("?preview=mast");
     await trial.call(() => (setup(trial).props as any).onSelectEnvironment("official:mast-extra"));
-    expect(buttons(trial, (id, n) => id === "trump-candidate-card" && !n.props.disabled)).toHaveLength(24);
+    expect(buttons(trial, (id, n) => id === "trump-candidate-card" && !n.props.disabled)).toHaveLength(trumps.length);
     trial.close();
 
     for (const seed of seeds) {

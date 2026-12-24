@@ -794,7 +794,7 @@ export function drawFromLifeHandler(
 }
 
 /**
- * discardCards: 指定されたカード群（手札等）を墓地へ送る。resultId を書くと、1枚でも捨てたかを残す
+ * discardCards: 指定されたカード群（手札等。all なら手札全部）を墓地へ送る。resultId を書くと、1枚でも捨てたかを残す
  */
 export function discardCardsHandler(
   expressionEvaluator: ExpressionEvaluator,
@@ -807,7 +807,7 @@ export function discardCardsHandler(
     const player = context.state.players[playerKey];
     if (!player || !Array.isArray(player.hand)) return;
 
-    const resolvedCardIds: string[] = expressionEvaluator.resolveBindingValue(cards, context) || [];
+    const resolvedCardIds: string[] = cards === "all" ? player.hand.map((c: any) => c.id) : expressionEvaluator.resolveBindingValue(cards, context) || [];
     // Rule 5.4.4: 選択結果が空配列 [] (例: 空手札での選択スキップ) の場合は正常 No-op
     if (Array.isArray(resolvedCardIds) && resolvedCardIds.length === 0) {
       return;
@@ -1066,7 +1066,8 @@ export function dealDamageHandler(
 }
 
 /**
- * cancelRequest: 指定されたリクエストをキャンセルし、ステージから即座に取り除く
+ * cancelRequest: 指定されたリクエスト（対象、または selectRequest で選んだもの）をキャンセルし、ステージから即座に取り除く。
+ * 選ぶものがなかったとき（null）は、何もしない
  */
 export function cancelRequestHandler(
   expressionEvaluator: ExpressionEvaluator,
@@ -1074,7 +1075,9 @@ export function cancelRequestHandler(
 ): CommandHandler {
   return (args, context) => {
     const { target } = args;
-    const requestId = expressionEvaluator.resolveBindingValue(target, context);
+    const value = expressionEvaluator.resolveBindingValue(target, context);
+    if (value === null) return;
+    const requestId = typeof value === "object" ? value.targetRequestId : value;
     if (!requestId) {
       throw new Error("キャンセル対象のリクエストIDが解決できません。");
     }

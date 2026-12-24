@@ -44,6 +44,7 @@ import {
   moveMatchingTrumpsToGraveHandler,
   moveTrumpToGraveHandler,
   setAllTrumpFaceHandler,
+  setMatchingTrumpFaceHandler,
   setTrumpFaceHandler,
   checkActiveComponentHandler,
   moveCardToTrumpHandler,
@@ -1519,6 +1520,7 @@ export class CommandRegistry {
   private registerDefaults() {
     this.register("createFog", createFogHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("setTrumpFace", setTrumpFaceHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter));
+    this.register("setMatchingTrumpFace", setMatchingTrumpFaceHandler(this.abilityEvaluator, this.effectInterpreter));
     this.register("setAllTrumpFace", setAllTrumpFaceHandler(this.abilityEvaluator, this.effectInterpreter));
     this.register("moveTrumpToGrave", moveTrumpToGraveHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("moveMatchingTrumpsToGrave", moveMatchingTrumpsToGraveHandler(this.effectInterpreter));

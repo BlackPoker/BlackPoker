@@ -216,19 +216,19 @@ export function evaluateRequestTargetCondition(
     };
   }
 
-  // 2. keyCards: キーカード枚数条件 (例: count: [1, 2])
-  if (condition.keyCards && condition.keyCards.count !== undefined) {
+  // 2. keyCards: キーカード枚数条件 (例: count: [1, 2]、min: 1)
+  if (condition.keyCards) {
     const reqKeyCards = Array.isArray(targetRequest.keyCards)
       ? targetRequest.keyCards
       : ((targetRequest as any).keyCard ? [(targetRequest as any).keyCard] : []);
-    const expectedCounts = Array.isArray(condition.keyCards.count)
-      ? condition.keyCards.count
-      : [condition.keyCards.count];
-    if (!expectedCounts.includes(reqKeyCards.length)) {
+    const { count, min } = condition.keyCards;
+    const expectedCounts = Array.isArray(count) ? count : [count];
+    if ((count !== undefined && !expectedCounts.includes(reqKeyCards.length)) || (min !== undefined && reqKeyCards.length < min)) {
+      const expected = [...(count !== undefined ? [expectedCounts.join(", ")] : []), ...(min !== undefined ? [`${min}以上`] : [])].join("、");
       return {
         isValid: false,
         reason: "TARGET_CONDITION_UNMET",
-        detail: `ターゲットリクエストのキーカード枚数が不適合です。期待: ${expectedCounts.join(", ")}, 実際: ${reqKeyCards.length}`,
+        detail: `ターゲットリクエストのキーカード枚数が不適合です。期待: ${expected}, 実際: ${reqKeyCards.length}`,
       };
     }
   }

@@ -273,8 +273,9 @@ actions:
 | `owner` | `self`・`opponent` |  | （`unit`）`relation` の別の書き方。両方あれば `relation` を使う。 |
 | `matchSuitWithKey` | `true`・`false` |  | （`unit`）`true` なら、ユニットの1枚目のスートが、キーカードの1枚目と同じものに限る。 |
 | `status` | `pending`：まだ解決していない |  | （`request`）リクエストの状態。 |
-| `keyCards` | 項目の集まり |  | （`request`）リクエストのキーカードの枚数。`count` に枚数か、その並びを書く（例：`count: [1, 2]`）。 |
-| `keyCards.count` | 整数<br>または、その並び | **必ず書く** | 枚数。並べて書くと、どれかでよい。 |
+| `keyCards` | 項目の集まり |  | （`request`）リクエストのキーカードの枚数。`count` に枚数か、その並びを書く（例：`count: [1, 2]`）。「キーカードがある」は `min: 1`。 |
+| `keyCards.min` | 整数 |  | この枚数以上。 |
+| `keyCards.count` | 整数<br>または、その並び |  | 枚数。並べて書くと、どれかでよい。 |
 | `hasTarget` | `true`・`false` |  | （`request`）`true` なら、対象を取っているリクエストに限る。 |
 | `actionId` | 文字 |  | （`request`）そのアクションのリクエストに限る。 |
 | `counterableOnly` | `true`・`false` |  | （`request`）`true` なら、`uncounterable: true` のアクションを対象にできない。 |
@@ -463,6 +464,7 @@ effect:
 | [`selectDiscardCards`](#selectDiscardCards) | 手札の上限を超えた分を選ぶ |
 | [`selectUnitCardOrder`](#selectUnitCardOrder) | ユニットのカードの順番を決める |
 | [`selectTrump`](#selectTrump) | 自分の切札を1枚選ぶ |
+| [`selectRequest`](#selectRequest) | ステージのリクエストを1つ選ぶ |
 | [`selectActionTarget`](#selectActionTarget) | リクエストの新しい対象を選ぶ |
 | [`drawFromLife`](#drawFromLife) | ライフから引く |
 | [`dealDamage`](#dealDamage) | ダメージを与える |
@@ -497,6 +499,7 @@ effect:
 | [`setUnitState`](#setUnitState) | 対象のキャラクターの向きを決める |
 | [`setAllUnitState`](#setAllUnitState) | 当てはまるユニットの向きを全部決める |
 | [`setTrumpFace`](#setTrumpFace) | 切札を表か裏にする |
+| [`setMatchingTrumpFace`](#setMatchingTrumpFace) | 当てはまる自分の切札を、表か裏にする |
 | [`setAllTrumpFace`](#setAllTrumpFace) | 全部の切札を表か裏にする |
 | [`setZoneState`](#setZoneState) | 置き場の状態を変える |
 | [`createFog`](#createFog) | フォグを置く |
@@ -547,7 +550,7 @@ effect:
 | `then` | [命令の並び](#effect) | **必ず書く** | 合ったときの命令。 |
 | `else` | [命令の並び](#effect) | 何もしない | 合わなかったときの命令。 |
 
-使っているアクション：内乱、カウンター、ダウン、瞬殺、スラッシュ、切札破壊
+使っているアクション：内乱、カウンター、ダウン、瞬殺、悪あがき、スラッシュ、切札破壊
 
 <a id="ifSelection"></a>
 
@@ -580,7 +583,7 @@ effect:
 | `then` | [命令の並び](#effect) | **必ず書く** | 同じときの命令。 |
 | `else` | [命令の並び](#effect) | 何もしない | 違うときの命令。 |
 
-使っているアクション：魔王召喚、ドレイン、巨人召喚、騎士召喚、クイック騎士召喚、リアニメイト、リアニメーター召喚、クイックリアニメーター召喚、転生召喚、修繕、リセット、策士召喚、クイック策士召喚、罠カウンター、破砕士召喚、クイック破砕士召喚
+使っているアクション：魔王召喚、ドレイン、巨人召喚、騎士召喚、クイック騎士召喚、リアニメイト、リアニメーター召喚、クイックリアニメーター召喚、転生召喚、修繕、リセット、策士召喚、クイック策士召喚、カウンター策士召喚、罠カウンター、破砕士召喚、クイック破砕士召喚
 
 <!-- generated:end steps-flow -->
 
@@ -737,6 +740,23 @@ effect:
 
 使っているアクション：クイックオープン、メインオープン
 
+<a id="selectRequest"></a>
+
+#### `selectRequest`：ステージのリクエストを1つ選ぶ
+
+ステージのリクエストのうち、`condition` に合うものから、1つをコントローラーに選ばせる。1つだけなら、聞かずにそれを選ぶ。1つもなければ、何も選ばずに進む。
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `id` | 文字 | **必ず書く** | 選んだ結果の名前。`cancelRequest` で使う。 |
+| `condition` | [条件の式（`condition`）](#condition) | **必ず書く** | 選べるリクエストの条件の式。`targetRequest.` で始まる言葉は、調べているリクエストを指す。 |
+
+- `targets` の対象と違い、選ぶのは、効果を発揮するとき。リクエストするときに、選べるものがなくてもよい。
+- 今解決しているリクエスト自身は、選べない。自分のほかのリクエストは選べる。
+- `uncounterable: true` のアクションも選べる。
+
+使っているアクション：カウンター策士召喚
+
 <a id="selectActionTarget"></a>
 
 #### `selectActionTarget`：リクエストの新しい対象を選ぶ
@@ -793,7 +813,7 @@ effect:
 
 - `preventDamage` の能力（要塞など）で、0点になることがある。
 
-使っているアクション：暴動、死の槍、ドレイン、反撃、R・S・F、投擲
+使っているアクション：暴動、死の槍、ドレイン、反撃、相殺、R・S・F、投擲
 
 <a id="discardCards"></a>
 
@@ -804,11 +824,11 @@ effect:
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
 | `player` | [プレイヤーを指す言葉](#playerRef) | `self` | だれの手札か。 |
-| `cards` | [選んだ結果（`selection.名前`）](#selectionRef) | **必ず書く** | 捨てるカード。 |
+| `cards` | [選んだ結果（`selection.名前`）](#selectionRef)<br>または `all`：手札を全部、同時に | **必ず書く** | 捨てるカード。 |
 | `cause` | 文字 | `action` | 記録に残す理由。 |
 | `resultId` | 文字 | 結果を残さない | 1枚でも捨てたか（`true`・`false`）を残す名前。`ifResult` で使う。 |
 
-使っているアクション：内乱、エンド、ハンデス、リセット
+使っているアクション：内乱、エンド、ハンデス、悪あがき、リセット
 
 <a id="moveCard"></a>
 
@@ -1041,7 +1061,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `card.suit` | [スートの条件（`suit`）](#suitCondition) | **必ず書く** | スート。並べて書くと、どれかに当てはまればよい。 |
 | `card.rank` | [数字の条件（`rank`）](#rankCondition) | **必ず書く** | 数字。1つ（`"A"`、`"5"`、`"Joker"`）、範囲（`"2..10"`、両端を含む）、並び（`["J", "Q"]`、どれか）で書く。 |
 
-使っているアクション：魔王召喚、巨人召喚、リセット
+使っているアクション：魔王召喚、巨人召喚、悪あがき、リセット
 
 <a id="summonUnitWithTrump"></a>
 
@@ -1059,7 +1079,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 - カードが `component` の `unitCondition` に合わなければ、エラーになる。
 - `card` が2枚以上のユニットの中にあれば、そのカードだけを抜く。残りは場に残し、何のキャラクターかを決め直す。
 
-使っているアクション：魔王召喚、巨人召喚、騎士召喚、クイック騎士召喚、リアニメーター召喚、クイックリアニメーター召喚、策士召喚、クイック策士召喚、破砕士召喚、クイック破砕士召喚
+使っているアクション：魔王召喚、巨人召喚、騎士召喚、クイック騎士召喚、リアニメーター召喚、クイックリアニメーター召喚、策士召喚、クイック策士召喚、カウンター策士召喚、破砕士召喚、クイック破砕士召喚
 
 <a id="moveCardToTrump"></a>
 
@@ -1270,7 +1290,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `componentType` | `character`：キャラクター全部<br>`soldier`：兵士<br>`bulwark`：防壁 | `character` | ユニットの種類。 |
 | `state` | `charge`：チャージ状態<br>`drive`：ドライブ状態 | **必ず書く** | 向き（チャージ状態かドライブ状態か）。 |
 
-使っているアクション：チャージ、休息、充足、奇襲
+使っているアクション：チャージ、休戦、休息、充足、奇襲
 
 <a id="setTrumpFace"></a>
 
@@ -1284,6 +1304,21 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `face` | `up`：表向き<br>`down`：裏向き | **必ず書く** | 表裏。 |
 
 使っているアクション：クイックオープン、メインオープン、クローズ
+
+<a id="setMatchingTrumpFace"></a>
+
+#### `setMatchingTrumpFace`：当てはまる自分の切札を、表か裏にする
+
+コントローラーの切札から、`card` に合うものを、`face` の向きにする。なければ、何もしない。もうその向きのものと、表向きにできないもの（クローズが付いている）は、そのままにする。
+
+| 項目 | 書く値 | 省略すると | 説明 |
+|---|---|---|---|
+| `card` | 項目の集まり | **必ず書く** | 切札のカード。 |
+| `card.suit` | [スートの条件（`suit`）](#suitCondition) | **必ず書く** | スート。並べて書くと、どれかに当てはまればよい。 |
+| `card.rank` | [数字の条件（`rank`）](#rankCondition) | **必ず書く** | 数字。1つ（`"A"`、`"5"`、`"Joker"`）、範囲（`"2..10"`、両端を含む）、並び（`["J", "Q"]`、どれか）で書く。 |
+| `face` | `up`：表向き<br>`down`：裏向き | **必ず書く** | 表裏。 |
+
+使っているアクション：休戦
 
 <a id="setAllTrumpFace"></a>
 
@@ -1374,7 +1409,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 
 - 起動条件の `activeComponent` は、リクエストするときに見る。リクエストした後で切札が裏になったり、墓地へ移ったりすることがある。
 
-使っているアクション：魔王召喚、巨人召喚、騎士召喚、クイック騎士召喚、リアニメーター召喚、クイックリアニメーター召喚、策士召喚、クイック策士召喚、破砕士召喚、クイック破砕士召喚
+使っているアクション：魔王召喚、巨人召喚、騎士召喚、クイック騎士召喚、リアニメーター召喚、クイックリアニメーター召喚、策士召喚、クイック策士召喚、カウンター策士召喚、破砕士召喚、クイック破砕士召喚
 
 <a id="checkActionTarget"></a>
 
@@ -1418,13 +1453,15 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 
 #### `cancelRequest`：リクエストを無効にする
 
-対象のリクエストをステージから取り除き、キーカードを墓地に移す。
+対象のリクエストか、`selectRequest` で選んだリクエストをステージから取り除き、キーカードを、リクエストしたプレイヤーの墓地に移す。効果は行わない。選んだものがなければ、何もしない。
 
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|
-| `target` | `targetRequest`：対象のリクエスト | **必ず書く** | リクエスト。 |
+| `target` | `targetRequest`：対象のリクエスト<br>または [選んだ結果（`selection.名前`）](#selectionRef) | **必ず書く** | リクエスト。 |
 
-使っているアクション：カウンター、罠カウンター、停戦
+- `uncounterable: true` が止めるのは、対象の条件に `counterableOnly: true` と書いたアクションだけ。この命令は、どのリクエストも無効にする。
+
+使っているアクション：カウンター、悪あがき、相殺、休戦、カウンター策士召喚、罠カウンター、停戦
 
 <a id="matchRequestKeyCards"></a>
 
@@ -1572,6 +1609,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `keyCards.sumRankValue` | `keyCards.totalRankValue` と同じ |
 | `keyCards.spade.rankValue` | ♠のキーカードの数字。2枚以上あれば1枚目、なければ0 |
 | `keyCards.diamond.rankValue` | ♢のキーカードの数字。2枚以上あれば1枚目、なければ0 |
+| `targetRequest.keyCards.totalRankValue` | 対象のリクエストの、キーカード全部の数字の合計 |
 
 - 足し算などの計算は書けない（`key.rankValue + 1` は検査で止まる）。計算できるのは、条件の式だけ。
 - ♡と♣の数字を指す言葉は、まだない。
@@ -1594,6 +1632,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `keyCards.diamond.rankValue` | ♢のキーカードの数字 |
 | `keyCards.sameAsTarget.count` | キーカードのうち、対象のユニット（切札）のカードと、スートと数字が同じものの枚数 |
 | `targetRequest.keyCards.count` | 対象のリクエストの、キーカードの枚数 |
+| `targetRequest.keyCards.totalRankValue` | 対象のリクエストの、キーカード全部の数字の合計 |
 | `targetRequest.keyCards.first.rankValue` | 対象のリクエストの、キーカード（1枚目）の数字 |
 | `targetRequest.keyCard.rankValue` | `targetRequest.keyCards.first.rankValue` と同じ |
 | `self.hand.count` | コントローラーの手札の枚数 |

@@ -5,6 +5,7 @@ import { getOpponentPlayerKey, findUnitOwnerPlayerKey, resolveEffectPlayerKey } 
 import { pickRequiredUnits } from "./requiredActions";
 import { findSelectableUnits } from "./selectableUnits";
 import { matchesSuit, matchesRank } from "./cardUtils";
+import type { ActionRequest } from "../../domain/rules/RulePackage";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import { validateOptionSelectionDefinition } from "./OptionSelectionValidator";
 import { validatePartialOrder, validateCompleteOrder } from "./OrderSelectionValidator";
@@ -686,6 +687,30 @@ export class EffectInterpreter {
         );
         if (candidates.length <= 1) {
           // 選びようがないときは聞かない。1枚もなければ、続きの命令は何もしない
+          if (!context.selections) context.selections = {};
+          context.selections[selectionId] = candidates[0] ?? null;
+          continue;
+        }
+        return {
+          interrupted: true,
+          effectIndex: i,
+          effectStepId: name,
+          selectionId,
+          selectionType: "target",
+          candidates,
+          decisionPlayerKey: context.playerKey as PlayerKey,
+          effectPath: EffectPathCodec.createTopLevelPath(i),
+        };
+      }
+
+      if (name === "selectRequest") {
+        const selectionId = args.id;
+        if (context.selections && context.selections[selectionId] !== undefined) continue;
+        // 条件の式の targetRequest は、調べている1つずつを指す
+        const matches = (targetRequest: ActionRequest) => this.expressionEvaluator.evaluateCondition(args.condition, { ...context, targetRequest }, this.abilityEvaluator);
+        const candidates = ActionTargetService.enumerateStageRequests(context.state, context.currentRequest?.id, matches, context.playerKey as PlayerKey);
+        if (candidates.length <= 1) {
+          // 選びようがないときは聞かない。1つもなければ、選んだものを使う命令は何もしない
           if (!context.selections) context.selections = {};
           context.selections[selectionId] = candidates[0] ?? null;
           continue;

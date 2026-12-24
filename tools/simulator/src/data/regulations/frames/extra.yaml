@@ -40,6 +40,8 @@ actions:
   # ♡3 誘惑
   - action.allure
   - action.quickSoldierSummonH
+  # ♡4 休戦
+  - action.retreat
   # ♡7 ファントム
   - action.phantomReverse
   - action.illusion
@@ -58,6 +60,8 @@ actions:
   # ♢3 交渉
   - action.negotiate
   - action.quickSoldierSummonD
+  # ♢4 相殺
+  - action.reckoning
   # ♢5 喪失
   - action.lethargy
   # ♢8 修繕
@@ -65,6 +69,12 @@ actions:
   # ♢9 充足
   - action.rest
   - action.satisfaction
+  # ♢J 策士
+  - action.summonStrategist
+  - action.quickSummonStrategist
+  - action.counterSummonStrategist
+  - action.strategistPredict
+  - action.strategistRevive
   # ♣4 スイッチ
   - action.switch
   - action.quickSoldierSummonC
@@ -77,6 +87,8 @@ actions:
   - action.reset
   # ♣9 要塞
   - action.counterattack
+  # ♣10 悪あがき
+  - action.lastDitch
   # ♣J 騎士
   - action.summonKnight
   - action.quickSummonKnight
@@ -87,6 +99,7 @@ components:
   - fog.closeFog
   - character.reanimator
   - character.wallBreaker
+  - character.strategist
   - character.knight
   - character.darklord
   - character.giant
@@ -100,20 +113,24 @@ components:
   - trump.sJ
   - trump.sK
   - trump.h3
+  - trump.h4
   - trump.h7
   - trump.h8
   - trump.hJ
   - trump.hK
   - trump.dA
   - trump.d3
+  - trump.d4
   - trump.d5
   - trump.d8
   - trump.d9
+  - trump.dJ
   - trump.c4
   - trump.c5
   - trump.c7
   - trump.c8
   - trump.fortress
+  - trump.c10
   - trump.cJ
 deck:
   type: constructed

@@ -25,8 +25,8 @@ import { TrumpZone } from "../../ui/game/TrumpZone";
 import { UnitCard } from "../../ui/game/UnitCard";
 import { UnitDetailModal } from "../../ui/game/UnitDetailModal";
 import { useStoppedClock } from "../fixtures/extraOpening/playtestScreen";
-import { act, Board, code, findPattern, refresh, submit, waiting } from "../rules-vnext/extraGame";
-import { pairBoard, passToChoice, strategistRules } from "../rules-vnext/extraPairs";
+import { act, Board, code, extraRules, findPattern, refresh, submit, waiting } from "../rules-vnext/extraGame";
+import { pairBoard, passToChoice } from "../rules-vnext/extraPairs";
 import { card, openScene, soldier } from "./extraStage9Play";
 
 const official = parse(readFileSync(new URL("../../../../actionlist/original/act-frame.yaml", import.meta.url), "utf8"));
@@ -43,10 +43,10 @@ const settleTop = (session: GameSession) => { while (waiting(session).source.typ
 
 describe("誘発する切札の詳細に、いつ誘発するかが、公式の文のまま出る", () => {
   /** 切札の札（"C7"）と、その切札で誘発するアクション */
-  const triggers = strategistRules.components.filter((c) => c.type === "trump" && c.unitCondition?.face === "up").flatMap((c) => {
+  const triggers = extraRules.components.filter((c) => c.type === "trump" && c.unitCondition?.face === "up").flatMap((c) => {
     const { suit, rank } = c.unitCondition!.cards;
     return (c.actions ?? []).flatMap((id) => {
-      const action = strategistRules.actions.find((a) => a.id === id);
+      const action = extraRules.actions.find((a) => a.id === id);
       return action?.request?.trigger === "triggered" ? [{ card: `${suit[0].toUpperCase()}${rank}`, name: action.name }] : [];
     });
   });
