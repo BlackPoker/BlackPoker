@@ -28,6 +28,7 @@ const open = (session: GameSession, action?: string) => {
     sent,
     text: () => textOf(screen.root),
     part: (id: string) => screen.root.findAll((n) => n.type === "div" && n.props["data-testid"] === id).map(textOf)[0],
+    status: () => screen.root.findAll((n) => n.props.role === "status").map(textOf)[0],
     choices: () => buttons().map(textOf).filter((n) => n.startsWith("✓")).map((n) => n.slice(1)),
     click: (text: string) => TestRenderer.act(() => buttons().find((b) => textOf(b).includes(text))!.props.onClick()),
   };
@@ -94,6 +95,11 @@ describe("リクエストするときに、対象を選ぶ画面", () => {
     pass(b.session);
     const damages = (action: string) => [...open(b.session, action).text().matchAll(/自分が (\d+) ダメージを受けます/g)].map((m) => m[1]).sort();
     expect([damages("action.reckoning"), damages("action.lastDitch")]).toEqual([["16", "3"], []]);
+
+    const screen = open(b.session, "action.reckoning");
+    expect(screen.status()).toBeUndefined();
+    screen.click("剣の雨");
+    expect(screen.status()).toBe("自分が 16 ダメージを受けます"); // 決めるボタンの上。狭い画面でも、いつも見える
 
     const life = b.foe.life.length;
     const { patterns, catalog } = waiting(b.session);

@@ -1048,6 +1048,9 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   const selectedCost = selectedCostRef !== null ? catalog.costPayments[selectedCostRef] : null;
   const selectedTarget = selectedTargetRef !== null ? catalog.targetSelections[selectedTargetRef] : null;
 
+  // 狭い画面では、対象の欄が下に隠れる。決める前に必ず見える所にも、同じ知らせを出す
+  const notice = emptyChoice || (selectedAction && describeSelfDamage?.(selectedAction.actionId, selectedTarget?.targetRequestId));
+
   const needsKeySelection = availableKeyRefs.length > 1 && selectedKeyRef === null;
   const needsCostSelection = availableCostRefs.length > 1 && selectedCostRef === null;
   const needsTargetSelection = availableTargetRefs.length > 1 && selectedTargetRef === null;
@@ -1904,9 +1907,9 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         data-testid="decision-panel-sticky-footer"
         className="shrink-0 sticky bottom-0 z-10 bg-white pt-1.5 mt-1.5 border-t border-zinc-200"
       >
-        {emptyChoice && (
+        {notice && (
           <p role="status" className="mb-1.5 px-2 py-1.5 rounded border border-amber-300 bg-amber-50 text-[11px] font-bold text-amber-950 leading-snug">
-            {emptyChoice}
+            {notice}
           </p>
         )}
         <div className="pb-1.5 mb-1.5 border-b border-zinc-200 flex flex-col sm:flex-row gap-1.5">
