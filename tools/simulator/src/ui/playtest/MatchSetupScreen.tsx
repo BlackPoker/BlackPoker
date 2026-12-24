@@ -4,6 +4,7 @@ import {
   SetupNotice,
   isOfficialEnvironment,
   extractRegulationId,
+  getPolicyOptions,
 } from "../../engine/playtest/PlaytestEnvironmentController";
 import {
   PlaytestMatchMode,
@@ -308,7 +309,7 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
                 onChange={(e) => onSelectPolicyId(e.target.value as PlaytestPolicyId)}
                 className="w-full text-xs font-bold py-2 px-3 rounded-lg border border-zinc-300 bg-white text-zinc-900 focus:ring-1 focus:ring-zinc-950 min-h-[44px] cursor-pointer"
               >
-                {PLAYTEST_POLICY_OPTIONS.map((opt) => {
+                {getPolicyOptions(environmentOptions).map((opt) => {
                   const isSupported =
                     !opt.supportedRegulationIds ||
                     (currentRegulationId !== null && opt.supportedRegulationIds.includes(currentRegulationId));

@@ -9,7 +9,7 @@ import { OfficialRegulationMatchSetup } from "../regulation/OfficialRegulationMa
 import { SimulatorDeckProfileResolver } from "../regulation/SimulatorDeckProfileResolver";
 import { getPreGameCardCounts, PreGameCardCounts, PreGameSelections } from "../regulation/PreGameCardKinds";
 import { resolvePreGameSelections } from "./PreGameSelectionResolver";
-import { PlaytestMatchMode } from "./PlaytestSeatController";
+import { PLAYTEST_POLICY_OPTIONS, PlaytestMatchMode, PlaytestPolicyOption } from "./PlaytestSeatController";
 import { createCoreBattlePresetState, CORE_BATTLE_PRESET_ID } from "../session/playtest/createCoreBattlePlaytest";
 import { MatchSetupCoordinator } from "../session/setup/MatchSetupCoordinator";
 import { getPlaytestRulePackage } from "../rules/RulePackageSelector";
@@ -111,6 +111,12 @@ export function isOfficialEnvironment(envId: string): boolean {
 export function extractRegulationId(envId: string): string | null {
   if (!isOfficialEnvironment(envId)) return null;
   return envId.slice(OFFICIAL_ENV_PREFIX.length);
+}
+
+/** AI の一覧。使える形式が、選べる形式の中に1つもない AI は出さない */
+export function getPolicyOptions(environments: readonly EnvironmentOption[]): readonly PlaytestPolicyOption[] {
+  const regulationIds = environments.map(({ id }) => extractRegulationId(id));
+  return PLAYTEST_POLICY_OPTIONS.filter(({ supportedRegulationIds: ids }) => !ids || ids.some((id) => regulationIds.includes(id)));
 }
 
 export type SeedValidationResult =

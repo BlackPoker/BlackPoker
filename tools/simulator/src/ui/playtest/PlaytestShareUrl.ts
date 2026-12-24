@@ -2,6 +2,7 @@ import {
   PlaytestMatchMode,
   PlaytestPolicyId,
   PLAYTEST_POLICY_OPTIONS,
+  isPolicyForRegulation,
   normalizeHumanSeatForMode,
 } from "../../engine/playtest/PlaytestSeatController";
 import { RegulationCatalog } from "../../domain/regulation/RegulationDefinition";
@@ -410,7 +411,9 @@ export function parsePlaytestShareUrl(
       if (rawPolicy) {
         const matched = PLAYTEST_POLICY_OPTIONS.find((p) => p.id === rawPolicy);
         if (matched) {
-          if (matched.supportedRegulationIds) {
+          // その形式で初めから選んである AI は、場面でも使える。ほかの形式専用の AI は、まだ使えない（#716）
+          const isOwnPolicy = matched.isInitialChoice && isPolicyForRegulation(matched.id, regId);
+          if (matched.supportedRegulationIds && !isOwnPolicy) {
             warnings.push(`シナリオ環境では "${matched.label}" を使用できないため、デフォルト (FirstLegal) を設定しました。`);
             policyId = "firstLegal";
           } else {

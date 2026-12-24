@@ -32,6 +32,7 @@ import {
   DEFAULT_PLAYTEST_POLICY_ID,
   PlaytestSeatControllers,
   choosePolicyForRegulation,
+  receivePolicy,
   createSeatControllers,
   isHumanSeat,
   normalizeHumanSeatForMode,
@@ -876,7 +877,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       setRestoredScenarioDefinition(definition);
       setPendingMatchMode(effectiveMode);
       setPendingHumanSeat(effectiveHumanSeat);
-      setPendingPolicyId(effectivePolicyId);
+      setPendingPolicyId(receivePolicy(effectivePolicyId, extractRegulationId(definition.environmentId), extractRegulationId(selectedEnvironmentId)));
       setPendingChallengeDefinition(effectiveChallengeDef);
       setPendingSelections(effectiveSelections);
 
@@ -916,6 +917,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       pendingPolicyId,
       pendingSelections,
       pendingChallengeDefinition,
+      selectedEnvironmentId,
       isPreviewMode,
       commitReadyMatch,
       addLog,
@@ -929,7 +931,8 @@ export const CoreBattlePlaytest: React.FC = () => {
       setRestoredScenarioDefinition(options.definition);
       setPendingMatchMode(options.mode);
       setPendingHumanSeat(options.humanSeat);
-      setPendingPolicyId(options.policyId);
+      // 場面の形式は、この画面の形式と違うことがある
+      setPendingPolicyId(receivePolicy(options.policyId, extractRegulationId(options.definition.environmentId), extractRegulationId(selectedEnvironmentId)));
       setPendingChallengeDefinition(options.challengeDefinition);
       setPendingSelections(effectiveSelections);
 
@@ -958,7 +961,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       }
       return success;
     },
-    [catalog, pendingSelections]
+    [catalog, pendingSelections, selectedEnvironmentId]
   );
 
   // Share URL 解析および初回マウント処理 (ライフサイクル中1回のみ実行)

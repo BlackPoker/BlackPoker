@@ -1,4 +1,5 @@
 import type { PlayerKey } from "../../../domain/decision/DecisionSource";
+import type { ActionDefinition } from "../../../domain/rules/RulePackage";
 import { ActionTargetService } from "../../rules/ActionTargetService";
 import { CommandRegistry } from "../../rules/CommandRegistry";
 import { findSelectableUnits } from "../../rules/selectableUnits";
@@ -45,18 +46,28 @@ function areAllSkipped(id: string, steps: readonly Record<string, any>[]): boole
   });
 }
 
+interface EmptyChoice {
+  readonly action: ActionDefinition;
+  /** 何がないか */
+  readonly missing: string;
+  /** 選ぶものが、場のユニットか。解決までに増えることもある */
+  readonly isUnit: boolean;
+  /** 続きも、どれも起きないか */
+  readonly hasNoEffect: boolean;
+}
+
 /**
- * 効果の初めに選ぶものが、今1つもないときの知らせ。リクエストはできて、コストだけを払うことになる（表にできる切札がないオープンなど）。
+ * 効果の初めに選ぶものが、今1つもないアクションか。リクエストはできて、コストだけを払うことになる（表にできる切札がないオープンなど）。
  * アクションの名前では分けず、効果の命令と、解決するときと同じ探し方で決める。見るのは、playerKey の切札・手札・墓地と、2人とも見えている場だけ。
- * 墓地から選ぶものは、コストで墓地が増えるなら、何が入るか分からないので知らせない。
+ * 墓地から選ぶものは、コストで墓地が増えるなら、何が入るか分からないので、ないとは言わない。
  */
-export function describeEmptyChoice(
+function findEmptyChoice(
   actionId: string,
   state: any,
   playerKey: string,
   payment?: Payment,
   keyCardIds: readonly string[] = []
-): string | undefined {
+): EmptyChoice | undefined {
   const { actions, components } = getPresentationRules();
   const action = actions.find((a) => a.id === actionId);
   const [first, ...rest] = (action?.effect ?? []) as readonly Record<string, any>[];
@@ -79,14 +90,27 @@ export function describeEmptyChoice(
     const found = findSelectableUnits({ ...units.args, relation: units.owner }, { state, playerKey: playerKey as PlayerKey, components });
     if (found.every((unit) => payment?.sacrificedUnitIds?.includes(unit.unitId))) missing = `${units.missing(units.owner === "self" ? "自分" : "対戦相手")}ません。`;
   }
-  if (!missing) return undefined;
+  if (!action || !missing) return undefined;
 
   // 選んだものを使わない続きがあれば、それは起きる（リアニメイトは、対象のキャラクターを墓地に移す）
   const { id } = selectTrump ?? selectCards ?? units?.args;
-  if (!areAllSkipped(id, rest)) return missing;
-  // 場のユニットは、解決までに増えることもある
-  const costOnly = units ? "このままでは、コストだけを払います。" : "コストだけを払います。";
+  return { action, missing, isUnit: units !== undefined, hasNoEffect: areAllSkipped(id, rest) };
+}
+
+/** 選べるものが今1つもなく、続きも起きず、コストだけを払うことになるか */
+export function paysOnlyCost(...args: Parameters<typeof findEmptyChoice>): boolean {
+  const empty = findEmptyChoice(...args);
+  return Boolean(empty?.hasNoEffect && empty.action.cost);
+}
+
+/** 効果の初めに選ぶものが、今1つもないときの知らせ */
+export function describeEmptyChoice(...args: Parameters<typeof findEmptyChoice>): string | undefined {
+  const empty = findEmptyChoice(...args);
+  if (!empty) return undefined;
+  const { action, missing, isUnit, hasNoEffect } = empty;
+  if (!hasNoEffect) return missing;
+  const costOnly = isUnit ? "このままでは、コストだけを払います。" : "コストだけを払います。";
   // 1ターンの回数が決まっているアクション（アタック）は、選ぶものがなくても、その1回を使う
-  const nothing = action?.request?.usageLimit ? `このままでは、このターンの${action.name}を使うだけになります。` : "このままでは、何も起きません。";
-  return `${missing}${action?.cost ? costOnly : nothing}`;
+  const nothing = action.request?.usageLimit ? `このままでは、このターンの${action.name}を使うだけになります。` : "このままでは、何も起きません。";
+  return `${missing}${action.cost ? costOnly : nothing}`;
 }

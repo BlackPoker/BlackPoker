@@ -139,6 +139,21 @@ export class GenomeScorer {
   }
 
   /**
+   * 盤面の特徴と重みの掛け算を、先に1回だけ済ませた DNA（#755）。手ごとに同じ掛け算をくり返さないので、手が多いほど速い。
+   * 足す順が変わるので、点の最後の桁が、済ませないときと変わることがある。
+   */
+  public static foldContext(contextValues: readonly number[], dna: Readonly<DecisionDNA>): DecisionDNA {
+    const patternWeights = [...dna.patternWeights];
+    contextValues.forEach((c_i, i) => {
+      if (c_i === 0) return;
+      for (let j = 0; j < patternWeights.length; j++) {
+        patternWeights[j] += dna.contextPatternWeights[i * patternWeights.length + j] * c_i;
+      }
+    });
+    return { ...dna, patternWeights, contextDimension: 0, contextPatternWeights: [] };
+  }
+
+  /**
    * 単一パターンの特徴量ベクトルに対するスコアを高速計算 (ストリーミング評価用)
    * 厳密な純粋関数、決定論、非有限数 Fail-Closed 契約を維持します。
    */

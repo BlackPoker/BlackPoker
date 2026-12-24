@@ -24,6 +24,8 @@ import { COST_DIAGNOSTIC_WEIGHTS } from "../ai/CostFeatureDiagnosticEngine";
 import { BatchSimulationRunner } from "../simulation/BatchSimulationRunner";
 import { withoutRepeats } from "../simulation/withoutRepeats";
 import { PlaytestPolicyId, PlaytestSeatControllers } from "./PlaytestSeatController";
+import { withGradualBlocks } from "./withGradualBlocks";
+import { withoutCostOnlyActions } from "./withoutCostOnlyActions";
 import { DecisionDNA } from "../../domain/ai/DecisionDNATypes";
 import extraStudentJson from "../../data/ai/extra-student.json";
 
@@ -246,7 +248,7 @@ export class PlaytestPolicyFactory {
           );
         }
         // 重みは extra-student.json を差し替えるだけで替わる。形と大きさは GenomePolicy が調べる。名前は、重みの metadata のもの
-        return new GenomePolicy(extraStudentJson as DecisionDNA);
+        return withoutCostOnlyActions(withGradualBlocks(new GenomePolicy(extraStudentJson as DecisionDNA, undefined, true)));
       }
 
       default: {

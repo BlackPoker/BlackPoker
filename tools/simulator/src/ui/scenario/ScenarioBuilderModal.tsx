@@ -28,6 +28,7 @@ import {
   extractRegulationId,
   isOfficialEnvironment,
   getAvailableEnvironments,
+  getPolicyOptions,
 } from "../../engine/playtest/PlaytestEnvironmentController";
 import { ScenarioAuthoringResolver } from "../../engine/scenario/ScenarioAuthoringResolver";
 import { ScenarioAuthoringDraftV1, ScenarioAuthoringResult } from "../../domain/scenario/ScenarioAuthoringTypes";
@@ -36,6 +37,8 @@ import {
   PlaytestPolicyId,
   PLAYTEST_POLICY_OPTIONS,
   choosePolicyForRegulation,
+  isPolicyForRegulation,
+  receivePolicy,
 } from "../../engine/playtest/PlaytestSeatController";
 import { ChallengeDefinitionV1 } from "../../domain/challenge/ChallengeDefinition";
 import { RareCardSetupPanel } from "../playtest/RareCardSetupPanel";
@@ -293,9 +296,15 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
     Boolean(initialChallengeDefinition)
   );
 
+  const prevIsOpenRef = useRef<boolean>(false);
+
   useEffect(() => {
     if (initialMode) setMatchMode(initialMode);
-    if (initialPolicyId) setSelectedPolicyId(initialPolicyId);
+    // 後ろの画面の AI を、この画面で開く形式に合わせて受け取る。開いている間に替わるのは、この画面の AI を共有したときだけなので、そのままにする
+    if (initialPolicyId && !prevIsOpenRef.current) {
+      const outside = extractRegulationId(initialEnvironmentId ?? initialResolvedEnvId);
+      setSelectedPolicyId(receivePolicy(initialPolicyId, outside, extractRegulationId(initialResolvedEnvId)));
+    }
     setIsChallengeEnabled(Boolean(initialChallengeDefinition));
   }, [initialMode, initialPolicyId, initialChallengeDefinition]);
 
@@ -375,8 +384,6 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
 
   const [trumps, setTrumps] = useState<TrumpsBySeat>(() => trumpsIn(initialDefinition));
 
-  const prevIsOpenRef = useRef<boolean>(false);
-
   // isOpen / initialDefinition 変更時の同期
   useEffect(() => {
     const wasOpen = prevIsOpenRef.current;
@@ -389,6 +396,9 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
       resolveTargetEnvironmentId(initialEnvironmentId) ??
       defaultEnvId;
     setEnvironmentId(targetEnvId);
+    // 閉じている間に形式が替わって、使えなくなった AI は持ち越さない
+    const targetRegulationId = extractRegulationId(targetEnvId);
+    setSelectedPolicyId((current) => (isPolicyForRegulation(current, targetRegulationId) ? current : choosePolicyForRegulation(current, targetRegulationId)));
 
     // closed -> open の遷移時のみ、最新の initialRareCardSelections を対象環境に対して検証して同期
     if (!wasOpen) setRareCardSelections(receiveRareCards(targetEnvId));
@@ -1162,7 +1172,7 @@ export const ScenarioBuilderModal: React.FC<ScenarioBuilderModalProps> = ({
                         onChange={(e) => setSelectedPolicyId(e.target.value as PlaytestPolicyId)}
                         className="w-full text-xs font-bold p-2.5 rounded-lg border border-zinc-300 bg-white text-zinc-900 focus:outline-none"
                       >
-                        {PLAYTEST_POLICY_OPTIONS.map((opt) => {
+                        {getPolicyOptions(officialEnvironments).map((opt) => {
                           const isSupported =
                             !opt.supportedRegulationIds ||
                             (currentRegulationId !== null && opt.supportedRegulationIds.includes(currentRegulationId));

@@ -193,6 +193,12 @@ export const PLAYTEST_POLICY_OPTIONS: readonly PlaytestPolicyOption[] = [
   },
 ];
 
+/** その形式で使える AI か */
+export function isPolicyForRegulation(policyId: PlaytestPolicyId, regulationId: string | null): boolean {
+  const supported = PLAYTEST_POLICY_OPTIONS.find((option) => option.id === policyId)?.supportedRegulationIds;
+  return !supported || (regulationId !== null && supported.includes(regulationId));
+}
+
 /** 形式を選び直したあとの AI。その形式に、初めから選んでおく AI があれば、それにする。なければ、選んでいた AI のまま */
 export function choosePolicyForRegulation(current: PlaytestPolicyId, regulationId: string | null): PlaytestPolicyId {
   const initial = PLAYTEST_POLICY_OPTIONS.filter((option) => option.isInitialChoice);
@@ -200,6 +206,11 @@ export function choosePolicyForRegulation(current: PlaytestPolicyId, regulationI
   if (own) return own.id;
   // ほかの形式のために選んであった AI は、持ち越さない
   return initial.some((option) => option.id === current) ? DEFAULT_PLAYTEST_POLICY_ID : current;
+}
+
+/** 別の画面（形式は from）で選んだ AI を、形式が to の画面で受け取る。同じ形式ならそのまま、違えば、形式を選び直したときと同じに決める */
+export function receivePolicy(policyId: PlaytestPolicyId, from: string | null, to: string | null): PlaytestPolicyId {
+  return from === to ? policyId : choosePolicyForRegulation(policyId, to);
 }
 
 /**
