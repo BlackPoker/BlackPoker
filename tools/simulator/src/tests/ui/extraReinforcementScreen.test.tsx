@@ -52,17 +52,10 @@ describe("援軍の、札を選ぶ画面", () => {
 describe("詳細の文", () => {
   const same = (s: string) => s.replace(/\\n|\s/g, "");
 
-  it("名前・よみがな・コスト・能力は、公式の文（act-frame.yaml）と同じ", () => {
+  it("名前・よみがな・コスト・効果・能力は、公式の文（act-frame.yaml）と同じ", () => {
     const mine: any = extraRules.actions.find((a) => a.id === "action.summonReinforcement");
     const shown = same(JSON.stringify(describeTrump(board({ trumps: ["H2"] }).me.trumps[0])));
-    expect([mine.name, mine.ruby, mine.cost]).toEqual([officialAct.actName, officialAct.ruby, officialAct.actCost]);
+    expect([mine.name, mine.ruby, mine.cost, same(mine.text.effect)]).toEqual([officialAct.actName, officialAct.ruby, officialAct.actCost, same(officialAct.actEffect)]);
     expect([same(officialTrump.trumpAbility), shown.includes(officialTrump.trumpName), shown.includes(same(mine.text.effect))]).toEqual(["なし", true, true]);
-  });
-
-  it("効果の文は、公式の文が #674 で変わるのを待っている。それまでは、#674 の文案を書く", () => {
-    const mine: any = extraRules.actions.find((a) => a.id === "action.summonReinforcement");
-    // 公式の文が変わったら、この1行が落ちる。そのときは、reinforcement.yaml の文を公式の文に合わせ、上の試験で同じかを見る
-    expect(officialAct.actEffect).toBe("ライフの一番上から2枚カードをめくり1枚を兵士としてチャージ状態で場に出し、もう1枚をライフの一番下に移す。");
-    expect(mine.text.effect).toBe("自分のライフの一番上からカードを2枚確認し、その中から1枚を選んで兵士として表向きかつチャージ状態で自分の場に出す。残る1枚を自分のライフの一番下に裏向きで移す。確認したカードの内容は自分のみが確認できる（場に出したカードには通常の公開レベルを適用する）。");
   });
 });
