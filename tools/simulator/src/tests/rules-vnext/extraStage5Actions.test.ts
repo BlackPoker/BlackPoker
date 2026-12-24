@@ -645,7 +645,7 @@ describe("暴動：対戦相手が手札を捨てた時に誘発し、捨てら�
     expect(b.session.state.stage.requests.map((r: any) => r.actionId)).toEqual(["action.up"]);
   });
 
-  it("コスト DD（クイックオープン）：2枚を同時に捨てた1回として、4点（#741 で確認中の、仮の決まり）", () => {
+  it("コスト DD（クイックオープン）：2枚を同時に捨てた1回として、4点（もりくまの回答、2026-12-24）", () => {
     const b = board({ trumps: ["-S4"], hand: ["H9", "H8", "D7"] }, { trumps: ["C5"] });
     const [life] = lifeOf(b.me);
     act(b.session, { action: "action.quickOpen" });
@@ -653,12 +653,28 @@ describe("暴動：対戦相手が手札を捨てた時に誘発し、捨てら�
     expect([riots(b.session).length, life - b.me.life.length]).toEqual([1, 4]);
   });
 
-  it("コスト DL（クイック防壁設置）：D の1枚で2点。L の1点は、捨てたことにならない", () => {
+  it("コスト DL（クイック防壁設置）：D の1枚で2点が1回。L の1点は、捨てたことにならない。墓地の一番上を選んだ後、防壁を出す前に与える", () => {
     const b = board({ trumps: ["DA"], hand: ["H9", "H8"] }, { trumps: ["C5"] });
     const [life] = lifeOf(b.me);
     act(b.session, { action: "action.quickSetBulwark" });
+    // コストの2枚の一番上（もりくまの回答、2026-12-24）を選ぶまでは、暴動は解決しない
+    expect([waiting(b.session).source.type, riots(b.session).length, life - b.me.life.length]).toEqual(["ZONE_TOP_SELECTION", 0, 1]);
+    submit(b.session, 0);
+    // 次に選ぶのは、暴動のダメージの2枚の一番上
+    expect([waiting(b.session).source.type, life - b.me.life.length, b.me.field]).toEqual(["ZONE_TOP_SELECTION", 3, []]);
     settle(b.session);
-    expect([riots(b.session).length, life - b.me.life.length]).toEqual([1, 3]);
+    expect([riots(b.session).length, life - b.me.life.length, fieldOf(b.me)]).toEqual([1, 3, ["H8"]]);
+  });
+
+  it("コスト DL でライフが0枚になっていたら、墓地の一番上を選んだ後、暴動が解決したところで負ける。防壁は出ない", () => {
+    const b = board({ trumps: ["DA"], hand: ["H9", "H8"] }, { trumps: ["C5"] });
+    b.me.life.length = 1;
+    refresh(b.session);
+    act(b.session, { action: "action.quickSetBulwark" });
+    expect([waiting(b.session).source.type, b.me.life.length]).toEqual(["ZONE_TOP_SELECTION", 0]);
+    submit(b.session, 0);
+    expect(b.session.advance()).toMatchObject({ type: "FINISHED", result: { winner: b.foeKey } });
+    expect([riots(b.session).length, resolved(b.session, "action.quickSetBulwark"), b.me.field]).toEqual([1, [], []]);
   });
 
   it("エンドの、7枚への調整：3枚捨てたら、1回で6点", () => {

@@ -88,8 +88,8 @@ import {
 } from "./keyCardUtils";
 
 /**
- * 払ったコストの、ステージの欄に出す文。相手にも見えるので、手札を2枚以上捨てたときと、続けてライフも払ったときは、捨てた札の名前を書かない
- * （墓地で相手に見えるのは、一番上の1枚だけ。source/common/public-level.csv。ライフの札は、手札の札の後に置く）。
+ * 払ったコストの、ステージの欄に出す文。相手にも見えるので、手札を2枚以上捨てたときと、ライフも一緒に払ったときは、捨てた札の名前を書かない
+ * （墓地で相手に見えるのは、払った人が選ぶ一番上の1枚だけ。source/common/public-level.csv。この文を作るときは、まだ選んでいない）。
  */
 function toPublicCostSummary(payment?: CostPayment): string | undefined {
   const discarded = payment?.discardedCardIds?.length ?? 0;

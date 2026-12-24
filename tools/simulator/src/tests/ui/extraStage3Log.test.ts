@@ -1,6 +1,6 @@
 /** 切札 威圧・蘇生・防壁追加・喪失のアクションの記録が、本当に起きたことと合うか（#736） */
 import { describe, expect, it } from "vitest";
-import { act, Board, board, code, passAll, putUnit, refresh, setHand, settle, Side } from "../rules-vnext/extraGame";
+import { act, Board, board, code, passAll, putUnit, refresh, setHand, settle, Side, submit, waiting } from "../rules-vnext/extraGame";
 import { record } from "./gameLogSupport";
 
 const start = (mine: Side, theirs: Side = {}, prepare: (b: Board) => void = () => {}) => {
@@ -24,12 +24,16 @@ describe("即時のアクションのコストと、ライフの札の行き先"
     }
   });
 
-  it("クイック防壁設置：コストで捨てた札の名前は、相手に出さない（ライフの札がその上に乗り、墓地の一番上ではない）", () => {
+  // 手札の札とライフの札は同時に墓地へ移り、払った人が一番上を選ぶ（もりくまの回答、2026-12-24）。記録を書くのは、選ぶ前
+  it.each([["手札の札", 0], ["ライフの札", 1]])("クイック防壁設置：コストで捨てた札の名前は、相手に出さない（%sを、墓地の一番上に選ぶ）", (_, top) => {
     const { session, log, names, me, myKey, foeKey } = start({ trumps: ["DA"], hand: ["H3", "H4"] });
-    const discard = me.hand.find((c: any) => code(c) === "H3").id;
+    const discard = me.hand.find((c: any) => code(c) === "H3").id, paidLife = me.life[0].id;
     act(session, { action: "action.quickSetBulwark", discard });
+    expect(waiting(session).source.type).toBe("ZONE_TOP_SELECTION");
+    expect([...log.both, ...log[foeKey], ...log.flashes.map((f) => JSON.stringify(f))].join()).not.toMatch(/[♠♡♥♢♦♣★]|c-[SHDCJ]/);
+    submit(session, top);
     settle(session);
-    expect(me.graveTopCardId).not.toBe(discard);
+    expect(me.graveTopCardId).toBe([discard, paidLife][top]);
     const cost = (text: string) => [`[COST] ${names.me} がコストを支払いました: 手札破棄: ${text} → 墓地 / 1点ダメージ`];
     expect(lines(log[myKey], "COST", "DAMAGE")).toEqual(cost("♡3"));
     expect(lines(log[foeKey], "COST", "DAMAGE")).toEqual(cost("1枚"));

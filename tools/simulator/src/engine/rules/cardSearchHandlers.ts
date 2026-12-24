@@ -104,8 +104,8 @@ export function takeOwnCard(cardId: string, context: CommandContext): { card: an
 /**
  * 場の、2枚以上のユニットから、カードを1枚抜く。残りのカードで、何の兵士になるかを決め直す（装備兵の中の♢K を抜いた残り。Q-008、#675）。
  *
- * 仮。#675 の答えで変わる（U-01）：公式の文に、残った兵士の向き・受けている効果・アタッカーなどの役割がどうなるかは、書いていない。
- * 今は、同じユニットのまま、全部そのまま残す（場に出たターンも変えない）。変えるときは、この関数だけを直す。
+ * 残った兵士は、同じユニットのまま、向きと、受けていた効果を、そのまま残す（U-01。もりくまの回答、2026-12-24。公式の文には書いていない）。
+ * 場に出たターンと、アタッカーなどの役割も、同じユニットなので変えない。
  */
 function removeCardFromUnit(unit: any, card: any, context: CommandContext): void {
   const { state, playerKey, components = [] } = context;

@@ -197,19 +197,17 @@ export class CostResolver {
     const player = context.state.players[context.playerKey];
     if (!player) throw new Error(`プレイヤーが見つかりません: ${context.playerKey}`);
 
-    // 1. 指定された手札カードを捨てる（2枚以上なら同時に墓地へ移り、一番上を選ぶ）
-    const discardedIds = costPayment.discardedCardIds ?? [];
-    if (discardedIds.length > 0) {
-      const costCards = discardedIds.map((cardId) => {
-        const index = player.hand.findIndex((c: any) => c.id === cardId);
-        if (index === -1) {
-          throw new Error(`コストとして指定された手札カードが見つかりません: ${cardId}`);
+    const takeLife = (): any[] =>
+      Array.from({ length: costPayment.lifeCount ?? 0 }, () => {
+        if (!player.life || player.life.length === 0) {
+          throw new Error("コストLを支払うためのライフが不足しています。");
         }
-        return player.hand.splice(index, 1)[0];
+        return player.life.shift();
       });
+    const moveToGrave = (cards: any[]) =>
       GraveTopCoordinator.addUnitsBatchToGrave(
         player,
-        costCards.map((card) => ({
+        cards.map((card) => ({
           unitId: createUnitId(context.state, context.playerKey),
           kind: "コスト",
           cards: [card],
@@ -219,23 +217,41 @@ export class CostResolver {
         context.playerKey,
         context.logRecorder
       );
-      for (const card of costCards) {
+    const announceMoved = (cards: any[], fromZone: "hand" | "life", symbol: CostSymbol) => {
+      for (const card of cards) {
         effectInterpreter.dispatchEvent(
           {
             type: "cardMoved",
             payload: {
               card,
-              fromZone: "hand",
+              fromZone,
               toZone: "grave",
               playerKey: context.playerKey,
-              cause: { type: "cost", symbol: "D" },
+              cause: { type: "cost", symbol },
             },
           },
           context
         );
       }
-      // コスト DD の2枚は、同時に捨てた1回として数える。1枚ずつの2回とみるなら、ここで1枚ずつ起こす（#741 で確認中）
-      announceHandDiscard(effectInterpreter, context, context.playerKey, costCards.length, { type: "cost" });
+    };
+
+    // 1. 指定された手札カードを捨てる。ライフも払うなら（DL）、その札も一緒に移す。
+    // コストの2枚は同時に墓地へ行き、払った人が一番上を選ぶ（もりくまの回答、2026-12-24。common-etc.rst「墓地の一番上のカードの扱い」）
+    const discardedIds = costPayment.discardedCardIds ?? [];
+    let paidLife: any[] | undefined;
+    if (discardedIds.length > 0) {
+      const discarded = discardedIds.map((cardId) => {
+        const index = player.hand.findIndex((c: any) => c.id === cardId);
+        if (index === -1) {
+          throw new Error(`コストとして指定された手札カードが見つかりません: ${cardId}`);
+        }
+        return player.hand.splice(index, 1)[0];
+      });
+      paidLife = takeLife();
+      moveToGrave([...discarded, ...paidLife]);
+      announceMoved(discarded, "hand", "D");
+      // コスト DD の2枚は、同時に捨てた1回として数える（同じ回答）
+      announceHandDiscard(effectInterpreter, context, context.playerKey, discarded.length, { type: "cost" });
     }
 
     // 2. 指定された防壁をドライブする
@@ -269,40 +285,12 @@ export class CostResolver {
       }
     }
 
-    // 3. ライフを消費する
-    if (costPayment.lifeCount > 0) {
-      for (let i = 0; i < costPayment.lifeCount; i++) {
-        if (!player.life || player.life.length === 0) {
-          throw new Error("コストLを支払うためのライフが不足しています。");
-        }
-        const costCard = player.life.shift();
-        const graveUnit = {
-          unitId: createUnitId(context.state, context.playerKey),
-          kind: "コスト",
-          cards: [costCard],
-          labels: [],
-        };
-        GraveTopCoordinator.addUnitToGrave(
-          player,
-          graveUnit,
-          context.state,
-          context.playerKey,
-          context.logRecorder
-        );
-
-        const event = {
-          type: "cardMoved",
-          payload: {
-            card: costCard,
-            fromZone: "life",
-            toZone: "grave",
-            playerKey: context.playerKey,
-            cause: { type: "cost", symbol: "L" },
-          },
-        };
-        effectInterpreter.dispatchEvent(event, context);
-      }
+    // 3. ライフを消費する（手札と一緒に移したときは、もう移っている）
+    if (!paidLife) {
+      paidLife = takeLife();
+      moveToGrave(paidLife);
     }
+    announceMoved(paidLife, "life", "L");
 
     // 4. 指定されたキャラクターを生贄に捧げる（2体以上なら同時に墓地へ移り、一番上を選ぶ）
     const sacrificedIds = costPayment.sacrificedUnitIds ?? [];

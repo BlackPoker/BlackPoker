@@ -3,8 +3,7 @@
  *
  * 公式の文は tools/actionlist/original/act-frame.yaml の♠K・♡K の acts・chars・trumps と、act.yaml の attack・end・nextGeneration・armedsoldier。
  * 2枚のユニットの動きは source/common/common-component.rst、領域の公開レベルは source/common/public-level.csv、墓地の一番上は source/common/common-etc.rst。
- * 作者の答えは docs/work7a_extra_frame_rule_questions.md の Q-008（探し方。#675）・Q-013（巨人のアタック）。
- * 「仮」と書いた試験は、公式の文と作者の答えだけでは決まらず、#675 の答えで変わる（U-01）。
+ * 作者の答えは docs/work7a_extra_frame_rule_questions.md の Q-008（探し方と、♢K を抜いた残りの兵士。#675）・Q-013（巨人のアタック）。
  * 巨人がアタックした後の扱い（U-02）は、追撃（#671）を作るときに、追撃のアタックと合わせて決める。
  */
 import { describe, expect, it } from "vitest";
@@ -458,7 +457,7 @@ describe("巨人召喚：装備兵の中の♢K だけを抜く（Q-008、#675�
     expectSameCards(b.session, before);
   });
 
-  it("仮（U-01。#675 の答えで変わる）：残りの兵士は、向き、受けている効果、場に出たターンを、そのまま残す", () => {
+  it("残りの兵士は、向き、受けている効果、場に出たターンを、そのまま残す（U-01。もりくまの回答、2026-12-24）", () => {
     for (const state of ["charge", "drive"]) {
       const b = armed(["DK", "D5"]);
       const unit = unitOf(b.me, "DK");
