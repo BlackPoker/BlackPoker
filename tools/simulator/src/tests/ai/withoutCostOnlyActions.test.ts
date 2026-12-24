@@ -1,7 +1,8 @@
 /** 選べるものが1つもなく、コストだけを払うことになる手を、AI に見せる候補から外す（#755）。重みは差し替えるので、重みによることは調べない */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { LegalPattern } from "../../domain/decision/LegalPattern";
+import { GenomePolicy } from "../../engine/ai/GenomePolicy";
 import { PlaytestPolicyFactory } from "../../engine/playtest/PlaytestPolicyFactory";
 import { findCostOnlyPatterns, withoutCostOnlyActions } from "../../engine/playtest/withoutCostOnlyActions";
 import { SeededRandom } from "../../engine/random/RandomSource";
@@ -122,12 +123,23 @@ describe("AI に見せる候補", () => {
 });
 
 describe("マスター＋エクストラの対戦", () => {
+  it("エクストラの練習相手の重みには、コストだけを払う手を見せない", () => {
+    const request = refresh(board(NO_SECRET).session);
+    const choose = vi.spyOn(GenomePolicy.prototype, "choose");
+    PlaytestPolicyFactory.createPolicy("extra-student", 1, "p1", "mast-extra").choose(request);
+    const shown = choose.mock.calls[0][0].patterns;
+    choose.mockRestore();
+    const costOnly = findCostOnlyPatterns(request);
+    expect(costOnly.size).toBeGreaterThan(0);
+    expect(shown).toEqual(request.patterns.filter((_, i) => !costOnly.has(i)));
+  });
+
   const random = (seed: number) => new RandomPolicy(new SeededRandom(seed), "random");
 
-  it.each<[string, (seed: number, seat: string) => DecisionPolicy]>([
-    ["エクストラの練習相手", (seed, seat) => PlaytestPolicyFactory.createPolicy("extra-student", seed, seat, "mast-extra")],
-    ["でたらめに選ぶ AI", (seed, seat) => withoutCostOnlyActions(random(seat === "p1" ? seed : seed + 1000))],
-  ])("%s：コストだけを払う手を、1つも打たない", (_, create) => {
+  it.each<[string, (seed: number, seat: string) => DecisionPolicy, number]>([
+    ["エクストラの練習相手", (seed, seat) => PlaytestPolicyFactory.createPolicy("extra-student", seed, seat, "mast-extra"), 0], // 重みによっては、コストだけの手が出る前に終わる
+    ["でたらめに選ぶ AI", (seed, seat) => withoutCostOnlyActions(random(seat === "p1" ? seed : seed + 1000)), 1],
+  ])("%s：コストだけを払う手を、1つも打たない", (_, create, leastAvoided) => {
     let avoided = 0;
     for (const seed of [755, 756, 757]) {
       const { session } = startExtra({ seedInput: String(seed) });
@@ -149,6 +161,6 @@ describe("マスター＋エクストラの対戦", () => {
       const result = SimulationRunner.run(session, { p1: watch(create(seed, "p1")), p2: watch(create(seed, "p2")) }, { maxDecisions: 3000 });
       expect(result.completed).toBe(true);
     }
-    expect(avoided).toBeGreaterThan(0);
+    expect(avoided).toBeGreaterThanOrEqual(leastAvoided);
   });
 });

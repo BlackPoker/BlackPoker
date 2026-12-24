@@ -187,7 +187,7 @@ export const PLAYTEST_POLICY_OPTIONS: readonly PlaytestPolicyOption[] = [
     id: "extra-student",
     label: "エクストラの練習相手（試作）",
     description:
-      "動作確認と練習の相手。スタンダード＋パックの対戦の勝ち負けで育てた AI がもと。人が相手のときの強さは測っていません。",
+      "動作確認と練習の相手。この形式の自分どうしの対戦の、勝ち負けから育てた AI。先攻なら、最初のターンに勝つこともあります。人が相手のときの強さは測っていません。",
     supportedRegulationIds: ["mast-extra"],
     isInitialChoice: true,
   },
