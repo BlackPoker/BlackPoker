@@ -13,10 +13,14 @@ export const UNIT_GAP = 0.18;
 const HAND_MIN_ROOM = 2.6;
 const SIDE_MARGIN = 0.15;
 
-/** 切札がライフの下から横に出る長さ */
-export const TRUMP_PEEK = 0.66;
-/** 2枚目からの切札を、縦にずらす長さ。1枚目の数字とマークが読める */
-export const TRUMP_STEP = 0.72;
+/** 横向きの切札が、ライフの下から出る長さ */
+export const TRUMP_PEEK = 0.55;
+/** 2枚目の切札を、下へずらす長さ。1枚目はライフの上のふち、2枚目は下のふちにそろう */
+export const TRUMP_STEP = CARD_HEIGHT - 1;
+
+/** 傾けて置くパックと、その下から直角に出るレアカード。左と上は、回す前の札の場所 */
+export const PACK = { left: 0.6, top: 0.12, angle: 45 };
+export const RARE = { left: 1.076, top: 0.596, angle: -45 };
 
 /** 重ねた札を、1枚ごとにずらす長さ。後ろの札の、角の数字とマークが見える */
 export function stackStep(cardCount: number): number {

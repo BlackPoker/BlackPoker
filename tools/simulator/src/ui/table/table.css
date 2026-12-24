@@ -178,7 +178,7 @@
 }
 .bp-badge-on { background: #17120d; border-color: var(--gold); color: var(--gold); }
 [data-state="drive"] > .bp-badge { right: auto; left: -0.5em; top: calc(var(--card) * 0.2 - 0.7em); }
-.bp-trump > .bp-badge { right: auto; left: -0.9em; top: calc(var(--c) * 0.26); }
+.bp-trump > .bp-badge { right: auto; left: -0.9em; top: calc(var(--c) * 0.2 - 0.7em); }
 
 /* ---- ライフ、墓地、切札、パック、フォグ ---- */
 .bp-spot { position: absolute; display: block; text-align: inherit; font-size: inherit; line-height: inherit; color: inherit; }
@@ -190,12 +190,14 @@ button.bp-spot { cursor: pointer; }
 .bp-pile-name { left: 50%; bottom: calc(var(--card) * -0.12); translate: -50% 0; }
 /* 卓のふちの札は、名前が長いときに外へ切れないよう、内側へのばす */
 .bp-edge-name { left: auto; right: calc(var(--card) * -0.12); min-width: calc(var(--card) * 1.24); justify-content: center; translate: none; }
-/* ライフに隠れない所（札の左の出ている分）の右端にそろえ、長い名前は場の側へのばす */
-.bp-trump-name { right: calc(var(--c) * 0.36); top: calc(var(--c) * -0.12); flex-direction: column; align-items: flex-end; gap: 0.15em; }
+.bp-trump > .bp-playing-card { position: absolute; left: calc(var(--c) * 0.2); top: calc(var(--c) * -0.2); transform: rotate(90deg); pointer-events: none; }
+/* 名前は、ライフのふちにそろえて、長ければ場の側へのばす。2枚あるときは、1枚目は上へ、2枚目は下へ積む */
+.bp-trump-name { right: 0; top: calc(var(--c) * 0.04); flex-direction: column; align-items: flex-end; gap: 0.15em; }
+.bp-trump-name-up { top: auto; bottom: calc(var(--c) * 0.02); }
 .bp-trump:hover { z-index: 3 !important; }
 .bp-pack-name { left: 50%; top: 50%; translate: -50% -50%; }
-.bp-rare-name { left: calc(var(--c) * 0.75); bottom: calc(var(--c) * -0.02); translate: -50% 0; }
-.bp-trump-anchor { position: absolute; left: 0; top: 0; width: 66%; height: 51%; }
+/* パックの下から出ている所の真ん中 */
+.bp-rare-name { left: calc(50% + var(--c) * 0.24); top: calc(50% + var(--c) * 0.24); translate: -50% -50%; }
 .bp-fog { --card: calc(var(--c) * 0.78); width: var(--card); height: calc(var(--card) * 1.4); }
 .bp-fog-cards, .bp-fog-cards > * { position: absolute; }
 .bp-fog-cards { width: var(--card); height: calc(var(--card) * 1.4); }

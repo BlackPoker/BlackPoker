@@ -16,7 +16,7 @@ import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { validateAndNormalizePreferences } from "../../ui/preferences/PlaytestUserPreferences";
 import { linkPath, TableArrows } from "../../ui/table/TableArrows";
 import { TableBoard, tableLinks } from "../../ui/table/TableBoard";
-import { CARD_HEIGHT, fanCards, fogAngle, handPlacedTilt, handRoom, pileLayers, rowScale, rowWidth, sideRooms, stackStep, TABLE_WIDTH, TRUMP_STEP, unitWidth } from "../../ui/table/tableLayout";
+import { CARD_HEIGHT, fanCards, fogAngle, handPlacedTilt, handRoom, PACK, pileLayers, RARE, rowScale, rowWidth, sideRooms, stackStep, TABLE_WIDTH, unitWidth } from "../../ui/table/tableLayout";
 import { allCardIds, idsIn, visibleCardIds, withOtherHiddenCards } from "../decision/hiddenIdLeak";
 import { openPlaytest, useStoppedClock } from "../fixtures/extraOpening/playtestScreen";
 import { act as playAct, arm, board, extraGame, extraRules, fog, passAll, refresh, setHand, takeCard, unitOf } from "../rules-vnext/extraGame";
@@ -48,6 +48,8 @@ const byId = (root: TestRenderer.ReactTestInstance, id: string) => root.findAll(
 const cardsOf = (node: TestRenderer.ReactTestInstance) =>
   node.findAll((n) => n.type === "svg" && n.props["data-face"]).map((n) => (n.props["data-face"] === "up" ? n.props["aria-label"] : "裏"));
 const textOf = (node: TestRenderer.ReactTestInstance | string): string => (typeof node === "string" ? node : node.children.map((c) => textOf(c as any)).join(""));
+/** 卓の長さ（calc(var(--c) * 1.4)）を、カードの幅を1とした数にする */
+const cardLengths = (css: string): number => parseFloat(/\* (.*)\)$/.exec(css)![1]);
 const click = (node: TestRenderer.ReactTestInstance) => act(() => node.props.onClick({ stopPropagation: () => {}, currentTarget: { blur: () => {} } }));
 
 describe("置き方の計算", () => {
@@ -159,7 +161,7 @@ describe("卓に並ぶもの", () => {
       const { session, me, myKey } = board({ field });
       fog(me, unitOf(me, "S5"), 3, "H3");
       const [names] = byId(render(session, myKey).root, `table-fog-${myKey}`)[0].findAll((n) => /bp-fog-names/.test(n.props.className ?? ""));
-      return parseFloat(/([\d.]+)\)$/.exec(names.props.style.maxWidth)![1]);
+      return cardLengths(names.props.style.maxWidth);
     });
     expect(widths[0]).toBeGreaterThan(widths[1]);
     expect(widths[1]).toBeGreaterThan(widths[2]);
@@ -226,15 +228,20 @@ describe("卓に並ぶもの", () => {
     vi.unstubAllGlobals();
   });
 
-  it("切札への矢印は、下の切札とライフに隠れない所を指す", () => {
+  it("切札は横向きでライフの下から出し、1枚目はライフの上、2枚目は下にそろえる。押す所と矢印の先は、見えている所", () => {
     const { session, me, myKey } = board({ trumps: ["SA", "D7"] });
     const cards = byId(render(session, myKey).root, `player-board-trumps-${myKey}`)[0].findAll((n) => n.type === "button");
-    cards.forEach((card, i) => {
-      expect(card.props["data-anchor"]).toBeUndefined(); // 札の全体の真ん中は、隠れている
-      expect(card.findAll((n) => n.props.className === "bp-trump-anchor").map((n) => n.props["data-anchor"])).toEqual([`unit:${me.trumps[i].unitId}`]);
-    });
-    expect(TRUMP_STEP).toBeGreaterThan(CARD_HEIGHT / 2); // 上の札も、真ん中を押せる
-    expect(cards.every((card) => card.props.style.zIndex > 0)).toBe(true); // 名前が、隣の兵士の札の下に隠れない
+    expect(cards.map((card) => card.props["data-anchor"])).toEqual(me.trumps.map((t: any) => `unit:${t.unitId}`));
+    const [first, second] = cards.map(({ props: { style } }) => ({ top: cardLengths(style.top), height: cardLengths(style.height), width: cardLengths(style.width), layer: style.zIndex }));
+    expect(first.top + first.height).toBeCloseTo(second.top); // 1枚目は、2枚目に隠れない所まで
+    expect(first.height + second.height).toBeCloseTo(CARD_HEIGHT); // 2枚で、ライフの高さ
+    expect(first.width).toBeLessThan(CARD_HEIGHT / 2 + 0.01); // 残りはライフの下
+    expect([first.layer, second.layer]).toEqual([1, 2]); // 名前が、隣の兵士の札の下に隠れない
+  });
+
+  it("パックとレアカードは、互いに直角に傾ける（公式の配置図と同じ向き）", () => {
+    expect([PACK.angle, RARE.angle]).toEqual([45, -45]);
+    expect([RARE.left > PACK.left, RARE.top > PACK.top]).toEqual([true, true]);
   });
 
   it("切札のない形式では、切札の置き場所を出さない", () => {

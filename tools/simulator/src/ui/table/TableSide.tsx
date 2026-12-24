@@ -8,7 +8,7 @@ import { trumpLabel } from "../game/TrumpZone";
 import { isBulwarkUnit } from "../game/UnitPresenter";
 import { graveTopLabel } from "../game/ZoneModals";
 import { PlayingCard } from "./PlayingCard";
-import { fanCards, fogAngle, fogStep, handPlacedTilt, handRoom, pileLayers, rowScale, rowWidth, sideRooms, TABLE_WIDTH, TRUMP_PEEK, TRUMP_STEP, unitWidth } from "./tableLayout";
+import { fanCards, fogAngle, fogStep, handPlacedTilt, handRoom, PACK, pileLayers, RARE, rowScale, rowWidth, sideRooms, TABLE_WIDTH, TRUMP_PEEK, TRUMP_STEP, unitWidth } from "./tableLayout";
 import { BattleRelationMap, fogsOn, OpenDetail, SelectionMarkers } from "./tableTypes";
 import { SelectionBadge, TableUnit } from "./TableUnit";
 
@@ -31,8 +31,6 @@ const len = (length: number): string => `calc(var(--c) * ${Number(length.toFixed
 /** 卓の真ん中の線から、兵士の列（とライフ）、防壁の列（と墓地）の上まで */
 const SOLDIER_TOP = 0.82;
 const BULWARK_TOP = 2.46;
-const PACK = { left: 0.6, top: 0.27, angle: -42 };
-const RARE = { left: 1.04, top: 0.75, angle: -42 };
 
 const Label: React.FC<{ children: React.ReactNode; className?: string; style?: React.CSSProperties }> = ({ children, className = "", style }) => (
   <div className={`bp-label ${className}`} style={style}>
@@ -126,31 +124,31 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
       <div className="bp-zone" style={{ left: len(zoneLeft), right: len(rooms.fieldRight - 0.12), top: len(SOLDIER_TOP - 0.14), bottom: len(0.3) }}><span>場</span></div>
       {showsFogZone && <div className="bp-zone" style={{ left: len(rooms.fogLeft), width: len(1.25), top: len(SOLDIER_TOP - 0.14), height: len(1.65) }}><span>フォグ</span></div>}
 
-      {/* 切札。ライフの下に差し込み、半分を場の側に出す */}
+      {/* 切札。横向きでライフの下に差し込み、端を場の側に出す。ボタンは、下の札とライフに隠れない、見えている所だけ */}
       <div data-testid={`player-board-trumps-${playerKey}`}>
         {trumps.map((unit, i) => {
           const trump = describeTrump(unit);
           const marker = markers?.get(unit.unitId);
           const isSelectable = Boolean(marker && onUnitClick);
           const chips = fogsOn(allPlayersFog, unit);
+          const isCovered = i < trumps.length - 1;
           return (
             <button
               key={i}
               type="button"
               data-testid={`trump-card-${i}`}
+              data-anchor={`unit:${unit.unitId}`}
               data-face={trump.isFaceUp ? "up" : "down"}
               aria-label={trumpLabel(trump)}
               className={`bp-spot bp-trump ${isSelectable ? "bp-selectable" : ""} ${marker?.isSelected ? "bp-selected" : ""}`}
-              style={{ right: len(0.15 + TRUMP_PEEK), top: len(SOLDIER_TOP - 0.08 + i * TRUMP_STEP), zIndex: i + 1 }} // 名前が、隣の兵士の札に隠れないように、場の札より上
+              style={{ right: len(1.15), top: len(SOLDIER_TOP + i * TRUMP_STEP), width: len(TRUMP_PEEK), height: len(isCovered ? TRUMP_STEP : 1), zIndex: i + 1 }} // 名前が、隣の兵士の札に隠れないように、場の札より上
               onClick={() => (isSelectable ? onUnitClick!(unit.unitId) : onOpen({ kind: "trump", playerKey, unitId: unit.unitId }))}
             >
               <PlayingCard card={trump.isFaceUp ? trump.cards[0] : undefined} owner={playerKey} />
-              {/* 矢印は、下の切札やライフに隠れない、見えている所を指す */}
-              <span className="bp-trump-anchor" data-anchor={`unit:${unit.unitId}`} />
               {marker && <SelectionBadge marker={marker} />}
-              <span className="bp-label bp-trump-name">
+              <span className={`bp-label bp-trump-name ${isCovered ? "bp-trump-name-up" : ""}`}>
                 {trump.isFaceUp ? (
-                  <span className="bp-tag">{trump.name}</span>
+                  <span className="bp-tag">{trump.name} <span className="bp-tag-card"><RichCardText text={trump.cardText} /></span></span>
                 ) : (
                   <>
                     <span className="bp-tag">{trump.cardText ? <>伏 <span className="bp-tag-card"><RichCardText text={trump.cardText} /></span></> : "裏切札"}</span>
