@@ -97,6 +97,11 @@ function useOfSelection({ source }: Request): string | undefined {
   return uses.size === 1 ? [...uses][0] : undefined;
 }
 
+/** ライフの一番上から何枚かを見て、その中から選ぶ命令か（援軍） */
+const looksAtTop = ({ source }: Request): boolean =>
+  source.type === "EFFECT_RESOLUTION" && Boolean(source.sourceActionId) &&
+  effectStepsOf(source.sourceActionId!).some(([name, args]) => name === source.effectStepId && args.top !== undefined);
+
 /** 何をいくつ選ぶか。書くことがなければ undefined */
 function describeWhatToChoose(request: Request): string | undefined {
   const search = cardSearchOf(request);
@@ -124,6 +129,10 @@ function describeWhatToChoose(request: Request): string | undefined {
   };
   const count = Math.max(...counts);
   const isOptional = counts.includes(0);
+  if (looksAtTop(request)) {
+    const seen = new Set(cards.flatMap((e) => e.selectedValues ?? []));
+    return `ライフの一番上から見た${seen.size}枚から、${use ?? ""}カードを${count}枚選びます。見たカードは、相手には見えません。`;
+  }
   const isFromHand = isAllFrom(me?.handCards);
   if (isFromHand && use === "捨てる") return `自分の手札を${count}枚${isOptional ? "捨ててもよい" : "捨てます"}。`;
   const from = isFromHand ? "自分の手札から" : isAllFrom(me?.grave) ? "自分の墓地から" : "";

@@ -1,6 +1,6 @@
 /**
- * 選べる切札は24枚（act-frame.yaml の切札のうち、今ある分。#734・#736・#739・#741・#743・#746・#748）。276通りのどの組でも、同じように始めて遊べること。
- * 公式：frame.yaml のエクストラ「始め方」。切札は1人2枚。
+ * 能力やアクションのある切札（act-frame.yaml の切札のうち、今ある分）の、どの2枚の組でも、同じように始めて遊べること。
+ * 未割当の切札（#672）は、相手のもう1枚と、最後の1組で確かめる。公式：frame.yaml のエクストラ「始め方」。切札は1人2枚。
  */
 import { describe, expect, it } from "vitest";
 import { iterateZoneCards } from "../../domain/rules/PlayerZones";
@@ -17,18 +17,21 @@ import { ScenarioDefinitionV1 } from "../../domain/scenario/ScenarioTypes";
 import { buildPlaytestShareUrl, parsePlaytestShareUrl } from "../../ui/playtest/PlaytestShareUrl";
 import { decodeScenarioDefinitionV1FromUrlParam, encodeScenarioDefinitionV1ToUrlParam } from "../../ui/scenario/ScenarioShareUrl";
 import { card, catalog, chooseCards, extraFrame, fullRulePackage, startExtra, waiting } from "../fixtures/extraOpening/extraMatch";
+import { TRUMP_CARDS } from "../fixtures/extraOpening/trumpCards";
 import { extraRules } from "../rules-vnext/extraGame";
 
-const TRUMPS = ["SA", "S2", "S3", "S4", "S5", "S7", "SJ", "SK", "H3", "H7", "H8", "HJ", "HK", "DA", "D3", "D5", "D8", "D9", "C4", "C5", "C7", "C8", "C9", "CJ"];
+const TRUMPS = TRUMP_CARDS.map((t) => t.code);
 const PAIRS = TRUMPS.flatMap((a, i) => TRUMPS.slice(i + 1).map((b) => [a, b] as const));
+/** 能力もアクションもない札どうし */
+const UNASSIGNED = ["S6", "HQ"] as const;
 const toCard = (code: string) => card(code[0], code.slice(1));
 /** 相手には、重ならない組を持たせる */
 const otherPair = (pair: readonly string[]) => TRUMPS.filter((t) => !pair.includes(t)).slice(0, 2);
 const codes = (session: GameSession, seat: "p1" | "p2") => session.state.players[seat].trumps.map((u: any) => `${u.cards[0].suit}${u.cards[0].rank}`);
 
-it("276通りある", () => expect(PAIRS).toHaveLength(276));
+it("24枚で始めた（#748）ときより、減っていない", () => expect(TRUMPS.length).toBeGreaterThanOrEqual(24));
 
-describe.each(PAIRS)("%s と %s", (...pair) => {
+describe.each([...PAIRS, UNASSIGNED])("%s と %s", (...pair) => {
   const foePair = otherPair(pair);
   const selections = chooseCards(pair.map(toCard), foePair.map(toCard));
 
@@ -90,10 +93,10 @@ describe.each(PAIRS)("%s と %s", (...pair) => {
   });
 });
 
-it("自動で選ぶとき（AI の席、大量の対戦）は、種によって276通りのどれにもなる", () => {
+it("自動で選ぶとき（AI の席、大量の対戦）は、種によって、能力やアクションのある切札の、どの組にもなる。未割当の切札は選ばない", () => {
   const context = { setup: extraFrame.setup!, deckProfile: SimulatorDeckProfileResolver.resolveDeckProfile(extraFrame, "mast-extra"), components: extraRules.components };
   const seen = { p1: new Set<string>(), p2: new Set<string>() };
-  for (let matchSeed = 1; matchSeed <= 3500; matchSeed++) {
+  for (let matchSeed = 1; matchSeed <= PAIRS.length * 13; matchSeed++) {
     const { trumpSelections } = selectPreGameCardsAutomatically({ ...context, matchSeed });
     for (const seat of ["p1", "p2"] as const) seen[seat].add(trumpSelections![seat]!.map((c) => `${c.suit}${c.rank}`).sort().join());
   }

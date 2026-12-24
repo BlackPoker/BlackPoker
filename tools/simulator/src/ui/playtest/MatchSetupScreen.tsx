@@ -124,6 +124,7 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
       kind,
       count: getRequiredCount(kind, selectedEnvOpt?.setupRequirements),
       isSelectable: kind.isSelectable && ((candidate: PreGameCardCandidate) => kind.isSelectable!(candidate, components)),
+      isPreferred: kind.isPreferred && ((candidate: PreGameCardCandidate) => kind.isPreferred!(candidate, components)),
       ...readPreGameSelectionProps(selectionProps, kind.field),
     }))
     .filter(({ count }) => count > 0);

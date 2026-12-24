@@ -25,6 +25,7 @@ import {
   attempt, BOTH, card, catalog, chooseCards, extraFrame, fullRulePackage, startExtra, startWithFirst, submit, waiting,
 } from "../fixtures/extraOpening/extraMatch";
 import { addTrumps } from "../fixtures/extraOpening/moreTrumps";
+import { OTHER_CARDS, TRUMP_CARDS } from "../fixtures/extraOpening/trumpCards";
 
 const messageOf = (overrides: any) => attempt(overrides).setupNotice?.message;
 const other = (seat: string) => (seat === "p1" ? "p2" : "p1");
@@ -35,10 +36,9 @@ const rulesFor = (full: any = fullRulePackage, frame: any = extraFrame) =>
 const deck = SimulatorDeckProfileResolver.resolveDeckProfile(extraFrame, "mast-extra");
 
 describe("対戦の前に選ぶ切札", () => {
-  const selectable = (rules = rulesFor()) => {
-    const kind = getPreGameCardKinds().find((k) => (k.countField as string) === "trumpCount")!;
-    return enumerateCandidates(deck).filter((c) => kind.isSelectable!(c, rules.components)).map((c) => c.displayLabel).sort();
-  };
+  const kind = getPreGameCardKinds().find((k) => (k.countField as string) === "trumpCount")!;
+  const labels = (isAllowed: typeof kind.isSelectable, rules = rulesFor()) =>
+    enumerateCandidates(deck).filter((c) => isAllowed!(c, rules.components)).map((c) => c.displayLabel).sort();
 
   it("切札2枚、手札3枚、レアカード1枚で、同じ札を2回選べない", () => {
     const chosen = chooseCards(BOTH, BOTH) as any;
@@ -49,16 +49,26 @@ describe("対戦の前に選ぶ切札", () => {
     expect(messageOf(p1("rareCardSelections", [card("C", "9")]))).toMatch(/切札.*重複して選択されています: ♣9/);
   });
 
-  // act-frame.yaml の切札のうち、今ある分（#734・#736・#739・#741・#743・#746・#748）
-  const OFFICIAL = ["♠A", "♠2", "♠3", "♠4", "♠5", "♠7", "♠J", "♠K", "♥3", "♥7", "♥8", "♥J", "♥K", "♦A", "♦3", "♦5", "♦8", "♦9", "♣4", "♣5", "♣7", "♣8", "♣9", "♣J"];
+  // act-frame.yaml の切札のうち、今ある分
+  const OFFICIAL = TRUMP_CARDS.map((t) => t.label);
 
-  it("選べるのは、フレームに入っている表切札だけ。定義を足せば、コードを直さずに選べる", () => {
-    expect(selectable()).toEqual(OFFICIAL.sort());
+  it("どの札でも選べる（#672）。能力やアクションのある切札は、勧める札として分ける。定義を足せば、コードを直さずに勧める札になる", () => {
+    const deckLabels = [...OFFICIAL, ...OTHER_CARDS.map((c) => c.label), "Joker", "Joker (#2)"].sort();
+    expect(labels(kind.isSelectable)).toEqual(deckLabels);
+    expect(labels(kind.isPreferred)).toEqual([...OFFICIAL].sort());
     const more = addTrumps(catalog, fullRulePackage);
-    expect(selectable(rulesFor(more.fullRulePackage, more.frame))).toEqual([...OFFICIAL, "♠6", "♣3", "♥2", "♦2"].sort());
-    const withHeart2 = chooseCards([card("S", "A"), card("H", "2")], BOTH);
-    expect(messageOf(withHeart2)).toMatch(/切札に使えないカードが指定されています: ♥2/);
-    expect(attempt({ ...more, ...withHeart2 }).type).toBe("READY");
+    const rules = rulesFor(more.fullRulePackage, more.frame);
+    expect(labels(kind.isSelectable, rules)).toEqual(deckLabels);
+    expect(labels(kind.isPreferred, rules)).toEqual([...OFFICIAL, ...more.labels].sort());
+    const [added] = more.cards;
+    expect(attempt({ ...more, ...chooseCards([card("S", "A"), added], BOTH) }).type).toBe("READY");
+  });
+
+  it("未割当の切札がないフレームなら、選べるのは、フレームに入っている表切札だけ", () => {
+    const withoutUnassigned = { ...extraFrame, components: extraFrame.components!.filter((id) => id !== "trump.unassignedTrump") };
+    expect(labels(kind.isSelectable, rulesFor(fullRulePackage, withoutUnassigned))).toEqual([...OFFICIAL].sort());
+    const frames = new Map([...catalog.frames, ["extra", withoutUnassigned]]);
+    expect(messageOf({ catalog: { ...catalog, frames }, ...chooseCards([card("S", "A"), card("S", "6")], BOTH) })).toMatch(/切札に使えないカードが指定されています: ♠6/);
   });
 
   it("選ばずに始めると、分かる文を出して止まる。相手が AI なら、AI の分だけ自動で選ぶ", () => {

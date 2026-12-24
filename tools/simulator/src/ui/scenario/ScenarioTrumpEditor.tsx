@@ -3,7 +3,7 @@ import { CardDefinition } from "../../domain/regulation/RegulationDefinition";
 import { ComponentDefinition } from "../../domain/rules/RulePackage";
 import { ScenarioCardRefV1, ScenarioTrumpV1 } from "../../domain/scenario/ScenarioTypes";
 import { formatCardLabel } from "../../engine/regulation/PreGameCardSelection";
-import { getTrumpFaceUpComponent } from "../../engine/rules/trumpUtils";
+import { getTrumpFaceUpComponent, isNamedTrumpCard } from "../../engine/rules/trumpUtils";
 import { RichCardText } from "../common/RichCardText";
 
 interface ScenarioTrumpEditorProps {
@@ -21,6 +21,7 @@ const keyOf = ({ suit, rank }: ScenarioCardRefV1) => `${suit}${rank}`;
 /**
  * 切札の置き場に置く札を決める欄。
  * 置ける札は、フレームに入っている切札の定義から決まる。切札が増えても、ここは変わらない。
+ * 能力やアクションのある切札を先に、未割当の切札になる札を後に、分けて並べる。
  */
 export const ScenarioTrumpEditor: React.FC<ScenarioTrumpEditorProps> = ({
   trumps,
@@ -34,18 +35,24 @@ export const ScenarioTrumpEditor: React.FC<ScenarioTrumpEditorProps> = ({
 
   /** 切札にできる札と、表にしたときの切札の名前 */
   const trumpNames = useMemo(() => {
-    const names = new Map<string, { readonly card: ScenarioCardRefV1; readonly name: string }>();
+    const names = new Map<string, { readonly card: ScenarioCardRefV1; readonly name: string; readonly isNamed: boolean }>();
     for (const { suit, rank, value } of deckCards) {
-      const component = getTrumpFaceUpComponent({ cards: [{ suit, rank, value }] }, components);
-      if (component) names.set(keyOf({ suit, rank }), { card: { suit, rank }, name: component.name });
+      const card = { suit, rank, value };
+      const component = getTrumpFaceUpComponent({ cards: [card] }, components);
+      if (component) names.set(keyOf(card), { card: { suit, rank }, name: component.name, isNamed: isNamedTrumpCard(card, components) });
     }
     return names;
   }, [deckCards, components]);
   const secretName = components.find((c) => c.type === "trump" && c.unitCondition?.face === "down")?.name ?? "裏向き";
 
-  const usedKeys = new Set(trumps.map((t) => keyOf(t.card)));
-  const candidates = [...trumpNames].filter(([key]) => !usedKeys.has(key));
-  const selected = candidates.find(([key]) => key === selectedKey) ?? candidates[0];
+  // Joker は、デッキに2枚ある
+  const countOf = (cards: readonly ScenarioCardRefV1[], key: string) => cards.filter((c) => keyOf(c) === key).length;
+  const candidates = [...trumpNames].filter(([key]) => countOf(trumps.map((t) => t.card), key) < countOf(deckCards, key));
+  const groups = [
+    { label: "能力やアクションのある切札", cards: candidates.filter(([, { isNamed }]) => isNamed) },
+    { label: "ほかのカード（未割当の切札）", cards: candidates.filter(([, { isNamed }]) => !isNamed) },
+  ].filter(({ cards }) => cards.length > 0);
+  const selected = candidates.find(([key]) => key === selectedKey) ?? groups[0]?.cards[0];
 
   return (
     <div
@@ -68,10 +75,14 @@ export const ScenarioTrumpEditor: React.FC<ScenarioTrumpEditorProps> = ({
               onChange={(e) => setSelectedKey(e.target.value)}
               className="p-1.5 rounded border border-zinc-300 bg-white font-bold"
             >
-              {candidates.map(([key, { card, name }]) => (
-                <option key={key} value={key}>
-                  {`${formatCardLabel(card.suit, card.rank)} ${name}`}
-                </option>
+              {groups.map(({ label, cards }) => (
+                <optgroup key={label} label={label}>
+                  {cards.map(([key, { card, name }]) => (
+                    <option key={key} value={key}>
+                      {`${formatCardLabel(card.suit, card.rank)} ${name}`}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </label>

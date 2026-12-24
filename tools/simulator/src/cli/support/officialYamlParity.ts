@@ -73,7 +73,13 @@ export interface UnsupportedList {
 }
 
 /** わざと違えている所。今は違わなくなった項目が残っていると失敗する */
-export const PARITY_EXCEPTIONS: readonly ParityException[] = [];
+export const PARITY_EXCEPTIONS: readonly ParityException[] = [
+  // 表切札のスクリプトがない札を、表にした切札。作者は使えると答えている（#672）。公式の一覧には、まだない
+  ...["フレーム extra の 切札 trump.unassignedTrump", "trump.unassignedTrump の 定義"].map((line) => {
+    const [target, item] = line.split(" の ");
+    return { target, item, official: "なし", simulator: "あり", reason: "#672 の、公式の文面への反映を待つ" };
+  }),
+];
 
 /**
  * 未対応の一覧。エクストラは作っている途中なので、足したものからここを消す（段の順番は docs/work7a_extra_frame_implementation_plan.md）。
@@ -86,14 +92,12 @@ export const PARITY_UNSUPPORTED: UnsupportedList = {
     // 定義はある。カウンター策士召喚（#673）がそろったら、フレームに入れる
     "summonStrategist", "quickSummonStrategist", "strategistPredict", "strategistRevive",
     // 公式の文面を待つもの（docs/work7a_extra_frame_rule_questions.md の2章）
-    "pursuit", // 追撃：#671
     "retreat", "reckoning", "counterSummonStrategist", "lastDitch", // 休戦、相殺、カウンター策士召喚、悪あがき：#673
-    "summonReinforcement", // 援軍：#674
   ],
   characters: ["strategist"],
   fogs: [],
   trumps: [
-    "h2", "h4", "h5",
+    "h4",
     "d4", "dJ", "c10",
   ],
 };

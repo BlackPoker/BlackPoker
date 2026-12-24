@@ -44,6 +44,7 @@ import {
   moveMatchingTrumpsToGraveHandler,
   moveTrumpToGraveHandler,
   setAllTrumpFaceHandler,
+  setMatchingTrumpFaceHandler,
   setTrumpFaceHandler,
   checkActiveComponentHandler,
   moveCardToTrumpHandler,
@@ -463,20 +464,22 @@ export class CommandRegistry {
   }
 
   /**
-   * 効果の中で、別のアクションをリクエストする（修繕の「装備」）。公式の文が「コストを支払わずにリクエストする」と書くもの。
-   * コストを払わず、手番・チャンス・起動条件も見ない。使った回数にも数えない。リクエストした後は、直接リクエストしたものと同じ（ステージに積まれ、無効にもされる）。
-   * キーカードは、コントローラーの墓地から出す。アクションとキーカードと対象（context.targetComponent）が合うことは、呼ぶ側で確かめておく。
+   * 効果の中で、別のアクションをリクエストする（修繕の「装備」、追撃の「アタック」）。
+   * コストを払わず、手番・チャンス・起動条件も見ない。使った回数にも数えない（回数は、直接のリクエストを受ける createRequest だけが数える）。
+   * リクエストした後は、直接リクエストしたものと同じ（ステージに積まれ、無効にもされる）。
+   * キーカードは、コントローラーの墓地から出す。キーカードのないアクションなら undefined。アクションとキーカードと対象（context.targetComponent）が合うことは、呼ぶ側で確かめておく。
    */
-  requestFromEffect(action: ActionDefinition, keyCard: any, context: CommandContext): ActionRequest {
+  requestFromEffect(action: ActionDefinition, keyCard: any | undefined, context: CommandContext): ActionRequest {
     const { state, playerKey, targetComponent, currentAction, currentRequest } = context;
     const seq = this.takeNextSequence(state);
-    const card = GraveTopCoordinator.removeCardFromGrave(state.players[playerKey], keyCard.id, state, playerKey, context.logRecorder || this.logRecorder);
-    this.dispatchEvent({ type: "cardMoved", payload: { card, fromZone: "grave", toZone: "request", playerKey, requestId: `req-${seq}` } }, context);
+    const card = keyCard && GraveTopCoordinator.removeCardFromGrave(state.players[playerKey], keyCard.id, state, playerKey, context.logRecorder || this.logRecorder);
+    if (card) this.dispatchEvent({ type: "cardMoved", payload: { card, fromZone: "grave", toZone: "request", playerKey, requestId: `req-${seq}` } }, context);
+    const keyCards = card ? [card] : [];
     return this.issueRequest(
       action,
-      { ...context, targetComponent, targetRequest: undefined, targetPlayerKey: undefined, keyCard: card, keyCards: [card], keyUnit: undefined },
+      { ...context, targetComponent: action.targets?.length ? targetComponent : undefined, targetRequest: undefined, targetPlayerKey: undefined, keyCard: card, keyCards, keyUnit: undefined },
       seq,
-      [card],
+      keyCards,
       { requestedBy: { actionId: currentAction!.id, requestId: currentRequest!.id } }
     );
   }
@@ -1520,6 +1523,7 @@ export class CommandRegistry {
     this.register("createFog", createFogHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("setTrumpFace", setTrumpFaceHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter));
     this.register("setAllTrumpFace", setAllTrumpFaceHandler(this.abilityEvaluator, this.effectInterpreter));
+    this.register("setMatchingTrumpFace", setMatchingTrumpFaceHandler(this.abilityEvaluator, this.effectInterpreter));
     this.register("moveTrumpToGrave", moveTrumpToGraveHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("moveMatchingTrumpsToGrave", moveMatchingTrumpsToGraveHandler(this.effectInterpreter));
     this.register("checkActiveComponent", checkActiveComponentHandler());

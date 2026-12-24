@@ -51,7 +51,9 @@ function rulesOf(component: ComponentDefinition | undefined): RuleText[] {
   // 切札とアクションは同じ名前のことがあるので（蘇生など）、「蘇生：なし」と並べない
   const own = ability && ability !== NO_ABILITY ? [{ name: component.name, text: ability }] : [];
   const used = (component.actions ?? []).map((id) => actions.find((a) => a.id === id)).filter((a) => a !== undefined);
-  return [...own, ...used.map((a) => ({ name: a.name, text: a.text?.effect, trigger: a.text?.trigger }))];
+  const rules = [...own, ...used.map((a) => ({ name: a.name, text: a.text?.effect, trigger: a.text?.trigger }))];
+  // 未割当の切札。何も出ないと、中身が分からないのか、何もないのかが見分けられない
+  return rules.length > 0 ? rules : [{ name: component.name, text: "能力も、使えるアクションもありません。" }];
 }
 
 /** この種類の兵士をキーユニットにして使うアクション（転生召喚など）。「♠の兵士」のように、種類で決まらないものは、切札からの能力（grantedLabels）で分かる */

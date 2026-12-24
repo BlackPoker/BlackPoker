@@ -106,6 +106,8 @@ export interface RequestView {
   readonly definitionOwner?: string;
   readonly keyCards?: readonly CardView[];
   readonly target?: TargetView;
+  /** ほかのアクションの効果でリクエストされたとき（追撃のアタック）の、そのアクション */
+  readonly requestedByActionId?: string;
 }
 
 export interface GameEventView {

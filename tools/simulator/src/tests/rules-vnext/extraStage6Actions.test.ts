@@ -582,14 +582,17 @@ describe("効果の中で別のアクションをリクエストする命令", (
     expect(() => choose(session, "JJoker")).toThrow(/キーカードが要求される条件を満たしていません.*fail-closed/);
   });
 
-  it("リクエストできないアクションなら、止まる（回数の制限があるアタック）", () => {
-    expect(() => start("action.attack", "S5", ["S9", "C4"])).toThrow(/効果の中でリクエストできないアクションです.*fail-closed/);
+  // アタックは、追撃でリクエストできるようになった（#671）ので、例をサーチに替えた
+  it("リクエストできないアクションと、対象のないアクションなら、止まる", () => {
+    expect(() => start("action.search", "S5", ["S9", "C4"])).toThrow(/効果の中でリクエストできないアクションです.*fail-closed/);
+    expect(() => start("action.attack", "S5", ["S9", "C4"])).toThrow(/対象のないアクションです.*fail-closed/);
   });
 
-  it("リクエストできるのは、直接・通常で、キーカードが1枚の、キーユニットも回数の制限もないアクションだけ", () => {
+  it("対象のあるアクションでリクエストできるのは、直接・通常で、キーカードが1枚の、キーユニットのないものだけ。回数の制限は、直接のリクエストだけを数えるとき（#671）だけ", () => {
     const mount = definition("action.mountSoldier") as any;
     const { key: _, ...withoutKey } = mount;
     expect(isRequestableFromEffect(mount)).toBe(true);
+    expect(isRequestableFromEffect({ ...mount, request: { ...mount.request, usageLimit: { scope: "turn", max: 1, counts: "direct" } } })).toBe(true);
     for (const other of [
       { ...mount, request: { ...mount.request, trigger: "triggered" } },
       { ...mount, request: { ...mount.request, speed: "immediate" } },

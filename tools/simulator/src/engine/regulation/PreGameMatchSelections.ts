@@ -78,6 +78,7 @@ export function pickKindAutomatically(
   selections: PreGameSelections,
   seat: PreGameSeat
 ): readonly CardOccurrenceSelection[] {
+  const conditions = [kind.isSelectable, kind.isPreferred].filter((isAllowed) => isAllowed !== undefined);
   return kind.pickAutomatically({
     deckProfile: context.deckProfile,
     count: getRequiredCount(kind, context.setup),
@@ -86,7 +87,7 @@ export function pickKindAutomatically(
       .flatMap(({ field }) => selections[field]?.[seat] ?? []),
     matchSeed: context.matchSeed,
     seat,
-    isSelectable: kind.isSelectable && ((candidate) => kind.isSelectable!(candidate, context.components)),
+    isSelectable: conditions.length > 0 ? (candidate) => conditions.every((isAllowed) => isAllowed(candidate, context.components)) : undefined,
   });
 }
 

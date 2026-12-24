@@ -18,6 +18,8 @@ export interface PreGameCardPanelStyle {
   readonly afterConfirmed: string;
   /** Player A が選び終わって、隠したものの名前 */
   readonly protectedName: string;
+  /** 使ってよいが勧めない札（`isPreferred` でないもの）を、分けて並べる所の見出し */
+  readonly otherCardsTitle?: string;
   /** 足りないときに出す案内 */
   readonly hint: (selected: number, required: number) => string | undefined;
   readonly colors: {
@@ -43,6 +45,7 @@ export const PRE_GAME_CARD_PANELS: Record<PreGameSelectionField, PreGameCardPane
     purpose: "切札として伏せるカード",
     afterConfirmed: "2枚とも伏せて始まり、先攻が決まった後に1枚を選んで表にします",
     protectedName: "切札",
+    otherCardsTitle: "ほかのカード（表にしても、能力もアクションもない「未割当の切札」になります）",
     hint: (selected, required) => (selected < required ? `（あと ${required - selected} 枚選択してください）` : undefined),
     colors: {
       card: "border-amber-300 bg-amber-50",

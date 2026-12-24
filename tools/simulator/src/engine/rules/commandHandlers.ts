@@ -373,7 +373,7 @@ export function deployTopCardsAsUnitsHandler(effectInterpreter: EffectInterprete
 }
 
 /**
- * deploySelectedCardsAsUnits: 効果で選択されたカード（例: 墓地物理カード）を
+ * deploySelectedCardsAsUnits: 効果で選択されたカード（墓地かライフの物理カード）を
  * 指定コンポーネント（character.soldier 等）のユニットとしてフィールドへ配置する。
  */
 export function deploySelectedCardsAsUnitsHandler(effectInterpreter: EffectInterpreter): CommandHandler {
@@ -416,7 +416,7 @@ export function deploySelectedCardsAsUnitsHandler(effectInterpreter: EffectInter
     }
 
     const fromZone = args.fromZone || "grave";
-    if (fromZone !== "grave") {
+    if (fromZone !== "grave" && fromZone !== "life") {
       throw new Error(`deploySelectedCardsAsUnits: 未対応の fromZone です: '${fromZone}'`);
     }
 
@@ -427,8 +427,8 @@ export function deploySelectedCardsAsUnitsHandler(effectInterpreter: EffectInter
     if (!Array.isArray(targetPlayer.field)) {
       throw new Error("deploySelectedCardsAsUnits: 対象プレイヤーのフィールド領域が不正です (field missing or not array)");
     }
-    if (!Array.isArray(targetPlayer.grave)) {
-      throw new Error("deploySelectedCardsAsUnits: 対象プレイヤーの墓地領域が不正です (grave missing or not array)");
+    if (!Array.isArray(targetPlayer[fromZone])) {
+      throw new Error(`deploySelectedCardsAsUnits: 対象プレイヤーの領域が不正です (${fromZone} missing or not array)`);
     }
 
     const rawSelection = context.selections?.[selectionId];
@@ -457,15 +457,16 @@ export function deploySelectedCardsAsUnitsHandler(effectInterpreter: EffectInter
       return;
     }
 
-    // 存在確認およびコンポーネント解決・事前検証 (全カードが墓地に実在し、Unit Condition を満たすことを確認)
-    // 墓地操作（removeCardFromGrave）前に全件検証し、失敗時は墓地を一切変更しない (all-or-nothing fail-closed)
+    // 存在確認およびコンポーネント解決・事前検証 (全カードが出す前の場所に実在し、Unit Condition を満たすことを確認)
+    // 札を抜く前に全件検証し、失敗時は何も変更しない (all-or-nothing fail-closed)
     const deploymentPlans: { card: any; compDef: any }[] = [];
     for (const cardId of selectedCardIds) {
-      const location = findPhysicalCardInGrave(targetPlayer.grave, cardId);
-      if (!location) {
+      const card = fromZone === "grave"
+        ? findPhysicalCardInGrave(targetPlayer.grave, cardId)?.card
+        : ZoneCardResolver.resolveCanonicalCardById(targetPlayer.life, cardId, "life");
+      if (!card) {
         throw new Error(`deploySelectedCardsAsUnits: 選択されたカード (${cardId}) が墓地に存在しません (stale selection fail-closed)`);
       }
-      const card = location.card;
       let targetCompDef: any;
       if (explicitCompDef !== undefined) {
         targetCompDef = explicitCompDef;
@@ -499,13 +500,9 @@ export function deploySelectedCardsAsUnitsHandler(effectInterpreter: EffectInter
     for (let i = 0; i < deploymentPlans.length; i++) {
       const { card, compDef: unitCompDef } = deploymentPlans[i];
       const cardId = card.id;
-      const removedCard = GraveTopCoordinator.removeCardFromGrave(
-        targetPlayer,
-        cardId,
-        context.state,
-        targetPlayerKey,
-        context.logRecorder
-      );
+      const removedCard = fromZone === "grave"
+        ? GraveTopCoordinator.removeCardFromGrave(targetPlayer, cardId, context.state, targetPlayerKey, context.logRecorder)
+        : ZoneCardResolver.removeCanonicalCardById(targetPlayer.life, cardId, "life");
 
       const newUnit = buildFieldUnitFromComponent({
         unitId: createUnitId(context.state, targetPlayerKey),
@@ -520,12 +517,12 @@ export function deploySelectedCardsAsUnitsHandler(effectInterpreter: EffectInter
 
       targetPlayer.field.push(newUnit);
 
-      // cardMoved イベントを発行 (from: grave, to: field)
+      // cardMoved イベントを発行 (from: grave か life, to: field)
       const event = {
         type: "cardMoved",
         payload: {
           card: removedCard,
-          fromZone: "grave",
+          fromZone,
           toZone: "field",
           playerKey: targetPlayerKey,
           targetUnitId: newUnit.unitId,
@@ -1663,6 +1660,7 @@ function resolveMoveSourceZone(player: any, zones: readonly string[], cardRef: a
  * moveCard: カードのゾーン間移動
  * from に配列を指定すると、選択したカードがあるゾーンから移動します (例: パック開封の [pack, rare])。
  * ライフへ移すときは、position で一番上か一番下か（省くと一番下）を決めます (例: 先読み)。
+ * fromPosition: top と書くと、カードを選ばずに、ライフの一番上の1枚を動かします。なければ何もしません (例: 援軍の残りの1枚)。
  */
 export function moveCardHandler(effectInterpreter?: EffectInterpreter): CommandHandler {
   return (args, context) => {
@@ -1674,6 +1672,10 @@ export function moveCardHandler(effectInterpreter?: EffectInterpreter): CommandH
     if (!player) throw new Error(`プレイヤーが見つかりません: ${playerKey}`);
 
     let cardToMove = resolveSelectionCard(args.card ?? args.target, context.selections);
+    if (args.fromPosition === "top" && args.from === "life" && cardToMove === undefined) {
+      cardToMove = player.life?.[0];
+      if (!cardToMove) return;
+    }
 
     let fromZone = args.from;
     if (Array.isArray(fromZone)) {

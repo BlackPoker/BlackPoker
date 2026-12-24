@@ -44,7 +44,7 @@ components:
     abilities:
       - preventTargeting: {}
       # 「自分のターンに可能な限りアタックアクションをリクエストし、巨人がチャージ状態の場合、アタッカーに指定する。」
-      # 作者の答え（Q-013）と、アタックした後の扱い（U-02）は、engine/rules/requiredActions.ts に書いてある
+      # 作者の答え（Q-013）と、アタックした後の扱い（U-02。もりくまの回答、2026-12-24）は、engine/rules/requiredActions.ts に書いてある
       - requireAction:
           actionId: action.attack
           selection: attackers

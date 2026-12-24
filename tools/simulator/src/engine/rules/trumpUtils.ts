@@ -1,5 +1,5 @@
 import { ComponentDefinition } from "../../domain/rules/RulePackage";
-import { matchesUnitCondition, resolveComponentForUnit } from "./characterUtils";
+import { findMatchingComponents, resolveComponentForUnit } from "./characterUtils";
 import type { PlacedUnit } from "./unitLookup";
 
 /**
@@ -31,7 +31,7 @@ export function describeTargetUnit({ unit, zone }: PlacedUnit, components: reado
 }
 
 /**
- * 切札の置き場のユニットを表にしたら、どの切札になるか。スクリプトのない札なら undefined。
+ * 切札の置き場のユニットを表にしたら、どの切札になるか。個別の切札がない札は「未割当の切札」。それもフレームになければ undefined。
  * 裏向きの切札の中身なので、持ち主のほかには見せない。
  */
 export function getTrumpFaceUpComponent(
@@ -39,5 +39,11 @@ export function getTrumpFaceUpComponent(
   components: readonly ComponentDefinition[] = []
 ): ComponentDefinition | undefined {
   if (!Array.isArray(unit?.cards) || unit.cards.length === 0) return resolveTrumpComponent(unit, components);
-  return components.find((c) => matchesUnitCondition(c, { cards: unit.cards, face: "up", zone: "trump", componentType: "trump" }));
+  return findMatchingComponents(components, { cards: unit.cards, face: "up", zone: "trump", componentType: "trump" })[0];
+}
+
+/** 表にすると、能力やアクションのある個別の切札になる札か（どれでもない札は「未割当の切札」になる） */
+export function isNamedTrumpCard(card: unknown, components: readonly ComponentDefinition[]): boolean {
+  const component = getTrumpFaceUpComponent({ cards: [card] }, components);
+  return component !== undefined && !component.unitCondition?.otherwise;
 }

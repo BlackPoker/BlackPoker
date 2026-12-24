@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { AbilityEvaluator } from "../../engine/rules/AbilityEvaluator";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { TriggerResolver } from "../../engine/rules/TriggerResolver";
+import { resolveTrumpComponent } from "../../engine/rules/trumpUtils";
 import { SemanticFingerprintCalculator } from "../../engine/ai/SemanticFingerprintCalculator";
 import { GameSession } from "../../engine/session/GameSession";
 import { requestText } from "../decision/hiddenIdLeak";
@@ -41,11 +42,14 @@ describe("切札は、表裏とカードから決まる", () => {
     expect(has(session, "damageJudgeModifier", "p1")).toBe(true);
   });
 
-  it("表向きなのに当てはまる切札がなければ、エラーで止まる（#672 が決まるまで、スクリプトのない札は切札にしない）", () => {
+  it("表向きで、個別の切札に当てはまらない札は、能力のない「未割当の切札」になる（#672）。その定義もなければ、エラーで止まる", () => {
     const session = extraGame(1, { p1: ["-H6"], p2: [] });
     expect(has(session, "damageJudgeModifier", "p1")).toBe(false); // 裏なら、どの札でも裏切札
     session.state.players.p1.trumps[0].face = "up";
-    expect(() => has(session, "damageJudgeModifier", "p1")).toThrow(/コンポーネント定義が存在しません/);
+    expect(has(session, "damageJudgeModifier", "p1")).toBe(false);
+    const without = extraRules.components.filter((c) => c.id !== "trump.unassignedTrump");
+    expect(resolveTrumpComponent(session.state.players.p1.trumps[0], extraRules.components)?.name).toBe("未割当の切札");
+    expect(() => resolveTrumpComponent(session.state.players.p1.trumps[0], without)).toThrow(/コンポーネント定義が存在しません/);
   });
 
   it.each(["p1", "p2"])("誘発条件の「自分の表切札に「要塞」があり」も、カードで見る（持ち主 %s）", (owner) => {

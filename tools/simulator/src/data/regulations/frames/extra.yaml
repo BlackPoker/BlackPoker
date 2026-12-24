@@ -37,9 +37,13 @@ actions:
   # ♠K 魔王
   - action.summonDarkLord
   - action.darkWhisper
+  # ♡2 援軍
+  - action.summonReinforcement
   # ♡3 誘惑
   - action.allure
   - action.quickSoldierSummonH
+  # ♡5 追撃
+  - action.pursuit
   # ♡7 ファントム
   - action.phantomReverse
   - action.illusion
@@ -82,7 +86,7 @@ actions:
   - action.quickSummonKnight
   - action.knightSweep
   - action.knightRevive
-# フォグと、2枚組の兵士と、切札。切札に選べる札は、ここにある表切札の札だけ
+# フォグと、2枚組の兵士と、切札。どの札でも切札に選べる。ここに個別の表切札がない札は、表にすると trump.unassignedTrump になる
 components:
   - fog.closeFog
   - character.reanimator
@@ -91,6 +95,7 @@ components:
   - character.darklord
   - character.giant
   - trump.secretTrump
+  - trump.unassignedTrump
   - trump.revolution
   - trump.s2
   - trump.s3
@@ -99,7 +104,9 @@ components:
   - trump.s7
   - trump.sJ
   - trump.sK
+  - trump.h2
   - trump.h3
+  - trump.h5
   - trump.h7
   - trump.h8
   - trump.hJ

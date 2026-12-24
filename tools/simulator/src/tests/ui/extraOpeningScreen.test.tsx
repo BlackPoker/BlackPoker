@@ -13,6 +13,7 @@ import { ReplayViewerModal } from "../../ui/replay/ReplayViewerModal";
 import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { idsIn } from "../decision/hiddenIdLeak";
 import { openPlaytest, textOf, useStoppedClock } from "../fixtures/extraOpening/playtestScreen";
+import { OTHER_CARDS, TRUMP_CARDS } from "../fixtures/extraOpening/trumpCards";
 
 useStoppedClock();
 
@@ -121,10 +122,19 @@ describe("画面から始めて、1ターン目に入る", () => {
     }
   });
 
-  it("選べる切札は、フレームにある表切札だけ。選び終わるまで始められず、理由が出る。先に選んだ札は、後の欄で選べない", async () => {
+  it("能力やアクションのある切札が先に並び、ほかの札は、その下の、畳んだ欄から選べる（#672）。選び終わるまで始められず、理由が出る。先に選んだ札は、後の欄で選べない", async () => {
     const s = await open("?preview=mast");
     await s.call(() => s.setup().onSelectEnvironment("official:mast-extra"));
-    expect(s.candidates("trump").sort()).toEqual(["♠A", "♠2", "♠3", "♠4", "♠5", "♠7", "♠J", "♠K", "♥3", "♥7", "♥8", "♥J", "♥K", "♦A", "♦3", "♦5", "♦8", "♦9", "♣4", "♣5", "♣7", "♣8", "♣9", "♣J"].sort());
+    const others = s.root.findByProps({ "data-testid": "trump-other-candidates" });
+    const cardsIn = (node: typeof others) => node.findAll((n) => n.type === "button" && n.props["data-testid"] === "trump-candidate-card" && !n.props.disabled).map((n) => n.props["aria-label"]);
+    expect(cardsIn(others)).toEqual([...OTHER_CARDS.map((c) => c.label), "Joker", "Joker (#2)"]);
+    expect(s.candidates("trump")).toEqual([...TRUMP_CARDS.map((c) => c.label), ...cardsIn(others)]);
+    expect([others.type, others.props.open, textOf(others.findByType("summary"))]).toEqual(["details", undefined, "ほかのカード（表にしても、能力もアクションもない「未割当の切札」になります）"]);
+    expect(s.root.findAllByProps({ "data-testid": "scenario-other-candidates" })).toEqual([]); // 手札とレアカードは、分けない
+    // 欄を畳んでも、選んだ札が分かる
+    await s.pick("trump", "♠6");
+    expect(textOf(s.root.findByProps({ "data-testid": "trump-other-candidates" }).findByType("summary"))).toMatch(/選択中: ♠6$/);
+    await s.pick("trump", "♠6");
     expect(s.canStart()).toBe(false);
     expect(textOf(s.root.findByProps({ "data-testid": "setup-warning-text" }))).toMatch(/切札の選択を完了してください/);
     // 公式の順：切札 → 手札 → レアカード

@@ -430,6 +430,7 @@ export class ObservationFactory {
       definitionOwner: req.definitionOwner,
       keyCards: requestKeyCards,
       target: requestTarget,
+      ...(req.requestedBy && { requestedByActionId: req.requestedBy.actionId }),
     };
   }
 }

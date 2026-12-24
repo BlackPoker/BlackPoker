@@ -67,14 +67,15 @@ export function buildUnitSetSelectionModel(request: Readonly<DecisionRequest>): 
   };
 }
 
-/** だれも選ばずに決めると、どうなるか。使える回数に限りがあるアクションなら、その分を使うことも書く */
-function emptySelectionWarning(source: DecisionRequest["source"]): string {
+/** だれも選ばずに決めると、どうなるか。使える回数に限りがあるアクションなら、その分を使うことも書く（効果でリクエストされた追撃のアタックは、使わない） */
+function emptySelectionWarning({ source, observation }: DecisionRequest): string {
   const choice = source.type === "EFFECT_RESOLUTION" ? source.unitChoice : undefined;
   if (choice && choice.laterCount > 0) return "0体のまま決定すると、この中からは選ばずに、残りを選ぶ画面へ進みます。";
   if (choice && choice.chosenUnitIds.length > 0) return `0体のまま決定すると、前に選んだ${choice.chosenUnitIds.length}体だけに決まります。`;
   const action = getPresentationRules().actions.find((a) => source.type === "EFFECT_RESOLUTION" && a.id === source.sourceActionId);
   const { scope, max } = action?.request?.usageLimit ?? {};
-  const used = scope === "turn" && max === 1 ? "1ターンに1回までなので、このターンはもう使えません。" : "";
+  const isByEffect = source.type === "EFFECT_RESOLUTION" && observation?.stageRequests?.some((r) => r.requestId === source.sourceRequestRef && r.requestedByActionId);
+  const used = scope === "turn" && max === 1 && !isByEffect ? "1ターンに1回までなので、このターンはもう使えません。" : "";
   return `0体のまま決定すると、だれも選ばずに「${action?.name ?? "アクション"}」を解決します。${used}`;
 }
 
@@ -197,7 +198,7 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
 
       {isCurrentValid && selectedIds.length === 0 && (
         <div data-testid="empty-selection-warning" className="text-[11px] font-mono text-amber-700 font-bold">
-          {emptySelectionWarning(request.source)}
+          {emptySelectionWarning(request)}
         </div>
       )}
 

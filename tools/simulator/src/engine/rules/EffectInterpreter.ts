@@ -837,6 +837,9 @@ export class EffectInterpreter {
       cardPool = Array.isArray(player.rareCards) ? [...player.rareCards] : [];
     }
 
+    // 一番上から何枚かだけを見る（例: 援軍）。見ていない札は、条件に合っていても候補にしない
+    if (args.top !== undefined) cardPool = cardPool.slice(0, args.top);
+
     // 候補カードの絞り込み
     return cardPool.filter((card) => {
       // 1. component (例: character.bulwark) 定義からの判定

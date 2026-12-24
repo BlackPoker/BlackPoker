@@ -771,13 +771,14 @@ export class ViewerAwareGameEventFormatter {
       }));
     }
 
-    // 5.35. 手札から、ライフの一番上か一番下を選んで置いた札（先読み）。札の名前は、本人だけが見る
+    // 5.35. 手札から、ライフの一番上か一番下を選んで置いた札（先読み）と、ライフの上から見て、一番下に移した札（援軍）。札の名前は、本人だけが見る
     for (const [index, moved] of (canonicalEvents ?? []).entries()) {
-      if (moved.type !== "card.moved" || !moved.lifePosition || moved.from.kind !== "zone" || moved.from.zone !== "hand") continue;
+      if (moved.type !== "card.moved" || !moved.lifePosition || moved.from.kind !== "zone" || !["hand", "life"].includes(moved.from.zone)) continue;
       at = index;
       const { playerId } = moved.from;
       const card = viewerPlayerId === playerId ? nextState.players?.[playerId]?.life?.find((c: any) => c.id === moved.cardId) : undefined;
-      const text = `${getPlayerName(playerId)} が手札1枚${card ? `（${formatCardCodeDisplay(`${card.suit}${card.rank}`)}）` : ""}をライフの${moved.lifePosition === "top" ? "一番上" : "一番下"}に置きました`;
+      const [from, verb] = moved.from.zone === "hand" ? ["手札", "置き"] : ["ライフの上から見た", "移し"];
+      const text = `${getPlayerName(playerId)} が${from}1枚${card ? `（${formatCardCodeDisplay(`${card.suit}${card.rank}`)}）` : ""}をライフの${moved.lifePosition === "top" ? "一番上" : "一番下"}に${verb}ました`;
       events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", {
         actorPlayerId: playerId as PlayerKey, actorName: getPlayerName(playerId), sourceRequestId: moved.cause?.requestId, flash: { badge: "ライフへ", text },
       }));
