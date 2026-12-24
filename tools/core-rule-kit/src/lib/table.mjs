@@ -64,18 +64,26 @@ const MOVE_NOTES = {
  */
 export function frames(c) {
   const { life, cards } = c.table;
-  const ids = Object.keys(cards);
-  const at = Object.fromEntries(ids.map((id) => [id, cards[id].at]));
+  const ids = Object.keys(cards), at = {}, count = {};
   // 手札、墓地、2人で使うステージは、入った順に並べる。
   const ステージ = [];
   const piles = { A: { 手札: [], 墓地: [], ステージ }, B: { 手札: [], 墓地: [], ステージ } };
-  for (const id of ids) piles[cards[id].owner][at[id]]?.push(id);
-  const count = { A: life.A, B: life.B };
+  /** 始めの盤面に並べる。scene は、table の at と違う場所に置く札。 */
+  const lay = (scene = {}) => {
+    for (const pile of Object.values(piles).flatMap(Object.values)) pile.length = 0;
+    Object.assign(count, life);
+    for (const id of ids) {
+      at[id] = scene[id] ?? cards[id].at;
+      piles[cards[id].owner][at[id]]?.push(id);
+    }
+  };
+  lay();
   const papers = Object.keys(PAPERS).filter((id) => c.steps.some((s) => paperUse(s, PAPERS[id].names)));
   let last;
 
   return c.steps.map((step, n) => {
     const before = c.steps[n - 1];
+    if (step.scene) lay(step.scene);
     const was = { ...at }, wasRows = rowsOf(before?.stage ?? [], ステージ);
     const moves = Object.entries(step.moves ?? {}), moved = new Set(moves.map(([id]) => id));
     for (const [id, to] of moves) {
@@ -140,8 +148,10 @@ export function frames(c) {
       })),
       text,
       beats: [],
+      ...(step.scene && { scene: true }),
     };
-    frame.beats = last ? beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame, last }) : pointing(step.notes);
+    // 新しい場面では、前の盤面から動かさずに、並べ直した盤面を指して説明する。
+    frame.beats = last && !step.scene ? beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame, last }) : pointing(step.notes);
     last = frame;
     return frame;
   });
@@ -262,6 +272,11 @@ export function tableErrors(c) {
     if (walls.some((far) => far >= walls.length)) bad(owner + " の防壁が、ライフ側から詰まっていません");
   }
   if (c.steps[0].moves) bad("最初の手順では札を動かせません。table の at に書いてください", 0);
+  c.steps.forEach(({ scene, moves }, n) => {
+    if (scene && c.steps.some((s) => Object.values(PAPERS).some(({ names }) => paperUse(s, names)))) bad("アタックとエンドの紙を使う図では、scene はまだ使えません", n);
+    if (scene && moves) bad("新しい場面では札を動かせません。scene に書いてください", n);
+    for (const [id, to] of Object.entries(scene ?? {})) if (!cards[id] || early(cards[id]) || !PLACES.includes(to)) bad(`場面の、知らない札か場所 ${id}: ${to}`, n);
+  });
   const parts = ["ライフ", "墓地", "手札"].flatMap((zone) => [zone + "A", zone + "B"]);
   c.steps.forEach((s, n) => {
     for (const [id, to] of Object.entries(s.moves ?? {})) {
@@ -279,7 +294,7 @@ export function tableErrors(c) {
     if (s.combatPhase && !c.battle) bad("戦闘の組", n);
     for (const [at, note] of Object.entries(s.notes ?? {})) {
       // 空の文は、吹き出しを付けずに動かす。
-      if (![note].flat().every((text) => text === "" || text?.trim()) || !(at in cards || parts.includes(at) || ["mat", "lane-main", "lane-quick", "lane-over", "system", "turn", "chance", "focus", "top"].includes(at) || /^paper-(attack|end)$/.test(at) || cards[at.replace(/^open-/, "")]) || (at === "system" && !s.empty)) bad("吹き出し " + at, n);
+      if (![note].flat().every((text) => text === "" || text?.trim()) || !(at in cards || parts.includes(at) || ["mat", "lane-main", "lane-quick", "lane-over", "lane-no", "system", "turn", "chance", "focus", "top"].includes(at) || /^paper-(attack|end)$/.test(at) || cards[at.replace(/^open-/, "")]) || (at === "system" && !s.empty)) bad("吹き出し " + at, n);
     }
   });
   for (const pair of c.battle ?? []) if (!cards[pair.attacker] || !cards[pair.blocker]) bad("戦闘の組の札");
@@ -289,6 +304,11 @@ export function tableErrors(c) {
   const left = { ...c.table.life };
   const pile = Object.keys(at).filter((id) => at[id] === "ステージ");
   c.steps.forEach((s, n) => {
+    if (s.scene) {
+      for (const id of Object.keys(at)) at[id] = s.scene[id] ?? cards[id].at;
+      Object.assign(left, c.table.life);
+      pile.splice(0, pile.length, ...Object.keys(at).filter((id) => at[id] === "ステージ"));
+    }
     for (const [id, to] of Object.entries(s.moves ?? {})) {
       if (at[id] === to) bad(`${id} は、もう${to}にあります`, n);
       if (at[id] === "ライフ") left[cards[id].owner]--;

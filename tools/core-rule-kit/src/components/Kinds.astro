@@ -1,30 +1,36 @@
 ---
-import { actionList, base } from "../lib/catalog";
+import source from "../../../actionlist/original/act.yaml?raw";
+import short from "../data/actions.json";
+import Player from "./Player.astro";
+import { actionList, base, kinds } from "../lib/catalog";
+import { actions } from "../lib/actions.mjs";
 
-/** アクションの種類の見方。公式のアクションリストと同じ、トリガー、スピード、タイミングの順。lanes は、マットに置ける所（下、上）。 */
-const kinds: { ask: string; when?: string; pair: { name: string; lanes?: number; flow?: "stage" | "straight"; text: string; like: string }[] }[] = [
+/** アクションの種類の見方。順番は、公式のアクションリスト（トリガー、スピード、タイミング）と、src/data/kinds.json の chapters と同じ。lanes は、マットに置ける所（下、上）。 */
+const groups: { ask: string; when?: string; pair: { lanes?: number; flow?: "stage" | "straight"; text: string; like: string }[] }[] = [
   { ask: "だれが起こす？", pair: [
-    { name: "直接", text: "自分でリクエストする。即時でも、フォーカスは、その人を指す。", like: "兵士召喚、カウンター、サーチ" },
-    { name: "誘発", text: "条件を満たすと、自動で起こる。起こっただけでは、フォーカスは動かない。", like: "チャージ、ドロー、世代交代" },
+    { text: "自分でリクエストする。即時でも、フォーカスは、その人を指す。", like: "兵士召喚、カウンター、サーチ" },
+    { text: "条件を満たすと、自動で起こる。起こっただけでは、フォーカスは動かない。", like: "チャージ、ドロー、世代交代" },
   ] },
   { ask: "どう解決する？", pair: [
-    { name: "通常", flow: "stage", text: "ステージに置き、2人ともパスしてから解決する。", like: "兵士召喚、カウンター、ドロー" },
-    { name: "即時", flow: "straight", text: "ステージに置かずに、すぐ解決する。相手は割り込めない。", like: "サーチ、防壁設置、チャージ" },
+    { flow: "stage", text: "ステージに置き、2人ともパスしてから解決する。", like: "兵士召喚、カウンター、ドロー" },
+    { flow: "straight", text: "ステージに置かずに、すぐ解決する。相手は割り込めない。", like: "サーチ、防壁設置、チャージ" },
   ] },
   { ask: "いつ起こせる？", when: "（直接のとき）", pair: [
-    { name: "クイック", lanes: 2, text: "チャンスがあれば、いつでも。一番下にも、その上にも置けるので、割り込める。", like: "カウンター、ダウン、アップ" },
-    { name: "メイン", lanes: 1, text: "自分のターンで、ステージが空のときだけ。だから、いつも一番下。", like: "兵士召喚、アタック、エンド" },
+    { lanes: 2, text: "チャンスがあれば、いつでも。ステージが空でなくても起こせるので、割り込める。", like: "ダウン、アップ、ツイスト" },
+    { lanes: 1, text: "自分のターンで、ステージが空のときだけ。ステージに置くなら、いつも一番下。", like: "兵士召喚、アタック、エンド" },
   ] },
 ];
+const { list } = actions(source, short);
+const parts = kinds.chapters.map(({ name, title, text, example }, i) => ({ name, title, text, at: kinds.steps.findIndex((s) => s.chapter === i), eg: { name: example!, style: list.find((act) => act.name === example)!.style } }));
 ---
 <section id="kinds">
   <h2>アクションの種類の見方</h2>
-  <p>公式のアクションリストには、サーチなら<span class="type">「直接-即時-クイック」</span>のように、種類が書いてあります。3つの言葉が分かれば、動き方が分かります。</p>
-  <div class="kinds">
-    {kinds.map(({ ask, when, pair }) => <div class="kind">
+  <p>公式のアクションリストには、サーチなら<span class="type">「直接-即時-クイック」</span>のように、種類が書いてあります。3つの言葉が分かれば、動き方が分かります。図の上の名前か「動きで見る」を押すと、その種類の動きが見られます。</p>
+  <Player c={kinds} captions={kinds.steps.map((s) => s.caption)} parts={parts} named>
+    {groups.map(({ ask, when, pair }, g) => <div class="kind">
       <h3>{ask}{when && <small>{when}</small>}</h3>
-      {pair.map(({ name, lanes, flow, text, like }) => <div class="card">
-        <b>{name}</b>
+      {pair.map(({ lanes, flow, text, like }, k) => <div class="card" data-type>
+        <b>{kinds.chapters[2 * g + k].name}</b>
         {lanes && <svg viewBox="0 0 150 34" aria-hidden="true">
           <rect class="mat" x="1" y="4" width="148" height="26" /><path class="line" d="M52 7v20" stroke-dasharray="3 3" />
           <rect class="slot on" x="22" y="2" width="22" height="30" rx="3" /><rect class:list={["slot", lanes > 1 && "on"]} x="60" y="2" width="22" height="30" rx="3" />
@@ -37,21 +43,24 @@ const kinds: { ask: string; when?: string; pair: { name: string; lanes?: number;
         </svg>}
         <span>{text}</span>
         <small>例：{like}</small>
+        <button data-watch hidden aria-label={kinds.chapters[2 * g + k].name + "を、動きで見る"}>▶ 動きで見る</button>
       </div>)}
     </div>)}
-  </div>
-  <p class="fine">種類は、<a href={base + "hand/"}>手札から探す</a>（「公式の文」を開いた「種類」）か、公式の<a href={actionList}>アクションリスト</a>で確かめられます。</p>
+    <p class="fine">種類は、<a href={base + "hand/"}>手札から探す</a>（「公式の文」を開いた「種類」）か、公式の<a href={actionList}>アクションリスト</a>で確かめられます。</p>
+  </Player>
 </section>
 <style>
   section { margin-top: 2.5rem; scroll-margin-top: 1rem; }
   h2 { font-size: 1.25rem; }
   section > p { max-width: 60ch; }
-  .kinds { max-width: 60rem; margin: 1rem 0; }
   .kind { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem .6rem; margin-bottom: 1rem; }
   h3 { grid-column: 1 / -1; margin: 0; font-size: 1.05rem; } h3 small { font-weight: normal; }
   .card { display: flex; flex-direction: column; gap: .3rem; margin: 0; padding: .55rem .65rem; border: 1px solid #bdc6bb; border-radius: .5rem; background: #fff; line-height: 1.5; font-size: .95rem; }
+  /* 今、図で見せている種類。 */
+  .card[data-now] { border-color: #d98200; box-shadow: 0 0 0 2px #d98200; }
   .card b { font-size: 1.05rem; color: #31483c; }
   .card small { margin-top: auto; color: #55605a; font-size: .85rem; font-weight: normal; letter-spacing: 0; }
+  .card button { min-height: 40px; padding: .2rem .4rem; border-color: #a8560a; background: #fff; color: #a8560a; font-size: .95rem; }
   svg { display: block; width: 100%; max-width: 190px; height: auto; }
   .mat { fill: #edf1e9; stroke: #bdc6bb; } .line { stroke: #69736b; fill: none; }
   .slot { fill: #fff; stroke: #8b9a8e; stroke-dasharray: 3 2; } .slot.on { fill: #ffd968; stroke: #d98200; stroke-width: 2.5; stroke-dasharray: none; }

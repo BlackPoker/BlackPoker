@@ -32,7 +32,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
       </>)}
     </>)}
     <img class="mat" src={kit + "mat.png"} alt="" data-key="mat" />
-    <span class="lane" data-key="lane-main" /><span class="lane" data-key="lane-quick" /><span class="lane" data-key="lane-over" />
+    <span class="lane" data-key="lane-main" /><span class="lane" data-key="lane-quick" /><span class="lane" data-key="lane-over" /><span class="lane" data-key="lane-no" />
     <span class="system" data-key="system"><b>ルールシステム</b></span>
     <div class="piece focus" data-key="focus"><svg viewBox="0 0 18.742 35.278"><path d="M9.371 0 18.742 17.791H13.637V35.278H5.105V17.791H0z" /></svg>フォーカス</div>
     <div class="piece turn" data-key="turn"><img src={kit + "rally-the-troops.svg"} alt="" />ターン</div>
@@ -79,7 +79,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .kit-board :is(.row, .person, .spot, .zone, .pile, .mat, .lane, .piece, .system, .pair, .paper, .card, .speech, .reply, .note) { position: absolute; }
   .kit-board [data-owner="A"] { --y: var(--a-front); --back: var(--a-back); --color: var(--a-color); --back-side: var(--a-back-side); }
   .kit-board [data-owner="B"] { --y: var(--b-front); --back: var(--b-back); --color: var(--b-color); --back-side: var(--b-back-side); }
-  .kit-board :is(.person, [data-kind="防壁"], [data-place="墓地"], [data-place="手札"], [data-zone="墓地"], [data-zone="手札"])[data-owner] { --y: var(--back); }
+  .kit-board :is(.person, [data-kind="防壁"]:not([data-place="ライフ"]), [data-place="墓地"], [data-place="手札"], [data-zone="墓地"], [data-zone="手札"])[data-owner] { --y: var(--back); }
   .kit-board [data-slot="0"] { --slot: var(--slot-0); }
   .kit-board [data-slot="1"] { --slot: var(--slot-1); }
   .kit-board [data-slot="2"] { --slot: var(--slot-2); }
@@ -91,7 +91,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   /* マットの印字「メイン or クイック」（一番下）と「クイックのみ」（点線から右）の範囲。指して説明するときだけ囲む。 */
   .lane { left: calc(var(--mat-x) + .13 * var(--mat-w)); width: calc(.25 * var(--mat-w)); top: calc(var(--stage-y) - 8.6cqw); height: 17.2cqw; border-radius: .25em; }
   .lane[data-key="lane-quick"] { width: calc(.86 * var(--mat-w)); }
-  .lane[data-key="lane-over"] { left: calc(var(--mat-x) + .395 * var(--mat-w)); width: calc(.595 * var(--mat-w)); }
+  .lane:is([data-key="lane-over"], [data-key="lane-no"]) { left: calc(var(--mat-x) + .395 * var(--mat-w)); width: calc(.595 * var(--mat-w)); }
   /* マットの左端の「ルールシステム」の印字。指して説明するときだけ囲む。 */
   .system { left: calc(var(--mat-x) + .7cqw); top: calc(var(--stage-y) - 8.1cqw); width: 4cqw; height: 16.2cqw; border-radius: .25em; }
   /* 印字は小さくて、チャンスの札を置くと隠れる。カードを配る前の場面では、マットの上に名札を出し、チャンスを持つと、AやBと同じように光らせる。 */
@@ -215,6 +215,9 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   /* 今動いている物と、次に解決する1件を、同じ色の枠で囲む。 */
   .spot[data-live] { z-index: 5; }
   :is(.spot, .system, .lane, .piece, .mat)[data-live], .card:is([data-live], [data-resolving="1"]) .faces > *, .paper:is([data-live], [data-resolving="1"], [data-instant="1"]) .faces > * { box-shadow: 0 0 0 .8cqw var(--mark); }
+
+  /* 今は置けない所には、赤い×を付ける。 */
+  .kit-board .lane[data-key="lane-no"][data-live] { box-shadow: 0 0 0 .8cqw #c22a2a; background: linear-gradient(to top right, #0000 47.5%, #c22a2a 47.5% 52.5%, #0000 52.5%), linear-gradient(to bottom right, #0000 47.5%, #c22a2a 47.5% 52.5%, #0000 52.5%); }
 
   /* 白い吹き出しは人の言葉、黄色い吹き出しは動きの説明。 */
   .speech { z-index: 45; padding: .2em .4em; border: 2px solid var(--color); border-radius: .8em; background: #fff; color: #1d2320; font-size: clamp(12px, 3.7cqw, 19px); white-space: nowrap; }

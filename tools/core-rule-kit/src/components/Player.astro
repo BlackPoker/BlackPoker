@@ -10,10 +10,12 @@ interface Props {
   c: Case | Story;
   /** 手順ごとの短い文 */
   captions: string[];
-  /** 再生の前に、何をするかを見せるまとまり。at は始めの手順の番号。2つ以上なら、まとまりごとに止まる。 */
-  parts: { name: string; at: number; text: string }[];
+  /** 再生の前に、何をするかを見せるまとまり。at は始めの手順の番号。2つ以上なら、まとまりごとに止まる。title は名前の言い換え、eg は例にするアクションと、その種類。 */
+  parts: { name: string; at: number; text: string; title?: string; eg?: { name: string; style: string } }[];
+  /** 番号ではなく、名前で選ぶ。まとまりは、どこから見てもよい。 */
+  named?: boolean;
 }
-const { c, captions, parts } = Astro.props;
+const { c, captions, parts, named } = Astro.props;
 const many = parts.length > 1;
 // 2人が同時に話す手順では、文は、どちらの言葉でもない。
 const by = c.steps.map((s) => s.passBy ?? (s.say?.reply ? undefined : s.say?.by));
@@ -22,21 +24,22 @@ const clip = (text: string) => (voice as Record<string, (string | number)[]>)[te
 const notes = frames(c as Case).flatMap((f) => f.beats.flatMap(({ note }) => note ?? []));
 const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => clip(text)), notes: Object.fromEntries(notes.map((note) => [note, clip(note)])) };
 ---
-<case-player data-clips={JSON.stringify(clips)} data-folder={base + "voice/"}>
+<case-player data-named={named} data-clips={JSON.stringify(clips)} data-folder={base + "voice/"}>
   <div class="movie">
     {many && <div class="chapters">
-      {parts.map(({ name, at }, i) => <button data-at={at} aria-label={`${i + 1} ${name}`}><b>{i + 1}</b><span>{name}</span></button>)}
+      {parts.map(({ name, at }, i) => <button data-at={at} data-name={name} aria-label={named ? name : `${i + 1} ${name}`}>{!named && <b>{i + 1}</b>}<span>{name}</span></button>)}
     </div>}
     <div class="captions" aria-live="polite">
-      {parts.map(({ name }, i) => <p data-title data-off={i ? "" : undefined}>{many ? `${i + 1}．${name}` : "これから見ること"}</p>)}
+      {parts.map(({ name, title }, i) => <p data-title data-off={i ? "" : undefined}>{title ? `${name}：${title}` : many ? `${i + 1}．${name}` : "これから見ること"}</p>)}
       {captions.map((text, i) => <p data-caption data-by={by[i]} data-off><b class="who">{by[i]}</b><span>{!many && <small>{i + 1}/{captions.length}</small>}<span set:html={rich(text)} /></span></p>)}
     </div>
     <div class="view">
       <KitBoard c={c} />
-      {parts.map(({ at, text }, i) => <div class="start" data-part={at} hidden={i > 0}><div>
+      {parts.map(({ name, at, text, eg }, i) => <div class="start" data-part={at} hidden={i > 0}><div>
         <p set:html={rich(text)} />
+        {eg && <p class="eg">例：{eg.name}<span>（{eg.style.split("-").map((word, k) => <>{k > 0 && "-"}{word === name ? <mark>{word}</mark> : word}</>)}）</span></p>}
         <button data-go>▶ 再生する<small data-time /></button>
-        {many && <button class="plain" data-through>止めずに、最後まで見る</button>}
+        {many && !named && <button class="plain" data-through>止めずに、最後まで見る</button>}
       </div></div>)}
     </div>
     <div class="controls">
@@ -53,6 +56,9 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
   /** 音声のファイルの名前と、秒数。 */
   type Clip = [string, number] | null | undefined;
 
+  /** 同じページの、ほかの図。 */
+  const others = (me: CasePlayer) => [...document.querySelectorAll<CasePlayer>("case-player")].filter((player) => player !== me);
+
   class CasePlayer extends HTMLElement {
     private audio = new Audio();
     private timer?: number;
@@ -62,6 +68,10 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
     show!: (i: number) => void;
     /** 再生の前の説明を出す。 */
     open!: (part: number) => void;
+    /** ほかの図を動かしたので、止める。 */
+    halt!: () => void;
+    /** ほかの図で、音で解説するかどうかが変わったので、合わせる。 */
+    listen!: (on: boolean) => void;
     disconnectedCallback() {
       window.clearTimeout(this.timer);
       this.audio.pause();
@@ -72,8 +82,9 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       const list = <T extends HTMLElement>(selector: string) => [...this.querySelectorAll<T>(selector)];
       const board = this.querySelector<HTMLElement>(".kit-board")!, movie = this.querySelector<HTMLElement>(".movie")!;
       const captions = list("[data-caption]"), titles = list("[data-title]"), panels = list("[data-panel]");
-      const chapters = list<HTMLButtonElement>("[data-at]"), covers = list("[data-part]"), at = covers.map((cover) => Number(cover.dataset.part));
+      const chapters = list<HTMLButtonElement>("[data-at]"), cards = list("[data-type]"), covers = list("[data-part]"), at = covers.map((cover) => Number(cover.dataset.part));
       const texts = list<HTMLDetailsElement>("[data-chapter]"), wide = window.matchMedia("(min-width: 900px)");
+      const named = this.hasAttribute("data-named");
       const [prev, play, next] = ["prev", "play", "next"].map((name) => get<HTMLButtonElement>(name));
       const frames = framesOf(board), last = frames.length - 1;
       let playing = false, moving = false, chapter = -1;
@@ -135,12 +146,13 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
         if (now === chapter) return;
         chapter = now;
         chapters.forEach((button, n) => (n === now ? button.setAttribute("aria-current", "step") : button.removeAttribute("aria-current")));
+        cards.forEach((card, n) => card.toggleAttribute("data-now", n === now));
         // 広い画面では、横の説明も、今のまとまりを開く。
         if (wide.matches && follow && texts[now]) texts[now].open = true;
       };
       const label = () => {
         const done = !moving && ready === undefined, part = at.indexOf(this.index + 1);
-        play.textContent = playing ? "❚❚ 止める" : done && this.index === last ? "↺ もう一度" : done && part > 0 ? `▶ ${part + 1}へ進む` : "▶ 再生";
+        play.textContent = playing ? "❚❚ 止める" : done && this.index === last ? `↺ ${named ? chapters[0].dataset.name + "へ戻る" : "もう一度"}` : done && part > 0 ? named ? `▶ ${chapters[part].dataset.name}へ` : `▶ ${part + 1}へ進む` : "▶ 再生";
         // 動いている間は、読み上げを続けて割り込ませない。
         captions[0].parentElement!.setAttribute("aria-live", playing ? "off" : "polite");
       };
@@ -154,7 +166,8 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       });
       const open = (this.open = (part) => {
         stop();
-        show(Math.max(at[part] - 1, 0));
+        // 後ろには、前の手順の盤面を見せる。新しい場面で始まるなら、その盤面を見せる。
+        show(frames[at[part]].scene ? at[part] : Math.max(at[part] - 1, 0));
         ready = part;
         through = auto = false;
         mark(this.index);
@@ -190,6 +203,11 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
         if (moving) show(this.index);
         window.clearTimeout(this.timer);
         rest = ready = undefined;
+        if (frame.scene) {
+          settle(board, frame, false);
+          // まとまりの途中で場面が替わるときは、暗くしてから見せて、続きの動きではないと分かるようにする。
+          if (!at.includes(i)) board.closest(".view")!.animate({ opacity: [1, 1, 0] }, { duration: 700, pseudoElement: "::after" });
+        }
         moving = true;
         mark(i);
         speak(board, frame);
@@ -247,6 +265,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       let auto = false;
       const by = (action: () => void) => () => {
         const used = document.activeElement as HTMLButtonElement;
+        for (const other of others(this)) other.halt();
         action();
         auto = playing;
         label();
@@ -255,9 +274,18 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
         if (this.contains(used) && (used.disabled || !used.offsetParent)) play.focus({ preventScroll: true });
       };
       play.onclick = by(() => (playing ? stop() : start()));
-      prev.onclick = by(() => { stop(); jump(ready === undefined ? this.index - 1 : this.index); });
+      prev.onclick = by(() => { stop(); jump(ready === undefined ? this.index - 1 : at[ready] - 1); });
       next.onclick = by(() => { stop(); if (ready === undefined) go(this.index + 1); else run(at[ready]); });
       chapters.forEach((button, part) => (button.onclick = by(() => { open(part); say(clips.parts[part]); })));
+      this.halt = () => {
+        auto = false;
+        if (playing || moving || talking()) stop();
+      };
+      // 横の説明の「動きで見る」。説明は読んでいるので、すぐに動かす。
+      for (const [part, button] of list<HTMLButtonElement>("[data-watch]").entries()) {
+        button.hidden = false;
+        button.onclick = by(() => { open(part); start(); });
+      }
       for (const button of list("[data-go]")) button.onclick = by(() => { through = false; start(); });
       for (const button of list("[data-through]")) button.onclick = by(() => { through = true; start(); });
       const times = () => covers.forEach((cover, part) => {
@@ -267,7 +295,15 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       // 音で解説するかどうかは、次に開いたページでも覚えておく。覚えられない設定の端末では、毎回選ぶ。
       const KEY = "kit-voice";
       try { voice.checked = localStorage.getItem(KEY) === "1"; } catch {}
+      this.listen = (on) => {
+        voice.checked = on;
+        times();
+      };
       voice.onchange = () => {
+        for (const other of others(this)) {
+          other.halt();
+          other.listen(voice.checked);
+        }
         try { localStorage.setItem(KEY, voice.checked ? "1" : ""); } catch {}
         // 付けたらすぐに、今出ている文を読む。鳴ることが分かり、押したときに一度鳴らさないと後で鳴らせない端末でも、続きが鳴る。
         const note = board.querySelector<HTMLElement>(".note")!, shown = note.hidden ? undefined : clips.notes[note.textContent!];
@@ -308,11 +344,14 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
   .who:empty { display: none; }
   .captions :global(.pip) { padding: 0 .18em .04em; border-radius: .2em; background: #fff; color: #151515; }
   .view { position: relative; isolation: isolate; }
+  .view::after { content: ""; position: absolute; inset: 0; z-index: 1; background: #1d2923; opacity: 0; pointer-events: none; }
   .view :global(.kit-frame) { isolation: isolate; border-top: 0; border-radius: 0 0 .5rem .5rem; }
   /* 再生の前の説明。後ろに、前の手順の盤面が見える。 */
   .start { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: .8rem; border-radius: 0 0 .5rem .5rem; background: #1d2923b0; }
   .start > div { display: grid; justify-items: center; gap: .7rem; width: min(100%, 23rem); padding: 1rem 1.1rem .8rem; border-radius: .6rem; background: #fff; box-shadow: 0 4px 16px #0006; text-align: center; }
   .start p { margin: 0; font-size: 1.08rem; font-weight: bold; line-height: 1.55; text-wrap: pretty; text-align: left; }
+  .start .eg { padding: .35rem .7rem; border-radius: .4rem; background: #edf1e9; font-size: 1rem; }
+  .eg span { display: inline-block; } .eg mark { padding: .1em .3em; border-radius: .25em; background: #ffd968; color: #231c05; }
   .start button { min-height: 50px; padding: .4rem 1.6rem; border-color: #a8560a; border-radius: 2rem; background: #a8560a; font-size: 1.1rem; }
   .start button small { margin-left: .7em; font-size: .8rem; font-weight: normal; letter-spacing: 0; }
   .start .plain { min-height: 36px; padding: .2rem .8rem; border: 0; background: none; color: #31483c; font-size: .88rem; font-weight: normal; text-decoration: underline; text-underline-offset: .25em; }
@@ -328,6 +367,10 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
   .chapters span { display: none; font-size: .9rem; }
   .chapters [aria-current] { flex: 0 0 auto; padding: 0 .7rem; background: #31483c; color: #fff; }
   .chapters [aria-current] span { display: inline; }
+  /* 名前で選ぶときは、いつも全部の名前を見せる。2つずつが、組になっている。 */
+  [data-named] .chapters button { flex: 1 1 auto; padding: 0 .3rem; }
+  [data-named] .chapters button:nth-child(odd):not(:first-child) { margin-left: .4rem; }
+  [data-named] .chapters button span { display: inline; font-weight: bold; letter-spacing: -.03em; }
   /* 狭い画面では、番号を押しやすい幅にする。まとまりの名前は、再生の前の説明の上に出る。 */
   @media (max-width: 374px), (max-height: 500px) and (min-width: 560px) and (max-width: 800px) { .chapters [aria-current] { flex: 1 1 0; padding: 0 .2rem; } .chapters [aria-current] span { display: none; } }
   @media (max-width: 899px) {

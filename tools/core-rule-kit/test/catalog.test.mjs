@@ -184,6 +184,47 @@ test("使ってみる：盤面に食い違いがなく、1本の対戦として�
   assert.ok(1 - cards.eight.face.slice(1) <= 0);
 });
 
+const types = read("../src/data/kinds.json");
+const official = (short = read("../src/data/actions.json")) => actions(readFileSync(new URL("../../actionlist/original/act.yaml", import.meta.url), "utf8"), short).list;
+test("アクションの種類：公式の種類のとおりに動き、どこから見ても場面がそろう", () => {
+  assert.deepEqual(tableErrors(types), []);
+  assert.deepEqual(types.chapters.map(({ name }) => name), ["直接", "誘発", "通常", "即時", "クイック", "メイン"]);
+  // 例にするアクションの、公式の種類（トリガー-スピード-タイミング）に、その名前がある。
+  types.chapters.forEach(({ name, example }, i) => assert.equal(official().find((act) => act.name === example).style.split("-")[i >> 1], name, example));
+  assert.ok(types.steps.every((s) => s.caption.trim() && s.caption.length <= 33) && types.chapters.every(({ text, title }) => text.length <= 60 && title.length <= 14));
+  const all = frames(types), of = (chapter) => types.steps.map((s, n) => ({ ...s, n })).filter((s) => s.chapter === chapter), flow = (chapter) => of(chapter).map((s) => [s.turn, s.chance, s.focus, ...s.stage].join(" "));
+  // どのまとまりも、前から続けずに、新しい場面で始まる。
+  assert.ok(types.chapters.every((_, i) => of(i)[0].scene && of(i).length <= 5));
+  assert.deepEqual(types.chapters.map((_, i) => flow(i)), [
+    ["B A B 兵士召喚", "B A B カウンター 兵士召喚", "B A A カウンター 兵士召喚"],
+    ["A ルールシステム A ダウン", "A ルールシステム A", "A ルールシステム A", "A A A"],
+    ["A A A", "A A A 兵士召喚", "A B A 兵士召喚", "A ルールシステム A 兵士召喚", "A A A"],
+    ["A A A", "A A A", "A A A"],
+    ["B A B 兵士召喚", "B A A ダウン 兵士召喚", "A A A", "A A A ダウン"],
+    ["B A B 兵士召喚", "B A B 兵士召喚", "A A A", "A A A 兵士召喚"],
+  ]);
+  // メインを起こすのは、自分のターンで、ステージが空のときだけ。自分で起こしたら、コストを払う。
+  types.steps.forEach((s, n) => {
+    const act = s.say && s.stage.length > (types.steps[n - 1].stage.length) ? s.stage[0] : s.say && s.instant;
+    if (!act) return;
+    const { style, cost } = official().find(({ name }) => name === act), before = types.steps[n - 1], paid = frames(types)[n].beats.filter(({ note }) => note?.startsWith("コスト：")).length;
+    assert.ok(style.startsWith("直接"), act);
+    if (style.endsWith("メイン")) assert.ok(s.turn === s.say.by && !before.stage.length, act);
+    assert.equal(paid, cost.split("＋").length, act);
+  });
+  // 場面を替えたら、前の場面の札は残らず、ライフも始めの枚数に戻る。
+  for (const n of types.steps.keys()) if (types.steps[n].scene) {
+    assert.deepEqual([all[n].text["ライフA"], all[n].text["ライフB"]], ["ライフ 8", "ライフ 8"]);
+    for (const [id, card] of Object.entries(types.table.cards)) assert.equal(places(all[n])[id], types.steps[n].scene[id] ?? card.at, id);
+    assert.ok(all[n].beats.every(({ set }) => !Object.keys(set).length));
+  }
+  assert.match(types.table.cards["b-soldier"].face, /[AJQK]/);
+  const moving = structuredClone(types), lost = structuredClone(types);
+  moving.steps[7].moves = { five: "ステージ" };
+  lost.steps[7].scene.unknown = "手札";
+  for (const [wrong, text] of [[moving, "新しい場面では札を動かせません"], [lost, "場面の、知らない札か場所"]]) assert.ok(tableErrors(wrong).some((error) => error.includes(text)), text);
+});
+
 test("始めのやり取り：公式ルールの会話と同じ順に重なり、後から出したほうから実行する", () => {
   const talk = story.steps.filter((s) => s.talk), all = frames(story), ids = ["up", "down", "stop", "stop-2", "hero"];
   const rst = (file) => readFileSync(new URL("../../../source/" + file, import.meta.url), "utf8");
@@ -225,9 +266,10 @@ test("手札から探す：公式のアクションリストから、カード�
 });
 
 test("動きの順番：1つずつ動かすと、どの手順も最後の盤面になる", () => {
-  for (const c of [...cases, story]) {
+  for (const c of [...cases, story, types]) {
     const all = frames(c);
     all.slice(1).forEach((frame, n) => {
+      if (frame.scene) return;
       const board = { ...all[n].board }, cards = structuredClone(all[n].cards), papers = structuredClone(all[n].papers);
       for (const { set, at, note } of frame.beats) {
         for (const [key, names] of Object.entries(set)) {
@@ -249,7 +291,7 @@ test("動きの順番：1つずつ動かすと、どの手順も最後の盤面�
 
 test("音での解説：動く図の文の全部に、音声がある", () => {
   const voice = read("../src/data/voice.json"), folder = new URL("../public/voice/", import.meta.url);
-  const texts = [...cases, story].flatMap((c) => [
+  const texts = [...cases, story, types].flatMap((c) => [
     ...(c.chapters?.map(({ text }) => text) ?? [c.goal]),
     ...c.steps.map((s) => s.caption ?? s.heading),
     ...frames(c).flatMap((f) => f.beats.flatMap(({ note }) => note || [])),

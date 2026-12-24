@@ -3,6 +3,7 @@ import version from "../../../actionlist/original/version.json";
 import { validate } from "./validate.mjs";
 import { tableErrors } from "./table.mjs";
 import guide from "../data/guide.json";
+import types from "../data/kinds.json";
 
 type Player = "A" | "B";
 /** 札の置き場所。チャージとドライブは、場での状態。 */
@@ -45,6 +46,8 @@ export interface Step {
   moves?: Record<string, Place>;
   /** 動く物に付ける吹き出しを、自動の文から変えるとき。動かない物を書くと、最後に指して説明する。2つ以上は、配列で書く。 */
   notes?: Record<string, string | string[]>;
+  /** 前の手順から続けずに、盤面を並べ直して始める、新しい場面。table の at と違う場所に置く札だけを書く。 */
+  scene?: Record<string, Place>;
   /** 札を配る前の場面 */
   empty?: boolean;
   /** 始めのやり取り。ステージと3つの札を見せず、2人と、出し合うカードだけを大きく見せる */
@@ -110,11 +113,13 @@ export interface Frame {
   papers: Record<string, Attributes>;
   text: Record<string, string>;
   beats: Beat[];
+  /** 新しい場面の始め。前の盤面から動かさない。 */
+  scene?: boolean;
 }
-/** 「使ってみる」の、1本につながった対戦の流れ。盤面の形は教材と同じ。 */
+/** 「使ってみる」の、1本につながった対戦の流れと、アクションの種類ごとの短い場面。盤面の形は教材と同じ。 */
 export interface Story {
-  /** まとまりの名前と、再生の前に見せる、何をするかの説明 */
-  chapters: { name: string; text: string }[];
+  /** まとまりの名前と、再生の前に見せる、何をするかの説明。title と example は、アクションの種類の、一言の言い換えと、例にするアクション */
+  chapters: { name: string; text: string; title?: string; example?: string }[];
   actions: string[];
   table: Case["table"];
   battle?: BattlePair[];
@@ -127,8 +132,12 @@ const modules = import.meta.glob<Case>("../data/cases/*.json", {
 export const cases = Object.values(modules);
 validate(cases, kits);
 export const story = guide as Story;
-const wrong = tableErrors(story);
-if (wrong.length) throw new Error("使ってみる の " + wrong.join("、"));
+/** アクションの種類（直接、誘発、通常、即時、クイック、メイン）ごとの、短い場面。 */
+export const kinds = types as Story;
+for (const [name, c] of [["使ってみる", story], ["アクションの種類", kinds]] as const) {
+  const wrong = tableErrors(c);
+  if (wrong.length) throw new Error(name + " の " + wrong.join("、"));
+}
 export { kits, version };
 export const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 export const rules = base.slice(0, -"core-rule-kit/".length);
