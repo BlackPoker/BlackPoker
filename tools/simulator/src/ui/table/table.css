@@ -148,7 +148,10 @@
 .bp-unit-cards > * { position: absolute; }
 .bp-unit:hover { z-index: 6; }
 .bp-role-attacker .bp-unit-cards { translate: 0 calc(var(--c) * -0.14); }
-.bp-caption { left: 50%; flex-direction: column; align-items: center; gap: 0.15em; translate: -50% 0; }
+/* 列が混んで札が小さいときは、名札を2行に折り、隣の名札でサイズの数字を隠さない */
+.bp-caption { left: 50%; width: max-content; max-width: calc(100% + var(--card) * 0.16); flex-direction: column; align-items: center; gap: 0.15em; translate: -50% 0; }
+.bp-caption > .bp-tag, .bp-fog-names > .bp-tag { flex-wrap: wrap; row-gap: 0; }
+.bp-caption > .bp-tag { justify-content: center; }
 .bp-role { left: 50%; top: calc(var(--card) * -0.2); translate: -50% 0; z-index: 7; }
 .bp-side-top .bp-caption { flex-direction: column; }
 
@@ -189,7 +192,7 @@ button.bp-spot { cursor: pointer; }
 .bp-edge-name { left: auto; right: calc(var(--card) * -0.12); min-width: calc(var(--card) * 1.24); justify-content: center; translate: none; }
 /* ライフに隠れない所（札の左の出ている分）の右端にそろえ、長い名前は場の側へのばす */
 .bp-trump-name { right: calc(var(--c) * 0.36); top: calc(var(--c) * -0.12); flex-direction: column; align-items: flex-end; gap: 0.15em; }
-.bp-trump:hover { z-index: 2 !important; }
+.bp-trump:hover { z-index: 3 !important; }
 .bp-pack-name { left: 50%; top: 50%; translate: -50% -50%; }
 .bp-rare-name { left: calc(var(--c) * 0.75); bottom: calc(var(--c) * -0.02); translate: -50% 0; }
 .bp-trump-anchor { position: absolute; left: 0; top: 0; width: 66%; height: 51%; }
@@ -197,8 +200,8 @@ button.bp-spot { cursor: pointer; }
 .bp-fog-cards, .bp-fog-cards > * { position: absolute; }
 .bp-fog-cards { width: var(--card); height: calc(var(--card) * 1.4); }
 /* 名前は札の下の半分から下へのばす。札の角の数字を隠さない */
-.bp-fog-names { left: 0; top: calc(var(--card) * 0.9); flex-direction: column; align-items: flex-start; gap: 0.15em; }
-.bp-fog-target { font-weight: 400; }
+.bp-fog-names { left: calc(var(--c) * -0.2); top: calc(var(--card) * 0.9); width: max-content; flex-direction: column; align-items: flex-start; gap: 0.15em; }
+.bp-fog-target { font-weight: 400; white-space: normal; }
 
 /* ---- 手札 ---- */
 .bp-hand { position: absolute; left: calc(var(--c) * 0.52); bottom: calc(var(--c) * 0.3); height: calc(var(--c) * 1.4); z-index: 4; }

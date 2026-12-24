@@ -72,6 +72,8 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
   // 場の枠は、フォグの枠の右まで。ユニットが増えたら、並んだ分だけ左へ広げる
   const zoneLeft = Math.min(rooms.fogLeft + 1.35, TABLE_WIDTH - rooms.fieldRight - Math.max(soldierWidth, bulwarkWidth) - 0.12);
   const showsFogZone = fog.length > 0 || zoneLeft >= rooms.fogLeft + 1.25;
+  // フォグの名前は、兵士の名札に重ならない幅で折り返す
+  const fogNameRoom = TABLE_WIDTH - rooms.fieldRight - soldierWidth - rooms.fogLeft - 0.2;
 
   /** 相手の伏せたユニットの ID は、場の中の番号だけ。前のユニットが離れるとずれるので、同じユニットかは分からない */
   const isAnonymous = (unit: UnitView) => !isViewer && unit.face === "down";
@@ -139,7 +141,7 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
               data-face={trump.isFaceUp ? "up" : "down"}
               aria-label={trumpLabel(trump)}
               className={`bp-spot bp-trump ${isSelectable ? "bp-selectable" : ""} ${marker?.isSelected ? "bp-selected" : ""}`}
-              style={{ right: len(0.15 + TRUMP_PEEK), top: len(SOLDIER_TOP - 0.08 + i * TRUMP_STEP), zIndex: i }}
+              style={{ right: len(0.15 + TRUMP_PEEK), top: len(SOLDIER_TOP - 0.08 + i * TRUMP_STEP), zIndex: i + 1 }} // 名前が、隣の兵士の札に隠れないように、場の札より上
               onClick={() => (isSelectable ? onUnitClick!(unit.unitId) : onOpen({ kind: "trump", playerKey, unitId: unit.unitId }))}
             >
               <PlayingCard card={trump.isFaceUp ? trump.cards[0] : undefined} owner={playerKey} />
@@ -196,7 +198,7 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
               ))}
             </div>
           ))}
-          <span className="bp-label bp-fog-names">
+          <span className="bp-label bp-fog-names" style={{ maxWidth: len(fogNameRoom) }}>
             {fogs.map((f) => (
               <span key={f.key} className="bp-tag">
                 {f.name}

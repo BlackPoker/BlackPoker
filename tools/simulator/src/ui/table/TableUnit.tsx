@@ -68,9 +68,10 @@ export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCar
       aria-pressed={isSelectable ? marker!.isSelected : undefined}
       className={`bp-unit ${animatesIn ? "bp-new" : ""} ${isSelectable ? "bp-selectable" : ""} ${marker?.isSelected ? "bp-selected" : ""} ${role ? `bp-role-${role}` : ""}`}
       style={{ width: byCard(unitWidth(cards.length, isDrive)), height: byCard(CARD_HEIGHT) }}
-      onClick={act}
-      // マウスで押した札にフォーカスを残さない。残すと、次の Enter（決定）が、この札を押したことになる
-      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => {
+        e.currentTarget.blur(); // 押した札にフォーカスを残さない。残すと、次の Enter（決定）が、この札を押したことになる
+        act();
+      }}
       onKeyDown={(e) => {
         // 選んでいる間の Enter は、画面の「Enter = 決定」に渡す。選ぶのは Space
         if (e.key !== " " && (e.key !== "Enter" || isSelectable)) return;

@@ -48,7 +48,7 @@ const byId = (root: TestRenderer.ReactTestInstance, id: string) => root.findAll(
 const cardsOf = (node: TestRenderer.ReactTestInstance) =>
   node.findAll((n) => n.type === "svg" && n.props["data-face"]).map((n) => (n.props["data-face"] === "up" ? n.props["aria-label"] : "裏"));
 const textOf = (node: TestRenderer.ReactTestInstance | string): string => (typeof node === "string" ? node : node.children.map((c) => textOf(c as any)).join(""));
-const click = (node: TestRenderer.ReactTestInstance) => act(() => node.props.onClick({ stopPropagation: () => {} }));
+const click = (node: TestRenderer.ReactTestInstance) => act(() => node.props.onClick({ stopPropagation: () => {}, currentTarget: { blur: () => {} } }));
 
 describe("置き方の計算", () => {
   it("手札は、何枚でも使える幅に収まり、どの札も左の角が見える", () => {
@@ -154,6 +154,19 @@ describe("卓に並ぶもの", () => {
     }
   });
 
+  it("フォグの名前は、兵士が増えて列が左へのびるほど、狭い幅で折り返す", () => {
+    const widths = [["S5"], ["S5", "C4", "S6"], ["S5", "C4", "S6", "C5", "S8", "C7"], ["S5", "C4", "S6", "C5", "S8", "C7", "S9", "C9"]].map((field) => {
+      const { session, me, myKey } = board({ field });
+      fog(me, unitOf(me, "S5"), 3, "H3");
+      const [names] = byId(render(session, myKey).root, `table-fog-${myKey}`)[0].findAll((n) => /bp-fog-names/.test(n.props.className ?? ""));
+      return parseFloat(/([\d.]+)\)$/.exec(names.props.style.maxWidth)![1]);
+    });
+    expect(widths[0]).toBeGreaterThan(widths[1]);
+    expect(widths[1]).toBeGreaterThan(widths[2]);
+    expect(widths[3]).toBeCloseTo(widths[2]); // 列は、フォグの手前で縮む
+    expect(widths[3]).toBeGreaterThan(1); // 札1枚の幅は、いつも残る
+  });
+
   it("ステージには、キーカードと、アクションの名前、コスト、対象が出る。対象へ矢印も引く", () => {
     const session = extraGame(1, { p1: ["SA", "-C9"], p2: ["C9", "-SA"] });
     const me = session.state.turnPlayer, foe = me === "p1" ? "p2" : "p1";
@@ -221,6 +234,7 @@ describe("卓に並ぶもの", () => {
       expect(card.findAll((n) => n.props.className === "bp-trump-anchor").map((n) => n.props["data-anchor"])).toEqual([`unit:${me.trumps[i].unitId}`]);
     });
     expect(TRUMP_STEP).toBeGreaterThan(CARD_HEIGHT / 2); // 上の札も、真ん中を押せる
+    expect(cards.every((card) => card.props.style.zIndex > 0)).toBe(true); // 名前が、隣の兵士の札の下に隠れない
   });
 
   it("切札のない形式では、切札の置き場所を出さない", () => {
@@ -297,7 +311,7 @@ describe("卓の札を押す", () => {
     expect(root.findByType(UnitDetailModal).props).toMatchObject({ isOpen: true, unitDisplayName: "一般兵", showCardDetails: true });
   });
 
-  it("選んでいる間の Enter は「決定」に渡し、Space で選ぶ。マウスで押しても、フォーカスは移らない", () => {
+  it("選んでいる間の Enter は「決定」に渡し、Space で選ぶ。マウスで押した札に、フォーカスを残さない", () => {
     const { session, me, myKey } = board({ field: ["S5", "H9"] });
     const { unitId } = arm(me, "H9", "D4");
     const picked: string[] = [];
@@ -313,9 +327,10 @@ describe("卓の札を押す", () => {
     expect(send(armed, " ")).toBe(true);
     expect(picked).toEqual([unitId]);
     expect(send(byId(armed, "multi-card-detail-button")[0], "Enter")).toBe(true); // 「詳細」の Enter は、選ぶことにも「決定」にもしない
-    const down = { preventDefault: vi.fn() };
-    armed.props.onMouseDown(down);
-    expect(down.preventDefault).toHaveBeenCalled();
+    const currentTarget = { blur: vi.fn() };
+    act(() => armed.props.onClick({ currentTarget }));
+    expect(picked).toEqual([unitId, unitId]);
+    expect(currentTarget.blur).toHaveBeenCalled();
     click(byId(armed, "multi-card-detail-button")[0]);
     expect(root.findByType(UnitDetailModal).props.isOpen).toBe(true);
     // 選ぶものでなければ、Enter でも窓が開く
