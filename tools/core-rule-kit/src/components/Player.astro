@@ -47,6 +47,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
     <div class="controls">
       <button data-prev>← 前へ</button><button data-play>▶ 再生</button><button data-next>次へ →</button>
       <label><input type="checkbox" data-voice />音で解説する<small>（合成音声）</small></label>
+      <p data-mute role="status" hidden></p>
     </div>
   </div>
   <div class="side"><slot /></div>
@@ -100,7 +101,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       let follow = true;
 
       // 音での解説。画面の短い文と吹き出しを、出したときに読む。同じ audio を使い回し、押したときに一度鳴らせば、続きも鳴らせる。
-      const { audio } = this, voice = get<HTMLInputElement>("voice");
+      const { audio } = this, voice = get<HTMLInputElement>("voice"), mute = get("mute");
       const clips: { captions: Clip[]; parts: Clip[]; notes: Record<string, Clip> } = JSON.parse(this.dataset.clips!);
       /** 読んでいる音声と、読み終わらなくても先へ進む時刻。 */
       let speech: Clip, limit = 0;
@@ -110,9 +111,11 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
         audio.play().catch(({ name }) => {
           // 鳴らせない端末では、文を読む速さに戻す。次の文に替えたときの中断は、そのままでよい。
           if (name === "AbortError") return;
-          voice.checked = false;
           speech = undefined;
-          times();
+          for (const player of [this, ...others(this)]) player.listen(false);
+          // 黙ってチェックを外すと、押しても動かないように見えるので、わけを出す。
+          mute.textContent = name === "NotAllowedError" ? "音を鳴らせませんでした。もう一度、チェックを付けてください。" : "このブラウザでは、音を鳴らせませんでした。Chrome・Edge・Safari で開いてください。";
+          mute.hidden = false;
         });
       };
       const hush = () => {
@@ -303,6 +306,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
         times();
       };
       voice.onchange = () => {
+        mute.hidden = true;
         for (const other of others(this)) {
           other.halt();
           other.listen(voice.checked);
@@ -374,6 +378,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
   .controls button:not([data-play]) { background: #fff; color: #242522; }
   .controls label { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: .45rem; min-height: 32px; font-size: .95rem; font-weight: bold; cursor: pointer; }
   .controls label input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: #31483c; }
+  .controls [data-mute] { grid-column: 1 / -1; margin: 0; color: #8a3b00; font-size: .85rem; line-height: 1.45; text-align: center; word-break: auto-phrase; text-wrap: balance; }
   .controls label small { margin-left: -.45rem; font-size: .8rem; font-weight: normal; }
   .chapters { display: flex; gap: .25rem; padding-bottom: .4rem; }
   .chapters button { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: .3rem; min-width: 0; min-height: 40px; padding: 0 .2rem; border-color: #bdc6bb; background: #fff; color: #31483c; white-space: nowrap; }

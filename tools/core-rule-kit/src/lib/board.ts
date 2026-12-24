@@ -81,8 +81,9 @@ export function act(board: HTMLElement, frame: Frame, { set, text, at, note }: B
   const moving = keys.flatMap((key) => (key === "board" ? set[key].map((name) => name.replace("data-", "")).filter((name) => ["turn", "chance", "focus"].includes(name)) : key));
   for (const key of [at, ...moving]) find(board, key).toggleAttribute("data-live", true);
   bubble.hidden = false;
-  // 折るのは、読点や記号の後と、「～って」の後だけ。言葉の途中では折らない。
-  bubble.firstElementChild!.innerHTML = rich(note).replace(/＝|って/g, "$&<wbr>");
+  // 折るのは、読点や記号の後と、「～って」の後だけ。言葉の途中では折らない。短い文は、1文字だけの行ができるので、折らない。
+  bubble.firstElementChild!.innerHTML = rich(note).replace(/(＝|って)(?![、。」）！？])/g, "$&<wbr>");
+  (bubble.firstElementChild as HTMLElement).style.whiteSpace = note.length < 9 ? "nowrap" : "";
 
   const wide = board.clientWidth, tall = board.clientHeight;
   // 1行の形と、折った形の大きさ。折ったときは、いちばん長い行の幅まで縮める。
