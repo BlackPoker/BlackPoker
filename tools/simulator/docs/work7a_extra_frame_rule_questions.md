@@ -25,7 +25,7 @@
 
 | Issue | 作ったもの | 文が入ったらすること |
 |---|---|---|
-| [#672](https://github.com/BlackPoker/BlackPoker/issues/672) 未割当の切札 | `trump.unassigned`。どの札も切札に選べる | 公式に ID `unassignedTrump` が入ったら、`officialYamlParity.ts` の `TRUMP_ID_MAP` に足し、シミュレーターにだけある部品の例外を消す |
+| [#672](https://github.com/BlackPoker/BlackPoker/issues/672) 未割当の切札 | `trump.unassignedTrump`。どの札も切札に選べる | 公式に ID `unassignedTrump` が入ったら、`officialYamlParity.ts` の `TRUMP_ID_MAP` に足し、シミュレーターにだけある部品の例外を消す |
 | [#673](https://github.com/BlackPoker/BlackPoker/issues/673) リクエストの無効化 | 相殺（♢4）、休戦（♡4）、悪あがき（♣10）、カウンター策士召喚（♢J） | 4つと、カウンター・停戦・罠カウンターの `text` を合わせる。動きは同じ |
 | [#671](https://github.com/BlackPoker/BlackPoker/issues/671) アタックの回数 | 追撃（♡5）。直接のリクエストだけを数える回数制限 | アタックの `text` を合わせる。動きは同じ |
 | [#674](https://github.com/BlackPoker/BlackPoker/issues/674) 文の読み方の手引き | 援軍（♡2） | 援軍の `text` と、2枚を見る画面の説明を合わせる。動きは同じ |
@@ -68,9 +68,9 @@
   - 兵士にならないカードが出たら、共通の決まり（3.9.1）のとおり墓地に移して引き直す。マスターでは54枚全部が兵士になるので起きない。
 - **もと**：[#630](https://github.com/BlackPoker/BlackPoker/issues/630)、[#686](https://github.com/BlackPoker/BlackPoker/pull/686)、`frame.yaml` のエクストラの `start`
 - **公式ルール**：入った
-- **シミュレーター**：防壁はできている。兵士は、置いたときに表にする決め打ち（`OfficialRegulationMatchSetup.setupMatch`）
-- **確かめ**：エクストラの始め方の試験はない
-- **作る所**：段2（SIM-03）
+- **シミュレーター**：このとおりに動く（#734）
+- **確かめ**：`extraOpening.test.ts`、`extraOpeningScreen.test.tsx`
+- **作る所**：済み
 - **残り**：なし
 
 ### Q-002：スクリプトのない切札
@@ -81,7 +81,7 @@
   - クローズと切札破壊の対象にできる。ただし、切札破壊が効くのは、キーカードとスートと数字が同じときだけ。Joker には効かない。
 - **もと**：[#672](https://github.com/BlackPoker/BlackPoker/issues/672)
 - **公式ルール**：まだ。案は、ID `unassignedTrump`、条件「個別の定義がない全て(表向き)」
-- **シミュレーター**：このとおりに動く（#757、`trump.unassigned`）。条件に札の名前は並べず、「ほかの表切札に当てはまらないもの」とする（`unitCondition.otherwise`）。自動で選ぶとき（AI の席、大量の対戦）は、個別の切札30枚からだけ選ぶ
+- **シミュレーター**：このとおりに動く（#757、`trump.unassignedTrump`）。条件に札の名前は並べず、「ほかの表切札に当てはまらないもの」とする（`unitCondition.otherwise`）。自動で選ぶとき（AI の席、大量の対戦）は、個別の切札30枚からだけ選ぶ
 - **確かめ**：`extraUnassignedTrump.test.ts`、`extraTrumpPairs.test.ts`
 - **作る所**：済み
 - **残り**：なし
@@ -94,9 +94,9 @@
   - 誘発を確かめる場所（コアフローの [5]）は変えない。11月の初めの案「ステージに乗せる順を入れ替える」は使わない。
 - **もと**：[#670](https://github.com/BlackPoker/BlackPoker/issues/670)、[#684](https://github.com/BlackPoker/BlackPoker/pull/684)、`design-notes.rst` の BDR-6
 - **公式ルール**：入った
-- **シミュレーター**：幻影、充足、手札補充は、このとおりに動く（#741）
-- **確かめ**：なし
-- **作る所**：魔王の囁きは段8（SIM-14）
+- **シミュレーター**：このとおりに動く（幻影、充足、手札補充は #741、魔王の囁きは #748）
+- **確かめ**：`extraStage5Actions.test.ts`、`extraStage8Actions.test.ts`
+- **作る所**：済み
 - **残り**：なし
 
 ### Q-004：追撃とアタックの回数、0体のアタック
@@ -212,9 +212,9 @@
   - 反撃は、ブロッカーとして墓地に移った防壁**1体につき1回**、2点。防壁2体なら計4点。
 - **もと**：作者の回答、`act-frame.yaml` の `counterattack`、`fortress.yaml`
 - **公式ルール**：今の文で足りる
-- **シミュレーター**：反撃は動く。**要塞の能力は、公式の文と違う所がある。** 公式は「効果を発揮する**直前に**自分の場にキャラクターがいる場合」。今のコード（`AbilityEvaluator.shouldPreventDamage`）は、**ダメージを与えるときに**場を見る。死の槍で、最後の1体がライフに戻った後のダメージを、防げない（動かして確かめた。5点を受けた。防壁がもう1体いれば0点）。段2で直す
-- **確かめ**：`fortress.test.ts`、`counterattack.test.ts` がある。上の場面の試験はない
-- **作る所**：段2（SIM-09）
+- **シミュレーター**：このとおりに動く。要塞がダメージを防ぐかは、効果を発揮する直前に、1回だけ決める（#734、`AbilityEvaluator.findDamagePreventedPlayers`）。死の槍で最後の1体がライフに戻っても、そのダメージは防ぐ
+- **確かめ**：`fortress.test.ts`、`counterattack.test.ts`、`trumpAbilities.test.ts`
+- **作る所**：済み
 - **残り**：なし
 
 ### Q-012：ドレインと援軍

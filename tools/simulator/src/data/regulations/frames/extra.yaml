@@ -1,6 +1,6 @@
 id: extra
 name: エクストラ
-description: 公式BlackPoker エクストラフレーム（作っている途中。まだ足していないものは src/cli/support/officialYamlParity.ts の PARITY_UNSUPPORTED）
+description: 公式BlackPoker エクストラフレーム
 recommendedFormatIds:
   - mast
 # 公式の inherits（ストラテジー）の分も、省かずに全部書く。切札は、そのアクションが全部そろってから足す

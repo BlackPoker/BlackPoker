@@ -22,7 +22,7 @@
 | パック・レアカードのアクション | 4（ストラテジーと同じ） | 4（遊べる） |
 
 - 「定義だけ」は、YAML と試験はあるが、どのフレームにも入っていないものです。
-- マスター＋エクストラ全体では、アクション98（マスター37＋共通4＋57）、コンポーネント47（マスター9＋31＋7）。[#672](https://github.com/BlackPoker/BlackPoker/issues/672) の「未割当の切札」（`trump.unassigned`）を足して48です。
+- マスター＋エクストラ全体では、アクション98（マスター37＋共通4＋57）、コンポーネント47（マスター9＋31＋7）。[#672](https://github.com/BlackPoker/BlackPoker/issues/672) の「未割当の切札」（`trump.unassignedTrump`）を足して48です。
 - 表切札のスクリプトがないカードは、22種（♠6・8・9・10・Q、♡A・6・9・10・Q、♢2・6・7・10・Q・K、♣A・2・3・6・Q・K）と Joker です。
 
 ### 段ごとの数
@@ -76,7 +76,7 @@
 
 - シミュレーターの ID は `trump.` ＋公式の ID です。♠A と♣9 だけは、前から `trump.revolution` と `trump.fortress` です（対応は `officialYamlParity.ts` の `TRUMP_ID_MAP`）。
 - 切札そのもののラベルは、どれにもありません。
-- 「未割当の切札」（`trump.unassigned`）は、公式の YAML に [#672](https://github.com/BlackPoker/BlackPoker/issues/672) で足します。シミュレーターには #757 で入れました。
+- 「未割当の切札」（`trump.unassignedTrump`）は、公式の YAML に [#672](https://github.com/BlackPoker/BlackPoker/issues/672) で足します。シミュレーターには #757 で入れました。
 
 ## 3. 兵士（6）とフォグ（1）
 
