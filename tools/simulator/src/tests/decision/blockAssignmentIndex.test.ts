@@ -1,4 +1,4 @@
-/** 割り当ての番号を計算で求めた結果が、1つずつ数えた結果と同じこと（#734） */
+/** 割り当ての番号と、番号の割り当てと、全部の数を計算で求めた結果が、1つずつ数えた結果と同じこと（#734、#755） */
 import { describe, it, expect } from "vitest";
 import { LegalPatternGenerator } from "../../engine/decision/LegalPatternGenerator";
 import { canAssignBlocker, findExactMatchPatternRef, isAssignmentExactMatch, type AttackerBlockMap } from "../../ui/decision/blockAssignmentUtils";
@@ -17,14 +17,18 @@ function* everyMap(a: number, blockerIds: readonly string[]): Generator<Attacker
 }
 
 describe("ブロックの割り当ての番号", () => {
-  it("並んだ割り当てそれぞれの番号が、何番目かと同じ", () => {
+  it("並んだ割り当てそれぞれの番号が、何番目かと同じ。番号から、同じ割り当てに戻る", () => {
     for (let a = 0; a <= 4; a++) for (let s = 0; s <= 4; s++) for (let w = 0; w <= 2; w++) {
       // 防壁と兵士が混ざった並びでも同じ
       for (const blockers of [[...soldiers(s), ...bulwarks(w)], [...bulwarks(w), ...soldiers(s)], [...soldiers(s).slice(0, 1), ...bulwarks(w), ...soldiers(s).slice(1)]]) {
         const stream = provider(a, blockers);
         let index = 0;
-        for (const assignments of stream.iterateAssignments()) if (stream.indexOfAssignment(assignments) !== index++) throw new Error(`${a}/${s}/${w} の ${index - 1} 番目`);
+        for (const assignments of stream.iterateAssignments()) {
+          if (stream.indexOfAssignment(assignments) !== index || JSON.stringify(stream.getAssignmentAt(index)) !== JSON.stringify(assignments)) throw new Error(`${a}/${s}/${w} の ${index} 番目`);
+          index++;
+        }
         expect(index).toBe(stream.patternCount);
+        expect([-1, 0.5, index].map((i) => stream.getAssignmentAt(i))).toEqual([undefined, undefined, undefined]);
       }
     }
   });
