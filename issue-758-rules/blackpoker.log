@@ -1,4 +1,4 @@
-This is e-pTeX, Version 3.141592653-p3.9.0-210218-2.6 (utf8.euc) (TeX Live 2021) (preloaded format=platex 2021.7.14)  24 DEC 2026 19:13
+This is e-pTeX, Version 3.141592653-p3.9.0-210218-2.6 (utf8.euc) (TeX Live 2021) (preloaded format=platex 2021.7.14)  24 DEC 2026 20:50
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -2106,7 +2106,7 @@ LaTeX Font Info:    Font shape `JY1/mc/m/n' will be
 
 ] (./blackpoker.aux)
 Package rerunfilecheck Info: File `blackpoker.out' has not changed.
-(rerunfilecheck)             Checksum: 5E34E68A8C26A9EF31A5E882E6120C52;52057.
+(rerunfilecheck)             Checksum: 3A1D4312DB74138454B313D925A9E29B;52057.
  ) 
 Here is how much of TeX's memory you used:
  17234 strings out of 480496
@@ -2117,4 +2117,4 @@ Here is how much of TeX's memory you used:
  20 hyphenation exceptions out of 8191
  72i,15n,80p,637b,724s stack positions out of 5000i,500n,10000p,200000b,80000s
 
-Output written on blackpoker.dvi (201 pages, 1237184 bytes).
+Output written on blackpoker.dvi (201 pages, 1237204 bytes).

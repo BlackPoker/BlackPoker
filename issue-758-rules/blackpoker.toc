@@ -325,10 +325,10 @@
 \contentsline {paragraph}{\numberline {8.3.5.29.1}\ruby [g]{悪あがき}{わるあがき} (表切札)}{118}{paragraph.8.3.5.29.1}%
 \contentsline {subsubsection}{\numberline {8.3.5.30}切札\clobsym {} J 騎士}{119}{subsubsection.8.3.5.30}%
 \contentsline {paragraph}{\numberline {8.3.5.30.1}\ruby [g]{騎士}{きし} (表切札)}{119}{paragraph.8.3.5.30.1}%
-\contentsline {subsubsection}{\numberline {8.3.5.31}未割当の切札}{119}{subsubsection.8.3.5.31}%
-\contentsline {paragraph}{\numberline {8.3.5.31.1}\ruby [g]{未割当の切札}{みわりあてのきりふだ} (表切札)}{119}{paragraph.8.3.5.31.1}%
-\contentsline {subsubsection}{\numberline {8.3.5.32}裏切札}{120}{subsubsection.8.3.5.32}%
-\contentsline {paragraph}{\numberline {8.3.5.32.1}\ruby [g]{裏切札}{うらきりふだ} (裏切札)}{120}{paragraph.8.3.5.32.1}%
+\contentsline {subsubsection}{\numberline {8.3.5.31}裏切札}{119}{subsubsection.8.3.5.31}%
+\contentsline {paragraph}{\numberline {8.3.5.31.1}\ruby [g]{裏切札}{うらきりふだ} (裏切札)}{119}{paragraph.8.3.5.31.1}%
+\contentsline {subsubsection}{\numberline {8.3.5.32}未割当の切札}{119}{subsubsection.8.3.5.32}%
+\contentsline {paragraph}{\numberline {8.3.5.32.1}\ruby [g]{未割当の切札}{みわりあてのきりふだ} (表切札)}{119}{paragraph.8.3.5.32.1}%
 \contentsline {chapter}{\numberline {第9章}コアルール}{121}{chapter.9}%
 \contentsline {section}{\numberline {9.1}基礎概念}{121}{section.9.1}%
 \contentsline {subsection}{\numberline {9.1.1}ターン}{122}{subsection.9.1.1}%
