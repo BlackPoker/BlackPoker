@@ -86,7 +86,7 @@ components:
       characterType: soldier
       size: 0
       labels: [attack, defense, haste]
-      eligibleAsPresetSoldier: false
+      eligibleAsPresetSoldier: true
 
     abilities:
       - costModifier:

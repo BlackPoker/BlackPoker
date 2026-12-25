@@ -624,10 +624,12 @@ export class GameSession {
 
     // 3. 誘発リクエストバッファの処理（コアフロー[5]：公式ルール第9.2版 誘発チェックフロー）
     // ※ 誘発チェックの内部ではチャンス・フォーカスを変更しない（initialChance による上書きは廃止）
+    // ※ 即時誘発は1件解決するごとに勝敗を判定し、決着したら残りの誘発は処理しない（[5-D-5]）
     const triggerResult = this.triggerCoordinator.processPendingTriggers(
       this.state,
       this.rulePackage,
-      this.registry
+      this.registry,
+      { isGameFinished: () => this.checkGameFinished() !== null }
     );
 
     // 3.1. 即時誘発の解決が墓地TOP選択により中断された場合（最優先で意思決定待機へ遷移）
@@ -1022,7 +1024,8 @@ export class GameSession {
   }
 
   /**
-   * 勝敗チェック
+   * 勝敗チェック（公式ルール 勝敗判定）
+   * ライフが0枚のプレイヤーの負け。両プレイヤーのライフが0枚の場合は、ターンプレイヤーの負け（引き分けはない）。
    */
   private checkGameFinished(): GameResult | null {
     if (!this.state.players) return null;
@@ -1034,7 +1037,11 @@ export class GameSession {
     const p2Life = Array.isArray(p2?.life) ? p2.life.length : Number(p2?.life ?? 0);
 
     if (p1 && p1Life <= 0 && p2 && p2Life <= 0) {
-      return { reason: "双方のライフが0になりました（引き分け）" };
+      const turnPlayer: PlayerKey = this.state.turnPlayer || "p1";
+      return {
+        winner: turnPlayer === "p1" ? "p2" : "p1",
+        reason: `双方のライフが0になりました（ターンプレイヤー ${turnPlayer === "p1" ? "Player A" : "Player B"} の負け）`,
+      };
     }
     if (p1 && p1Life <= 0) {
       return { winner: "p2", reason: "Player A のライフが0になりました" };

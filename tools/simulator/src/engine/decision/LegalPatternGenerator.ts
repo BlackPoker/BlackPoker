@@ -631,12 +631,19 @@ export class LegalPatternGenerator {
     // candidates から requiredCount 枚の組み合わせ（k-combinations）を生成
     const combos = this.getCombinations(candidates, Math.min(requiredCount, candidates.length));
 
+    // レアカード置き場の候補は、ほかの領域の候補（同じ Joker など）と見分けられるように表示する
+    const rareCardIds = new Set<string>(
+      Object.values<any>(state.players || {}).flatMap((p) => (p?.rareCards || []).map((c: any) => c.id))
+    );
+
     const effectSelections: any[] = [];
     const patterns: LegalPattern[] = [];
 
     combos.forEach((combo, index) => {
       const selectedValues = combo.map((c) => c.id);
-      const cardNames = combo.map((c) => formatCardDisplay(c)).join(", ");
+      const cardNames = combo
+        .map((c) => (rareCardIds.has(c.id) ? `レアカード ${formatCardDisplay(c)}` : formatCardDisplay(c)))
+        .join(", ");
 
       let summary = `カード選択 (${requiredCount}枚): [${cardNames}]`;
       if (options?.selectionId === "bulwarkCard" || sourceRequest?.actionId === "action.setBulwark" || sourceRequest?.action?.id === "action.setBulwark") {
