@@ -84,7 +84,7 @@ describe("BP-SIM-PRO-STRATEGY-PHASE-1: Pro + Strategy Foundation & Physical Rese
       expect(reg.name).toBe("プロ + ストラテジー");
       expect(reg.formatId).toBe("pro");
       expect(reg.frameId).toBe("strategy");
-      expect(reg.sourceRulesVersion).toBe("9.1.2");
+      expect(reg.sourceRulesVersion).toBe("9.2.0");
     });
   });
 

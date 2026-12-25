@@ -2,5 +2,5 @@
 name: スタンダード + パック
 formatId: standard
 frameId: pack
-sourceRulesVersion: 9.1.2
+sourceRulesVersion: 9.2.0
 description: 公式BlackPoker 推奨対戦レギュレーション (スタンダードフォーマット + パックフレーム)

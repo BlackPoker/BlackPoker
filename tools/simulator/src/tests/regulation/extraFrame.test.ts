@@ -86,11 +86,11 @@ describe("エクストラのアクションと切札は、公式の文をその�
   const { actions, components } = loadRulePackageForBrowser();
   const textOf = (id: string): any => ([...actions, ...components].find((x) => x.id === id) as any)?.text;
 
-  it("アクションの効果。無効化の3つ（カウンター、停戦、罠カウンター）も。ほかの基本のアクションの文は、短くまとめてあるので比べない", () => {
+  it("アクションの効果。無効化の3つ（カウンター、停戦、罠カウンター）と、第9.2版で文が変わった2つ（B・J、死の槍）も。ほかの基本のアクションの文は、短くまとめてあるので比べない", () => {
     const compared = [...itemsOf(act, "actList", "acts"), ...itemsOf(actFrame, "actList", "acts")]
-      .filter((a) => a.group.startsWith("切札") || ["counter", "truce", "trapCounter"].includes(a.actId));
+      .filter((a) => a.group.startsWith("切札") || ["counter", "truce", "trapCounter", "bj", "deathLance"].includes(a.actId));
     expect(compared.filter((a) => same(a.actEffect) !== same(textOf(`action.${a.actId}`)?.effect)).map((a) => a.actId)).toEqual([]);
-    expect(compared).toHaveLength(57 + 3);
+    expect(compared).toHaveLength(57 + 5);
   });
 
   it("切札の能力。裏切札は、能力がない", () => {

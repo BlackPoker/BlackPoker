@@ -58,7 +58,7 @@ describe("マスター＋ストラテジー カタログ＆レギュレーショ
     expect(reg!.id).toBe("mast-strategy");
     expect(reg!.formatId).toBe("mast");
     expect(reg!.frameId).toBe("strategy");
-    expect(reg!.sourceRulesVersion).toBe("9.1.2");
+    expect(reg!.sourceRulesVersion).toBe("9.2.0");
   });
 
   it("3. RegulationValidator で mast-strategy は ruleLegal=true, recommended=true, simulatorImplemented=true であること", async () => {
