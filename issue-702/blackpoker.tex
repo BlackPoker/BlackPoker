@@ -371,7 +371,7 @@ BlackPoker は、標準的なトランプだけを使って遊ぶゲームです
 \sphinxstylestrong{プレイヤーの熟練度に応じて、使える行動(アクション)や登場キャラクターなどを制限した難易度の設定です。}
 
 \sphinxAtStartPar
-たとえば「ライト」は初心者向けに覚える行動を最小限に絞ったフォーマット、
+例えば「ライト」は初心者向けに覚える行動を最小限に絞ったフォーマット、
 「スタンダード」は基本的な要素を一通り含んだ標準的なフォーマットです。
 
 \sphinxAtStartPar
@@ -388,7 +388,7 @@ BlackPoker は、標準的なトランプだけを使って遊ぶゲームです
 \sphinxstylestrong{デッキの構成やカードの初期配置、場の使い方などを定めた、遊び方のパターンです。}
 
 \sphinxAtStartPar
-たとえば「エントリー16」は、決められた16枚のカードを使って手軽に遊べる入門向けフレームです。
+例えば「エントリー16」は、決められた16枚のカードを使って手軽に遊べる入門向けフレームです。
 一方「パック」や「ストラテジー」では、構築や初期戦略の自由度が高く、プレイヤーの個性がより強く表れます。
 
 \sphinxAtStartPar
@@ -411,7 +411,7 @@ BlackPoker は、標準的なトランプだけを使って遊ぶゲームです
 \end{sphinxVerbatim}
 
 \sphinxAtStartPar
-たとえば、次のように記述されます。
+例えば、次のように記述されます。
 
 \begin{sphinxVerbatim}[commandchars=\\\{\}]
 \PYG{n}{ライト}\PYG{o}{+}\PYG{n}{エントリー}
@@ -687,7 +687,7 @@ BlackPokerでも、使用するフレームによっては、トランプから�
 
 \sphinxAtStartPar
 BlackPokerにおけるデッキ構築は、「どのカードをゲームで使える状態にするか」を決める準備です。
-たとえば、使用するカードの枚数や、特定のスート・数字を含めるかどうかによって、ゲーム中に引くカードや使える戦略が変わります。
+例えば、使用するカードの枚数や、特定のスート・数字を含めるかどうかによって、ゲーム中に引くカードや使える戦略が変わります。
 
 \index{シナリオ構築@\spxentry{シナリオ構築}}\ignorespaces 
 
@@ -704,7 +704,7 @@ BlackPokerでは、フォーマットとフレームを組み合わせること�
 このように、ゲーム開始前の選択によって、対戦のテーマや戦略の方向性を作ることをシナリオ構築と呼びます。
 
 \sphinxAtStartPar
-たとえば、エントリー16は、デッキ構築とシナリオ構築があらかじめ固定された入門向けの遊び方です。
+例えば、エントリー16は、デッキ構築とシナリオ構築があらかじめ固定された入門向けの遊び方です。
 一方で、マスター＋エクストラでは、デッキ構築とシナリオ構築の両方をプレイヤーが考えることで、より自由度の高い対戦を楽しむことができます。
 
 \sphinxAtStartPar
@@ -766,7 +766,7 @@ BlackPokerの対戦準備は、おおまかに次の流れで行います。
 これに対し、ゲーム開始時に山札(デッキ)からランダムに引いて手札に加えるカードを \sphinxstylestrong{ランダム手札} と呼びます。
 
 \sphinxAtStartPar
-たとえば「マスター+エクストラ」フレームでは、ゲーム開始時にあらかじめ選んでおいたシナリオ手札3枚と、山札から引くランダム手札4枚を合わせた計7枚を手札としてゲームを開始します。
+例えば「マスター+エクストラ」フレームでは、ゲーム開始時にあらかじめ選んでおいたシナリオ手札3枚と、山札から引くランダム手札4枚を合わせた計7枚を手札としてゲームを開始します。
 
 \begin{sphinxadmonition}{note}{注釈:}
 \sphinxAtStartPar
@@ -1074,6 +1074,7 @@ BlackPokerには、「領域(ゾーン)」と呼ぶ、カードを置く場所�
 \sphinxlineitem{墓地}
 \sphinxAtStartPar
 捨て札置き場。ダメージを受けた時などに表向きでカードを重ねて置きます。
+カードは、必ず持ち主の墓地に置きます。
 
 \end{description}
 
@@ -1723,6 +1724,7 @@ BlackPoker は、 \sphinxstylestrong{標準的なトランプだけで遊べる�
 切札は、切札領域に置かれたカードを示します。
 各切札には固有の能力が割り当てられており、表にするとその能力が発動します。
 一度表になった切札は、裏返すか破壊されるまで能力が持続します。
+個別の定義がないカードも、表向きなら {\hyperref[\detokenize{auto/frameActionlist:trump-unassignedtrump}]{\sphinxcrossref{\DUrole{std,std-ref}{未割当の切札}}}} という表切札になります。
 
 
 \subsection{スクリプト一覧}
@@ -1754,6 +1756,13 @@ BlackPoker は、 \sphinxstylestrong{標準的なトランプだけで遊べる�
 \sphinxAtStartPar
 切札が表になった際に発揮する特殊効果を記載します。
 能力の内容や発動条件は、エクストラリスト(切札リスト)に定義されています。
+
+\end{description}
+
+\index{と\textbar{}特記事項(切札)@\spxentry{と\textbar{}特記事項(切札)}}\ignorespaces \begin{description}
+\sphinxlineitem{特記事項}
+\sphinxAtStartPar
+特記事項は※を使って表記し、その他の項目では書き表せない条件を示します。
 
 \end{description}
 
@@ -1911,7 +1920,7 @@ BlackPokerは割込み可能なターン制ゲームです。
 \sphinxlineitem{キーユニット条件}
 \sphinxAtStartPar
 アクションの核となるユニットを示します。
-場にいる兵士などユニットを指定します。
+自分の場にいる兵士などユニットを指定します。
 キーユニット条件はキーカード条件と同じく★で表記します。
 
 \end{description}
@@ -1920,7 +1929,7 @@ BlackPokerは割込み可能なターン制ゲームです。
 \sphinxlineitem{コスト}
 \sphinxAtStartPar
 アクションを起こすのに必要な対価です。
-コストは＄を使って表記し、コストの支払いはアクションを起こすプレイヤーが行います。コストの種類は \hyperref[\detokenize{common/common-action:cost}]{\ref{\detokenize{common/common-action:cost}} \nameref{\detokenize{common/common-action:cost}}} で説明します。
+コストは＄を使って表記し、コストの支払いは、アクションを起こすプレイヤーが、自分のカードやキャラクターで行います。コストの種類は \hyperref[\detokenize{common/common-action:cost}]{\ref{\detokenize{common/common-action:cost}} \nameref{\detokenize{common/common-action:cost}}} で説明します。
 
 \end{description}
 
@@ -1980,11 +1989,71 @@ BlackPokerは割込み可能なターン制ゲームです。
 \sphinxAtStartPar
 アクションによっては記載されていない項目もあります。
 記載されていない項目は無視して構いません。
-たとえばコスト項目がなければコストを支払う必要はありません。
+例えばコスト項目がなければコストを支払う必要はありません。
+
+\index{スクリプトの読み方@\spxentry{スクリプトの読み方}}\ignorespaces 
+
+\subsection{スクリプトの読み方}
+\label{\detokenize{common/common-action:action-text-reading}}\label{\detokenize{common/common-action:index-14}}\label{\detokenize{common/common-action:id5}}
+\sphinxAtStartPar
+アクションの文(アクションスクリプト)は、短くするために、だれがするか、だれのカードかを省いています。省かれているときは、次のように読みます。
+
+\sphinxAtStartPar
+\sphinxstylestrong{コントローラー} は、アクションを起こしたプレイヤーです。誘発するアクションでは、誘発条件に「自分」「ターンプレイヤー」などと書かれたプレイヤーです。例えば世代交代なら、場のカードが墓地に移ったプレイヤーです。
+\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+\sphinxstylestrong{だれがするか}：コントローラーがします。何を選ぶかも、「または」「もしくは」のどちらにするかも、コントローラーが決めます。
+
+\sphinxAtStartPar
+例：ツイストの「ドライブ状態またはチャージ状態にする」は、どちらにするかをコントローラーが決めます。
+
+\item {} 
+\sphinxAtStartPar
+\sphinxstylestrong{対象}：どちらのプレイヤーのものでも選べます。
+
+\sphinxAtStartPar
+例：アップの対象「兵士1体」は、対戦相手の兵士も選べます。
+
+\item {} 
+\sphinxAtStartPar
+\sphinxstylestrong{効果に出てくる兵士、防壁、キャラクター}：どちらのプレイヤーのものも含みます。
+
+\sphinxAtStartPar
+例：破砕士召喚の「防壁1体を選び」は、対戦相手の防壁も選べます。
+
+\item {} 
+\sphinxAtStartPar
+\sphinxstylestrong{効果に出てくるライフ、手札}：コントローラーのものです。
+
+\sphinxAtStartPar
+例：ドローの「ライフの一番上からカードを2枚引き、手札に加える」は、コントローラーのライフと手札です。
+
+\item {} 
+\sphinxAtStartPar
+\sphinxstylestrong{カードを墓地に移すとき}：オーナー(持ち主)の墓地に移します。
+
+\sphinxAtStartPar
+例：破砕士召喚で対戦相手の防壁を選んだら、対戦相手の墓地に移します。
+
+\item {} 
+\sphinxAtStartPar
+\sphinxstylestrong{カードを見るとき}：コントローラーだけが見ます。
+
+\sphinxAtStartPar
+例：援軍の「ライフの一番上から2枚を見て」は、対戦相手に見せません。
+
+\end{itemize}
+
+\sphinxAtStartPar
+「自分」は、コントローラーのことです。ただし、「対戦相手は自分の場にある兵士を1枚選び」「対戦相手は手札を2枚捨ててもよい」のように、その動作をする人が書いてあるときは、「自分」はその人、ライフと手札はその人のものです。
+
+\sphinxAtStartPar
+対象は、アクションを起こすときに決めます。効果の中で選ぶものや、どちらにするかは、効果を実行するときに決めます。
 
 
 \section{コストの種類}
-\label{\detokenize{common/common-action:cost}}\label{\detokenize{common/common-action:id5}}
+\label{\detokenize{common/common-action:cost}}\label{\detokenize{common/common-action:id6}}
 \sphinxAtStartPar
 アクションによって支払うコストが異なります。
 コストには次の種類があり、それぞれ支払い方が異なります。(\hyperref[\detokenize{common/common-action:table-cost}]{Table \ref{\detokenize{common/common-action:table-cost}}})
@@ -1995,7 +2064,7 @@ BlackPokerは割込み可能なターン制ゲームです。
 \centering
 \sphinxcapstartof{table}
 \sphinxthecaptionisattop
-\sphinxcaption{コストの種類}\label{\detokenize{common/common-action:id20}}\label{\detokenize{common/common-action:table-cost}}
+\sphinxcaption{コストの種類}\label{\detokenize{common/common-action:id22}}\label{\detokenize{common/common-action:table-cost}}
 \sphinxaftertopcaption
 \begin{tabulary}{\linewidth}[t]{|T|T|}
 \sphinxtoprule
@@ -2048,11 +2117,11 @@ C (CharacterDrive)
 \sphinxattableend\end{savenotes}
 
 \sphinxAtStartPar
-たとえばコストが \sphinxstylestrong{「\$BL」} の場合、自分の場にいるチャージ状態の防壁を1体ドライブし、1点ダメージを受けることでコストが支払われたことになります。
+例えばコストが \sphinxstylestrong{「\$BL」} の場合、自分の場にいるチャージ状態の防壁を1体ドライブし、1点ダメージを受けることでコストが支払われたことになります。
 
 
 \section{アクションの起こし方(リクエスト)}
-\label{\detokenize{common/common-action:id6}}
+\label{\detokenize{common/common-action:id7}}
 \sphinxAtStartPar
 BlackPokerは実行したいアクションを要求(リクエスト)し、進める形式のゲームです。
 
@@ -2096,11 +2165,11 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 \capstart
 
 \noindent\sphinxincludegraphics[scale=0.5]{{plantuml-8fc2394adc50c732a67d8e146f59a878f83db7f6}.pdf}
-\caption{アクションの起こし方のフロー}\label{\detokenize{common/common-action:id21}}\label{\detokenize{common/common-action:action-request-flow-image}}\end{figure}
+\caption{アクションの起こし方のフロー}\label{\detokenize{common/common-action:id23}}\label{\detokenize{common/common-action:action-request-flow-image}}\end{figure}
 
 
 \section{アクションの解決}
-\label{\detokenize{common/common-action:id7}}
+\label{\detokenize{common/common-action:id8}}
 \sphinxAtStartPar
 リクエストされたアクションを実行済みにすることを「アクションを解決する」といいます。
 
@@ -2114,7 +2183,7 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 \centering
 \sphinxcapstartof{table}
 \sphinxthecaptionisattop
-\sphinxcaption{スピードによる解決フローの比較}\label{\detokenize{common/common-action:id22}}\label{\detokenize{common/common-action:table-speed-compare}}
+\sphinxcaption{スピードによる解決フローの比較}\label{\detokenize{common/common-action:id24}}\label{\detokenize{common/common-action:table-speed-compare}}
 \sphinxaftertopcaption
 \begin{tabulary}{\linewidth}[t]{|T|T|T|T|}
 \sphinxtoprule
@@ -2220,7 +2289,7 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 
 
 \subsection{通常の場合}
-\label{\detokenize{common/common-action:id8}}
+\label{\detokenize{common/common-action:id9}}
 \sphinxAtStartPar
 スピードが「通常」のアクションは、ステージを経由して解決されます。
 リクエストはステージに積まれ、相手に割り込みの機会が与えられます。
@@ -2240,7 +2309,7 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 \capstart
 
 \noindent\sphinxincludegraphics{{action-request1}.pdf}
-\caption{アクションの解決1}\label{\detokenize{common/common-action:id23}}\label{\detokenize{common/common-action:action-request1-image}}\end{figure}
+\caption{アクションの解決1}\label{\detokenize{common/common-action:id25}}\label{\detokenize{common/common-action:action-request1-image}}\end{figure}
 \begin{enumerate}
 \sphinxsetlistlabels{\arabic}{enumi}{enumii}{}{.}%
 \setcounter{enumi}{1}
@@ -2255,7 +2324,7 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 \capstart
 
 \noindent\sphinxincludegraphics{{action-request2}.pdf}
-\caption{アクションの解決2}\label{\detokenize{common/common-action:id24}}\label{\detokenize{common/common-action:action-request2-image}}\end{figure}
+\caption{アクションの解決2}\label{\detokenize{common/common-action:id26}}\label{\detokenize{common/common-action:action-request2-image}}\end{figure}
 \begin{enumerate}
 \sphinxsetlistlabels{\arabic}{enumi}{enumii}{}{.}%
 \setcounter{enumi}{2}
@@ -2270,7 +2339,7 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 \capstart
 
 \noindent\sphinxincludegraphics{{action-request3}.pdf}
-\caption{アクションの解決3}\label{\detokenize{common/common-action:id25}}\label{\detokenize{common/common-action:action-request3-image}}\end{figure}
+\caption{アクションの解決3}\label{\detokenize{common/common-action:id27}}\label{\detokenize{common/common-action:action-request3-image}}\end{figure}
 
 \sphinxAtStartPar
 大まかな流れは図の通りとなります。
@@ -2284,7 +2353,7 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 
 
 \subsection{即時の場合}
-\label{\detokenize{common/common-action:id9}}
+\label{\detokenize{common/common-action:id10}}
 \sphinxAtStartPar
 スピードが「即時」のアクションは、ステージに積まれずにすぐに解決されます。
 相手に割り込みの機会はありません。
@@ -2297,7 +2366,7 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 \capstart
 
 \noindent\sphinxincludegraphics[scale=0.5]{{plantuml-cb9fd2d1334b3cabcd0fd4de0ac3ea76b2c5530d}.pdf}
-\caption{即時アクションの解決フロー}\label{\detokenize{common/common-action:id26}}\label{\detokenize{common/common-action:action-resolve-immediate-image}}\end{figure}
+\caption{即時アクションの解決フロー}\label{\detokenize{common/common-action:id28}}\label{\detokenize{common/common-action:action-resolve-immediate-image}}\end{figure}
 
 \sphinxAtStartPar
 即時の場合は、リクエストされた時点でルールシステムがすぐにアクションを解決し、
@@ -2317,12 +2386,12 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 
 
 
+\index{ふ\textbar{}不発@\spxentry{ふ\textbar{}不発}}\index{フィズる@\spxentry{フィズる}}\ignorespaces 
 
 \subsection{対象条件を確認}
-\label{\detokenize{common/common-action:id10}}
+\label{\detokenize{common/common-action:index-20}}\label{\detokenize{common/common-action:id11}}
 \sphinxAtStartPar
-対象を指定するアクションが効果を発揮しようとした時に次の条件に該当する場合、効果を発揮する対象を失うため効果が発揮されず
-アクションが解決されます。
+対象を指定するアクションが効果を発揮しようとした時に次の条件に該当する場合、 \sphinxstylestrong{不発} (通称「フィズる」)となり、効果を発揮せず解決されます。
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
@@ -2332,36 +2401,45 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 \sphinxAtStartPar
 対象が分裂した場合
 
+\item {} 
+\sphinxAtStartPar
+対象が「対象」項目の条件に合わなくなった場合
+
 \end{itemize}
 
 \sphinxAtStartPar
-たとえば兵士に対して「アップ」アクションを起こし、対応して「ダウン」
-アクションを起こされました。
-「ダウン」の方が先に解決されるため、「アップ」を解決する時には
-兵士が墓地に移っていたとします。その場合、「アップ」アクションは効果を発揮せず解決されます。
-
+不発でも、リクエストはステージから取り除き、キーカードを墓地に移します。
+\begin{itemize}
+\item {} 
 \sphinxAtStartPar
-「リバース」による対象分裂も同様です。
-たとえば装備兵に対して「ツイスト」アクションを起こし、対応して「リバース」アクションを起こしたとします。
-この場合、「リバース」が先に解決され、装備兵が分裂します。
-その場合、「ツイスト」は対象を失いアクションの効果を発揮せず解決されます。
+\sphinxstylestrong{対象が存在しない例}：兵士に「アップ」を起こし、対応して「ダウン」を起こされました。先に解決された「ダウン」で兵士が墓地に移ると、「アップ」は不発になります。
+
+\item {} 
+\sphinxAtStartPar
+\sphinxstylestrong{対象が分裂した例}：装備兵に「ツイスト」を起こし、対応して「リバース」を起こされました。先に解決された「リバース」で装備兵が分裂すると、「ツイスト」は不発になります。
+
+\item {} 
+\sphinxAtStartPar
+\sphinxstylestrong{条件に合わなくなった例}：兵士に「キル」を起こし、対応して「リバース」を起こされました。先に解決された「リバース」で兵士が防壁になると、「兵士1体」の条件に合わないため、「キル」は不発になります。
+
+\end{itemize}
 
 
 \subsection{効果を発揮}
-\label{\detokenize{common/common-action:id11}}
+\label{\detokenize{common/common-action:id12}}
 \sphinxAtStartPar
 リクエストが解決する際に、アクションの効果に定義されている内容を実行します。
 効果の中に実行不可能な部分がある場合、可能な部分のみ実行します。
 
 \sphinxAtStartPar
-たとえば、ライフの枚数が残1枚の時に5点のダメージを受けたとします。
+例えば、ライフの枚数が残1枚の時に5点のダメージを受けたとします。
 ライフは1枚しかないので5点ダメージを受けることはできませんが、
 1点までなら受けることが可能なため、
 この場合1点のダメージを受けることになります。
 
 
 \subsection{解決は墓地移動までを含む}
-\label{\detokenize{common/common-action:id12}}
+\label{\detokenize{common/common-action:id13}}
 \sphinxAtStartPar
 「リクエストを解決する」という文言には、キーカードを墓地に移動し終えるまでが含まれています。
 
@@ -2379,7 +2457,7 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 
 \item {} 
 \sphinxAtStartPar
-正しい場合、リクエストされたアクションの効果を可能な限り実行する
+正しい場合、リクエストされたアクションの効果を可能な限り実行する(正しくない場合は不発)
 
 \item {} 
 \sphinxAtStartPar
@@ -2398,12 +2476,12 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 \centering
 \capstart
 
-\noindent\sphinxincludegraphics[scale=0.5]{{plantuml-7a9b36752e6075b8875ba8580e620f32df549a3b}.pdf}
-\caption{リクエスト解決のフロー}\label{\detokenize{common/common-action:id27}}\label{\detokenize{common/common-action:action-resolve-flow-image}}\end{figure}
+\noindent\sphinxincludegraphics[scale=0.5]{{plantuml-f48f8dabb86a6c51292d8ab790f7cfc9430a4018}.pdf}
+\caption{リクエスト解決のフロー}\label{\detokenize{common/common-action:id29}}\label{\detokenize{common/common-action:action-resolve-flow-image}}\end{figure}
 
 
 \subsection{ステージ上で効果を発揮}
-\label{\detokenize{common/common-action:id13}}
+\label{\detokenize{common/common-action:id14}}
 \sphinxAtStartPar
 アクションの効果を実行する際にリクエストはまだステージ上にあります。
 
@@ -2412,9 +2490,9 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 
 
 \subsection{キーカードを墓地に移す}
-\label{\detokenize{common/common-action:keycard-gy}}\label{\detokenize{common/common-action:id14}}
+\label{\detokenize{common/common-action:keycard-gy}}\label{\detokenize{common/common-action:id15}}
 \sphinxAtStartPar
-効果を発揮した後、そのアクションをステージから取り除き、キーカードを墓地に移します。
+効果を発揮した後、または不発の場合、そのアクションをステージから取り除き、キーカードを墓地に移します。
 ただし、次の場合はキーカードを墓地に移しません。
 \begin{itemize}
 \item {} 
@@ -2430,9 +2508,18 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 \sphinxAtStartPar
 ※アクションの項目が \sphinxstylestrong{キーカード条件} ではなく \sphinxstylestrong{キーユニット条件} の場合、指定されたものは \sphinxstylestrong{キーユニット} となり、キーカードではないため、墓地に移しません。
 
+\index{む\textbar{}無効@\spxentry{む\textbar{}無効}}\ignorespaces 
+
+\section{リクエストを無効にする}
+\label{\detokenize{common/common-action:index-21}}\label{\detokenize{common/common-action:id16}}
+\sphinxAtStartPar
+無効にされたリクエストは、効果を実行せずにステージから取り除き、キーカードを墓地に移します。
+キーカードが複数枚なら同時に移し(\hyperref[\detokenize{common/common-etc:gy-top}]{\ref{\detokenize{common/common-etc:gy-top}} \nameref{\detokenize{common/common-etc:gy-top}}})、なければ移しません。
+無効にした側のキーカードは、これとは別に、その解決で扱います。
+
 
 \section{勝敗判定}
-\label{\detokenize{common/common-action:id15}}
+\label{\detokenize{common/common-action:id17}}
 \sphinxAtStartPar
 アクションを解決するたびに勝敗判定が行われます。
 
@@ -2448,7 +2535,7 @@ BlackPokerは実行したいアクションを要求(リクエスト)し、進�
 
 
 \section{誘発チェック}
-\label{\detokenize{common/common-action:id16}}
+\label{\detokenize{common/common-action:id18}}
 \sphinxAtStartPar
 アクションが解決された際に、
 アクションの誘発条件に該当するとアクションが誘発されることがあります。
@@ -2464,7 +2551,7 @@ BlackPokerの基本的なルールでは、次の2つの誘発パターンがほ
 
 
 \subsection{パターン1: フェイズ系}
-\label{\detokenize{common/common-action:id17}}
+\label{\detokenize{common/common-action:id19}}
 \sphinxAtStartPar
 アタックアクションでは対象のアクションが解決すると次のアクションが誘発します。
 \begin{enumerate}
@@ -2497,7 +2584,7 @@ BlackPokerでは一般的なTCGではフェイズとして扱われるものも�
 
 
 \subsection{パターン2: 世代交代}
-\label{\detokenize{common/common-action:id18}}
+\label{\detokenize{common/common-action:id20}}
 \sphinxAtStartPar
 BlackPokerでは、Joker,A,J,Q,Kのカードが場から墓地に移った場合、世代交代というアクションが誘発します。
 
@@ -2509,7 +2596,7 @@ BlackPokerでは、Joker,A,J,Q,Kのカードが場から墓地に移った場合
 
 
 \section{よくある質問}
-\label{\detokenize{common/common-action:id19}}\begin{enumerate}
+\label{\detokenize{common/common-action:id21}}\begin{enumerate}
 \sphinxsetlistlabels{\arabic}{enumi}{enumii}{}{.}%
 \item {} 
 \sphinxAtStartPar
@@ -2527,6 +2614,14 @@ BlackPokerでは、Joker,A,J,Q,Kのカードが場から墓地に移った場合
 アクションは、自分自身を対象とすることはできません。
 そのため、「カウンター」アクションのようにアクションを対象とするアクションは
 自身を対象とすることはできません。
+
+\item {} 
+\sphinxAtStartPar
+\sphinxstylestrong{リセットで対戦相手が手札を2枚捨てたとき、「内乱」の「暴動」は誘発するか？}
+
+\sphinxAtStartPar
+誘発しません。誘発するかどうかは、リセットの効果を全て実行した後の誘発チェックで確認します。
+その時には、「内乱」は裏切札になっています。
 
 \end{enumerate}
 
@@ -2702,7 +2797,7 @@ BlackPokerでは、Joker,A,J,Q,Kのカードが場から墓地に移った場合
 
 
 \subsection{墓地の一番上のカードの扱い}
-\label{\detokenize{common/common-etc:id3}}
+\label{\detokenize{common/common-etc:gy-top}}\label{\detokenize{common/common-etc:id3}}
 \sphinxAtStartPar
 墓地の一番上にあるカードは常に公開です。
 \begin{itemize}
@@ -2717,6 +2812,9 @@ BlackPokerでは、Joker,A,J,Q,Kのカードが場から墓地に移った場合
 墓地に残ったカードの中から任意の1枚を選んで一番上に置くことができます。
 
 \end{itemize}
+
+\sphinxAtStartPar
+どちらの場合も、一番上に置くカードは、その墓地の持ち主が選びます。
 
 
 \section{デッキのシャッフルについて}
@@ -3189,11 +3287,11 @@ BlackPokerにはいくつかのフォーマットがあり、
 \sphinxsetlistlabels{\arabic}{enumi}{enumii}{}{.}%
 \item {} 
 \sphinxAtStartPar
-手札が7枚を越えた場合、7枚になるよう手札を捨てる。
+手札が7枚を超えた場合、7枚になるよう手札を捨てる。
 
 \item {} 
 \sphinxAtStartPar
-すべてのフォグにあるカードを全て墓地に移す。
+全員のフォグのカードを、持ち主の墓地に同時に移す。
 
 \item {} 
 \sphinxAtStartPar
@@ -3205,7 +3303,13 @@ BlackPokerにはいくつかのフォーマットがあり、
 \sphinxstylestrong{導入バージョン:}  v0.2
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.0
+\sphinxstylestrong{更新バージョン:}  v8.0, v9.2
+
+\sphinxAtStartPar
+\sphinxstylestrong{補足:}
+
+\sphinxAtStartPar
+v9.2: フォグのカードの移し先と移し方が不明確だったため、全員の分を持ち主の墓地に同時に移すことを明記。あわせて、手順1の「越えた」を「超えた」に直した。
 
 
 \bigskip\hrule\bigskip
@@ -3410,25 +3514,26 @@ v9.0: ライフが2以下の場合はカードを1枚引くように修正
 対戦相手を攻撃するアタッカーをドライブして指定する。
 
 \sphinxAtStartPar
-・アタッカーは \textless{}攻撃\textgreater{} を持っているキャラクターを指定できる。
+・アタッカーは \textless{}攻撃\textgreater{} を持っている自分のキャラクターを指定できる。
 
 \sphinxAtStartPar
 ・アタッカーは複数指定可能。ドライブ状態のキャラクターは指定できない。
 
 \sphinxAtStartPar
-・このターン場に出たキャラクターは指定できない、ただし \textless{}速攻\textgreater{} があるキャラクターは指定できる。
+・このターンに場に出たキャラクターは指定できない。ただし \textless{}速攻\textgreater{} があるキャラクターは指定できる。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  v0.2
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.0, v8.1, v9.0
+\sphinxstylestrong{更新バージョン:}  v8.0, v8.1, v9.0, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
 v9.0: \textless{}アタッカー\textgreater{}を\textless{}攻撃\textgreater{}に変更。関連するキャラクターのラベルも変更。
+v9.2: 指定できるのが自分のキャラクターであることを明記。あわせて、指定条件の句点と助詞を直した。
 
 
 \bigskip\hrule\bigskip
@@ -3489,7 +3594,7 @@ v9.0: \textless{}アタッカー\textgreater{}を\textless{}攻撃\textgreater{}
 アタックアクションにて指定されたアタッカー毎にそれをブロックするキャラクター(ブロッカー)を指定する。
 
 \sphinxAtStartPar
-・ブロッカーは \textless{}防御\textgreater{} を持っているキャラクターを指定できる。
+・ブロッカーは \textless{}防御\textgreater{} を持っている自分のキャラクターを指定できる。
 
 \sphinxAtStartPar
 ・兵士でブロックする場合、1アタッカーに対して複数の兵士を指定できる。ドライブ状態のキャラクターは指定できない。
@@ -3506,6 +3611,7 @@ v9.0: \textless{}アタッカー\textgreater{}を\textless{}攻撃\textgreater{}
 \sphinxAtStartPar
 v9.0: \textless{}ブロッカー\textgreater{}を\textless{}防御\textgreater{}に変更。関連するキャラクターのラベルも変更。
 v9.2: ブロッカーを指定する非ターンプレイヤーをコントローラーにするため、誘発条件を「非ターンプレイヤーであり」に変更し、効果の「対戦相手は」を削除。
+v9.2: 指定できるのが自分のキャラクターであることを明記。
 
 
 \bigskip\hrule\bigskip
@@ -4480,19 +4586,25 @@ v0.1でドライブという名称だったが、0.2からツイストとなっ�
 \sphinxstylestrong{効果:}
 
 \sphinxAtStartPar
-次のいずれかの場合、対象のリクエストを無効にする。その場合、対象リクエストをステージから取り除き、対象リクエストのキーカードを墓地に移す。
+次のいずれかの場合、対象のリクエストを無効にする。
 
 \sphinxAtStartPar
-・対象リクエストのキーカードが1枚かつこのリクエストのキーカードの数字が対象リクエストのキーカードの数字以上
+・対象のリクエストのキーカードが1枚かつこのリクエストのキーカードの数字が対象のリクエストのキーカードの数字以上
 
 \sphinxAtStartPar
-・対象リクエストのキーカードが2枚
+・対象のリクエストのキーカードが2枚
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  v0.1
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.0, v8.1
+\sphinxstylestrong{更新バージョン:}  v8.0, v8.1, v9.2
+
+\sphinxAtStartPar
+\sphinxstylestrong{補足:}
+
+\sphinxAtStartPar
+v9.2: 共通ルール「リクエストを無効にする」に合わせ、効果の書き方をそろえた。
 
 
 \bigskip\hrule\bigskip
@@ -5160,13 +5272,19 @@ v9.2: 複数枚のカードで構成される兵士をライフに戻すとき�
 \sphinxstylestrong{効果:}
 
 \sphinxAtStartPar
-対象のリクエストを無効にし、対象のリクエストをステージから取り除く。
+対象のリクエストを無効にする。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  v1.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.0, v8.1
+\sphinxstylestrong{更新バージョン:}  v8.0, v8.1, v9.2
+
+\sphinxAtStartPar
+\sphinxstylestrong{補足:}
+
+\sphinxAtStartPar
+v9.2: 共通ルール「リクエストを無効にする」に合わせ、効果の書き方をそろえた。
 
 
 \bigskip\hrule\bigskip
@@ -6693,7 +6811,7 @@ CharacterListが1.0から追加となった。
 同じフォーマットであっても、どのフレームを選ぶかによって、対戦前に考えることや、ゲーム中に重視される判断が変わります。
 
 \sphinxAtStartPar
-たとえば、エントリー16は、デッキ構築やシナリオ構築があらかじめ固定された入門向けのフレームです。
+例えば、エントリー16は、デッキ構築やシナリオ構築があらかじめ固定された入門向けのフレームです。
 一方で、パック、レアパック、ストラテジー、エクストラなどのフレームでは、ゲーム開始前にシナリオ手札やレアカード、切札を選択することが対戦中の展開に大きく影響するため、シナリオ構築の要素が強くなります。
 
 
@@ -7667,443 +7785,443 @@ CharacterListが1.0から追加となった。
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id192}}{\hyperref[\detokenize{auto/frameActionlist:id3}]{\sphinxcrossref{パック操作}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id194}}{\hyperref[\detokenize{auto/frameActionlist:id3}]{\sphinxcrossref{パック操作}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id193}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g}]{\sphinxcrossref{\protect\ruby[g]{パック開封}{パックかいふう} (パック操作) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id195}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g}]{\sphinxcrossref{\protect\ruby[g]{パック開封}{パックかいふう} (パック操作) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id194}}{\hyperref[\detokenize{auto/frameActionlist:id4}]{\sphinxcrossref{レアカード操作}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id196}}{\hyperref[\detokenize{auto/frameActionlist:id4}]{\sphinxcrossref{レアカード操作}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id195}}{\hyperref[\detokenize{auto/frameActionlist:act-raredraw}]{\sphinxcrossref{レアドロー (レアカード操作) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id197}}{\hyperref[\detokenize{auto/frameActionlist:act-raredraw}]{\sphinxcrossref{レアドロー (レアカード操作) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id196}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-s}]{\sphinxcrossref{\protect\ruby[g]{レア召喚}{レアしょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ S}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id198}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-s}]{\sphinxcrossref{\protect\ruby[g]{レア召喚}{レアしょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ S}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id197}}{\hyperref[\detokenize{auto/frameActionlist:act-trapcounter}]{\sphinxcrossref{\protect\ruby[g]{罠カウンター}{わなカウンター} (レアカード操作) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id199}}{\hyperref[\detokenize{auto/frameActionlist:act-trapcounter}]{\sphinxcrossref{\protect\ruby[g]{罠カウンター}{わなカウンター} (レアカード操作) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id198}}{\hyperref[\detokenize{auto/frameActionlist:id7}]{\sphinxcrossref{切札操作}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id200}}{\hyperref[\detokenize{auto/frameActionlist:id7}]{\sphinxcrossref{切札操作}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id199}}{\hyperref[\detokenize{auto/frameActionlist:dd}]{\sphinxcrossref{クイックオープン (切札操作) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ DD}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id201}}{\hyperref[\detokenize{auto/frameActionlist:dd}]{\sphinxcrossref{クイックオープン (切札操作) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ DD}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id200}}{\hyperref[\detokenize{auto/frameActionlist:bbl}]{\sphinxcrossref{メインオープン (切札操作) @直接\sphinxhyphen{}即時\sphinxhyphen{}メイン | \$ BBL}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id202}}{\hyperref[\detokenize{auto/frameActionlist:bbl}]{\sphinxcrossref{メインオープン (切札操作) @直接\sphinxhyphen{}即時\sphinxhyphen{}メイン | \$ BBL}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id201}}{\hyperref[\detokenize{auto/frameActionlist:d}]{\sphinxcrossref{クローズ (切札操作) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id203}}{\hyperref[\detokenize{auto/frameActionlist:d}]{\sphinxcrossref{クローズ (切札操作) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id202}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-b}]{\sphinxcrossref{\protect\ruby[g]{切札破壊}{きりふだはかい} (切札操作) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ B}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id204}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-b}]{\sphinxcrossref{\protect\ruby[g]{切札破壊}{きりふだはかい} (切札操作) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ B}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id203}}{\hyperref[\detokenize{auto/frameActionlist:a}]{\sphinxcrossref{切札\spadesym{} A 革命}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id205}}{\hyperref[\detokenize{auto/frameActionlist:a}]{\sphinxcrossref{切札\spadesym{} A 革命}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id204}}{\hyperref[\detokenize{auto/frameActionlist:act-revolutiondraw}]{\sphinxcrossref{\protect\ruby[g]{革命ドロー}{かくめいドロー} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id206}}{\hyperref[\detokenize{auto/frameActionlist:act-revolutiondraw}]{\sphinxcrossref{\protect\ruby[g]{革命ドロー}{かくめいドロー} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id205}}{\hyperref[\detokenize{auto/frameActionlist:id9}]{\sphinxcrossref{切札\spadesym{} 2 スラッシュ}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id207}}{\hyperref[\detokenize{auto/frameActionlist:id9}]{\sphinxcrossref{切札\spadesym{} 2 スラッシュ}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id206}}{\hyperref[\detokenize{auto/frameActionlist:c}]{\sphinxcrossref{スラッシュ (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id208}}{\hyperref[\detokenize{auto/frameActionlist:c}]{\sphinxcrossref{スラッシュ (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id207}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-d}]{\sphinxcrossref{\protect\ruby[g]{クイック兵士召喚\spadesym{} }{クイックへいししょうかんスペード} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id209}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-d}]{\sphinxcrossref{\protect\ruby[g]{クイック兵士召喚\spadesym{} }{クイックへいししょうかんスペード} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id208}}{\hyperref[\detokenize{auto/frameActionlist:id10}]{\sphinxcrossref{切札\spadesym{} 3 ドレイン}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id210}}{\hyperref[\detokenize{auto/frameActionlist:id10}]{\sphinxcrossref{切札\spadesym{} 3 ドレイン}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id209}}{\hyperref[\detokenize{auto/frameActionlist:act-drain}]{\sphinxcrossref{ドレイン (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id211}}{\hyperref[\detokenize{auto/frameActionlist:act-drain}]{\sphinxcrossref{ドレイン (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id210}}{\hyperref[\detokenize{auto/frameActionlist:id12}]{\sphinxcrossref{切札\spadesym{} 4 威圧}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id212}}{\hyperref[\detokenize{auto/frameActionlist:id12}]{\sphinxcrossref{切札\spadesym{} 4 威圧}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id211}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-l}]{\sphinxcrossref{\protect\ruby[g]{威圧}{いあつ} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ L}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id213}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-l}]{\sphinxcrossref{\protect\ruby[g]{威圧}{いあつ} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ L}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id212}}{\hyperref[\detokenize{auto/frameActionlist:act-quickintimidate}]{\sphinxcrossref{\protect\ruby[g]{クイック威圧}{クイックいあつ} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ L}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id214}}{\hyperref[\detokenize{auto/frameActionlist:act-quickintimidate}]{\sphinxcrossref{\protect\ruby[g]{クイック威圧}{クイックいあつ} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ L}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id213}}{\hyperref[\detokenize{auto/frameActionlist:id14}]{\sphinxcrossref{切札\spadesym{} 5 蘇生}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id215}}{\hyperref[\detokenize{auto/frameActionlist:id14}]{\sphinxcrossref{切札\spadesym{} 5 蘇生}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id214}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-bl}]{\sphinxcrossref{\protect\ruby[g]{蘇生}{そせい} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ BL}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id216}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-bl}]{\sphinxcrossref{\protect\ruby[g]{蘇生}{そせい} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ BL}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id215}}{\hyperref[\detokenize{auto/frameActionlist:id15}]{\sphinxcrossref{切札\spadesym{} 7 瞬殺}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id217}}{\hyperref[\detokenize{auto/frameActionlist:id15}]{\sphinxcrossref{切札\spadesym{} 7 瞬殺}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id216}}{\hyperref[\detokenize{auto/frameActionlist:act-instantkill}]{\sphinxcrossref{\protect\ruby[g]{瞬殺}{しゅんさつ} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id218}}{\hyperref[\detokenize{auto/frameActionlist:act-instantkill}]{\sphinxcrossref{\protect\ruby[g]{瞬殺}{しゅんさつ} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id217}}{\hyperref[\detokenize{auto/frameActionlist:j}]{\sphinxcrossref{切札\spadesym{} J リアニメーター}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id219}}{\hyperref[\detokenize{auto/frameActionlist:j}]{\sphinxcrossref{切札\spadesym{} J リアニメーター}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id218}}{\hyperref[\detokenize{auto/frameActionlist:act-summonreanimator}]{\sphinxcrossref{\protect\ruby[g]{リアニメーター召喚}{リアニメーターしょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ BL}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id220}}{\hyperref[\detokenize{auto/frameActionlist:act-summonreanimator}]{\sphinxcrossref{\protect\ruby[g]{リアニメーター召喚}{リアニメーターしょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ BL}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id219}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksummonreanimator}]{\sphinxcrossref{\protect\ruby[g]{クイックリアニメーター召喚}{クイックリアニメーターしょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id221}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksummonreanimator}]{\sphinxcrossref{\protect\ruby[g]{クイックリアニメーター召喚}{クイックリアニメーターしょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id220}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-c}]{\sphinxcrossref{\protect\ruby[g]{転生召喚}{てんせいしょうかん} (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id222}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-c}]{\sphinxcrossref{\protect\ruby[g]{転生召喚}{てんせいしょうかん} (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id221}}{\hyperref[\detokenize{auto/frameActionlist:act-reanimatorrevive}]{\sphinxcrossref{\protect\ruby[g]{リアニメーター再生}{リアニメーターさいせい} (切札操作) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id223}}{\hyperref[\detokenize{auto/frameActionlist:act-reanimatorrevive}]{\sphinxcrossref{\protect\ruby[g]{リアニメーター再生}{リアニメーターさいせい} (切札操作) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id222}}{\hyperref[\detokenize{auto/frameActionlist:k}]{\sphinxcrossref{切札\spadesym{} K 魔王}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id224}}{\hyperref[\detokenize{auto/frameActionlist:k}]{\sphinxcrossref{切札\spadesym{} K 魔王}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id223}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-ss}]{\sphinxcrossref{\protect\ruby[g]{魔王召喚}{まおうしょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ SS}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id225}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-ss}]{\sphinxcrossref{\protect\ruby[g]{魔王召喚}{まおうしょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ SS}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id224}}{\hyperref[\detokenize{auto/frameActionlist:act-darkwhisper}]{\sphinxcrossref{\protect\ruby[g]{魔王の囁き}{まおうのささやき} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id226}}{\hyperref[\detokenize{auto/frameActionlist:act-darkwhisper}]{\sphinxcrossref{\protect\ruby[g]{魔王の囁き}{まおうのささやき} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id225}}{\hyperref[\detokenize{auto/frameActionlist:id21}]{\sphinxcrossref{切札\heartsym{} 2 援軍}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id227}}{\hyperref[\detokenize{auto/frameActionlist:id21}]{\sphinxcrossref{切札\heartsym{} 2 援軍}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id226}}{\hyperref[\detokenize{auto/frameActionlist:act-summonreinforcement}]{\sphinxcrossref{\protect\ruby[g]{援軍}{えんぐん} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ BL}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id228}}{\hyperref[\detokenize{auto/frameActionlist:act-summonreinforcement}]{\sphinxcrossref{\protect\ruby[g]{援軍}{えんぐん} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ BL}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id227}}{\hyperref[\detokenize{auto/frameActionlist:id23}]{\sphinxcrossref{切札\heartsym{} 3 誘惑}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id229}}{\hyperref[\detokenize{auto/frameActionlist:id23}]{\sphinxcrossref{切札\heartsym{} 3 誘惑}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id228}}{\hyperref[\detokenize{auto/frameActionlist:act-allure}]{\sphinxcrossref{誘惑 (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id230}}{\hyperref[\detokenize{auto/frameActionlist:act-allure}]{\sphinxcrossref{誘惑 (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id229}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksoldiersummonh}]{\sphinxcrossref{\protect\ruby[g]{クイック兵士召喚\heartsym{} }{クイックへいししょうかんハート} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id231}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksoldiersummonh}]{\sphinxcrossref{\protect\ruby[g]{クイック兵士召喚\heartsym{} }{クイックへいししょうかんハート} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id230}}{\hyperref[\detokenize{auto/frameActionlist:id26}]{\sphinxcrossref{切札\heartsym{} 4 休戦}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id232}}{\hyperref[\detokenize{auto/frameActionlist:id26}]{\sphinxcrossref{切札\heartsym{} 4 休戦}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id231}}{\hyperref[\detokenize{auto/frameActionlist:act-retreat}]{\sphinxcrossref{\protect\ruby[g]{休戦}{きゅうせん} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id233}}{\hyperref[\detokenize{auto/frameActionlist:act-retreat}]{\sphinxcrossref{\protect\ruby[g]{休戦}{きゅうせん} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id232}}{\hyperref[\detokenize{auto/frameActionlist:id28}]{\sphinxcrossref{切札\heartsym{} 5 追撃}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id234}}{\hyperref[\detokenize{auto/frameActionlist:id28}]{\sphinxcrossref{切札\heartsym{} 5 追撃}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id233}}{\hyperref[\detokenize{auto/frameActionlist:act-pursuit}]{\sphinxcrossref{\protect\ruby[g]{追撃}{ついげき} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}メイン}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id235}}{\hyperref[\detokenize{auto/frameActionlist:act-pursuit}]{\sphinxcrossref{\protect\ruby[g]{追撃}{ついげき} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}メイン}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id234}}{\hyperref[\detokenize{auto/frameActionlist:id30}]{\sphinxcrossref{切札\heartsym{} 7 ファントム}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id236}}{\hyperref[\detokenize{auto/frameActionlist:id30}]{\sphinxcrossref{切札\heartsym{} 7 ファントム}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id235}}{\hyperref[\detokenize{auto/frameActionlist:act-phantomreverse}]{\sphinxcrossref{ファントムリバース (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ C}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id237}}{\hyperref[\detokenize{auto/frameActionlist:act-phantomreverse}]{\sphinxcrossref{ファントムリバース (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ C}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id236}}{\hyperref[\detokenize{auto/frameActionlist:act-illusion}]{\sphinxcrossref{\protect\ruby[g]{幻影}{げんえい} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id238}}{\hyperref[\detokenize{auto/frameActionlist:act-illusion}]{\sphinxcrossref{\protect\ruby[g]{幻影}{げんえい} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id237}}{\hyperref[\detokenize{auto/frameActionlist:id33}]{\sphinxcrossref{切札\heartsym{} 8 救済}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id239}}{\hyperref[\detokenize{auto/frameActionlist:id33}]{\sphinxcrossref{切札\heartsym{} 8 救済}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id238}}{\hyperref[\detokenize{auto/frameActionlist:act-salvation}]{\sphinxcrossref{\protect\ruby[g]{救済}{きゅうさい} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id240}}{\hyperref[\detokenize{auto/frameActionlist:act-salvation}]{\sphinxcrossref{\protect\ruby[g]{救済}{きゅうさい} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id239}}{\hyperref[\detokenize{auto/frameActionlist:id35}]{\sphinxcrossref{切札\heartsym{} J 破砕士}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id241}}{\hyperref[\detokenize{auto/frameActionlist:id35}]{\sphinxcrossref{切札\heartsym{} J 破砕士}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id240}}{\hyperref[\detokenize{auto/frameActionlist:act-summonwallbreaker}]{\sphinxcrossref{\protect\ruby[g]{破砕士召喚}{はさいししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ BL}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id242}}{\hyperref[\detokenize{auto/frameActionlist:act-summonwallbreaker}]{\sphinxcrossref{\protect\ruby[g]{破砕士召喚}{はさいししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ BL}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id241}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksummonwallbreaker}]{\sphinxcrossref{\protect\ruby[g]{クイック破砕士召喚}{クイックはさいししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id243}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksummonwallbreaker}]{\sphinxcrossref{\protect\ruby[g]{クイック破砕士召喚}{クイックはさいししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id242}}{\hyperref[\detokenize{auto/frameActionlist:act-pulverize}]{\sphinxcrossref{\protect\ruby[g]{粉砕}{ふんさい} (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id244}}{\hyperref[\detokenize{auto/frameActionlist:act-pulverize}]{\sphinxcrossref{\protect\ruby[g]{粉砕}{ふんさい} (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id243}}{\hyperref[\detokenize{auto/frameActionlist:act-wallbreakerrevive}]{\sphinxcrossref{\protect\ruby[g]{破砕士再生}{はさいしさいせい} (切札操作) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id245}}{\hyperref[\detokenize{auto/frameActionlist:act-wallbreakerrevive}]{\sphinxcrossref{\protect\ruby[g]{破砕士再生}{はさいしさいせい} (切札操作) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id244}}{\hyperref[\detokenize{auto/frameActionlist:id40}]{\sphinxcrossref{切札\heartsym{} K 巨人}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id246}}{\hyperref[\detokenize{auto/frameActionlist:id40}]{\sphinxcrossref{切札\heartsym{} K 巨人}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id245}}{\hyperref[\detokenize{auto/frameActionlist:act-summongiant}]{\sphinxcrossref{\protect\ruby[g]{巨人召喚}{きょじんしょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ SS}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id247}}{\hyperref[\detokenize{auto/frameActionlist:act-summongiant}]{\sphinxcrossref{\protect\ruby[g]{巨人召喚}{きょじんしょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ SS}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id246}}{\hyperref[\detokenize{auto/frameActionlist:id42}]{\sphinxcrossref{切札\diamondsym{} A 防壁追加}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id248}}{\hyperref[\detokenize{auto/frameActionlist:id42}]{\sphinxcrossref{切札\diamondsym{} A 防壁追加}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id247}}{\hyperref[\detokenize{auto/frameActionlist:act-putbulwark}]{\sphinxcrossref{\protect\ruby[g]{防壁追加}{ぼうへきついか} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}メイン | \$ L}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id249}}{\hyperref[\detokenize{auto/frameActionlist:act-putbulwark}]{\sphinxcrossref{\protect\ruby[g]{防壁追加}{ぼうへきついか} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}メイン | \$ L}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id248}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-dl}]{\sphinxcrossref{\protect\ruby[g]{クイック防壁設置}{クイックぼうへきせっち} (召喚) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ DL}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id250}}{\hyperref[\detokenize{auto/frameActionlist:ruby-rt-rt-ruby-protect-ruby-g-dl}]{\sphinxcrossref{\protect\ruby[g]{クイック防壁設置}{クイックぼうへきせっち} (召喚) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ DL}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id249}}{\hyperref[\detokenize{auto/frameActionlist:id44}]{\sphinxcrossref{切札\diamondsym{} 3 交渉}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id251}}{\hyperref[\detokenize{auto/frameActionlist:id44}]{\sphinxcrossref{切札\diamondsym{} 3 交渉}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id250}}{\hyperref[\detokenize{auto/frameActionlist:act-negotiate}]{\sphinxcrossref{\protect\ruby[g]{交渉}{こうしょう} (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id252}}{\hyperref[\detokenize{auto/frameActionlist:act-negotiate}]{\sphinxcrossref{\protect\ruby[g]{交渉}{こうしょう} (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id251}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksoldiersummond}]{\sphinxcrossref{\protect\ruby[g]{クイック兵士召喚\diamondsym{} }{クイックへいししょうかんダイヤ} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id253}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksoldiersummond}]{\sphinxcrossref{\protect\ruby[g]{クイック兵士召喚\diamondsym{} }{クイックへいししょうかんダイヤ} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id252}}{\hyperref[\detokenize{auto/frameActionlist:id47}]{\sphinxcrossref{切札\diamondsym{} 4 相殺}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id254}}{\hyperref[\detokenize{auto/frameActionlist:id47}]{\sphinxcrossref{切札\diamondsym{} 4 相殺}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id253}}{\hyperref[\detokenize{auto/frameActionlist:act-reckoning}]{\sphinxcrossref{\protect\ruby[g]{相殺}{そうさい} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ D}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id255}}{\hyperref[\detokenize{auto/frameActionlist:act-reckoning}]{\sphinxcrossref{\protect\ruby[g]{相殺}{そうさい} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ D}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id254}}{\hyperref[\detokenize{auto/frameActionlist:id49}]{\sphinxcrossref{切札\diamondsym{} 5 喪失}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id256}}{\hyperref[\detokenize{auto/frameActionlist:id49}]{\sphinxcrossref{切札\diamondsym{} 5 喪失}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id255}}{\hyperref[\detokenize{auto/frameActionlist:act-lethargy}]{\sphinxcrossref{\protect\ruby[g]{虚脱}{きょだつ} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id257}}{\hyperref[\detokenize{auto/frameActionlist:act-lethargy}]{\sphinxcrossref{\protect\ruby[g]{虚脱}{きょだつ} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id256}}{\hyperref[\detokenize{auto/frameActionlist:id51}]{\sphinxcrossref{切札\diamondsym{} 8 修繕}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id258}}{\hyperref[\detokenize{auto/frameActionlist:id51}]{\sphinxcrossref{切札\diamondsym{} 8 修繕}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id257}}{\hyperref[\detokenize{auto/frameActionlist:act-repair}]{\sphinxcrossref{\protect\ruby[g]{修繕}{しゅうぜん} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}メイン | \$ L}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id259}}{\hyperref[\detokenize{auto/frameActionlist:act-repair}]{\sphinxcrossref{\protect\ruby[g]{修繕}{しゅうぜん} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}メイン | \$ L}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id258}}{\hyperref[\detokenize{auto/frameActionlist:id53}]{\sphinxcrossref{切札\diamondsym{} 9 充足}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id260}}{\hyperref[\detokenize{auto/frameActionlist:id53}]{\sphinxcrossref{切札\diamondsym{} 9 充足}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id259}}{\hyperref[\detokenize{auto/frameActionlist:act-rest}]{\sphinxcrossref{\protect\ruby[g]{休息}{きゅうそく} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ B}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id261}}{\hyperref[\detokenize{auto/frameActionlist:act-rest}]{\sphinxcrossref{\protect\ruby[g]{休息}{きゅうそく} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ B}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id260}}{\hyperref[\detokenize{auto/frameActionlist:act-satisfaction}]{\sphinxcrossref{\protect\ruby[g]{充足}{じゅうそく} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id262}}{\hyperref[\detokenize{auto/frameActionlist:act-satisfaction}]{\sphinxcrossref{\protect\ruby[g]{充足}{じゅうそく} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id261}}{\hyperref[\detokenize{auto/frameActionlist:id56}]{\sphinxcrossref{切札\diamondsym{} J 策士}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id263}}{\hyperref[\detokenize{auto/frameActionlist:id56}]{\sphinxcrossref{切札\diamondsym{} J 策士}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id262}}{\hyperref[\detokenize{auto/frameActionlist:act-summonstrategist}]{\sphinxcrossref{\protect\ruby[g]{策士召喚}{さくししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ BL}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id264}}{\hyperref[\detokenize{auto/frameActionlist:act-summonstrategist}]{\sphinxcrossref{\protect\ruby[g]{策士召喚}{さくししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ BL}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id263}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksummonstrategist}]{\sphinxcrossref{\protect\ruby[g]{クイック策士召喚}{クイックさくししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id265}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksummonstrategist}]{\sphinxcrossref{\protect\ruby[g]{クイック策士召喚}{クイックさくししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id264}}{\hyperref[\detokenize{auto/frameActionlist:act-countersummonstrategist}]{\sphinxcrossref{\protect\ruby[g]{カウンター策士召喚}{カウンターさくししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id266}}{\hyperref[\detokenize{auto/frameActionlist:act-countersummonstrategist}]{\sphinxcrossref{\protect\ruby[g]{カウンター策士召喚}{カウンターさくししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id265}}{\hyperref[\detokenize{auto/frameActionlist:act-strategistpredict}]{\sphinxcrossref{\protect\ruby[g]{先読み}{さきよみ} (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id267}}{\hyperref[\detokenize{auto/frameActionlist:act-strategistpredict}]{\sphinxcrossref{\protect\ruby[g]{先読み}{さきよみ} (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id266}}{\hyperref[\detokenize{auto/frameActionlist:act-strategistrevive}]{\sphinxcrossref{\protect\ruby[g]{策士再生}{さくしさいせい} (切札操作) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id268}}{\hyperref[\detokenize{auto/frameActionlist:act-strategistrevive}]{\sphinxcrossref{\protect\ruby[g]{策士再生}{さくしさいせい} (切札操作) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id267}}{\hyperref[\detokenize{auto/frameActionlist:id62}]{\sphinxcrossref{切札\clobsym{} 4 スイッチ}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id269}}{\hyperref[\detokenize{auto/frameActionlist:id62}]{\sphinxcrossref{切札\clobsym{} 4 スイッチ}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id268}}{\hyperref[\detokenize{auto/frameActionlist:act-switch}]{\sphinxcrossref{スイッチ (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id270}}{\hyperref[\detokenize{auto/frameActionlist:act-switch}]{\sphinxcrossref{スイッチ (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id269}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksoldiersummonc}]{\sphinxcrossref{\protect\ruby[g]{クイック兵士召喚\clobsym{} }{クイックへいししょうかんクラブ} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id271}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksoldiersummonc}]{\sphinxcrossref{\protect\ruby[g]{クイック兵士召喚\clobsym{} }{クイックへいししょうかんクラブ} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id270}}{\hyperref[\detokenize{auto/frameActionlist:id65}]{\sphinxcrossref{切札\clobsym{} 5 内乱}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id272}}{\hyperref[\detokenize{auto/frameActionlist:id65}]{\sphinxcrossref{切札\clobsym{} 5 内乱}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id271}}{\hyperref[\detokenize{auto/frameActionlist:act-civilwar}]{\sphinxcrossref{\protect\ruby[g]{内乱}{ないらん} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ B}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id273}}{\hyperref[\detokenize{auto/frameActionlist:act-civilwar}]{\sphinxcrossref{\protect\ruby[g]{内乱}{ないらん} (魔法) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ B}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id272}}{\hyperref[\detokenize{auto/frameActionlist:act-riot}]{\sphinxcrossref{\protect\ruby[g]{暴動}{ぼうどう} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id274}}{\hyperref[\detokenize{auto/frameActionlist:act-riot}]{\sphinxcrossref{\protect\ruby[g]{暴動}{ぼうどう} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id273}}{\hyperref[\detokenize{auto/frameActionlist:id68}]{\sphinxcrossref{切札\clobsym{} 7 手札補充}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id275}}{\hyperref[\detokenize{auto/frameActionlist:id68}]{\sphinxcrossref{切札\clobsym{} 7 手札補充}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id274}}{\hyperref[\detokenize{auto/frameActionlist:act-handrefill}]{\sphinxcrossref{\protect\ruby[g]{手札補充}{てふだほじゅう} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id276}}{\hyperref[\detokenize{auto/frameActionlist:act-handrefill}]{\sphinxcrossref{\protect\ruby[g]{手札補充}{てふだほじゅう} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id275}}{\hyperref[\detokenize{auto/frameActionlist:id70}]{\sphinxcrossref{切札\clobsym{} 8 リセット}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id277}}{\hyperref[\detokenize{auto/frameActionlist:id70}]{\sphinxcrossref{切札\clobsym{} 8 リセット}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id276}}{\hyperref[\detokenize{auto/frameActionlist:l}]{\sphinxcrossref{リセット (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ L}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id278}}{\hyperref[\detokenize{auto/frameActionlist:l}]{\sphinxcrossref{リセット (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ L}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id277}}{\hyperref[\detokenize{auto/frameActionlist:id71}]{\sphinxcrossref{切札\clobsym{} 9 要塞}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id279}}{\hyperref[\detokenize{auto/frameActionlist:id71}]{\sphinxcrossref{切札\clobsym{} 9 要塞}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id278}}{\hyperref[\detokenize{auto/frameActionlist:act-counterattack}]{\sphinxcrossref{\protect\ruby[g]{反撃}{はんげき} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id280}}{\hyperref[\detokenize{auto/frameActionlist:act-counterattack}]{\sphinxcrossref{\protect\ruby[g]{反撃}{はんげき} (誘発魔法) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id279}}{\hyperref[\detokenize{auto/frameActionlist:id73}]{\sphinxcrossref{切札\clobsym{} 10 悪あがき}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id281}}{\hyperref[\detokenize{auto/frameActionlist:id73}]{\sphinxcrossref{切札\clobsym{} 10 悪あがき}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id280}}{\hyperref[\detokenize{auto/frameActionlist:act-lastditch}]{\sphinxcrossref{\protect\ruby[g]{悪あがき}{わるあがき} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id282}}{\hyperref[\detokenize{auto/frameActionlist:act-lastditch}]{\sphinxcrossref{\protect\ruby[g]{悪あがき}{わるあがき} (魔法) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id281}}{\hyperref[\detokenize{auto/frameActionlist:id75}]{\sphinxcrossref{切札\clobsym{} J 騎士}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id283}}{\hyperref[\detokenize{auto/frameActionlist:id75}]{\sphinxcrossref{切札\clobsym{} J 騎士}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id282}}{\hyperref[\detokenize{auto/frameActionlist:act-summonknight}]{\sphinxcrossref{\protect\ruby[g]{騎士召喚}{きししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ BL}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id284}}{\hyperref[\detokenize{auto/frameActionlist:act-summonknight}]{\sphinxcrossref{\protect\ruby[g]{騎士召喚}{きししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}メイン | \$ BL}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id283}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksummonknight}]{\sphinxcrossref{\protect\ruby[g]{クイック騎士召喚}{クイックきししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id285}}{\hyperref[\detokenize{auto/frameActionlist:act-quicksummonknight}]{\sphinxcrossref{\protect\ruby[g]{クイック騎士召喚}{クイックきししょうかん} (召喚) @直接\sphinxhyphen{}通常\sphinxhyphen{}クイック | \$ D}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id284}}{\hyperref[\detokenize{auto/frameActionlist:act-knightsweep}]{\sphinxcrossref{\protect\ruby[g]{薙払}{なぎはらい} (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id286}}{\hyperref[\detokenize{auto/frameActionlist:act-knightsweep}]{\sphinxcrossref{\protect\ruby[g]{薙払}{なぎはらい} (兵士起因) @直接\sphinxhyphen{}即時\sphinxhyphen{}クイック | \$ C}}}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id285}}{\hyperref[\detokenize{auto/frameActionlist:act-knightrevive}]{\sphinxcrossref{\protect\ruby[g]{騎士再生}{きしさいせい} (切札操作) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id287}}{\hyperref[\detokenize{auto/frameActionlist:act-knightrevive}]{\sphinxcrossref{\protect\ruby[g]{騎士再生}{きしさいせい} (切札操作) @誘発\sphinxhyphen{}即時\sphinxhyphen{}クイック}}}
 
 \end{itemize}
 
@@ -8259,7 +8377,7 @@ CharacterListが1.0から追加となった。
 \sphinxstylestrong{起動条件:}
 
 \sphinxAtStartPar
-プレイヤーのライフが9以下の場合にしかこのアクションを起こすことができない。
+自分のライフが9以下の場合にしかこのアクションを起こすことができない。
 
 \sphinxAtStartPar
 \sphinxstylestrong{効果:}
@@ -8269,6 +8387,15 @@ CharacterListが1.0から追加となった。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  v8.0
+
+\sphinxAtStartPar
+\sphinxstylestrong{更新バージョン:}  v9.2
+
+\sphinxAtStartPar
+\sphinxstylestrong{補足:}
+
+\sphinxAtStartPar
+v9.2: 誰のライフか不明確だったため、自分のライフであることを明記。
 
 
 \bigskip\hrule\bigskip
@@ -8338,7 +8465,7 @@ CharacterListが1.0から追加となった。
 \sphinxstylestrong{起動条件:}
 
 \sphinxAtStartPar
-プレイヤーのライフが9以下の場合にしかこのアクションを起こすことができない。
+自分のライフが9以下の場合にしかこのアクションを起こすことができない。
 
 \sphinxAtStartPar
 \sphinxstylestrong{効果:}
@@ -8348,6 +8475,15 @@ CharacterListが1.0から追加となった。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  v8.0
+
+\sphinxAtStartPar
+\sphinxstylestrong{更新バージョン:}  v9.2
+
+\sphinxAtStartPar
+\sphinxstylestrong{補足:}
+
+\sphinxAtStartPar
+v9.2: 誰のライフか不明確だったため、自分のライフであることを明記。
 
 
 \bigskip\hrule\bigskip
@@ -8417,19 +8553,20 @@ CharacterListが1.0から追加となった。
 \sphinxstylestrong{効果:}
 
 \sphinxAtStartPar
-対象リクエストのキーカードのいずれかが、このアクションのキーカードと同じ場合、対象リクエストをステージから取り除き、対象リクエストのキーカードを墓地に移す。
+対象のリクエストのキーカードのいずれかが、このアクションのキーカードと同じ場合、対象のリクエストを無効にする。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  v8.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v9.0
+\sphinxstylestrong{更新バージョン:}  v9.0, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
 罠カウンターをカウンターできていたのでv9.0で即時化
+v9.2: 共通ルール「リクエストを無効にする」に合わせ、効果の書き方をそろえた。
 
 
 \bigskip\hrule\bigskip
@@ -9487,7 +9624,7 @@ v9.0: 墓地から選ぶカードの条件を緩和し使いやすく修正。
 \sphinxsetlistlabels{\arabic}{enumi}{enumii}{}{.}%
 \item {} 
 \sphinxAtStartPar
-墓地にあるカードを1枚選び、兵士として表向きかつチャージ状態で場に出す。
+自分の墓地にあるカードを1枚選び、兵士として表向きかつチャージ状態で場に出す。
 
 \item {} 
 \sphinxAtStartPar
@@ -9499,7 +9636,13 @@ v9.0: 墓地から選ぶカードの条件を緩和し使いやすく修正。
 \sphinxstylestrong{導入バージョン:}  ex4.22.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.2
+
+\sphinxAtStartPar
+\sphinxstylestrong{補足:}
+
+\sphinxAtStartPar
+v9.2: 選ぶ墓地が自分の墓地であることを明記。
 
 
 \bigskip\hrule\bigskip
@@ -9731,19 +9874,20 @@ v9.1: タイミングをメインからクイックに、速度を通常から�
 \sphinxstylestrong{効果:}
 
 \sphinxAtStartPar
-墓地から\spadesym{} Jを1枚選び、自分の表切札として置く。
+自分の墓地から\spadesym{} Jを1枚選び、自分の表切札として置く。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  ex4.22.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
 v8.2: 切札再生より分離。
+v9.2: 選ぶ墓地が自分の墓地であることを明記。
 
 
 \bigskip\hrule\bigskip
@@ -9993,13 +10137,19 @@ v8.2: キーカードを廃止
 \sphinxstylestrong{効果:}
 
 \sphinxAtStartPar
-ライフの一番上から2枚カードをめくり1枚を兵士としてチャージ状態で場に出し、もう1枚をライフの一番下に移す。
+ライフの一番上から2枚を見て、1枚を兵士として表向きかつチャージ状態で場に出し、残りをライフの一番下に移す。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  ex3.10.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.2
+
+\sphinxAtStartPar
+\sphinxstylestrong{補足:}
+
+\sphinxAtStartPar
+v9.2: 「めくり」ではカードを公開するとも読めたため、「見て」に変更。あわせて、兵士を表向きで出すことを明記。
 
 
 \bigskip\hrule\bigskip
@@ -10250,7 +10400,7 @@ v9.0: 新規追加。
 \sphinxsetlistlabels{\arabic}{enumi}{enumii}{}{.}%
 \item {} 
 \sphinxAtStartPar
-対象のリクエストを無効にしステージから取り除く。
+対象のリクエストを無効にする。
 
 \item {} 
 \sphinxAtStartPar
@@ -10266,7 +10416,13 @@ v9.0: 新規追加。
 \sphinxstylestrong{導入バージョン:}  ex5.30.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.2
+
+\sphinxAtStartPar
+\sphinxstylestrong{補足:}
+
+\sphinxAtStartPar
+v9.2: 共通ルール「リクエストを無効にする」に合わせ、効果の書き方をそろえた。
 
 
 \bigskip\hrule\bigskip
@@ -10345,7 +10501,7 @@ v9.0: 新規追加。
 
 \item {} 
 \sphinxAtStartPar
-アタックアクションをリクエストする。
+アタックアクションをリクエストする。このアタックは、「1ターンに1回まで」に数えない。
 
 \item {} 
 \sphinxAtStartPar
@@ -10357,7 +10513,7 @@ v9.0: 新規追加。
 \sphinxstylestrong{導入バージョン:}  ex5.30.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2, v9.0, v9.1
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.0, v9.1, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
@@ -10365,6 +10521,7 @@ v9.0: 新規追加。
 \sphinxAtStartPar
 v9.0: コストを軽減し使いやすく修正。
 v9.1: 追撃からリクエストされるアタックが通常アタックであることを考慮し、追撃を即時に変更。
+v9.2: 追撃からのアタックが回数制限の対象か不明確だったため、「1ターンに1回まで」に数えないことを効果に明記。
 
 
 \bigskip\hrule\bigskip
@@ -10962,13 +11119,13 @@ v9.1: タイミングをメインからクイックに、速度を通常から�
 \sphinxstylestrong{効果:}
 
 \sphinxAtStartPar
-墓地から\heartsym{} Jを1枚選び、自分の表切札として置く。
+自分の墓地から\heartsym{} Jを1枚選び、自分の表切札として置く。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  ex4.22.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2, v9.0
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.0, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
@@ -10976,6 +11133,7 @@ v9.1: タイミングをメインからクイックに、速度を通常から�
 \sphinxAtStartPar
 v8.2: 切札再生より分離。
 v9.0: チャリオットから破砕士に名称変更。
+v9.2: 選ぶ墓地が自分の墓地であることを明記。
 
 
 \bigskip\hrule\bigskip
@@ -11486,22 +11644,23 @@ v9.0: 新規追加。
 \sphinxstylestrong{効果:}
 
 \sphinxAtStartPar
-1.対象リクエストのキーカードの数字の合計値分ダメージを受ける。
+1.対象のリクエストのキーカードの数字の合計値分ダメージを受ける。
 
 \sphinxAtStartPar
-2.対象リクエストをステージから取り除き、対象リクエストのキーカードを墓地に移す。
+2.対象のリクエストを無効にする。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  ex5.30.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2, v9.0
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.0, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
 v9.0: 効果の条件を緩和し、使いやすく修正。
+v9.2: 共通ルール「リクエストを無効にする」に合わせ、効果の書き方をそろえた。
 
 
 \bigskip\hrule\bigskip
@@ -12116,7 +12275,7 @@ v9.0: 新規追加。
 \sphinxsetlistlabels{\arabic}{enumi}{enumii}{}{.}%
 \item {} 
 \sphinxAtStartPar
-ステージ上にあるリクエストを1つ選び無効化しステージから取り除く。そのリクエストは次のいずれかに該当するものとする。Xはこのリクエストのキーカードの数字とする。
+ステージ上にある他のリクエストを1つ選び無効にする。そのリクエストは次のいずれかに該当するものとする。Xはこのリクエストのキーカードの数字とする。
 
 \sphinxAtStartPar
 ・キーカードが1枚かつそのキーカードの数字がX以下
@@ -12134,13 +12293,14 @@ v9.0: 新規追加。
 \sphinxstylestrong{導入バージョン:}  ex4.22.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2, v9.0
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.0, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
 v9.0: クイック策士召喚から名称を変更。
+v9.2: 共通ルール「リクエストを無効にする」に合わせ、効果の書き方をそろえた。このリクエスト自身は選べないことを明記。
 
 
 \bigskip\hrule\bigskip
@@ -12291,19 +12451,20 @@ v9.0: クイック策士召喚から名称を変更。
 \sphinxstylestrong{効果:}
 
 \sphinxAtStartPar
-墓地から\diamondsym{} Jを1枚選び、自分の表切札として置く。
+自分の墓地から\diamondsym{} Jを1枚選び、自分の表切札として置く。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  ex4.22.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
 v8.2: 切札再生より分離。
+v9.2: 選ぶ墓地が自分の墓地であることを明記。
 
 
 \bigskip\hrule\bigskip
@@ -12800,15 +12961,15 @@ v9.2: エンドより先に解決するため、スピードを通常から即�
 \sphinxsetlistlabels{\arabic}{enumi}{enumii}{}{.}%
 \item {} 
 \sphinxAtStartPar
+対戦相手は手札を2枚捨ててもよい。対戦相手が2枚捨てた場合、自分の切札にある\clobsym{} 8を墓地に移す。
+
+\item {} 
+\sphinxAtStartPar
 全ての防壁と兵士を墓地に移す。
 
 \item {} 
 \sphinxAtStartPar
 全ての切札を裏切札にする。
-
-\item {} 
-\sphinxAtStartPar
-対戦相手は手札を2枚捨ててもよい。2枚捨てた場合、あなたの裏切札にある\clobsym{} 8を墓地に移す。
 
 \end{enumerate}
 
@@ -12816,13 +12977,14 @@ v9.2: エンドより先に解決するため、スピードを通常から即�
 \sphinxstylestrong{導入バージョン:}  ex5.30.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2, v9.0
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.0, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
 v9.0: タイミングをメインからクイックに変更。キーカードを廃止し使いやすく修正。
+v9.2: 「あなた」を「自分」に統一し、対戦相手が捨てた場合の主語を補足。実際に遊ぶときの動きに合わせるため、対戦相手が手札を捨てるかを先に決め、自分の\clobsym{} 8を移してから、防壁と兵士、切札を処理する順番に変更。
 
 
 \bigskip\hrule\bigskip
@@ -12974,7 +13136,7 @@ v9.0: 新規追加。
 自分の表切札に「悪あがき」がある
 
 \sphinxAtStartPar
-\sphinxstylestrong{対象:} キーカードがあるリクエストを対象とする。
+\sphinxstylestrong{対象:} キーカードがあるリクエスト
 
 \sphinxAtStartPar
 \sphinxstylestrong{効果:}
@@ -12982,7 +13144,7 @@ v9.0: 新規追加。
 \sphinxsetlistlabels{\arabic}{enumi}{enumii}{}{.}%
 \item {} 
 \sphinxAtStartPar
-対象リクエストをステージから取り除き、対象リクエストのキーカードを墓地に移す。
+対象のリクエストを無効にする。
 
 \item {} 
 \sphinxAtStartPar
@@ -12994,7 +13156,13 @@ v9.0: 新規追加。
 \sphinxstylestrong{導入バージョン:}  ex5.30.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.2
+
+\sphinxAtStartPar
+\sphinxstylestrong{補足:}
+
+\sphinxAtStartPar
+v9.2: 共通ルール「リクエストを無効にする」に合わせ、効果の書き方をそろえた。
 
 
 \bigskip\hrule\bigskip
@@ -13312,19 +13480,20 @@ v9.0: 新規追加。
 \sphinxstylestrong{効果:}
 
 \sphinxAtStartPar
-墓地から\clobsym{} Jを1枚選び、自分の表切札として置く。
+自分の墓地から\clobsym{} Jを1枚選び、自分の表切札として置く。
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  ex4.22.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
 v8.2: 切札再生より分離。
+v9.2: 選ぶ墓地が自分の墓地であることを明記。
 
 
 \subsection{フレームキャラクターリスト}
@@ -13383,61 +13552,61 @@ v8.2: 切札再生より分離。
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id286}}{\hyperref[\detokenize{auto/frameActionlist:id82}]{\sphinxcrossref{切札\spadesym{} J リアニメーター}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id288}}{\hyperref[\detokenize{auto/frameActionlist:id82}]{\sphinxcrossref{切札\spadesym{} J リアニメーター}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id287}}{\hyperref[\detokenize{auto/frameActionlist:index-61}]{\sphinxcrossref{リアニメーター (兵士)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id289}}{\hyperref[\detokenize{auto/frameActionlist:index-61}]{\sphinxcrossref{リアニメーター (兵士)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id288}}{\hyperref[\detokenize{auto/frameActionlist:id84}]{\sphinxcrossref{切札\spadesym{} K 魔王}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id290}}{\hyperref[\detokenize{auto/frameActionlist:id84}]{\sphinxcrossref{切札\spadesym{} K 魔王}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id289}}{\hyperref[\detokenize{auto/frameActionlist:index-62}]{\sphinxcrossref{\protect\ruby[g]{魔王}{まおう} (兵士)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id291}}{\hyperref[\detokenize{auto/frameActionlist:index-62}]{\sphinxcrossref{\protect\ruby[g]{魔王}{まおう} (兵士)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id290}}{\hyperref[\detokenize{auto/frameActionlist:id86}]{\sphinxcrossref{切札\heartsym{} J 破砕士}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id292}}{\hyperref[\detokenize{auto/frameActionlist:id86}]{\sphinxcrossref{切札\heartsym{} J 破砕士}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id291}}{\hyperref[\detokenize{auto/frameActionlist:index-63}]{\sphinxcrossref{\protect\ruby[g]{破砕士}{はさいし} (兵士)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id293}}{\hyperref[\detokenize{auto/frameActionlist:index-63}]{\sphinxcrossref{\protect\ruby[g]{破砕士}{はさいし} (兵士)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id292}}{\hyperref[\detokenize{auto/frameActionlist:id88}]{\sphinxcrossref{切札\heartsym{} K 巨人}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id294}}{\hyperref[\detokenize{auto/frameActionlist:id88}]{\sphinxcrossref{切札\heartsym{} K 巨人}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id293}}{\hyperref[\detokenize{auto/frameActionlist:index-64}]{\sphinxcrossref{\protect\ruby[g]{巨人}{きょじん} (兵士)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id295}}{\hyperref[\detokenize{auto/frameActionlist:index-64}]{\sphinxcrossref{\protect\ruby[g]{巨人}{きょじん} (兵士)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id294}}{\hyperref[\detokenize{auto/frameActionlist:id90}]{\sphinxcrossref{切札\diamondsym{} J 策士}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id296}}{\hyperref[\detokenize{auto/frameActionlist:id90}]{\sphinxcrossref{切札\diamondsym{} J 策士}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id295}}{\hyperref[\detokenize{auto/frameActionlist:index-65}]{\sphinxcrossref{\protect\ruby[g]{策士}{さくし} (兵士)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id297}}{\hyperref[\detokenize{auto/frameActionlist:index-65}]{\sphinxcrossref{\protect\ruby[g]{策士}{さくし} (兵士)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id296}}{\hyperref[\detokenize{auto/frameActionlist:id92}]{\sphinxcrossref{切札\clobsym{} J 騎士}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id298}}{\hyperref[\detokenize{auto/frameActionlist:id92}]{\sphinxcrossref{切札\clobsym{} J 騎士}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id297}}{\hyperref[\detokenize{auto/frameActionlist:index-66}]{\sphinxcrossref{\protect\ruby[g]{騎士}{きし} (兵士)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id299}}{\hyperref[\detokenize{auto/frameActionlist:index-66}]{\sphinxcrossref{\protect\ruby[g]{騎士}{きし} (兵士)}}}
 
 \end{itemize}
 
@@ -14035,11 +14204,11 @@ v9.0: チャリオットから破砕士に名称変更。
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id298}}{\hyperref[\detokenize{auto/frameActionlist:id96}]{\sphinxcrossref{滞留魔法}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id300}}{\hyperref[\detokenize{auto/frameActionlist:id96}]{\sphinxcrossref{滞留魔法}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id299}}{\hyperref[\detokenize{auto/frameActionlist:index-67}]{\sphinxcrossref{クローズ (滞留魔法)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id301}}{\hyperref[\detokenize{auto/frameActionlist:index-67}]{\sphinxcrossref{クローズ (滞留魔法)}}}
 
 \end{itemize}
 
@@ -14254,311 +14423,321 @@ v8.2: 過去の全切札を移植
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id300}}{\hyperref[\detokenize{auto/frameActionlist:id100}]{\sphinxcrossref{切札\spadesym{} A 革命}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id302}}{\hyperref[\detokenize{auto/frameActionlist:id100}]{\sphinxcrossref{切札\spadesym{} A 革命}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id301}}{\hyperref[\detokenize{auto/frameActionlist:index-68}]{\sphinxcrossref{\protect\ruby[g]{革命}{かくめい} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id303}}{\hyperref[\detokenize{auto/frameActionlist:index-68}]{\sphinxcrossref{\protect\ruby[g]{革命}{かくめい} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id302}}{\hyperref[\detokenize{auto/frameActionlist:id102}]{\sphinxcrossref{切札\spadesym{} 2 スラッシュ}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id304}}{\hyperref[\detokenize{auto/frameActionlist:id102}]{\sphinxcrossref{切札\spadesym{} 2 スラッシュ}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id303}}{\hyperref[\detokenize{auto/frameActionlist:index-69}]{\sphinxcrossref{スラッシュ (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id305}}{\hyperref[\detokenize{auto/frameActionlist:index-69}]{\sphinxcrossref{スラッシュ (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id304}}{\hyperref[\detokenize{auto/frameActionlist:id104}]{\sphinxcrossref{切札\spadesym{} 3 ドレイン}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id306}}{\hyperref[\detokenize{auto/frameActionlist:id104}]{\sphinxcrossref{切札\spadesym{} 3 ドレイン}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id305}}{\hyperref[\detokenize{auto/frameActionlist:index-70}]{\sphinxcrossref{ドレイン (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id307}}{\hyperref[\detokenize{auto/frameActionlist:index-70}]{\sphinxcrossref{ドレイン (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id306}}{\hyperref[\detokenize{auto/frameActionlist:id106}]{\sphinxcrossref{切札\spadesym{} 4 威圧}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id308}}{\hyperref[\detokenize{auto/frameActionlist:id106}]{\sphinxcrossref{切札\spadesym{} 4 威圧}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id307}}{\hyperref[\detokenize{auto/frameActionlist:index-71}]{\sphinxcrossref{\protect\ruby[g]{威圧}{いあつ} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id309}}{\hyperref[\detokenize{auto/frameActionlist:index-71}]{\sphinxcrossref{\protect\ruby[g]{威圧}{いあつ} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id308}}{\hyperref[\detokenize{auto/frameActionlist:id108}]{\sphinxcrossref{切札\spadesym{} 5 蘇生}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id310}}{\hyperref[\detokenize{auto/frameActionlist:id108}]{\sphinxcrossref{切札\spadesym{} 5 蘇生}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id309}}{\hyperref[\detokenize{auto/frameActionlist:index-72}]{\sphinxcrossref{\protect\ruby[g]{蘇生}{そせい} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id311}}{\hyperref[\detokenize{auto/frameActionlist:index-72}]{\sphinxcrossref{\protect\ruby[g]{蘇生}{そせい} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id310}}{\hyperref[\detokenize{auto/frameActionlist:id110}]{\sphinxcrossref{切札\spadesym{} 7 瞬殺}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id312}}{\hyperref[\detokenize{auto/frameActionlist:id110}]{\sphinxcrossref{切札\spadesym{} 7 瞬殺}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id311}}{\hyperref[\detokenize{auto/frameActionlist:index-73}]{\sphinxcrossref{\protect\ruby[g]{瞬殺}{しゅんさつ} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id313}}{\hyperref[\detokenize{auto/frameActionlist:index-73}]{\sphinxcrossref{\protect\ruby[g]{瞬殺}{しゅんさつ} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id312}}{\hyperref[\detokenize{auto/frameActionlist:id112}]{\sphinxcrossref{切札\spadesym{} J リアニメーター}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id314}}{\hyperref[\detokenize{auto/frameActionlist:id112}]{\sphinxcrossref{切札\spadesym{} J リアニメーター}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id313}}{\hyperref[\detokenize{auto/frameActionlist:index-74}]{\sphinxcrossref{リアニメーター (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id315}}{\hyperref[\detokenize{auto/frameActionlist:index-74}]{\sphinxcrossref{リアニメーター (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id314}}{\hyperref[\detokenize{auto/frameActionlist:id114}]{\sphinxcrossref{切札\spadesym{} K 魔王}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id316}}{\hyperref[\detokenize{auto/frameActionlist:id114}]{\sphinxcrossref{切札\spadesym{} K 魔王}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id315}}{\hyperref[\detokenize{auto/frameActionlist:index-75}]{\sphinxcrossref{\protect\ruby[g]{魔王}{まおう} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id317}}{\hyperref[\detokenize{auto/frameActionlist:index-75}]{\sphinxcrossref{\protect\ruby[g]{魔王}{まおう} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id316}}{\hyperref[\detokenize{auto/frameActionlist:id116}]{\sphinxcrossref{切札\heartsym{} 2 援軍}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id318}}{\hyperref[\detokenize{auto/frameActionlist:id116}]{\sphinxcrossref{切札\heartsym{} 2 援軍}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id317}}{\hyperref[\detokenize{auto/frameActionlist:index-76}]{\sphinxcrossref{\protect\ruby[g]{援軍}{えんぐん} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id319}}{\hyperref[\detokenize{auto/frameActionlist:index-76}]{\sphinxcrossref{\protect\ruby[g]{援軍}{えんぐん} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id318}}{\hyperref[\detokenize{auto/frameActionlist:id118}]{\sphinxcrossref{切札\heartsym{} 3 誘惑}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id320}}{\hyperref[\detokenize{auto/frameActionlist:id118}]{\sphinxcrossref{切札\heartsym{} 3 誘惑}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id319}}{\hyperref[\detokenize{auto/frameActionlist:index-77}]{\sphinxcrossref{誘惑 (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id321}}{\hyperref[\detokenize{auto/frameActionlist:index-77}]{\sphinxcrossref{誘惑 (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id320}}{\hyperref[\detokenize{auto/frameActionlist:id120}]{\sphinxcrossref{切札\heartsym{} 4 休戦}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id322}}{\hyperref[\detokenize{auto/frameActionlist:id120}]{\sphinxcrossref{切札\heartsym{} 4 休戦}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id321}}{\hyperref[\detokenize{auto/frameActionlist:index-78}]{\sphinxcrossref{\protect\ruby[g]{休戦}{きゅうせん} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id323}}{\hyperref[\detokenize{auto/frameActionlist:index-78}]{\sphinxcrossref{\protect\ruby[g]{休戦}{きゅうせん} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id322}}{\hyperref[\detokenize{auto/frameActionlist:id122}]{\sphinxcrossref{切札\heartsym{} 5 追撃}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id324}}{\hyperref[\detokenize{auto/frameActionlist:id122}]{\sphinxcrossref{切札\heartsym{} 5 追撃}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id323}}{\hyperref[\detokenize{auto/frameActionlist:index-79}]{\sphinxcrossref{\protect\ruby[g]{追撃}{ついげき} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id325}}{\hyperref[\detokenize{auto/frameActionlist:index-79}]{\sphinxcrossref{\protect\ruby[g]{追撃}{ついげき} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id324}}{\hyperref[\detokenize{auto/frameActionlist:id124}]{\sphinxcrossref{切札\heartsym{} 7 ファントム}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id326}}{\hyperref[\detokenize{auto/frameActionlist:id124}]{\sphinxcrossref{切札\heartsym{} 7 ファントム}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id325}}{\hyperref[\detokenize{auto/frameActionlist:index-80}]{\sphinxcrossref{ファントム (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id327}}{\hyperref[\detokenize{auto/frameActionlist:index-80}]{\sphinxcrossref{ファントム (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id326}}{\hyperref[\detokenize{auto/frameActionlist:id126}]{\sphinxcrossref{切札\heartsym{} 8 救済}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id328}}{\hyperref[\detokenize{auto/frameActionlist:id126}]{\sphinxcrossref{切札\heartsym{} 8 救済}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id327}}{\hyperref[\detokenize{auto/frameActionlist:index-81}]{\sphinxcrossref{\protect\ruby[g]{救済}{きゅうさい} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id329}}{\hyperref[\detokenize{auto/frameActionlist:index-81}]{\sphinxcrossref{\protect\ruby[g]{救済}{きゅうさい} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id328}}{\hyperref[\detokenize{auto/frameActionlist:id128}]{\sphinxcrossref{切札\heartsym{} J 破砕士}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id330}}{\hyperref[\detokenize{auto/frameActionlist:id128}]{\sphinxcrossref{切札\heartsym{} J 破砕士}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id329}}{\hyperref[\detokenize{auto/frameActionlist:index-82}]{\sphinxcrossref{\protect\ruby[g]{破砕士}{はさいし} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id331}}{\hyperref[\detokenize{auto/frameActionlist:index-82}]{\sphinxcrossref{\protect\ruby[g]{破砕士}{はさいし} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id330}}{\hyperref[\detokenize{auto/frameActionlist:id130}]{\sphinxcrossref{切札\heartsym{} K 巨人}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id332}}{\hyperref[\detokenize{auto/frameActionlist:id130}]{\sphinxcrossref{切札\heartsym{} K 巨人}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id331}}{\hyperref[\detokenize{auto/frameActionlist:index-83}]{\sphinxcrossref{\protect\ruby[g]{巨人}{きょじん} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id333}}{\hyperref[\detokenize{auto/frameActionlist:index-83}]{\sphinxcrossref{\protect\ruby[g]{巨人}{きょじん} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id332}}{\hyperref[\detokenize{auto/frameActionlist:id132}]{\sphinxcrossref{切札\diamondsym{} A 防壁追加}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id334}}{\hyperref[\detokenize{auto/frameActionlist:id132}]{\sphinxcrossref{切札\diamondsym{} A 防壁追加}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id333}}{\hyperref[\detokenize{auto/frameActionlist:index-84}]{\sphinxcrossref{\protect\ruby[g]{防壁追加}{ぼうへきついか} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id335}}{\hyperref[\detokenize{auto/frameActionlist:index-84}]{\sphinxcrossref{\protect\ruby[g]{防壁追加}{ぼうへきついか} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id334}}{\hyperref[\detokenize{auto/frameActionlist:id134}]{\sphinxcrossref{切札\diamondsym{} 3 交渉}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id336}}{\hyperref[\detokenize{auto/frameActionlist:id134}]{\sphinxcrossref{切札\diamondsym{} 3 交渉}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id335}}{\hyperref[\detokenize{auto/frameActionlist:index-85}]{\sphinxcrossref{\protect\ruby[g]{交渉}{こうしょう} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id337}}{\hyperref[\detokenize{auto/frameActionlist:index-85}]{\sphinxcrossref{\protect\ruby[g]{交渉}{こうしょう} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id336}}{\hyperref[\detokenize{auto/frameActionlist:id136}]{\sphinxcrossref{切札\diamondsym{} 4 相殺}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id338}}{\hyperref[\detokenize{auto/frameActionlist:id136}]{\sphinxcrossref{切札\diamondsym{} 4 相殺}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id337}}{\hyperref[\detokenize{auto/frameActionlist:index-86}]{\sphinxcrossref{\protect\ruby[g]{相殺}{そうさい} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id339}}{\hyperref[\detokenize{auto/frameActionlist:index-86}]{\sphinxcrossref{\protect\ruby[g]{相殺}{そうさい} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id338}}{\hyperref[\detokenize{auto/frameActionlist:id138}]{\sphinxcrossref{切札\diamondsym{} 5 喪失}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id340}}{\hyperref[\detokenize{auto/frameActionlist:id138}]{\sphinxcrossref{切札\diamondsym{} 5 喪失}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id339}}{\hyperref[\detokenize{auto/frameActionlist:index-87}]{\sphinxcrossref{\protect\ruby[g]{喪失}{そうしつ} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id341}}{\hyperref[\detokenize{auto/frameActionlist:index-87}]{\sphinxcrossref{\protect\ruby[g]{喪失}{そうしつ} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id340}}{\hyperref[\detokenize{auto/frameActionlist:id140}]{\sphinxcrossref{切札\diamondsym{} 8 修繕}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id342}}{\hyperref[\detokenize{auto/frameActionlist:id140}]{\sphinxcrossref{切札\diamondsym{} 8 修繕}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id341}}{\hyperref[\detokenize{auto/frameActionlist:index-88}]{\sphinxcrossref{\protect\ruby[g]{修繕}{しゅうぜん} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id343}}{\hyperref[\detokenize{auto/frameActionlist:index-88}]{\sphinxcrossref{\protect\ruby[g]{修繕}{しゅうぜん} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id342}}{\hyperref[\detokenize{auto/frameActionlist:id142}]{\sphinxcrossref{切札\diamondsym{} 9 充足}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id344}}{\hyperref[\detokenize{auto/frameActionlist:id142}]{\sphinxcrossref{切札\diamondsym{} 9 充足}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id343}}{\hyperref[\detokenize{auto/frameActionlist:index-89}]{\sphinxcrossref{\protect\ruby[g]{充足}{じゅうそく} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id345}}{\hyperref[\detokenize{auto/frameActionlist:index-89}]{\sphinxcrossref{\protect\ruby[g]{充足}{じゅうそく} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id344}}{\hyperref[\detokenize{auto/frameActionlist:id144}]{\sphinxcrossref{切札\diamondsym{} J 策士}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id346}}{\hyperref[\detokenize{auto/frameActionlist:id144}]{\sphinxcrossref{切札\diamondsym{} J 策士}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id345}}{\hyperref[\detokenize{auto/frameActionlist:index-90}]{\sphinxcrossref{\protect\ruby[g]{策士}{さくし} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id347}}{\hyperref[\detokenize{auto/frameActionlist:index-90}]{\sphinxcrossref{\protect\ruby[g]{策士}{さくし} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id346}}{\hyperref[\detokenize{auto/frameActionlist:id146}]{\sphinxcrossref{切札\clobsym{} 4 スイッチ}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id348}}{\hyperref[\detokenize{auto/frameActionlist:id146}]{\sphinxcrossref{切札\clobsym{} 4 スイッチ}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id347}}{\hyperref[\detokenize{auto/frameActionlist:index-91}]{\sphinxcrossref{スイッチ (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id349}}{\hyperref[\detokenize{auto/frameActionlist:index-91}]{\sphinxcrossref{スイッチ (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id348}}{\hyperref[\detokenize{auto/frameActionlist:id148}]{\sphinxcrossref{切札\clobsym{} 5 内乱}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id350}}{\hyperref[\detokenize{auto/frameActionlist:id148}]{\sphinxcrossref{切札\clobsym{} 5 内乱}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id349}}{\hyperref[\detokenize{auto/frameActionlist:index-92}]{\sphinxcrossref{\protect\ruby[g]{内乱}{ないらん} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id351}}{\hyperref[\detokenize{auto/frameActionlist:index-92}]{\sphinxcrossref{\protect\ruby[g]{内乱}{ないらん} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id350}}{\hyperref[\detokenize{auto/frameActionlist:id150}]{\sphinxcrossref{切札\clobsym{} 7 手札補充}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id352}}{\hyperref[\detokenize{auto/frameActionlist:id150}]{\sphinxcrossref{切札\clobsym{} 7 手札補充}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id351}}{\hyperref[\detokenize{auto/frameActionlist:index-93}]{\sphinxcrossref{\protect\ruby[g]{手札補充}{てふだほじゅう} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id353}}{\hyperref[\detokenize{auto/frameActionlist:index-93}]{\sphinxcrossref{\protect\ruby[g]{手札補充}{てふだほじゅう} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id352}}{\hyperref[\detokenize{auto/frameActionlist:id152}]{\sphinxcrossref{切札\clobsym{} 8 リセット}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id354}}{\hyperref[\detokenize{auto/frameActionlist:id152}]{\sphinxcrossref{切札\clobsym{} 8 リセット}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id353}}{\hyperref[\detokenize{auto/frameActionlist:index-94}]{\sphinxcrossref{リセット (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id355}}{\hyperref[\detokenize{auto/frameActionlist:index-94}]{\sphinxcrossref{リセット (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id354}}{\hyperref[\detokenize{auto/frameActionlist:id154}]{\sphinxcrossref{切札\clobsym{} 9 要塞}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id356}}{\hyperref[\detokenize{auto/frameActionlist:id154}]{\sphinxcrossref{切札\clobsym{} 9 要塞}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id355}}{\hyperref[\detokenize{auto/frameActionlist:index-95}]{\sphinxcrossref{\protect\ruby[g]{要塞}{ようさい} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id357}}{\hyperref[\detokenize{auto/frameActionlist:index-95}]{\sphinxcrossref{\protect\ruby[g]{要塞}{ようさい} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id356}}{\hyperref[\detokenize{auto/frameActionlist:id156}]{\sphinxcrossref{切札\clobsym{} 10 悪あがき}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id358}}{\hyperref[\detokenize{auto/frameActionlist:id156}]{\sphinxcrossref{切札\clobsym{} 10 悪あがき}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id357}}{\hyperref[\detokenize{auto/frameActionlist:index-96}]{\sphinxcrossref{\protect\ruby[g]{悪あがき}{わるあがき} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id359}}{\hyperref[\detokenize{auto/frameActionlist:index-96}]{\sphinxcrossref{\protect\ruby[g]{悪あがき}{わるあがき} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id358}}{\hyperref[\detokenize{auto/frameActionlist:id158}]{\sphinxcrossref{切札\clobsym{} J 騎士}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id360}}{\hyperref[\detokenize{auto/frameActionlist:id158}]{\sphinxcrossref{切札\clobsym{} J 騎士}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id359}}{\hyperref[\detokenize{auto/frameActionlist:index-97}]{\sphinxcrossref{\protect\ruby[g]{騎士}{きし} (表切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id361}}{\hyperref[\detokenize{auto/frameActionlist:index-97}]{\sphinxcrossref{\protect\ruby[g]{騎士}{きし} (表切札)}}}
 
 \end{itemize}
 
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id360}}{\hyperref[\detokenize{auto/frameActionlist:id160}]{\sphinxcrossref{裏切札}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id362}}{\hyperref[\detokenize{auto/frameActionlist:id160}]{\sphinxcrossref{裏切札}}}
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-\phantomsection\label{\detokenize{auto/frameActionlist:id361}}{\hyperref[\detokenize{auto/frameActionlist:index-98}]{\sphinxcrossref{\protect\ruby[g]{裏切札}{うらきりふだ} (裏切札)}}}
+\phantomsection\label{\detokenize{auto/frameActionlist:id363}}{\hyperref[\detokenize{auto/frameActionlist:index-98}]{\sphinxcrossref{\protect\ruby[g]{裏切札}{うらきりふだ} (裏切札)}}}
+
+\end{itemize}
+
+\item {} 
+\sphinxAtStartPar
+\phantomsection\label{\detokenize{auto/frameActionlist:id364}}{\hyperref[\detokenize{auto/frameActionlist:id162}]{\sphinxcrossref{未割当の切札}}}
+\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+\phantomsection\label{\detokenize{auto/frameActionlist:id365}}{\hyperref[\detokenize{auto/frameActionlist:index-99}]{\sphinxcrossref{\protect\ruby[g]{未割当の切札}{みわりあてのきりふだ} (表切札)}}}
 
 \end{itemize}
 
@@ -14576,6 +14755,9 @@ v8.2: 過去の全切札を移植
 
 \paragraph{\protect\ruby[g]{革命}{かくめい} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-68}}\label{\detokenize{auto/frameActionlist:id101}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -14625,6 +14807,8 @@ v8.2: 過去の全切札を移植
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -14678,7 +14862,7 @@ v8.2: 過去の全切札を移植
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Swords_01}.jpg}
-\sphinxfigcaption{革命のイメージ}\label{\detokenize{auto/frameActionlist:id162}}\label{\detokenize{auto/frameActionlist:frame-sa-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{革命のイメージ}\label{\detokenize{auto/frameActionlist:id164}}\label{\detokenize{auto/frameActionlist:frame-sa-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -14696,6 +14880,9 @@ v8.2: 過去の全切札を移植
 
 \paragraph{スラッシュ (表切札)}
 \label{\detokenize{auto/frameActionlist:index-69}}\label{\detokenize{auto/frameActionlist:id103}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -14745,6 +14932,8 @@ v8.2: 過去の全切札を移植
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -14796,7 +14985,7 @@ v8.2: 過去の全切札を移植
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Swords_02}.jpg}
-\sphinxfigcaption{スラッシュのイメージ}\label{\detokenize{auto/frameActionlist:id163}}\label{\detokenize{auto/frameActionlist:frame-s2-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{スラッシュのイメージ}\label{\detokenize{auto/frameActionlist:id165}}\label{\detokenize{auto/frameActionlist:frame-s2-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -14814,6 +15003,9 @@ v8.2: 過去の全切札を移植
 
 \paragraph{ドレイン (表切札)}
 \label{\detokenize{auto/frameActionlist:index-70}}\label{\detokenize{auto/frameActionlist:id105}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -14863,6 +15055,8 @@ v8.2: 過去の全切札を移植
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -14910,7 +15104,7 @@ v8.2: 過去の全切札を移植
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Swords_03}.jpg}
-\sphinxfigcaption{ドレインのイメージ}\label{\detokenize{auto/frameActionlist:id164}}\label{\detokenize{auto/frameActionlist:frame-s3-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{ドレインのイメージ}\label{\detokenize{auto/frameActionlist:id166}}\label{\detokenize{auto/frameActionlist:frame-s3-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -14928,6 +15122,9 @@ v8.2: 過去の全切札を移植
 
 \paragraph{\protect\ruby[g]{威圧}{いあつ} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-71}}\label{\detokenize{auto/frameActionlist:id107}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -14977,6 +15174,8 @@ v8.2: 過去の全切札を移植
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -15028,7 +15227,7 @@ v8.2: 過去の全切札を移植
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Swords_04}.jpg}
-\sphinxfigcaption{威圧のイメージ}\label{\detokenize{auto/frameActionlist:id165}}\label{\detokenize{auto/frameActionlist:frame-s4-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{威圧のイメージ}\label{\detokenize{auto/frameActionlist:id167}}\label{\detokenize{auto/frameActionlist:frame-s4-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -15046,6 +15245,9 @@ v8.2: 過去の全切札を移植
 
 \paragraph{\protect\ruby[g]{蘇生}{そせい} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-72}}\label{\detokenize{auto/frameActionlist:id109}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -15095,6 +15297,8 @@ v8.2: 過去の全切札を移植
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -15142,7 +15346,7 @@ v8.2: 過去の全切札を移植
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Swords_05}.jpg}
-\sphinxfigcaption{蘇生のイメージ}\label{\detokenize{auto/frameActionlist:id166}}\label{\detokenize{auto/frameActionlist:frame-s5-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{蘇生のイメージ}\label{\detokenize{auto/frameActionlist:id168}}\label{\detokenize{auto/frameActionlist:frame-s5-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -15160,6 +15364,9 @@ v8.2: 過去の全切札を移植
 
 \paragraph{\protect\ruby[g]{瞬殺}{しゅんさつ} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-73}}\label{\detokenize{auto/frameActionlist:id111}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -15209,6 +15416,8 @@ v8.2: 過去の全切札を移植
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -15256,7 +15465,7 @@ v8.2: 過去の全切札を移植
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Swords_07}.jpg}
-\sphinxfigcaption{瞬殺のイメージ}\label{\detokenize{auto/frameActionlist:id167}}\label{\detokenize{auto/frameActionlist:frame-s7-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{瞬殺のイメージ}\label{\detokenize{auto/frameActionlist:id169}}\label{\detokenize{auto/frameActionlist:frame-s7-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -15274,6 +15483,9 @@ v8.2: 過去の全切札を移植
 
 \paragraph{リアニメーター (表切札)}
 \label{\detokenize{auto/frameActionlist:index-74}}\label{\detokenize{auto/frameActionlist:id113}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -15323,6 +15535,8 @@ v8.2: 過去の全切札を移植
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -15391,7 +15605,7 @@ v8.2: 過去の全切札を移植
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_20_Judgement}.jpg}
-\sphinxfigcaption{リアニメーターのイメージ}\label{\detokenize{auto/frameActionlist:id168}}\label{\detokenize{auto/frameActionlist:frame-sj-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{リアニメーターのイメージ}\label{\detokenize{auto/frameActionlist:id170}}\label{\detokenize{auto/frameActionlist:frame-sj-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -15409,6 +15623,9 @@ v8.2: 過去の全切札を移植
 
 \paragraph{\protect\ruby[g]{魔王}{まおう} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-75}}\label{\detokenize{auto/frameActionlist:id115}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -15458,6 +15675,8 @@ v8.2: 過去の全切札を移植
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -15518,7 +15737,7 @@ v8.2: 過去の全切札を移植
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_04_The_Emperor}.jpg}
-\sphinxfigcaption{魔王のイメージ}\label{\detokenize{auto/frameActionlist:id169}}\label{\detokenize{auto/frameActionlist:frame-sk-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{魔王のイメージ}\label{\detokenize{auto/frameActionlist:id171}}\label{\detokenize{auto/frameActionlist:frame-sk-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -15536,6 +15755,9 @@ v8.2: 過去の全切札を移植
 
 \paragraph{\protect\ruby[g]{援軍}{えんぐん} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-76}}\label{\detokenize{auto/frameActionlist:id117}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -15585,6 +15807,8 @@ v8.2: 過去の全切札を移植
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -15632,7 +15856,7 @@ v8.2: 過去の全切札を移植
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Cups_02}.jpg}
-\sphinxfigcaption{援軍のイメージ}\label{\detokenize{auto/frameActionlist:id170}}\label{\detokenize{auto/frameActionlist:frame-h2-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{援軍のイメージ}\label{\detokenize{auto/frameActionlist:id172}}\label{\detokenize{auto/frameActionlist:frame-h2-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -15650,6 +15874,9 @@ v8.2: 過去の全切札を移植
 
 \paragraph{誘惑 (表切札)}
 \label{\detokenize{auto/frameActionlist:index-77}}\label{\detokenize{auto/frameActionlist:id119}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -15699,6 +15926,8 @@ v8.2: 過去の全切札を移植
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -15751,7 +15980,7 @@ v9.0: 効果を変更したので名前を「激励」から「誘惑」に変�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Cups_03}.jpg}
-\sphinxfigcaption{誘惑のイメージ}\label{\detokenize{auto/frameActionlist:id171}}\label{\detokenize{auto/frameActionlist:frame-h3-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{誘惑のイメージ}\label{\detokenize{auto/frameActionlist:id173}}\label{\detokenize{auto/frameActionlist:frame-h3-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -15769,6 +15998,9 @@ v9.0: 効果を変更したので名前を「激励」から「誘惑」に変�
 
 \paragraph{\protect\ruby[g]{休戦}{きゅうせん} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-78}}\label{\detokenize{auto/frameActionlist:id121}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -15818,6 +16050,8 @@ v9.0: 効果を変更したので名前を「激励」から「誘惑」に変�
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -15865,7 +16099,7 @@ v9.0: 効果を変更したので名前を「激励」から「誘惑」に変�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Cups_04}.jpg}
-\sphinxfigcaption{休戦のイメージ}\label{\detokenize{auto/frameActionlist:id172}}\label{\detokenize{auto/frameActionlist:frame-h4-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{休戦のイメージ}\label{\detokenize{auto/frameActionlist:id174}}\label{\detokenize{auto/frameActionlist:frame-h4-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -15883,6 +16117,9 @@ v9.0: 効果を変更したので名前を「激励」から「誘惑」に変�
 
 \paragraph{\protect\ruby[g]{追撃}{ついげき} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-79}}\label{\detokenize{auto/frameActionlist:id123}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -15932,6 +16169,8 @@ v9.0: 効果を変更したので名前を「激励」から「誘惑」に変�
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -15979,7 +16218,7 @@ v9.0: 効果を変更したので名前を「激励」から「誘惑」に変�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Cups_05}.jpg}
-\sphinxfigcaption{追撃のイメージ}\label{\detokenize{auto/frameActionlist:id173}}\label{\detokenize{auto/frameActionlist:frame-h5-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{追撃のイメージ}\label{\detokenize{auto/frameActionlist:id175}}\label{\detokenize{auto/frameActionlist:frame-h5-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -15997,6 +16236,9 @@ v9.0: 効果を変更したので名前を「激励」から「誘惑」に変�
 
 \paragraph{ファントム (表切札)}
 \label{\detokenize{auto/frameActionlist:index-80}}\label{\detokenize{auto/frameActionlist:id125}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -16046,6 +16288,8 @@ v9.0: 効果を変更したので名前を「激励」から「誘惑」に変�
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -16097,7 +16341,7 @@ v9.0: 効果を変更したので名前を「激励」から「誘惑」に変�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Cups_07}.jpg}
-\sphinxfigcaption{ファントムのイメージ}\label{\detokenize{auto/frameActionlist:id174}}\label{\detokenize{auto/frameActionlist:frame-h7-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{ファントムのイメージ}\label{\detokenize{auto/frameActionlist:id176}}\label{\detokenize{auto/frameActionlist:frame-h7-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -16115,6 +16359,9 @@ v9.0: 効果を変更したので名前を「激励」から「誘惑」に変�
 
 \paragraph{\protect\ruby[g]{救済}{きゅうさい} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-81}}\label{\detokenize{auto/frameActionlist:id127}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -16164,6 +16411,8 @@ v9.0: 効果を変更したので名前を「激励」から「誘惑」に変�
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -16211,7 +16460,7 @@ ex4.14.0: 「弱者の反撃」で追加された。
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Cups_08}.jpg}
-\sphinxfigcaption{救済のイメージ}\label{\detokenize{auto/frameActionlist:id175}}\label{\detokenize{auto/frameActionlist:frame-h8-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{救済のイメージ}\label{\detokenize{auto/frameActionlist:id177}}\label{\detokenize{auto/frameActionlist:frame-h8-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -16229,6 +16478,9 @@ ex4.14.0: 「弱者の反撃」で追加された。
 
 \paragraph{\protect\ruby[g]{破砕士}{はさいし} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-82}}\label{\detokenize{auto/frameActionlist:id129}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -16278,6 +16530,8 @@ ex4.14.0: 「弱者の反撃」で追加された。
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -16347,7 +16601,7 @@ v9.0: チャリオットから破砕士に名称変更。
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_07_The_Chariot}.jpg}
-\sphinxfigcaption{破砕士のイメージ}\label{\detokenize{auto/frameActionlist:id176}}\label{\detokenize{auto/frameActionlist:frame-hj-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{破砕士のイメージ}\label{\detokenize{auto/frameActionlist:id178}}\label{\detokenize{auto/frameActionlist:frame-hj-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -16365,6 +16619,9 @@ v9.0: チャリオットから破砕士に名称変更。
 
 \paragraph{\protect\ruby[g]{巨人}{きょじん} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-83}}\label{\detokenize{auto/frameActionlist:id131}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -16414,6 +16671,8 @@ v9.0: チャリオットから破砕士に名称変更。
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -16470,7 +16729,7 @@ v9.0: チャリオットから破砕士に名称変更。
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_08_Strength}.jpg}
-\sphinxfigcaption{巨人のイメージ}\label{\detokenize{auto/frameActionlist:id177}}\label{\detokenize{auto/frameActionlist:frame-hk-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{巨人のイメージ}\label{\detokenize{auto/frameActionlist:id179}}\label{\detokenize{auto/frameActionlist:frame-hk-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -16488,6 +16747,9 @@ v9.0: チャリオットから破砕士に名称変更。
 
 \paragraph{\protect\ruby[g]{防壁追加}{ぼうへきついか} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-84}}\label{\detokenize{auto/frameActionlist:id133}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -16537,6 +16799,8 @@ v9.0: チャリオットから破砕士に名称変更。
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -16588,7 +16852,7 @@ v9.0: チャリオットから破砕士に名称変更。
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Pentacles_01}.jpg}
-\sphinxfigcaption{防壁追加のイメージ}\label{\detokenize{auto/frameActionlist:id178}}\label{\detokenize{auto/frameActionlist:frame-da-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{防壁追加のイメージ}\label{\detokenize{auto/frameActionlist:id180}}\label{\detokenize{auto/frameActionlist:frame-da-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -16606,6 +16870,9 @@ v9.0: チャリオットから破砕士に名称変更。
 
 \paragraph{\protect\ruby[g]{交渉}{こうしょう} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-85}}\label{\detokenize{auto/frameActionlist:id135}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -16655,6 +16922,8 @@ v9.0: チャリオットから破砕士に名称変更。
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -16706,7 +16975,7 @@ v9.0: チャリオットから破砕士に名称変更。
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Pentacles_03}.jpg}
-\sphinxfigcaption{交渉のイメージ}\label{\detokenize{auto/frameActionlist:id179}}\label{\detokenize{auto/frameActionlist:frame-d3-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{交渉のイメージ}\label{\detokenize{auto/frameActionlist:id181}}\label{\detokenize{auto/frameActionlist:frame-d3-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -16724,6 +16993,9 @@ v9.0: チャリオットから破砕士に名称変更。
 
 \paragraph{\protect\ruby[g]{相殺}{そうさい} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-86}}\label{\detokenize{auto/frameActionlist:id137}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -16773,6 +17045,8 @@ v9.0: チャリオットから破砕士に名称変更。
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -16820,7 +17094,7 @@ v9.0: チャリオットから破砕士に名称変更。
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Pentacles_04}.jpg}
-\sphinxfigcaption{相殺のイメージ}\label{\detokenize{auto/frameActionlist:id180}}\label{\detokenize{auto/frameActionlist:frame-d4-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{相殺のイメージ}\label{\detokenize{auto/frameActionlist:id182}}\label{\detokenize{auto/frameActionlist:frame-d4-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -16838,6 +17112,9 @@ v9.0: チャリオットから破砕士に名称変更。
 
 \paragraph{\protect\ruby[g]{喪失}{そうしつ} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-87}}\label{\detokenize{auto/frameActionlist:id139}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -16887,6 +17164,8 @@ v9.0: チャリオットから破砕士に名称変更。
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -16935,7 +17214,7 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Pentacles_05}.jpg}
-\sphinxfigcaption{喪失のイメージ}\label{\detokenize{auto/frameActionlist:id181}}\label{\detokenize{auto/frameActionlist:frame-d5-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{喪失のイメージ}\label{\detokenize{auto/frameActionlist:id183}}\label{\detokenize{auto/frameActionlist:frame-d5-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -16953,6 +17232,9 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 
 \paragraph{\protect\ruby[g]{修繕}{しゅうぜん} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-88}}\label{\detokenize{auto/frameActionlist:id141}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -17002,6 +17284,8 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -17049,7 +17333,7 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Pentacles_08}.jpg}
-\sphinxfigcaption{修繕のイメージ}\label{\detokenize{auto/frameActionlist:id182}}\label{\detokenize{auto/frameActionlist:frame-d8-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{修繕のイメージ}\label{\detokenize{auto/frameActionlist:id184}}\label{\detokenize{auto/frameActionlist:frame-d8-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -17067,6 +17351,9 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 
 \paragraph{\protect\ruby[g]{充足}{じゅうそく} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-89}}\label{\detokenize{auto/frameActionlist:id143}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -17116,6 +17403,8 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -17167,7 +17456,7 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Pentacles_09}.jpg}
-\sphinxfigcaption{充足のイメージ}\label{\detokenize{auto/frameActionlist:id183}}\label{\detokenize{auto/frameActionlist:frame-d9-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{充足のイメージ}\label{\detokenize{auto/frameActionlist:id185}}\label{\detokenize{auto/frameActionlist:frame-d9-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -17185,6 +17474,9 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 
 \paragraph{\protect\ruby[g]{策士}{さくし} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-90}}\label{\detokenize{auto/frameActionlist:id145}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -17234,6 +17526,8 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -17306,7 +17600,7 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_02_The_High_Priestess}.jpg}
-\sphinxfigcaption{策士のイメージ}\label{\detokenize{auto/frameActionlist:id184}}\label{\detokenize{auto/frameActionlist:frame-dj-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{策士のイメージ}\label{\detokenize{auto/frameActionlist:id186}}\label{\detokenize{auto/frameActionlist:frame-dj-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -17324,6 +17618,9 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 
 \paragraph{スイッチ (表切札)}
 \label{\detokenize{auto/frameActionlist:index-91}}\label{\detokenize{auto/frameActionlist:id147}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -17373,6 +17670,8 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -17424,7 +17723,7 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Wands_04}.jpg}
-\sphinxfigcaption{スイッチのイメージ}\label{\detokenize{auto/frameActionlist:id185}}\label{\detokenize{auto/frameActionlist:frame-c4-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{スイッチのイメージ}\label{\detokenize{auto/frameActionlist:id187}}\label{\detokenize{auto/frameActionlist:frame-c4-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -17442,6 +17741,9 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 
 \paragraph{\protect\ruby[g]{内乱}{ないらん} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-92}}\label{\detokenize{auto/frameActionlist:id149}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -17491,6 +17793,8 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -17542,7 +17846,7 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Wands_05}.jpg}
-\sphinxfigcaption{内乱のイメージ}\label{\detokenize{auto/frameActionlist:id186}}\label{\detokenize{auto/frameActionlist:frame-c5-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{内乱のイメージ}\label{\detokenize{auto/frameActionlist:id188}}\label{\detokenize{auto/frameActionlist:frame-c5-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -17560,6 +17864,9 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 
 \paragraph{\protect\ruby[g]{手札補充}{てふだほじゅう} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-93}}\label{\detokenize{auto/frameActionlist:id151}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -17609,6 +17916,8 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -17656,7 +17965,7 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Wands_07}.jpg}
-\sphinxfigcaption{手札補充のイメージ}\label{\detokenize{auto/frameActionlist:id187}}\label{\detokenize{auto/frameActionlist:frame-c7-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{手札補充のイメージ}\label{\detokenize{auto/frameActionlist:id189}}\label{\detokenize{auto/frameActionlist:frame-c7-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -17674,6 +17983,9 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 
 \paragraph{リセット (表切札)}
 \label{\detokenize{auto/frameActionlist:index-94}}\label{\detokenize{auto/frameActionlist:id153}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -17723,6 +18035,8 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -17770,7 +18084,7 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Wands_08}.jpg}
-\sphinxfigcaption{リセットのイメージ}\label{\detokenize{auto/frameActionlist:id188}}\label{\detokenize{auto/frameActionlist:frame-c8-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{リセットのイメージ}\label{\detokenize{auto/frameActionlist:id190}}\label{\detokenize{auto/frameActionlist:frame-c8-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -17788,6 +18102,9 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 
 \paragraph{\protect\ruby[g]{要塞}{ようさい} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-95}}\label{\detokenize{auto/frameActionlist:id155}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -17838,6 +18155,8 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
 
+\let\sphinxattableend\bptableend
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -17853,7 +18172,7 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \sphinxstylestrong{能力:}
 
 \sphinxAtStartPar
-対戦相手がキーカードに\spadesym{} を含むアクションの効果を発揮する直前に自分の場にキャラクターがいる場合、その効果によってあなたはダメージを受けない。
+対戦相手がキーカードに\spadesym{} を含むアクションの効果を発揮する直前に自分の場にキャラクターがいる場合、その効果によって自分はダメージを受けない。
 
 \sphinxAtStartPar
 \sphinxstylestrong{関連:}
@@ -17871,20 +18190,21 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \sphinxstylestrong{導入バージョン:}  ex4.18.0
 
 \sphinxAtStartPar
-\sphinxstylestrong{更新バージョン:}  v8.2
+\sphinxstylestrong{更新バージョン:}  v8.2, v9.2
 
 \sphinxAtStartPar
 \sphinxstylestrong{補足:}
 
 \sphinxAtStartPar
 「自衛的戦術」で追加された。
+v9.2: 「あなた」を「自分」に統一。
 &
 \vspace{0pt}
 \begin{sphinxfigure-in-table}
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Wands_09}.jpg}
-\sphinxfigcaption{要塞のイメージ}\label{\detokenize{auto/frameActionlist:id189}}\label{\detokenize{auto/frameActionlist:frame-c9-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{要塞のイメージ}\label{\detokenize{auto/frameActionlist:id191}}\label{\detokenize{auto/frameActionlist:frame-c9-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -17902,6 +18222,9 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 
 \paragraph{\protect\ruby[g]{悪あがき}{わるあがき} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-96}}\label{\detokenize{auto/frameActionlist:id157}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -17951,6 +18274,8 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -17998,7 +18323,7 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_Wands_10}.jpg}
-\sphinxfigcaption{悪あがきのイメージ}\label{\detokenize{auto/frameActionlist:id190}}\label{\detokenize{auto/frameActionlist:frame-c10-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{悪あがきのイメージ}\label{\detokenize{auto/frameActionlist:id192}}\label{\detokenize{auto/frameActionlist:frame-c10-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -18016,6 +18341,9 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 
 \paragraph{\protect\ruby[g]{騎士}{きし} (表切札)}
 \label{\detokenize{auto/frameActionlist:index-97}}\label{\detokenize{auto/frameActionlist:id159}}
+\let\bptableend\sphinxattableend
+\def\sphinxattableend{\nobreak\bptableend}
+
 
 \begin{savenotes}\sphinxattablestart
 \sphinxthistablewithglobalstyle
@@ -18065,6 +18393,8 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \end{tabulary}
 \sphinxtableafterendhook\par
 \sphinxattableend\end{savenotes}
+
+\let\sphinxattableend\bptableend
 
 
 \begin{savenotes}\sphinxattablestart
@@ -18133,7 +18463,7 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 \centering
 \capstart
 \noindent\sphinxincludegraphics[height=200\sphinxpxdimen]{{Pictorial_Key_to_the_Tarot_13_Death}.jpg}
-\sphinxfigcaption{騎士のイメージ}\label{\detokenize{auto/frameActionlist:id191}}\label{\detokenize{auto/frameActionlist:frame-cj-image}}\end{sphinxfigure-in-table}\relax
+\sphinxfigcaption{騎士のイメージ}\label{\detokenize{auto/frameActionlist:id193}}\label{\detokenize{auto/frameActionlist:frame-cj-image}}\end{sphinxfigure-in-table}\relax
 \\
 \sphinxbottomrule
 \end{tabular}
@@ -18212,6 +18542,88 @@ v9.0: 複雑で使いづらいため、能力の条件緩和と疲弊アクシ�
 
 \sphinxAtStartPar
 \sphinxstylestrong{導入バージョン:}  v8.1
+
+
+\bigskip\hrule\bigskip
+
+
+
+\subsubsection{未割当の切札}
+\label{\detokenize{auto/frameActionlist:id162}}\phantomsection\label{\detokenize{auto/frameActionlist:trump-unassignedtrump}}
+\index{み\textbar{}未割当の切札(切札)@\spxentry{み\textbar{}未割当の切札(切札)}}\ignorespaces 
+
+\paragraph{\protect\ruby[g]{未割当の切札}{みわりあてのきりふだ} (表切札)}
+\label{\detokenize{auto/frameActionlist:index-99}}\label{\detokenize{auto/frameActionlist:id163}}
+
+\begin{savenotes}\sphinxattablestart
+\sphinxthistablewithglobalstyle
+\centering
+\begin{tabulary}{\linewidth}[t]{|T|T|T|T|T|T|}
+\sphinxtoprule
+\sphinxstyletheadfamily 
+\sphinxAtStartPar
+エントリー16
+&\sphinxstyletheadfamily 
+\sphinxAtStartPar
+パック
+&\sphinxstyletheadfamily 
+\sphinxAtStartPar
+レアパック
+&\sphinxstyletheadfamily 
+\sphinxAtStartPar
+ストラテジー
+&\sphinxstyletheadfamily 
+\sphinxAtStartPar
+エクストラ
+&\sphinxstyletheadfamily 
+\sphinxAtStartPar
+ドラフト
+\\
+\sphinxmidrule
+\sphinxtableatstartofbodyhook
+\sphinxAtStartPar
+×
+&
+\sphinxAtStartPar
+×
+&
+\sphinxAtStartPar
+×
+&
+\sphinxAtStartPar
+×
+&
+\sphinxAtStartPar
+◯
+&
+\sphinxAtStartPar
+◯
+\\
+\sphinxbottomrule
+\end{tabulary}
+\sphinxtableafterendhook\par
+\sphinxattableend\end{savenotes}
+
+\sphinxAtStartPar
+\sphinxstylestrong{ユニット条件:} その他(表向き)
+
+\sphinxAtStartPar
+\sphinxstylestrong{特記事項:} ※個別の定義がないカードを示す。
+
+\sphinxAtStartPar
+\sphinxstylestrong{能力:}
+
+\sphinxAtStartPar
+なし
+
+\sphinxAtStartPar
+\sphinxstylestrong{導入バージョン:}  v9.2
+
+\sphinxAtStartPar
+\sphinxstylestrong{補足:}
+
+\sphinxAtStartPar
+v9.2: 個別の定義がないカードも、表向きなら表切札として扱うため追加。
 
 \sphinxstepscope
 
@@ -18729,7 +19141,7 @@ BlackPokerでは、コストの支払いや対象の指定の記述が冗長に�
 \centering
 \capstart
 
-\noindent\sphinxincludegraphics[scale=0.5]{{plantuml-5e71291ebc7e6c2d8f01e965121a5a06f8f0bda4}.pdf}
+\noindent\sphinxincludegraphics[scale=0.5]{{plantuml-f82f5253aa81e188c8fd04237098a136264483c6}.pdf}
 \caption{能力のイメージ}\label{\detokenize{core/core:id39}}\label{\detokenize{core/core:ability-image}}\end{figure}
 
 \begin{sphinxadmonition}{note}{第8版での仕様変更(ルールの整理)}
@@ -18778,11 +19190,11 @@ BlackPokerでは、コストの支払いや対象の指定の記述が冗長に�
 
 \item {} 
 \sphinxAtStartPar
-\sphinxstylestrong{{[}2{]} あなたの (your)}: あなたの場や、あなたがコントロールしているコンポーネントだけを有効範囲にする能力です。
+\sphinxstylestrong{{[}2{]} 特定のプレイヤーの (player)}: 「自分の」「対戦相手の」のように、特定のプレイヤーの場や、そのプレイヤーがコントロールしているコンポーネントだけを有効範囲にする能力です。
 \begin{itemize}
 \item {} 
 \sphinxAtStartPar
-例: 「あなたの兵士はドライブ状態でも攻撃できる」など。
+例: 「自分の兵士はドライブ状態でも攻撃できる」など。
 
 \end{itemize}
 
@@ -18812,9 +19224,9 @@ BlackPokerでは、コストの支払いや対象の指定の記述が冗長に�
 \end{description}
 
 \item {} \begin{description}
-\sphinxlineitem{\sphinxstylestrong{{[}2{]} あなたの (your)}}
+\sphinxlineitem{\sphinxstylestrong{{[}2{]} 特定のプレイヤーの (player)}}
 \sphinxAtStartPar
-次に「あなたの ～」等、特定プレイヤーやその場を限定する能力を処理します。
+次に「自分の ～」「対戦相手の ～」等、特定プレイヤーやその場を限定する能力を処理します。
 
 \end{description}
 
@@ -18846,7 +19258,7 @@ BlackPokerでは、コストの支払いや対象の指定の記述が冗長に�
 \item {} \begin{description}
 \sphinxlineitem{\sphinxstylestrong{複数の「同じ範囲」の能力同士の扱い}}
 \sphinxAtStartPar
-たとえば「全ての兵士は攻撃できない」という能力と、「全ての兵士のサイズはこのターン中1加算される」という能力が同じ “{[}1{]} 全ての (all)” 範囲に当たる場合、どちらも基本的には同時に成立し共存します。ただし、まったく相反する内容で整合が取れない場合は、対戦ルールやジャッジの裁定に従ってください。
+例えば「全ての兵士は攻撃できない」という能力と、「全ての兵士のサイズはこのターン中1加算される」という能力が同じ “{[}1{]} 全ての (all)” 範囲に当たる場合、どちらも基本的には同時に成立し共存します。ただし、まったく相反する内容で整合が取れない場合は、対戦ルールやジャッジの裁定に従ってください。
 
 \end{description}
 
@@ -18860,7 +19272,7 @@ BlackPokerでは、コストの支払いや対象の指定の記述が冗長に�
 \item {} \begin{description}
 \sphinxlineitem{\sphinxstylestrong{互いに矛盾しない場合}}
 \sphinxAtStartPar
-たとえば「全ての兵士のサイズを \sphinxhyphen{}1」「あなたの兵士はさらに +2」「この兵士はさらに +3」という 3 つの効果が同時に有効なとき、BlackPoker ではサイズ 0 以下でも兵士が場に存在し続けられるため、最終的にその兵士には合計 +5 の修正が加わります。特に抵触しないかぎりすべて重複適用されます。
+例えば「全ての兵士のサイズを \sphinxhyphen{}1」「自分の兵士はさらに +2」「この兵士はさらに +3」という 3 つの効果が同時に有効なとき、BlackPoker ではサイズ 0 以下でも兵士が場に存在し続けられるため、最終的にその兵士には合計 +5 の修正が加わります。特に抵触しないかぎりすべて重複適用されます。
 
 \end{description}
 
@@ -18973,7 +19385,7 @@ BlackPokerはこのコアフローに則りリクエストが処理されます�
 \sphinxlineitem{\sphinxstylestrong{{[}13{]} 最後のリクエストを解決}}
 \sphinxAtStartPar
 最後にステージに追加されたリクエストを解決します。
-解決方法は {\hyperref[\detokenize{core/core:actresolve}]{\sphinxcrossref{\DUrole{std,std-ref}{{[}7{]} リクエストの解決}}}} を参照してください。効果の実行後、リクエストをステージから取り除きます。
+解決方法は {\hyperref[\detokenize{core/core:actresolve}]{\sphinxcrossref{\DUrole{std,std-ref}{{[}7{]} リクエストの解決}}}} を参照してください。解決したリクエストは、ステージから取り除きます。
 勝敗が決まらなければ、誘発チェック後にチャンスとフォーカスを現在のターンプレイヤーに設定します。次のリクエストを解決するには、改めて全員のパスが必要です。
 
 \sphinxlineitem{\sphinxstylestrong{{[}14{]} チャンス移動}}
@@ -19948,7 +20360,7 @@ BlackPokerは、相手の行動に対して割り込めるターン制ゲーム�
 相手がその進行を止めなければ、提案された手順がすべて完了したものとして扱います。
 
 \sphinxAtStartPar
-たとえば、あるアクションの解決後に誘発するアクションが明らかな場合、
+例えば、あるアクションの解決後に誘発するアクションが明らかな場合、
 いちいち確認せずにまとめて処理を進めることができます。
 
 
@@ -20846,6 +21258,157 @@ Aは1点として扱い、1枚だけは、11点としても合計点が21点以�
 \item {} 
 \sphinxAtStartPar
 ブロッカーを指定するプレイヤー、チャンスとフォーカスの動きは変わりません。
+
+\end{itemize}
+
+
+\subsubsection{未割当の切札を追加}
+\label{\detokenize{revision-history/9.2th:id13}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+個別の定義がないカード(Jokerを含む)も、表向きなら表切札として扱うため、切札リストに「未割当の切札」(能力なし)を追加しました。クローズと切札破壊の対象にできます。
+
+\item {} 
+\sphinxAtStartPar
+切札の持つ項目に「特記事項」を追加しました。
+
+\end{itemize}
+
+
+\subsubsection{援軍で見るカードの公開範囲}
+\label{\detokenize{revision-history/9.2th:id14}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+援軍の効果欄の「めくり」を「見て」に変更し、兵士を表向きで出すことを明記しました。2枚を見るのは、アクションを起こしたプレイヤーだけです。
+
+\item {} 
+\sphinxAtStartPar
+従来の「めくり」では、2枚を対戦相手にも公開するとも読めました。
+
+\end{itemize}
+
+
+\subsubsection{追撃のアタックと「1ターンに1回まで」}
+\label{\detokenize{revision-history/9.2th:id15}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+追撃の効果でリクエストするアタックは「1ターンに1回まで」に数えないことを、追撃の効果に明記しました。
+
+\item {} 
+\sphinxAtStartPar
+同じターンにアタックした後でも追撃でアタックでき、追撃で先にアタックしても、そのターンの1回は残ります。
+
+\end{itemize}
+
+
+\subsubsection{リクエストを無効にする処理の共通化}
+\label{\detokenize{revision-history/9.2th:id16}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+\hyperref[\detokenize{common/common-action:common-action-rst}]{\ref{\detokenize{common/common-action:common-action-rst}} \nameref{\detokenize{common/common-action:common-action-rst}}} に \sphinxcode{\sphinxupquote{リクエストを無効にする}} を追加し、カウンター、停戦、罠カウンター、休戦、相殺、カウンター策士召喚、悪あがきの効果を「無効にする」にそろえました。
+
+\item {} 
+\sphinxAtStartPar
+カウンター策士召喚で無効にしたリクエストのキーカードも墓地に移すことを明記しました。
+
+\item {} 
+\sphinxAtStartPar
+カウンター策士召喚は、このリクエスト自身を選べないことを明記しました。
+
+\end{itemize}
+
+
+\subsubsection{対象が不正な場合の「不発」}
+\label{\detokenize{revision-history/9.2th:id17}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+対象が不正で効果を発揮しないことを「不発」(通称「フィズる」)と呼ぶことにしました。
+
+\item {} 
+\sphinxAtStartPar
+対象が存在しない場合と分裂した場合に加え、「対象」の条件に合わなくなった場合も不発になることを明記しました。
+
+\item {} 
+\sphinxAtStartPar
+不発でも、リクエストをステージから取り除き、キーカードを墓地に移すことを明記しました。コアルールの「最後のリクエストを解決」の文も直しました。
+
+\end{itemize}
+
+
+\subsubsection{エンドで墓地に移すフォグのカード}
+\label{\detokenize{revision-history/9.2th:id18}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+エンドでは、全員のフォグのカードを、持ち主の墓地に同時に移すことを明記しました。
+
+\item {} 
+\sphinxAtStartPar
+墓地の一番上に置くカードは、その墓地の持ち主が選ぶことを、共通ルールに明記しました。
+
+\end{itemize}
+
+
+\subsubsection{スクリプトの読み方}
+\label{\detokenize{revision-history/9.2th:id19}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+だれがするか、だれのカードかが省かれているときの読み方を、「スクリプトの読み方」として共通ルールに載せました。アクションリストからは案内します。
+
+\item {} 
+\sphinxAtStartPar
+キーユニット条件とコストの説明に持ち主を足し、墓地の説明に「カードは、必ず持ち主の墓地に置きます。」を足しました。
+
+\item {} 
+\sphinxAtStartPar
+だれのものかが分かるように、次の文面を直しました。遊び方は変わりません。
+\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+アタック、ブロック：指定するのは「自分の」キャラクターと明記。
+
+\item {} 
+\sphinxAtStartPar
+レアドロー、レア召喚：「プレイヤーのライフ」を「自分のライフ」に変更。
+
+\item {} 
+\sphinxAtStartPar
+要塞：「あなた」を「自分」に変更。
+
+\item {} 
+\sphinxAtStartPar
+リアニメーター召喚、リアニメーター再生、破砕士再生、策士再生、騎士再生：「墓地」を「自分の墓地」に変更。
+
+\end{itemize}
+
+\end{itemize}
+
+
+\subsubsection{リセットの順番}
+\label{\detokenize{revision-history/9.2th:id20}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+先に対戦相手が手札を2枚捨てるかを決め、捨てた場合は自分の切札にある\clobsym{} 8を墓地に移し、その後に防壁と兵士を墓地に移して、切札を裏切札にする順番にしました。
+
+\item {} 
+\sphinxAtStartPar
+「あなた」を「自分」にそろえ、\clobsym{} 8を移すのは対戦相手が捨てた場合だと明記しました。
+
+\item {} 
+\sphinxAtStartPar
+順番を変えても、これまでどおり「内乱」の「暴動」は誘発しません。\hyperref[\detokenize{common/common-action:common-action-rst}]{\ref{\detokenize{common/common-action:common-action-rst}} \nameref{\detokenize{common/common-action:common-action-rst}}} の「よくある質問」に載せました。
+
+\end{itemize}
+
+
+\subsubsection{表記の統一}
+\label{\detokenize{revision-history/9.2th:id21}}\begin{itemize}
+\item {} 
+\sphinxAtStartPar
+能力の適用ルールの「{[}2{]} あなたの (your)」を、「対戦相手の」も含むことが分かるように「{[}2{]} 特定のプレイヤーの (player)」にしました。適用の順番は変わりません。能力の例と図の「あなた」も「自分」にしました。
+
+\item {} 
+\sphinxAtStartPar
+「たとえば」を「例えば」にそろえました。
 
 \end{itemize}
 
