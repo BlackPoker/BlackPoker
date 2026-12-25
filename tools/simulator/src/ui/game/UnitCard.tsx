@@ -4,8 +4,9 @@ import { MultiCardUnitStack } from "./MultiCardUnitStack";
 import { UnitDetailModal } from "./UnitDetailModal";
 import type { UnitBattleDisplayInfo } from "./BattleRelationPresenter";
 import { getUnitDisplayName } from "../../engine/rules/characterUtils";
-import { formatOfficialSuitSymbol, isJokerCard, isRedSuit } from "../../engine/rules/cardUtils";
+import { formatCardCode, formatOfficialSuitSymbol, isJokerCard, isRedSuit } from "../../engine/rules/cardUtils";
 import { RichCardText } from "../common/RichCardText";
+import { cardsText, unitMarks } from "./TrumpPresenter";
 
 
 export interface UnitCardProps {
@@ -86,14 +87,27 @@ export const UnitCard: React.FC<UnitCardProps> = ({
     primaryCardRank = isJoker ? "J" : (primaryCard.rank !== undefined ? String(primaryCard.rank) : "");
     isPrimaryCardRed = !isJoker && isRedSuit(primaryCard.suit);
   }
+  // 表切札などから与えられているラベル（<スラッシュ> など）、対象にできないこと、この兵士だけのアクション（転生召喚など）
+  const abilityMarks: string[] = [...(unit.grantedLabels ?? []).map((label: string) => `<${label}>`), ...(isBulwark || isHiddenFromViewer ? [] : unitMarks(unit))];
+  const grantedLabels = abilityMarks.length > 0 && (
+    <div data-testid="unit-granted-labels" className="w-full my-0.5 flex flex-wrap items-center justify-center gap-0.5">
+      {abilityMarks.map((mark) => (
+        <span key={mark} className="text-[8.5px] lg:text-[9.5px] font-bold leading-tight px-1 rounded border border-zinc-500 bg-white text-zinc-950 whitespace-nowrap">
+          {mark}
+        </span>
+      ))}
+    </div>
+  );
   const extraCardCount = Array.isArray(unit.cards) && unit.cards.length > 1 ? unit.cards.length - 1 : 0;
+  // スートの違う2枚組は、どちらのスートの兵士でもあるので、2枚目も札の名前で出す。装備兵は枚数だけ
+  const otherSuitCards = isHiddenFromViewer ? "" : cardsText((unit.cards ?? []).slice(1).filter((c: any) => c.suit !== primaryCard.suit));
 
   return (
     <div
       onClick={handleClick}
       title={`Debug ID: ${unit.unitId}`}
       data-testid={`unit-card-${unit.unitId}`}
-      className={`relative shrink-0 flex flex-col items-center p-1 rounded border transition-all select-none min-w-[76px] lg:min-w-[96px] ${
+      className={`relative shrink-0 flex flex-col items-center p-1 rounded ${isBulwark && !isDrive ? "border-2" : "border"} transition-all select-none min-w-[76px] lg:min-w-[96px] ${
         isClickable
           ? "cursor-pointer hover:border-zinc-950 hover:scale-[1.02] active:scale-[0.98]"
           : "cursor-pointer lg:cursor-default"
@@ -104,18 +118,18 @@ export const UnitCard: React.FC<UnitCardProps> = ({
           ? "bg-zinc-50 border-zinc-600 ring-1 ring-zinc-600"
           : isBulwark
           ? isDrive
-            ? "bg-zinc-100 border border-dashed border-zinc-400 opacity-75 text-zinc-700"
-            : "bg-zinc-50 border-2 border-zinc-800 shadow-sm text-zinc-950"
+            ? "bg-zinc-100 border-dashed border-zinc-400 opacity-75 text-zinc-700"
+            : "bg-zinc-50 border-zinc-800 shadow-sm text-zinc-950"
           : isDrive
           ? "bg-zinc-100 border-zinc-300 opacity-80"
-          : "bg-white border border-zinc-300 shadow-sm"
+          : "bg-white border-zinc-300 shadow-sm"
       }`}
     >
-      {/* 選択・候補インジケーター (番号バッジ ①, ②... & 選択時は ✓ を併記) */}
+      {/* 選択・候補インジケーター (番号バッジ ①, ②... & 選択時は ✓ を併記)。名前に重ならないように、上のふちに載せる。下の端を札の余白 (p-1) に合わせ、高さは PlayerBoard の列の上のあきと、折り返した列の間に収まる16px */}
       {selectionMarker && (
-        <div className="absolute -top-1.5 -left-1 lg:-top-2 lg:-left-2 z-20">
+        <div className="absolute bottom-full left-0 translate-y-1 z-20">
           <span
-            className={`flex items-center justify-center px-1 min-w-[18px] min-h-[16px] lg:min-w-[22px] lg:min-h-[20px] py-0.5 rounded-full text-[10px] lg:text-xs font-mono font-black shadow-md border-2 ${
+            className={`flex items-center justify-center px-1 min-w-[18px] lg:min-w-[22px] min-h-[16px] leading-none rounded-full text-[10px] lg:text-xs font-mono font-black shadow-md border-2 ${
               selectionMarker.isSelected
                 ? "bg-zinc-950 text-white border-white ring-1 ring-zinc-950"
                 : "bg-white text-zinc-950 border-zinc-700"
@@ -199,8 +213,11 @@ export const UnitCard: React.FC<UnitCardProps> = ({
             faceDown={isFaceDown && !showCardDetails}
             isDrive={isDrive}
             onOpenDetail={() => setShowDetailModal(true)}
+            isSelecting={isClickable}
           />
         </div>
+
+        {grantedLabels}
 
         {/* Fog 表示 */}
         {!isBulwark && fogs && fogs.length > 0 && (
@@ -209,11 +226,7 @@ export const UnitCard: React.FC<UnitCardProps> = ({
               const amount = f.bindings?.amount || 0;
               const isUp = amount > 0;
               const cardCode = f.card?.code || (f.card?.suit && f.card?.rank ? `${f.card.suit}${f.card.rank}` : "");
-              const formattedCard = cardCode
-                .replace(/S/g, "♠")
-                .replace(/H/g, "♥")
-                .replace(/D/g, "♦")
-                .replace(/C/g, "♣");
+              const formattedCard = formatCardCode(cardCode);
               const ownerLabel = f.ownerPlayerId === "p1" ? "A" : f.ownerPlayerId === "p2" ? "B" : "";
 
               return (
@@ -265,7 +278,7 @@ export const UnitCard: React.FC<UnitCardProps> = ({
       </div>
 
       {/* ===================== COMPACT 要約表示 (lg:未満) ===================== */}
-      <div className={`flex lg:hidden flex-col w-full justify-between gap-0.5 ${selectionMarker ? "pl-2" : ""}`}>
+      <div className="flex lg:hidden flex-col w-full justify-between gap-0.5">
         {/* 1行目: 識別子 + 状態(↑/→) */}
         <div className="flex items-center justify-between w-full gap-0.5">
           {isBulwark ? (
@@ -316,7 +329,7 @@ export const UnitCard: React.FC<UnitCardProps> = ({
 
         {/* 2行目: カードスート/数字 + SIZE (相手の伏せ防壁は非表示にして1行に圧縮) */}
         {!(isBulwark && isHiddenFromViewer) && (
-          <div className="flex items-center justify-between w-full mt-0.5 pt-0.5 border-t border-zinc-200 text-[10.5px] font-mono">
+          <div className={`flex items-center justify-between w-full mt-0.5 pt-0.5 border-t border-zinc-200 text-[10.5px] font-mono${otherSuitCards ? " gap-1" : ""}`}>
             <div className="flex items-center gap-0.5">
               {primaryCardSuit && primaryCardRank ? (
                 <span className="text-zinc-950 text-[14px] inline-flex items-center bp-card-board">
@@ -329,8 +342,8 @@ export const UnitCard: React.FC<UnitCardProps> = ({
                 </span>
               )}
               {extraCardCount > 0 && !isHiddenFromViewer && (
-                <span className="text-[7.5px] font-mono text-zinc-500 bg-zinc-100 px-0.5 rounded border border-zinc-300">
-                  {`+${extraCardCount}`}
+                <span className={`font-mono bg-zinc-100 px-0.5 rounded border border-zinc-300 ${otherSuitCards ? "text-[11px] font-bold text-zinc-950" : "text-[7.5px] text-zinc-500"}`}>
+                  {otherSuitCards ? <RichCardText text={`+${otherSuitCards}`} /> : `+${extraCardCount}`}
                 </span>
               )}
             </div>
@@ -345,6 +358,8 @@ export const UnitCard: React.FC<UnitCardProps> = ({
             )}
           </div>
         )}
+
+        {grantedLabels}
 
         {/* Fog サマリー (モバイル) */}
         {!isBulwark && fogs && fogs.length > 0 && (

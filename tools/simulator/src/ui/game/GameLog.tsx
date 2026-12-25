@@ -11,9 +11,11 @@ export interface LogEntry {
 
 export interface GameLogProps {
   logs: LogEntry[];
+  /** 今見ている人だけに見せる文（記録の id → 文）。閉じた形で出し、COPY には入れない */
+  privateDetails?: ReadonlyMap<string, string>;
 }
 
-export const GameLog: React.FC<GameLogProps> = ({ logs = [] }) => {
+export const GameLog: React.FC<GameLogProps> = ({ logs = [], privateDetails }) => {
   const levelStyles = {
     info: "text-zinc-700 font-normal",
     event: "text-zinc-950 font-medium",
@@ -106,6 +108,12 @@ export const GameLog: React.FC<GameLogProps> = ({ logs = [] }) => {
               </div>
               <span className={`flex-1 break-words text-[11px] ${levelStyles[log.level] || levelStyles.info}`}>
                 {log.message}
+                {privateDetails?.has(log.id) && (
+                  <details data-testid="game-log-private-detail" className="mt-0.5 font-normal text-zinc-700">
+                    <summary className="cursor-pointer text-zinc-500">見た札を開く（相手には出ません）</summary>
+                    {privateDetails.get(log.id)}
+                  </details>
+                )}
               </span>
             </div>
           ))

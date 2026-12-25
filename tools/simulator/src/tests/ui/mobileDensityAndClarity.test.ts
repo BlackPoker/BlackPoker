@@ -386,9 +386,10 @@ describe("UI Phase 3.3: Mobile Density & Board Clarity Tests", () => {
       kind: "一般兵",
       state: "charge",
       face: "up",
+      // 装備兵は「同じスートを2枚以上」。スートの違う2枚組（リアニメーターなど）の2枚目は、枚数でなく札の名前で出す（extraStage7Choice.test.tsx）
       cards: [
         { suit: "S", rank: "6", value: 6, faceUp: true },
-        { suit: "H", rank: "4", value: 4, faceUp: true },
+        { suit: "S", rank: "4", value: 4, faceUp: true },
       ],
     };
 

@@ -46,7 +46,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
           hand: [],
           field: [],
           fog: [],
-          trump: [],
+          trumps: [],
           grave: [],
         },
         p2: {
@@ -60,7 +60,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
           hand: [],
           field: [],
           fog: [],
-          trump: [],
+          trumps: [],
           grave: [],
         },
       },
@@ -125,7 +125,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       name: "革命",
@@ -181,7 +181,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -243,7 +243,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -298,7 +298,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const state = createBaseState();
 
     // p2 のみが表向き革命を保持
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-rev-p2",
       componentId: "trump.revolution",
       face: "up",
@@ -347,7 +347,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "down",
@@ -395,13 +395,13 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
       zone: "trump",
     });
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-rev-p2",
       componentId: "trump.revolution",
       face: "up",
@@ -449,7 +449,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -499,7 +499,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -537,7 +537,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -602,7 +602,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const coordinator = new TriggerProcessingCoordinator();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -650,7 +650,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const coordinator = new TriggerProcessingCoordinator();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -701,7 +701,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const coordinator = new TriggerProcessingCoordinator();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -787,7 +787,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "down",
@@ -822,7 +822,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-rev-p2",
       componentId: "trump.revolution",
       face: "up",
@@ -857,7 +857,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -896,7 +896,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -921,7 +921,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -958,7 +958,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const coordinator = new TriggerProcessingCoordinator();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -1023,7 +1023,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
 
     state.players.p1.life = []; // ライフ0枚
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -1075,7 +1075,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -1135,7 +1135,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -1191,7 +1191,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -1260,7 +1260,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -1314,7 +1314,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -1336,7 +1336,7 @@ describe("Revolution & Revolution Draw Integration Tests (Phase 19)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-custom-modifier",
       componentId: "trump.testModifier",
       face: "up",

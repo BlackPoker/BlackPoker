@@ -38,6 +38,17 @@ describe("CostPaymentEnumerator Tests", () => {
     expect(payments.map((p) => p.drivenBulwarkUnitIds)).toEqual([["bulwark-1"], ["bulwark-2"]]);
   });
 
+  it("防壁は、場の並びの番号（防壁② など）で書き、ID の一部を出さない。並びも場の順にする (#718)", () => {
+    const bulwark = (card: string, state = "charge") => ({ unitId: `unit-p1-character.bulwark-p1-c-${card}-4`, componentId: "character.bulwark", kind: "防壁", state });
+    const soldier = { unitId: "unit-p1-character.soldier-p1-c-S6-7", componentId: "character.soldier", kind: "一般兵", state: "charge" };
+    const player = { hand: [], field: [bulwark("SK"), bulwark("H7", "drive"), soldier, bulwark("D9")], life: 10 };
+
+    const byDrive = CostPaymentEnumerator.enumeratePayments("B", player).map((p) => p.summary);
+    expect(byDrive).toEqual(["$B (防壁① ドライブ)", "$B (防壁③ ドライブ)"]);
+    const bySacrifice = CostPaymentEnumerator.enumeratePayments("S", player).map((p) => p.summary);
+    expect(bySacrifice).toEqual(["$S (防壁① 墓地)", "$S (防壁② 墓地)", "$S (一般兵 墓地)", "$S (防壁③ 墓地)"]);
+  });
+
   it("should enumerate composite costs (D+B)", () => {
     const player = {
       hand: [

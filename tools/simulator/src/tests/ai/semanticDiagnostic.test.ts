@@ -176,16 +176,16 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
 
       const fps = SemanticFingerprintCalculator.computeAll(session.state, sideState, step.request);
 
-      expect(fps.structural.startsWith("sgf1-")).toBe(true);
+      expect(fps.structural.startsWith("sgf2-")).toBe(true);
       expect(fps.structural).toHaveLength(69);
 
-      expect(fps.structuralTurnInvariant.startsWith("sgf1-ti-")).toBe(true);
+      expect(fps.structuralTurnInvariant.startsWith("sgf2-ti-")).toBe(true);
       expect(fps.structuralTurnInvariant).toHaveLength(72);
 
-      expect(fps.observation.startsWith("pof2-")).toBe(true);
+      expect(fps.observation.startsWith("pof3-")).toBe(true);
       expect(fps.observation).toHaveLength(69);
 
-      expect(fps.decisionRequest.startsWith("drsf2-")).toBe(true);
+      expect(fps.decisionRequest.startsWith("drsf3-")).toBe(true);
       expect(fps.decisionRequest).toHaveLength(70);
 
       expect(fps.policyInput.startsWith("gpif2-")).toBe(true);
@@ -201,7 +201,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
     });
 
     // Blocker C: Structural Request Sequence Normalization & Ordering Sensitivity
-    it("should produce identical sgf1 when request absolute sequences differ but relative order is identical (Blocker C)", () => {
+    it("should produce identical sgf2 when request absolute sequences differ but relative order is identical (Blocker C)", () => {
       const session = setupLightEntry16Session(42);
       session.advance();
 
@@ -222,12 +222,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         { sequence: 102, type: "ACTION", actionId: "action.defend", actorPlayerId: "p2" },
       ];
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).toBe(sgfB);
     });
 
-    it("should produce different sgf1 when stage request ordering changes (Blocker C)", () => {
+    it("should produce different sgf2 when stage request ordering changes (Blocker C)", () => {
       const session = setupLightEntry16Session(42);
       session.advance();
 
@@ -246,8 +246,8 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         { sequence: 2, type: "ACTION", actionId: "action.attack", actorPlayerId: "p1" },
       ];
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).not.toBe(sgfB);
     });
   });
@@ -736,13 +736,13 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         resolvingRequest: session.resolvingRequest,
         resolvingContext: session.resolvingContext,
       };
-      const sgf1_0 = SemanticFingerprintCalculator.computeSgf1(session.state, sideState0);
+      const sgf2_0 = SemanticFingerprintCalculator.computeSgf2(session.state, sideState0);
 
-      // 5. focusPlayer を含む意味状態の変化が診断されること（focusPlayer のみ異なる状態で sgf1 が変化すること）
+      // 5. focusPlayer を含む意味状態の変化が診断されること（focusPlayer のみ異なる状態で sgf2 が変化すること）
       const stateWithDiffFocus = JSON.parse(JSON.stringify(session.state));
       stateWithDiffFocus.focusPlayer = "p2";
-      const sgf1_diffFocus = SemanticFingerprintCalculator.computeSgf1(stateWithDiffFocus, sideState0);
-      expect(sgf1_diffFocus).not.toBe(sgf1_0);
+      const sgf2_diffFocus = SemanticFingerprintCalculator.computeSgf2(stateWithDiffFocus, sideState0);
+      expect(sgf2_diffFocus).not.toBe(sgf2_0);
 
       // 3. ステージ上にリクエスト（対象不成立のダミー通常リクエスト）が存在するときは合法 PASS が可能であること
       // ※ GameSession の実進行でステージ積載 -> P1 PASS -> P2 PASS（全員パス） -> 対象不成立により盤面変化なしで解決完了 -> Snapshot 0 と同一の論理状態へ回帰する経路を検証
@@ -770,8 +770,8 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         resolvingRequest: session.resolvingRequest,
         resolvingContext: session.resolvingContext,
       };
-      const sgf1_stagedP1 = SemanticFingerprintCalculator.computeSgf1(session.state, sideStateStagedP1);
-      expect(sgf1_stagedP1).not.toBe(sgf1_0);
+      const sgf2_stagedP1 = SemanticFingerprintCalculator.computeSgf2(session.state, sideStateStagedP1);
+      expect(sgf2_stagedP1).not.toBe(sgf2_0);
 
       // 4. GameSession 経由で P1 が PASS を submit し、chancePlayer が p2 へ移動すること
       const stepAfterP1Pass = session.submitDecision({
@@ -792,11 +792,11 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         resolvingRequest: session.resolvingRequest,
         resolvingContext: session.resolvingContext,
       };
-      const sgf1_stagedP2 = SemanticFingerprintCalculator.computeSgf1(session.state, sideStateStagedP2);
-      expect(sgf1_stagedP2).not.toBe(sgf1_stagedP1);
-      expect(sgf1_stagedP2).not.toBe(sgf1_0);
+      const sgf2_stagedP2 = SemanticFingerprintCalculator.computeSgf2(session.state, sideStateStagedP2);
+      expect(sgf2_stagedP2).not.toBe(sgf2_stagedP1);
+      expect(sgf2_stagedP2).not.toBe(sgf2_0);
 
-      // 6. P2 も GameSession 経由で PASS を submit -> 全員パス成立 -> ステージトップ解決（対象なしで盤面不変）-> コアフロー[2]で turn=p1, chance=p1, focus=p1 へ復帰し、Snapshot 0 と同一の論理状態（sgf1）へ回帰すること
+      // 6. P2 も GameSession 経由で PASS を submit -> 全員パス成立 -> ステージトップ解決（対象なしで盤面不変）-> コアフロー[2]で turn=p1, chance=p1, focus=p1 へ復帰し、Snapshot 0 と同一の論理状態（sgf2）へ回帰すること
       const p2LegalPassIdx = stepAfterP1Pass.request.patterns.findIndex((p) => p.kind === "PASS");
       expect(p2LegalPassIdx).toBeGreaterThanOrEqual(0);
 
@@ -818,10 +818,10 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         resolvingRequest: session.resolvingRequest,
         resolvingContext: session.resolvingContext,
       };
-      const sgf1_2 = SemanticFingerprintCalculator.computeSgf1(session.state, sideState2);
+      const sgf2_2 = SemanticFingerprintCalculator.computeSgf2(session.state, sideState2);
 
-      // 元のテスト意図であった「進行後に同一の論理状態へ回帰したことを sgf1 一致で検出できること」を実セッション進行で保証
-      expect(sgf1_2).toBe(sgf1_0);
+      // 元のテスト意図であった「進行後に同一の論理状態へ回帰したことを sgf2 一致で検出できること」を実セッション進行で保証
+      expect(sgf2_2).toBe(sgf2_0);
     });
   });
 
@@ -829,7 +829,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
   // 7. Full End Lifecycle Test (Section 36.6)
   // =========================================================================
   describe("7. Full End Lifecycle Test", () => {
-    it("should show sgf1-ti updates properly as End, Charge, and Draw resolve", () => {
+    it("should show sgf2-ti updates properly as End, Charge, and Draw resolve", () => {
       // 36.6節設計に準拠した制御フィクスチャ (endChargeDrawChance.test.ts 整合)
       const soldierA = {
         unitId: "soldier-p1",
@@ -903,7 +903,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
       const sideState0: GameSessionSideState = {
         consecutivePassCount: session.passTracker.consecutivePassCount,
       };
-      const initialSgf1Ti = SemanticFingerprintCalculator.computeSgf1Ti(session.state, sideState0);
+      const initialSgf1Ti = SemanticFingerprintCalculator.computeSgf2Ti(session.state, sideState0);
 
       // A. P1 requests action.end
       const endPatternIdx = step0.request.patterns.findIndex(
@@ -962,7 +962,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
       const sideStateAfterEnd: GameSessionSideState = {
         consecutivePassCount: session.passTracker.consecutivePassCount,
       };
-      const afterEndSgf1Ti = SemanticFingerprintCalculator.computeSgf1Ti(session.state, sideStateAfterEnd);
+      const afterEndSgf1Ti = SemanticFingerprintCalculator.computeSgf2Ti(session.state, sideStateAfterEnd);
       expect(afterEndSgf1Ti).not.toBe(initialSgf1Ti);
 
       // G. Resolve Draw via 2-PASS (P2 PASS -> P1 PASS)
@@ -990,7 +990,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
       const sideStateAfterDraw: GameSessionSideState = {
         consecutivePassCount: session.passTracker.consecutivePassCount,
       };
-      const afterDrawSgf1Ti = SemanticFingerprintCalculator.computeSgf1Ti(session.state, sideStateAfterDraw);
+      const afterDrawSgf1Ti = SemanticFingerprintCalculator.computeSgf2Ti(session.state, sideStateAfterDraw);
       expect(afterDrawSgf1Ti).not.toBe(afterEndSgf1Ti);
       expect(afterDrawSgf1Ti).not.toBe(initialSgf1Ti);
     });
@@ -1000,7 +1000,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
   // 8. Turn-Invariant Recurrence Controlled Fixture Test (Section 36.7)
   // =========================================================================
   describe("8. Turn-Invariant Recurrence Controlled Fixture Test", () => {
-    it("should show sgf1 differs but sgf1-ti matches when only turnCount differs", () => {
+    it("should show sgf2 differs but sgf2-ti matches when only turnCount differs", () => {
       const session = setupLightEntry16Session(42);
       session.advance();
 
@@ -1012,11 +1012,11 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
 
       const sideState: GameSessionSideState = { consecutivePassCount: 0 };
 
-      const s1_turn1 = SemanticFingerprintCalculator.computeSgf1(stateTurn1, sideState);
-      const s1_turn2 = SemanticFingerprintCalculator.computeSgf1(stateTurn2, sideState);
+      const s1_turn1 = SemanticFingerprintCalculator.computeSgf2(stateTurn1, sideState);
+      const s1_turn2 = SemanticFingerprintCalculator.computeSgf2(stateTurn2, sideState);
 
-      const s2_turn1 = SemanticFingerprintCalculator.computeSgf1Ti(stateTurn1, sideState);
-      const s2_turn2 = SemanticFingerprintCalculator.computeSgf1Ti(stateTurn2, sideState);
+      const s2_turn1 = SemanticFingerprintCalculator.computeSgf2Ti(stateTurn1, sideState);
+      const s2_turn2 = SemanticFingerprintCalculator.computeSgf2Ti(stateTurn2, sideState);
 
       // S1 (Turn-Aware) must differ
       expect(s1_turn1).not.toBe(s1_turn2);
@@ -1048,10 +1048,10 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
 
       for (const record of diag.traces) {
         expect(record.boundary).toBe("PRE_DECISION");
-        expect(record.fingerprints.structural.startsWith("sgf1-")).toBe(true);
-        expect(record.fingerprints.structuralTurnInvariant.startsWith("sgf1-ti-")).toBe(true);
-        expect(record.fingerprints.observation.startsWith("pof2-")).toBe(true);
-        expect(record.fingerprints.decisionRequest.startsWith("drsf2-")).toBe(true);
+        expect(record.fingerprints.structural.startsWith("sgf2-")).toBe(true);
+        expect(record.fingerprints.structuralTurnInvariant.startsWith("sgf2-ti-")).toBe(true);
+        expect(record.fingerprints.observation.startsWith("pof3-")).toBe(true);
+        expect(record.fingerprints.decisionRequest.startsWith("drsf3-")).toBe(true);
         expect(record.fingerprints.policyInput.startsWith("gpif2-")).toBe(true);
 
         expect(record.selectedDecision.selectedPatternRef).toBeGreaterThanOrEqual(0);
@@ -1263,7 +1263,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
       const diag = result.semanticDiagnostics!;
 
       // Blocker E: Version Contract
-      expect(diag.semanticDiagnosticVersion).toBe(2);
+      expect(diag.semanticDiagnosticVersion).toBe(3);
 
       // Blocker D: Retention limit default 64 (under v9.2 rules, match naturally completes at 75 decisions > 64)
       expect(diag.traceRetentionLimit).toBe(64);
@@ -1324,8 +1324,8 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
       const computeAllSpy = vi.spyOn(SemanticFingerprintCalculator, "computeAll");
 
       const makeFps = (id: string): any => ({
-        structural: `sgf1-${id}`,
-        structuralTurnInvariant: `sgf1-ti-${id}`,
+        structural: `sgf2-${id}`,
+        structuralTurnInvariant: `sgf2-ti-${id}`,
         observation: `pof1-${id}`,
         decisionRequest: `drsf1-${id}`,
         policyInput: `gpif1-${id}`,
@@ -1346,7 +1346,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
       detector.preDecision(2, session.state, sideState, req);
       detector.recordDecision(resp, req);
 
-      expect(detector.getInvertedIndex("structural").has("sgf1-hash-step0")).toBe(true);
+      expect(detector.getInvertedIndex("structural").has("sgf2-hash-step0")).toBe(true);
 
       // Step 3 (evicts Step 0)
       computeAllSpy.mockReturnValueOnce(makeFps("hash-step3"));
@@ -1360,10 +1360,10 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
       expect(result.traces.map((t) => t.stepIndex)).toEqual([1, 2, 3]);
 
       // Check Inverted Hash Index: hash-step0 has been completely purged!
-      expect(detector.getInvertedIndex("structural").has("sgf1-hash-step0")).toBe(false);
-      expect(detector.getInvertedIndex("structural").has("sgf1-hash-step1")).toBe(true);
-      expect(detector.getInvertedIndex("structural").has("sgf1-hash-step2")).toBe(true);
-      expect(detector.getInvertedIndex("structural").has("sgf1-hash-step3")).toBe(true);
+      expect(detector.getInvertedIndex("structural").has("sgf2-hash-step0")).toBe(false);
+      expect(detector.getInvertedIndex("structural").has("sgf2-hash-step1")).toBe(true);
+      expect(detector.getInvertedIndex("structural").has("sgf2-hash-step2")).toBe(true);
+      expect(detector.getInvertedIndex("structural").has("sgf2-hash-step3")).toBe(true);
 
       computeAllSpy.mockRestore();
     });
@@ -1429,7 +1429,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
   // 12. Pack & Rare Cards Structural Fingerprint Coverage (Blocker A & B)
   // =========================================================================
   describe("12. Pack & Rare Cards Structural Fingerprint Coverage (Blocker A & B)", () => {
-    it("should produce different sgf1 and sgf1-ti when pack.opened differs (Test A)", () => {
+    it("should produce different sgf2 and sgf2-ti when pack.opened differs (Test A)", () => {
       const session = setupLightEntry16Session(42);
       session.advance();
       const baseState = JSON.parse(JSON.stringify(session.state));
@@ -1449,16 +1449,16 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         cards: [{ id: "c1", suit: "S", rank: "A", value: 14 }],
       };
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).not.toBe(sgfB);
 
-      const sgfTiA = SemanticFingerprintCalculator.computeSgf1Ti(stateA, sideState);
-      const sgfTiB = SemanticFingerprintCalculator.computeSgf1Ti(stateB, sideState);
+      const sgfTiA = SemanticFingerprintCalculator.computeSgf2Ti(stateA, sideState);
+      const sgfTiB = SemanticFingerprintCalculator.computeSgf2Ti(stateB, sideState);
       expect(sgfTiA).not.toBe(sgfTiB);
     });
 
-    it("should produce different sgf1 when pack.count differs (Test B)", () => {
+    it("should produce different sgf2 when pack.count differs (Test B)", () => {
       const session = setupLightEntry16Session(42);
       session.advance();
       const baseState = JSON.parse(JSON.stringify(session.state));
@@ -1470,12 +1470,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
       const stateB = JSON.parse(JSON.stringify(baseState));
       stateB.players.p1.pack = { count: 6, opened: false, cards: [] };
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).not.toBe(sgfB);
     });
 
-    it("should produce different sgf1 when pack card semantic contents differ (Test C)", () => {
+    it("should produce different sgf2 when pack card semantic contents differ (Test C)", () => {
       const session = setupLightEntry16Session(42);
       session.advance();
       const baseState = JSON.parse(JSON.stringify(session.state));
@@ -1495,12 +1495,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         cards: [{ id: "c1", suit: "H", rank: "A", value: 14 }],
       };
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).not.toBe(sgfB);
     });
 
-    it("should produce different sgf1 when pack card array order differs (Test D)", () => {
+    it("should produce different sgf2 when pack card array order differs (Test D)", () => {
       const session = setupLightEntry16Session(42);
       session.advance();
       const baseState = JSON.parse(JSON.stringify(session.state));
@@ -1515,12 +1515,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
       const stateB = JSON.parse(JSON.stringify(baseState));
       stateB.players.p1.pack = { count: 2, opened: false, cards: [card2, card1] };
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).not.toBe(sgfB);
     });
 
-    it("should produce identical sgf1 when pack card raw dynamic IDs differ but contents and order match (Test E)", () => {
+    it("should produce identical sgf2 when pack card raw dynamic IDs differ but contents and order match (Test E)", () => {
       const session = setupLightEntry16Session(42);
       session.advance();
       const baseState = JSON.parse(JSON.stringify(session.state));
@@ -1546,12 +1546,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         ],
       };
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).toBe(sgfB);
     });
 
-    it("should produce different sgf1 when rareCards semantic contents differ (Test F)", () => {
+    it("should produce different sgf2 when rareCards semantic contents differ (Test F)", () => {
       const session = setupLightEntry16Session(42);
       session.advance();
       const baseState = JSON.parse(JSON.stringify(session.state));
@@ -1563,12 +1563,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
       const stateB = JSON.parse(JSON.stringify(baseState));
       stateB.players.p1.rareCards = [{ id: "c1", suit: "C", rank: "A", value: 14 }];
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).not.toBe(sgfB);
     });
 
-    it("should produce different sgf1 when rareCards array order differs (Test G)", () => {
+    it("should produce different sgf2 when rareCards array order differs (Test G)", () => {
       const session = setupLightEntry16Session(42);
       session.advance();
       const baseState = JSON.parse(JSON.stringify(session.state));
@@ -1583,12 +1583,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
       const stateB = JSON.parse(JSON.stringify(baseState));
       stateB.players.p1.rareCards = [card2, card1];
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).not.toBe(sgfB);
     });
 
-    it("should produce identical sgf1 when rareCards raw dynamic IDs differ but contents and order match (Test H)", () => {
+    it("should produce identical sgf2 when rareCards raw dynamic IDs differ but contents and order match (Test H)", () => {
       const session = setupLightEntry16Session(42);
       session.advance();
       const baseState = JSON.parse(JSON.stringify(session.state));
@@ -1606,12 +1606,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         { id: "rare-card-B2", suit: "D", rank: "K", value: 13 },
       ];
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).toBe(sgfB);
     });
 
-    it("should verify pack semantic state change alters sgf1 in official standard-pack regulation (Test I)", () => {
+    it("should verify pack semantic state change alters sgf2 in official standard-pack regulation (Test I)", () => {
       const reg = catalog.regulations.get("standard-pack");
       expect(reg).toBeDefined();
       if (!reg) return;
@@ -1628,7 +1628,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
 
       const matchSession = new GameSession(outcome.state, rulePackage, { matchSeed: 42 });
       const sideState: GameSessionSideState = { consecutivePassCount: 0 };
-      const initialSgf = SemanticFingerprintCalculator.computeSgf1(matchSession.state, sideState);
+      const initialSgf = SemanticFingerprintCalculator.computeSgf2(matchSession.state, sideState);
 
       expect(matchSession.state.players.p1.pack).toBeDefined();
       expect(matchSession.state.players.p1.pack.cards.length).toBe(14);
@@ -1636,7 +1636,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
       // Pack semantic change (opened changed from false to true)
       const modifiedState = JSON.parse(JSON.stringify(matchSession.state));
       modifiedState.players.p1.pack.opened = true;
-      const modifiedSgf = SemanticFingerprintCalculator.computeSgf1(modifiedState, sideState);
+      const modifiedSgf = SemanticFingerprintCalculator.computeSgf2(modifiedState, sideState);
       expect(modifiedSgf).not.toBe(initialSgf);
     });
   });
@@ -1715,7 +1715,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
       expect(drsfA).not.toBe(drsfB);
     });
 
-    it("should produce identical sgf1 when sideState.resolvingRequest bookkeeping fields differ (Test L)", () => {
+    it("should produce identical sgf2 when sideState.resolvingRequest bookkeeping fields differ (Test L)", () => {
       const session = setupLightEntry16Session(42);
       const baseState = JSON.parse(JSON.stringify(session.state));
 
@@ -1751,12 +1751,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         } as any,
       };
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateA);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateB);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateA);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateB);
       expect(sgfA).toBe(sgfB);
     });
 
-    it("should produce different sgf1 when sideState.resolvingRequest semantic actionId differs (Test M)", () => {
+    it("should produce different sgf2 when sideState.resolvingRequest semantic actionId differs (Test M)", () => {
       const session = setupLightEntry16Session(42);
       const baseState = JSON.parse(JSON.stringify(session.state));
 
@@ -1780,12 +1780,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         } as any,
       };
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateA);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateB);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateA);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateB);
       expect(sgfA).not.toBe(sgfB);
     });
 
-    it("should produce identical sgf1 when requestBuffer absolute sequences differ but contents match (Test N)", () => {
+    it("should produce identical sgf2 when requestBuffer absolute sequences differ but contents match (Test N)", () => {
       const session = setupLightEntry16Session(42);
       const baseState = JSON.parse(JSON.stringify(session.state));
       const sideState: GameSessionSideState = { consecutivePassCount: 0 };
@@ -1806,12 +1806,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         ],
       };
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).toBe(sgfB);
     });
 
-    it("should produce different sgf1 when requestBuffer FIFO order changes (Test O)", () => {
+    it("should produce different sgf2 when requestBuffer FIFO order changes (Test O)", () => {
       const session = setupLightEntry16Session(42);
       const baseState = JSON.parse(JSON.stringify(session.state));
       const sideState: GameSessionSideState = { consecutivePassCount: 0 };
@@ -1832,8 +1832,8 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         ],
       };
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).not.toBe(sgfB);
     });
   });
@@ -2106,7 +2106,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
   // 17. Generic Payload Semantic Key Preservation (Blocker D)
   // =========================================================================
   describe("17. Generic Payload Semantic Key Preservation (Blocker D)", () => {
-    it("should reflect sequence value difference in triggerBindings into sgf1 (Test K)", () => {
+    it("should reflect sequence value difference in triggerBindings into sgf2 (Test K)", () => {
       const session = setupLightEntry16Session(42);
       const baseState = JSON.parse(JSON.stringify(session.state));
       const sideState: GameSessionSideState = { consecutivePassCount: 0 };
@@ -2137,12 +2137,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         ],
       };
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).not.toBe(sgfB);
     });
 
-    it("should reflect sourceEvent.payload semantic differences including sequence into sgf1 (Test L)", () => {
+    it("should reflect sourceEvent.payload semantic differences including sequence into sgf2 (Test L)", () => {
       const session = setupLightEntry16Session(42);
       const baseState = JSON.parse(JSON.stringify(session.state));
       const sideState: GameSessionSideState = { consecutivePassCount: 0 };
@@ -2181,8 +2181,8 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         ],
       };
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).not.toBe(sgfB);
     });
 
@@ -2217,8 +2217,8 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         ],
       };
 
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(stateA, sideState);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(stateB, sideState);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(stateA, sideState);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(stateB, sideState);
       expect(sgfA).toBe(sgfB);
     });
   });
@@ -2227,7 +2227,7 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
   // 18. ResolvingContext Structural Fingerprint Boundary Tests (BP-SIM-AI-SEMANTIC-STALL-CYCLE-IMPL-V1-R4)
   // =========================================================================
   describe("18. ResolvingContext Structural Fingerprint Boundary Tests", () => {
-    it("Test A: resolvingContext referencing state with different stateVersion yields identical sgf1 and sgf1-ti", () => {
+    it("Test A: resolvingContext referencing state with different stateVersion yields identical sgf2 and sgf2-ti", () => {
       const baseState = createCoreBattlePresetState();
       const stateObjA = { ...baseState, stateVersion: 10 };
       const stateObjB = { ...baseState, stateVersion: 99 };
@@ -2247,16 +2247,16 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           targetPlayerKey: "p2",
         },
       };
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateA);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateB);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateA);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateB);
       expect(sgfA).toBe(sgfB);
 
-      const sgfTiA = SemanticFingerprintCalculator.computeSgf1Ti(baseState, sideStateA);
-      const sgfTiB = SemanticFingerprintCalculator.computeSgf1Ti(baseState, sideStateB);
+      const sgfTiA = SemanticFingerprintCalculator.computeSgf2Ti(baseState, sideStateA);
+      const sgfTiB = SemanticFingerprintCalculator.computeSgf2Ti(baseState, sideStateB);
       expect(sgfTiA).toBe(sgfTiB);
     });
 
-    it("Test B: resolvingContext referencing state with different nextRequestSeq yields identical sgf1 and sgf1-ti", () => {
+    it("Test B: resolvingContext referencing state with different nextRequestSeq yields identical sgf2 and sgf2-ti", () => {
       const baseState = createCoreBattlePresetState();
       const stateObjA = { ...baseState, nextRequestSeq: 5 };
       const stateObjB = { ...baseState, nextRequestSeq: 88 };
@@ -2274,16 +2274,16 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           playerKey: "p1",
         },
       };
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateA);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateB);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateA);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateB);
       expect(sgfA).toBe(sgfB);
 
-      const sgfTiA = SemanticFingerprintCalculator.computeSgf1Ti(baseState, sideStateA);
-      const sgfTiB = SemanticFingerprintCalculator.computeSgf1Ti(baseState, sideStateB);
+      const sgfTiA = SemanticFingerprintCalculator.computeSgf2Ti(baseState, sideStateA);
+      const sgfTiB = SemanticFingerprintCalculator.computeSgf2Ti(baseState, sideStateB);
       expect(sgfTiA).toBe(sgfTiB);
     });
 
-    it("Test C: resolvingContext with different player presentation name yields identical sgf1", () => {
+    it("Test C: resolvingContext with different player presentation name yields identical sgf2", () => {
       const baseState = createCoreBattlePresetState();
       const stateObjA = JSON.parse(JSON.stringify(baseState));
       stateObjA.players.p1.name = "Player Alpha Display";
@@ -2304,12 +2304,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           playerKey: "p1",
         },
       };
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateA);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateB);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateA);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateB);
       expect(sgfA).toBe(sgfB);
     });
 
-    it("Test D: resolvingContext.matchSeed difference yields identical sgf1", () => {
+    it("Test D: resolvingContext.matchSeed difference yields identical sgf2", () => {
       const baseState = createCoreBattlePresetState();
       const sideStateA: GameSessionSideState = {
         consecutivePassCount: 0,
@@ -2325,12 +2325,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           matchSeed: 98765,
         },
       };
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateA);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateB);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateA);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateB);
       expect(sgfA).toBe(sgfB);
     });
 
-    it("Test E: resolvingContext.logRecorder or logging bookkeeping difference yields identical sgf1", () => {
+    it("Test E: resolvingContext.logRecorder or logging bookkeeping difference yields identical sgf2", () => {
       const baseState = createCoreBattlePresetState();
       const sideStateA: GameSessionSideState = {
         consecutivePassCount: 0,
@@ -2346,12 +2346,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           logRecorder: { matchLog: { records: [{ type: "test2", seq: 999 }] } },
         },
       };
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateA);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateB);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateA);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateB);
       expect(sgfA).toBe(sgfB);
     });
 
-    it("Test F: resolvingContext.playerKey difference yields different sgf1", () => {
+    it("Test F: resolvingContext.playerKey difference yields different sgf2", () => {
       const baseState = createCoreBattlePresetState();
       const sideStateA: GameSessionSideState = {
         consecutivePassCount: 0,
@@ -2365,12 +2365,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           playerKey: "p2",
         },
       };
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateA);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateB);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateA);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateB);
       expect(sgfA).not.toBe(sgfB);
     });
 
-    it("Test G: semantic targetComponent, targetPlayerKey, or targetRequest semantic target difference yields different sgf1", () => {
+    it("Test G: semantic targetComponent, targetPlayerKey, or targetRequest semantic target difference yields different sgf2", () => {
       const baseState = createCoreBattlePresetState();
 
       // G1: targetComponent difference
@@ -2388,8 +2388,8 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           targetComponent: { unitId: "dyn-unit-10001", kind: "character", componentId: "archer" },
         },
       };
-      expect(SemanticFingerprintCalculator.computeSgf1(baseState, sideStateG1_A))
-        .not.toBe(SemanticFingerprintCalculator.computeSgf1(baseState, sideStateG1_B));
+      expect(SemanticFingerprintCalculator.computeSgf2(baseState, sideStateG1_A))
+        .not.toBe(SemanticFingerprintCalculator.computeSgf2(baseState, sideStateG1_B));
 
       // G2: targetPlayerKey difference
       const sideStateG2_A: GameSessionSideState = {
@@ -2406,8 +2406,8 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           targetPlayerKey: "p2",
         },
       };
-      expect(SemanticFingerprintCalculator.computeSgf1(baseState, sideStateG2_A))
-        .not.toBe(SemanticFingerprintCalculator.computeSgf1(baseState, sideStateG2_B));
+      expect(SemanticFingerprintCalculator.computeSgf2(baseState, sideStateG2_A))
+        .not.toBe(SemanticFingerprintCalculator.computeSgf2(baseState, sideStateG2_B));
 
       // G3: targetRequest semantic target difference (targeting different units on the field)
       const sideStateG3_A: GameSessionSideState = {
@@ -2432,11 +2432,11 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           },
         },
       };
-      expect(SemanticFingerprintCalculator.computeSgf1(baseState, sideStateG3_A))
-        .not.toBe(SemanticFingerprintCalculator.computeSgf1(baseState, sideStateG3_B));
+      expect(SemanticFingerprintCalculator.computeSgf2(baseState, sideStateG3_A))
+        .not.toBe(SemanticFingerprintCalculator.computeSgf2(baseState, sideStateG3_B));
     });
 
-    it("Test H: resolvingContext.selections semantic sequence key difference yields different sgf1", () => {
+    it("Test H: resolvingContext.selections semantic sequence key difference yields different sgf2", () => {
       const baseState = createCoreBattlePresetState();
       const sideStateA: GameSessionSideState = {
         consecutivePassCount: 0,
@@ -2456,12 +2456,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           },
         },
       };
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateA);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateB);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateA);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateB);
       expect(sgfA).not.toBe(sgfB);
     });
 
-    it("Test I: resolvingContext.sourceEvent.payload semantic decisionId/actionName difference yields different sgf1", () => {
+    it("Test I: resolvingContext.sourceEvent.payload semantic decisionId/actionName difference yields different sgf2", () => {
       const baseState = createCoreBattlePresetState();
       const sideStateA: GameSessionSideState = {
         consecutivePassCount: 0,
@@ -2491,12 +2491,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           },
         },
       };
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateA);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateB);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateA);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateB);
       expect(sgfA).not.toBe(sgfB);
     });
 
-    it("Test J: resolvingContext.targetRequest absolute sequence difference (17 vs 101) yields identical sgf1", () => {
+    it("Test J: resolvingContext.targetRequest absolute sequence difference (17 vs 101) yields identical sgf2", () => {
       const baseState = createCoreBattlePresetState();
       const sideStateA: GameSessionSideState = {
         consecutivePassCount: 0,
@@ -2522,12 +2522,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           },
         },
       };
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateA);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateB);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateA);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateB);
       expect(sgfA).toBe(sgfB);
     });
 
-    it("Test K: resolvingContext.targetRequest semantic actionId difference yields different sgf1", () => {
+    it("Test K: resolvingContext.targetRequest semantic actionId difference yields different sgf2", () => {
       const baseState = createCoreBattlePresetState();
       const sideStateA: GameSessionSideState = {
         consecutivePassCount: 0,
@@ -2551,12 +2551,12 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           },
         },
       };
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateA);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateB);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateA);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateB);
       expect(sgfA).not.toBe(sgfB);
     });
 
-    it("Test L: raw Dynamic IDs difference with identical semantic topology yields identical sgf1", () => {
+    it("Test L: raw Dynamic IDs difference with identical semantic topology yields identical sgf2", () => {
       const baseState = createCoreBattlePresetState();
       const sideStateA: GameSessionSideState = {
         consecutivePassCount: 0,
@@ -2592,8 +2592,8 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           },
         },
       };
-      const sgfA = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateA);
-      const sgfB = SemanticFingerprintCalculator.computeSgf1(baseState, sideStateB);
+      const sgfA = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateA);
+      const sgfB = SemanticFingerprintCalculator.computeSgf2(baseState, sideStateB);
       expect(sgfA).toBe(sgfB);
     });
 
@@ -2630,14 +2630,14 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
         resolvingContext: session.resolvingContext,
       };
 
-      // 1. computeSgf1 succeeds and returns valid format
-      const baseSgf = SemanticFingerprintCalculator.computeSgf1(session.state, runtimeSideState);
-      const baseSgfTi = SemanticFingerprintCalculator.computeSgf1Ti(session.state, runtimeSideState);
-      expect(baseSgf.startsWith("sgf1-")).toBe(true);
-      expect(baseSgfTi.startsWith("sgf1-ti-")).toBe(true);
+      // 1. computeSgf2 succeeds and returns valid format
+      const baseSgf = SemanticFingerprintCalculator.computeSgf2(session.state, runtimeSideState);
+      const baseSgfTi = SemanticFingerprintCalculator.computeSgf2Ti(session.state, runtimeSideState);
+      expect(baseSgf.startsWith("sgf2-")).toBe(true);
+      expect(baseSgfTi.startsWith("sgf2-ti-")).toBe(true);
 
       // 2. Deterministic parity
-      const secondSgf = SemanticFingerprintCalculator.computeSgf1(session.state, runtimeSideState);
+      const secondSgf = SemanticFingerprintCalculator.computeSgf2(session.state, runtimeSideState);
       expect(secondSgf).toBe(baseSgf);
 
       // 3. Bookkeeping differences in runtime resolvingContext do NOT change fingerprint
@@ -2650,13 +2650,13 @@ describe("Semantic Stall / Cycle Diagnostic V1 Production Suite (BP-SIM-AI-SEMAN
           stateVersion: 9999,
         } as any);
       }
-      const bookkeepingModifiedSgf = SemanticFingerprintCalculator.computeSgf1(session.state, runtimeSideState);
+      const bookkeepingModifiedSgf = SemanticFingerprintCalculator.computeSgf2(session.state, runtimeSideState);
       expect(bookkeepingModifiedSgf).toBe(baseSgf);
 
       // 4. Semantic context difference DOES change fingerprint
       const origPlayerKey = session.resolvingContext.playerKey;
       session.resolvingContext.playerKey = origPlayerKey === "p1" ? "p2" : "p1";
-      const semanticModifiedSgf = SemanticFingerprintCalculator.computeSgf1(session.state, runtimeSideState);
+      const semanticModifiedSgf = SemanticFingerprintCalculator.computeSgf2(session.state, runtimeSideState);
       expect(semanticModifiedSgf).not.toBe(baseSgf);
     });
   });

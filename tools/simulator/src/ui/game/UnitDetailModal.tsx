@@ -2,6 +2,9 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { CardView } from "./CardView";
 import { RichCardText } from "../common/RichCardText";
+import { formatCardCode } from "../../engine/rules/cardUtils";
+import { unitRules } from "./TrumpPresenter";
+import { RuleList } from "./TrumpZone";
 
 export interface UnitDetailModalProps {
   readonly isOpen: boolean;
@@ -59,7 +62,7 @@ export const UnitDetailModal: React.FC<UnitDetailModalProps> = ({
       data-testid="unit-detail-modal-backdrop"
     >
       <div
-        className="w-full max-w-sm bg-white border border-zinc-300 rounded-xl p-4 shadow-2xl flex flex-col gap-3 font-sans select-text text-zinc-950"
+        className="w-full max-w-sm max-h-[90vh] overflow-y-auto bg-white border border-zinc-300 rounded-xl p-4 shadow-2xl flex flex-col gap-3 font-sans select-text text-zinc-950"
         onClick={(e) => e.stopPropagation()}
         data-testid="unit-detail-modal-container"
       >
@@ -114,6 +117,24 @@ export const UnitDetailModal: React.FC<UnitDetailModalProps> = ({
           </div>
         </div>
 
+        {/* 兵士の能力の文（公式の文） */}
+        {!isHiddenFromViewer && !isBulwark && unitRules(unit).length > 0 && (
+          <div className="flex flex-col gap-1.5 text-xs" data-testid="unit-detail-rules">
+            <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500">この兵士の能力</div>
+            <RuleList items={unitRules(unit)} />
+          </div>
+        )}
+
+        {/* 切札で持っている能力 */}
+        {unit?.grantedLabels?.length > 0 && (
+          <div className="flex flex-col gap-1.5" data-testid="unit-detail-granted-labels">
+            <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500">切札で持っている能力</div>
+            <div className="p-2 bg-zinc-50 rounded border border-zinc-200 text-xs font-bold">
+              {unit.grantedLabels.map((label: string) => `<${label}>`).join(" ")}
+            </div>
+          </div>
+        )}
+
         {/* 構成カード一覧 */}
         <div className="flex flex-col gap-1.5">
           <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500 flex items-center justify-between">
@@ -145,11 +166,7 @@ export const UnitDetailModal: React.FC<UnitDetailModalProps> = ({
                 const amount = f.bindings?.amount || 0;
                 const isUp = amount > 0;
                 const cardCode = f.card?.code || (f.card?.suit && f.card?.rank ? `${f.card.suit}${f.card.rank}` : "");
-                const formattedCard = cardCode
-                  .replace(/S/g, "♠")
-                  .replace(/H/g, "♥")
-                  .replace(/D/g, "♦")
-                  .replace(/C/g, "♣");
+                const formattedCard = formatCardCode(cardCode);
                 const ownerLabel = f.ownerPlayerId === "p1" ? "Player A" : f.ownerPlayerId === "p2" ? "Player B" : "";
 
                 return (

@@ -1,6 +1,9 @@
 import { CommandContext } from "./CommandRegistry";
 import { getOpponentPlayerKey } from "./playerUtils";
-import { isSoldierType } from "./characterUtils";
+import type { GrantLabelAbility } from "../../domain/rules/RulePackage";
+import { matchesSuit } from "./cardUtils";
+import { getCharacterType, isSoldierType } from "./characterUtils";
+import { resolveTrumpComponent } from "./trumpUtils";
 
 export interface PreventDamageAbility {
   target?: string;
@@ -24,11 +27,13 @@ export class AbilityEvaluator {
   /**
    * ユニットに適用されているすべてのフォグ（全プレイヤーの fog 領域）の amount 累積値を反映したサイズ計算を行います。
    * Fog の所有者が誰であるかに関わらず、bindings.target === unit.unitId の Fog を合算します。
+   * もとのサイズは、部品の定義に数（properties.size。リアニメーターの 11 など）があればそれ、なければカードの数字の合計です。
    */
   calculateUnitSize(unit: any, stateOrPlayer?: any, components?: readonly any[]): number {
     if (!unit) return 0;
+    const fixedSize = components?.find((c: any) => c.id === unit.componentId)?.properties?.size;
     const cardsSum = unit.cards ? unit.cards.reduce((sum: number, c: any) => sum + (c.value || 0), 0) : 0;
-    let size = cardsSum;
+    let size = typeof fixedSize === "number" ? fixedSize : cardsSum;
 
     if (stateOrPlayer) {
       if (stateOrPlayer.players && typeof stateOrPlayer.players === "object") {
@@ -71,7 +76,15 @@ export class AbilityEvaluator {
   }
 
   /**
-   * ダメージを受ける側がダメージを無効化できるかを判定します。
+   * 効果のダメージを受けないプレイヤーを返す。効果を発揮する直前に1回だけ呼ぶ（要塞）。
+   * 効果の途中で場や切札が変わっても、この結果は変わらない。
+   */
+  findDamagePreventedPlayers(context: CommandContext): string[] {
+    return Object.keys(context.state?.players ?? {}).filter((key) => this.shouldPreventDamage({ ...context, targetPlayerKey: key }));
+  }
+
+  /**
+   * ダメージを受ける側がダメージを無効化できるかを、今の盤面で判定します。
    */
   shouldPreventDamage(context: CommandContext): boolean {
     const action = context.currentAction;
@@ -148,6 +161,40 @@ export class AbilityEvaluator {
   }
 
   /**
+   * 今のアクションの効果で、キャラクターをこの向きにできないか（喪失）。どちらのプレイヤーの能力でも、全てのプレイヤーに効く。
+   * どのアクションの、どの向きを止めるかは、能力 preventStateChange に書いてある。
+   */
+  isStateChangePrevented(targetState: string, { state, components, currentAction }: CommandContext): boolean {
+    return this.findActiveAbilities("preventStateChange", state, components).some(
+      ({ ability }) => ability.actionId === currentAction?.id && ability.state === targetState
+    );
+  }
+
+  /** ユニットを表向きにできないか（クローズのフォグなど）。付いているフォグが、能力 preventFaceUp を持っているかで決まる */
+  isFaceUpPrevented(unit: any, state: any, components: readonly any[] = []): boolean {
+    const fogs = Object.values<any>(state?.players ?? {}).flatMap((player) => player?.fog ?? []);
+    return fogs.some(
+      (fog) =>
+        fog.bindings?.target === unit.unitId &&
+        components.find((c) => c.id === fog.componentId)?.abilities?.some((a: any) => a.preventFaceUp?.target === "binding.target")
+    );
+  }
+
+  /**
+   * ユニットが、今、自分の表切札などから与えられているラベル（スラッシュなど）。
+   * ユニットには書き足さず、見るたびに求める。切札が裏になる・墓地へ移ると、その瞬間になくなる。
+   */
+  findGrantedLabels(unit: any, state: any, components: readonly any[] = []): string[] {
+    const owner = Object.keys(state?.players ?? {}).find((key) => state.players[key]?.field?.some((u: any) => u.unitId === unit?.unitId));
+    if (!owner) return [];
+    const labels = this.findActiveAbilities<GrantLabelAbility>("grantLabel", state, components, owner)
+      .filter(({ ability: { target } }) =>
+        getCharacterType(unit, components) === target.characterType && unit.cards?.some((card: any) => matchesSuit(card.suit, target.suit)))
+      .map(({ ability }) => ability.label);
+    return [...new Set(labels)];
+  }
+
+  /**
    * 盤面上の全プレイヤーまたは特定プレイヤーの有効な表向きコンポーネントから、
    * 指定した能力キー（例: "damageJudgeModifier" や "grantAbility"）を持つ能力定義リストを取得します。
    */
@@ -156,7 +203,7 @@ export class AbilityEvaluator {
     state: any,
     components: readonly any[] = [],
     playerKey?: string,
-    options?: { zones?: ("field" | "trump" | "trumps" | string)[] }
+    options?: { zones?: readonly ("field" | "trumps")[] }
   ): { playerKey: string; instance: any; ability: T }[] {
     const results: { playerKey: string; instance: any; ability: T }[] = [];
     if (!state?.players) return results;
@@ -165,34 +212,29 @@ export class AbilityEvaluator {
       ? [playerKey]
       : Object.keys(state.players);
 
-    const checkTrump = !options?.zones || options.zones.includes("trump") || options.zones.includes("trumps");
+    const checkTrump = !options?.zones || options.zones.includes("trumps");
     const checkField = !options?.zones || options.zones.includes("field");
 
     for (const pKey of targetPlayers) {
       const player = state.players[pKey];
       if (!player) continue;
 
-      const activeInstances: any[] = [];
+      const active: { inst: any; compDef: any }[] = [];
       if (checkTrump) {
-        const trumps = player.trump || player.trumps || [];
-        if (Array.isArray(trumps)) {
-          activeInstances.push(...trumps.filter((t: any) => t.face === "up"));
+        for (const inst of player.trumps ?? []) {
+          if (inst.face === "up") active.push({ inst, compDef: resolveTrumpComponent(inst, components) });
         }
       }
       if (checkField) {
-        if (Array.isArray(player.field)) {
-          activeInstances.push(...player.field.filter((u: any) => u.face === undefined || u.face === "up"));
+        for (const inst of player.field ?? []) {
+          if (inst.face !== undefined && inst.face !== "up") continue;
+          const compId = inst.componentId || inst.id;
+          if (compId) active.push({ inst, compDef: components.find((c: any) => c.id === compId) });
         }
       }
 
-      for (const inst of activeInstances) {
-        const compId = inst.componentId || inst.id;
-        if (!compId) continue;
-
-        const compDef = components.find((c: any) => c.id === compId);
-        if (!compDef || !compDef.abilities) continue;
-
-        for (const abilityDef of compDef.abilities) {
+      for (const { inst, compDef } of active) {
+        for (const abilityDef of compDef?.abilities ?? []) {
           if (abilityDef[abilityKey]) {
             results.push({
               playerKey: pKey,

@@ -3,7 +3,8 @@
  *
  * BlackPoker Simulator - AI Semantic Stall / Cycle Diagnostic V1
  *
- * 5大フィンガープリント (sgf1, sgf1-ti, pof1, drsf1, gpif1) の計算器。
+ * 5大フィンガープリント (sgf2, sgf2-ti, pof3, drsf3, gpif2) の計算器。
+ * フォグの2枚目のカードを見るようにして、sgf1 → sgf2、pof2 → pof3、drsf2 → drsf3 に上げた (#718)。
  * 設計仕様: BP-SIM-AI-SEMANTIC-STALL-CYCLE-DESIGN-V1-R8
  * レジストリ: BP-SIM-AI-SEMANTIC-FINGERPRINT-FIELD-REGISTRY-V1-R8
  */
@@ -33,10 +34,10 @@ export class SemanticFingerprintCalculator {
     sideState: GameSessionSideState | undefined,
     request: Readonly<DecisionRequest>
   ): SemanticFingerprints {
-    const structural = this.computeSgf1(state, sideState);
-    const structuralTurnInvariant = this.computeSgf1Ti(state, sideState);
-    const observation = this.computePof2(request.observation);
-    const decisionRequest = this.computeDrsf2(request);
+    const structural = this.computeSgf2(state, sideState);
+    const structuralTurnInvariant = this.computeSgf2Ti(state, sideState);
+    const observation = this.computePof3(request.observation);
+    const decisionRequest = this.computeDrsf3(request);
     const policyInput = this.computeGpif2(request);
 
     return {
@@ -50,51 +51,51 @@ export class SemanticFingerprintCalculator {
 
   /**
    * 1. Structural Gameplay Fingerprint (Variant S1, Turn-Aware)
-   * プレフィックス: "sgf1-"
+   * プレフィックス: "sgf2-"
    * 対象: GameState + GameSession サイドステート (turnCount を含む)
-   * 除外: stateVersion, nextRequestSeq, decisionId, timestamps, matchLog, player.name
+   * 除外: stateVersion, nextRequestSeq, nextUnitSeq, decisionId, timestamps, matchLog, player.name
    */
-  public static computeSgf1(state: any, sideState?: GameSessionSideState): string {
+  public static computeSgf2(state: any, sideState?: GameSessionSideState): string {
     const projection = this.extractStructuralProjection(state, sideState, true);
     const canonicalJson = SemanticCanonicalSerializer.serialize(projection);
     const hash = SemanticSHA256.hash(canonicalJson);
-    return `sgf1-${hash}`;
+    return `sgf2-${hash}`;
   }
 
   /**
    * 2. Structural Gameplay Fingerprint (Variant S2, Turn-Invariant)
-   * プレフィックス: "sgf1-ti-"
+   * プレフィックス: "sgf2-ti-"
    * 対象: GameState + GameSession サイドステート (turnCount を意図的に除外)
    */
-  public static computeSgf1Ti(state: any, sideState?: GameSessionSideState): string {
+  public static computeSgf2Ti(state: any, sideState?: GameSessionSideState): string {
     const projection = this.extractStructuralProjection(state, sideState, false);
     const canonicalJson = SemanticCanonicalSerializer.serialize(projection);
     const hash = SemanticSHA256.hash(canonicalJson);
-    return `sgf1-ti-${hash}`;
+    return `sgf2-ti-${hash}`;
   }
 
   /**
-   * 3. Player Observation Fingerprint (v2)
-   * プレフィックス: "pof2-"
-   * 対象: Readonly<PlayerObservation> (focusPlayerId を含む合法的観測)
+   * 3. Player Observation Fingerprint (v3)
+   * プレフィックス: "pof3-"
+   * 対象: Readonly<PlayerObservation> (focusPlayerId とフォグの2枚目を含む合法的観測)
    */
-  public static computePof2(observation: Readonly<PlayerObservation>): string {
+  public static computePof3(observation: Readonly<PlayerObservation>): string {
     const projection = this.extractObservationProjection(observation);
     const canonicalJson = SemanticCanonicalSerializer.serialize(projection);
     const hash = SemanticSHA256.hash(canonicalJson);
-    return `pof2-${hash}`;
+    return `pof3-${hash}`;
   }
 
   /**
-   * 4. Decision Request Semantic Fingerprint (v2)
-   * プレフィックス: "drsf2-"
-   * 対象: Readonly<DecisionRequest> (pof2 準拠の Observation 射影を含む)
+   * 4. Decision Request Semantic Fingerprint (v3)
+   * プレフィックス: "drsf3-"
+   * 対象: Readonly<DecisionRequest> (pof3 準拠の Observation 射影を含む)
    */
-  public static computeDrsf2(request: Readonly<DecisionRequest>): string {
+  public static computeDrsf3(request: Readonly<DecisionRequest>): string {
     const projection = this.extractDecisionRequestProjection(request);
     const canonicalJson = SemanticCanonicalSerializer.serialize(projection);
     const hash = SemanticSHA256.hash(canonicalJson);
-    return `drsf2-${hash}`;
+    return `drsf3-${hash}`;
   }
 
   /**
@@ -143,11 +144,10 @@ export class SemanticFingerprintCalculator {
   /**
    * Legacy v1 Player Observation Fingerprint
    * プレフィックス: "pof1-"
-   * 注意: focusPlayerId を意図的に除外し、v1 互換性を維持します。
+   * 注意: focusPlayerId とフォグの2枚目を意図的に除外し、v1 互換性を維持します。
    */
   public static computePof1(observation: Readonly<PlayerObservation>): string {
-    const projection = { ...this.extractObservationProjection(observation) };
-    delete projection.focusPlayerId;
+    const projection = this.extractObservationProjection(this.toV1Observation(observation));
     const canonicalJson = SemanticCanonicalSerializer.serialize(projection);
     const hash = SemanticSHA256.hash(canonicalJson);
     return `pof1-${hash}`;
@@ -156,13 +156,12 @@ export class SemanticFingerprintCalculator {
   /**
    * Legacy v1 Decision Request Semantic Fingerprint
    * プレフィックス: "drsf1-"
-   * 注意: observation.focusPlayerId を意図的に除外し、v1 互換性を維持します。
+   * 注意: observation.focusPlayerId とフォグの2枚目を意図的に除外し、v1 互換性を維持します。
    */
   public static computeDrsf1(request: Readonly<DecisionRequest>): string {
-    const projection = JSON.parse(JSON.stringify(this.extractDecisionRequestProjection(request)));
-    if (projection && projection.observation) {
-      delete projection.observation.focusPlayerId;
-    }
+    const projection = JSON.parse(
+      JSON.stringify(this.extractDecisionRequestProjection({ ...request, observation: this.toV1Observation(request.observation) }))
+    );
     const canonicalJson = SemanticCanonicalSerializer.serialize(projection);
     const hash = SemanticSHA256.hash(canonicalJson);
     return `drsf1-${hash}`;
@@ -188,6 +187,18 @@ export class SemanticFingerprintCalculator {
     const canonicalJson = SemanticCanonicalSerializer.serialize(projection);
     const hash = SemanticSHA256.hash(canonicalJson);
     return `gpif1-${hash}`;
+  }
+
+  /**
+   * v1 の観測になかった項目（focusPlayerId と、フォグの cards）を除いた写しを作る。
+   * ID に番号を付ける前に除く。後で消すと、フォグの2枚目が番号を1つ使い、その後の番号が v1 とずれる
+   */
+  private static toV1Observation(observation: Readonly<PlayerObservation>): PlayerObservation {
+    return {
+      ...observation,
+      focusPlayerId: undefined,
+      players: observation?.players?.map((p) => ({ ...p, fog: p.fog?.map((f) => ({ ...f, cards: undefined })) })),
+    };
   }
 
   // =========================================================================
@@ -221,6 +232,7 @@ export class SemanticFingerprintCalculator {
           p.fog.forEach((f: any) => {
             registerId(f?.fogId, "fog");
             registerId(f?.card?.id, "card");
+            if (Array.isArray(f?.cards)) f.cards.forEach((c: any) => registerId(c?.id, "card"));
             if (f?.bindings) registerRecursively(f.bindings);
           });
         }
@@ -235,9 +247,8 @@ export class SemanticFingerprintCalculator {
             }
           });
         }
-        const trumps = p.trumps || p.trump;
-        if (Array.isArray(trumps)) {
-          trumps.forEach((t: any) => {
+        if (Array.isArray(p.trumps)) {
+          p.trumps.forEach((t: any) => {
             registerId(t?.unitId, "unit");
             if (Array.isArray(t?.cards)) t.cards.forEach((c: any) => registerId(c?.id, "card"));
           });
@@ -475,6 +486,7 @@ export class SemanticFingerprintCalculator {
                 fogId: resolveId(f.fogId),
                 componentId: f.componentId,
                 card: normalizeCard(f.card),
+                cards: Array.isArray(f.cards) ? f.cards.map((c: any) => normalizeCard(c)) : undefined,
                 bindings: f.bindings ? ctx.canonicalizeValue(f.bindings) : undefined,
               }))
             : [],
@@ -482,8 +494,8 @@ export class SemanticFingerprintCalculator {
             ? p.grave.map((item: any) => (item?.unitId ? normalizeUnit(item) : normalizeCard(item)))
             : [],
           graveTopCardId: p.graveTopCardId ? resolveId(p.graveTopCardId) : undefined,
-          trumps: Array.isArray(p.trumps || p.trump)
-            ? (p.trumps || p.trump).map((t: any) => normalizeUnit(t))
+          trumps: Array.isArray(p.trumps)
+            ? p.trumps.map((t: any) => normalizeUnit(t))
             : [],
           pack: p.pack
             ? {
@@ -629,6 +641,7 @@ export class SemanticFingerprintCalculator {
         targets,
         cost: r.cost,
         selectedCostPayment: normalizeCostPayment(r.selectedCostPayment),
+        ...(r.keyUnitId && { keyUnitId: resolveId(r.keyUnitId) }),
         effectStepId: r.effectStepId,
         params: r.params ? ctx.canonicalizeValue(r.params) : undefined,
         triggerBindings: r.triggerBindings ? ctx.canonicalizeValue(r.triggerBindings) : undefined,
@@ -737,6 +750,9 @@ export class SemanticFingerprintCalculator {
           p.fog.forEach((f) => {
             registerId(f.fogId, "fog");
             if (f.card?.visibility === "KNOWN") registerId(f.card.cardInstanceId, "card");
+            f.cards?.forEach((c) => {
+              if (c.visibility === "KNOWN") registerId(c.cardInstanceId, "card");
+            });
             if (f.bindings) registerRecursively(f.bindings);
           });
         }
@@ -746,6 +762,7 @@ export class SemanticFingerprintCalculator {
             if (Array.isArray(t.cards)) {
               t.cards.forEach((c) => {
                 if (c.visibility === "KNOWN") registerId(c.cardInstanceId, "card");
+                else if (c.opaqueCardId) registerId(c.opaqueCardId, "card");
               });
             }
           });
@@ -895,6 +912,7 @@ export class SemanticFingerprintCalculator {
                   fogId: resolveId(f.fogId),
                   componentId: f.componentId,
                   card: f.card ? normalizeCardView(f.card) : undefined,
+                  cards: Array.isArray(f.cards) ? f.cards.map(normalizeCardView) : undefined,
                   bindings: f.bindings ? ctx.canonicalizeValue(f.bindings) : undefined,
                   ownerPlayerId: f.ownerPlayerId,
                 }))

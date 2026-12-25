@@ -451,20 +451,20 @@ describe("Feature Schema v6 & Semantic Diagnostic v2 Acceptance Suite (BP-SIM-AI
     }
   });
 
-  // 17. pof2 / drsf2 / gpif2 Focus Sensitivity
-  it("Test 17: pof2 / drsf2 / gpif2 Focus Sensitivity - pof2, drsf2, gpif2 change strictly when only focusPlayer changes", () => {
+  // 17. pof3 / drsf3 / gpif2 Focus Sensitivity
+  it("Test 17: pof3 / drsf3 / gpif2 Focus Sensitivity - pof3, drsf3, gpif2 change strictly when only focusPlayer changes", () => {
     const reqA = createSyntheticRequest("p1");
     const reqB = createSyntheticRequest("p2");
 
-    const pof2_A = SemanticFingerprintCalculator.computePof2(reqA.observation);
-    const pof2_B = SemanticFingerprintCalculator.computePof2(reqB.observation);
-    expect(pof2_A).not.toBe(pof2_B);
-    expect(pof2_A.startsWith("pof2-")).toBe(true);
+    const pof3_A = SemanticFingerprintCalculator.computePof3(reqA.observation);
+    const pof3_B = SemanticFingerprintCalculator.computePof3(reqB.observation);
+    expect(pof3_A).not.toBe(pof3_B);
+    expect(pof3_A.startsWith("pof3-")).toBe(true);
 
-    const drsf2_A = SemanticFingerprintCalculator.computeDrsf2(reqA);
-    const drsf2_B = SemanticFingerprintCalculator.computeDrsf2(reqB);
-    expect(drsf2_A).not.toBe(drsf2_B);
-    expect(drsf2_A.startsWith("drsf2-")).toBe(true);
+    const drsf3_A = SemanticFingerprintCalculator.computeDrsf3(reqA);
+    const drsf3_B = SemanticFingerprintCalculator.computeDrsf3(reqB);
+    expect(drsf3_A).not.toBe(drsf3_B);
+    expect(drsf3_A.startsWith("drsf3-")).toBe(true);
 
     const gpif2_A = SemanticFingerprintCalculator.computeGpif2(reqA);
     const gpif2_B = SemanticFingerprintCalculator.computeGpif2(reqB);
@@ -473,7 +473,7 @@ describe("Feature Schema v6 & Semantic Diagnostic v2 Acceptance Suite (BP-SIM-AI
   });
 
   // 18. Diagnostic Output Versioning
-  it("Test 18: Diagnostic Output Versioning - reports semanticDiagnosticVersion: 2 with pof2, drsf2, gpif2 traces", () => {
+  it("Test 18: Diagnostic Output Versioning - reports semanticDiagnosticVersion: 3 with pof3, drsf3, gpif2 traces", () => {
     const zeroDna = DecisionDNACodec.createZeroDecisionDNA();
     const policy = new GenomePolicy(zeroDna);
 
@@ -493,12 +493,12 @@ describe("Feature Schema v6 & Semantic Diagnostic v2 Acceptance Suite (BP-SIM-AI
 
     expect(result.semanticDiagnostics).toBeDefined();
     const diag = result.semanticDiagnostics!;
-    expect(diag.semanticDiagnosticVersion).toBe(2);
+    expect(diag.semanticDiagnosticVersion).toBe(3);
     expect(diag.traces.length).toBeGreaterThan(0);
 
     for (const record of diag.traces) {
-      expect(record.fingerprints.observation.startsWith("pof2-")).toBe(true);
-      expect(record.fingerprints.decisionRequest.startsWith("drsf2-")).toBe(true);
+      expect(record.fingerprints.observation.startsWith("pof3-")).toBe(true);
+      expect(record.fingerprints.decisionRequest.startsWith("drsf3-")).toBe(true);
       expect(record.fingerprints.policyInput.startsWith("gpif2-")).toBe(true);
     }
   });

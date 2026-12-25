@@ -51,6 +51,15 @@ export interface ScenarioUnitV1 {
 }
 
 /**
+ * 切札の置き場に置く札。
+ * 何の切札かは、カードと表裏から決まる（公式ルールの「ユニットとコンポーネントスクリプトの対応」）ので、書かない。
+ */
+export interface ScenarioTrumpV1 {
+  readonly card: ScenarioCardRefV1;
+  readonly face: "up" | "down";
+}
+
+/**
  * プレイヤーごとの配置設定
  */
 export interface ScenarioPlayerV1 {
@@ -63,6 +72,8 @@ export interface ScenarioPlayerV1 {
    */
   readonly grave?: readonly ScenarioCardRefV1[];
   readonly pack?: ScenarioPackConfigV1;
+  /** 切札。枚数はフレームが決める枚数まで。途中の盤面なので、0枚や1枚でもよい */
+  readonly trumps?: readonly ScenarioTrumpV1[];
 }
 
 /**
@@ -104,6 +115,8 @@ export interface ScenarioValidationError {
   readonly code: ScenarioValidationErrorCode;
   readonly path: string;
   readonly message: string;
+  /** 対戦の前に選んだ札（レアカードなど）と重なったときだけ true。相手が選んだ札なら、画面では path と message を出さない */
+  readonly overlapsSelectedCard?: true;
 }
 
 export interface ScenarioValidationResult {
@@ -137,6 +150,7 @@ const PLAYER_ALLOWED_KEYS = new Set([
   "field",
   "grave",
   "pack",
+  "trumps",
 ]);
 
 const LIFE_CONFIG_ALLOWED_KEYS = new Set([
@@ -154,6 +168,11 @@ const UNIT_ALLOWED_KEYS = new Set([
   "componentId",
   "cards",
   "state",
+  "face",
+]);
+
+const TRUMP_ALLOWED_KEYS = new Set([
+  "card",
   "face",
 ]);
 
@@ -528,6 +547,39 @@ export function parseScenarioDefinitionV1(raw: unknown): ScenarioParseResult {
         }
       }
 
+      // trumps 検証
+      if (p.trumps !== undefined) {
+        const tPath = `players.${pKey}.trumps`;
+        if (!Array.isArray(p.trumps)) {
+          errors.push({
+            code: "SCHEMA_VIOLATION",
+            path: tPath,
+            message: "trumps は配列でなければなりません。",
+          });
+        } else {
+          for (let i = 0; i < p.trumps.length; i++) {
+            const trump = p.trumps[i];
+            if (!trump || typeof trump !== "object" || Array.isArray(trump)) {
+              errors.push({
+                code: "SCHEMA_VIOLATION",
+                path: `${tPath}[${i}]`,
+                message: "切札の定義がオブジェクトではありません。",
+              });
+              continue;
+            }
+            checkUnknownKeys(trump, TRUMP_ALLOWED_KEYS, `${tPath}[${i}]`, errors);
+            validateCardRef(trump.card, `${tPath}[${i}].card`, errors);
+            if (trump.face !== "up" && trump.face !== "down") {
+              errors.push({
+                code: "INVALID_UNIT_FACE",
+                path: `${tPath}[${i}].face`,
+                message: `切札の face は必須であり、"up" または "down" を指定してください (現在: "${trump.face}")。`,
+              });
+            }
+          }
+        }
+      }
+
       // field 検証
       if (p.field !== undefined) {
         if (!Array.isArray(p.field)) {
@@ -680,12 +732,25 @@ export function normalizeScenarioDefinitionV1(def: ScenarioDefinitionV1): Scenar
       }
     }
 
+    // 書いていないときに項目を足すと、前に作ったシナリオの試合の番号（定義のハッシュ）が変わる
+    const trumps = p.trumps && p.trumps.length > 0
+      ? p.trumps.map(({ card: c, face }) => ({
+          card: {
+            suit: c.suit,
+            rank: c.rank,
+            ...(c.occurrence !== undefined ? { occurrence: c.occurrence } : {}),
+          },
+          face,
+        }))
+      : undefined;
+
     return {
       ...(hand !== undefined ? { hand } : {}),
       ...(life !== undefined ? { life } : {}),
       ...(field !== undefined ? { field } : {}),
       ...(grave !== undefined ? { grave } : {}),
       ...(pack !== undefined ? { pack } : {}),
+      ...(trumps !== undefined ? { trumps } : {}),
     };
   };
 

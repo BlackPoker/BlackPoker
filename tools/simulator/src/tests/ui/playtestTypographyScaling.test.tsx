@@ -72,9 +72,9 @@ describe("PlaytestTypographyScaling (Phase 4B)", () => {
         })
       );
 
-      // 固定高 h-4 のみではなく min-h-[16px] または min-h-[20px] を含む
+      // 固定高 h-4 ではなく min-h-[16px]。広い画面も20px にしない（折り返した列の間に収まらず、兵士の名前か、上の札の SIZE に重なる。#752）
       expect(html).toContain("min-h-[16px]");
-      expect(html).toContain("lg:min-h-[20px]");
+      expect(html).not.toContain("lg:min-h-[20px]");
       expect(html).toMatch(/①.*✓/);
     });
   });

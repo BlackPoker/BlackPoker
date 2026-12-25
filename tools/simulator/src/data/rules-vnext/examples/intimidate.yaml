@@ -1,0 +1,79 @@
+components:
+  - id: trump.s4
+    name: 威圧
+    ruby: いあつ
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: spade
+        rank: "4"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.intimidate
+      - action.quickIntimidate
+
+actions:
+  - id: action.intimidate
+    name: 威圧
+    ruby: いあつ
+    type: magic
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: main
+
+    cost: L
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.s4
+
+    text:
+      effect: サイズが10以下の兵士を全て墓地に移す。
+
+    effect:
+      - moveMatchingUnitsToGraveyard:
+          componentType: soldier
+          maxSize: 10
+
+  - id: action.quickIntimidate
+    name: クイック威圧
+    ruby: クイックいあつ
+    type: magic
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: quick
+
+    cost: L
+
+    key:
+      id: key
+      condition:
+        card:
+          suit: spade
+          rank: "A..10"
+          zone: hand
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.s4
+
+    text:
+      effect: サイズが10以下の兵士を全て墓地に移す。
+
+    effect:
+      - moveMatchingUnitsToGraveyard:
+          componentType: soldier
+          maxSize: 10

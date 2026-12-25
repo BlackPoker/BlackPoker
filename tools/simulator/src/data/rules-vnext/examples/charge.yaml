@@ -8,16 +8,17 @@ actions:
       trigger: triggered
       speed: immediate
       timing: main
-      controller: turnPlayer
-      definitionOwner: turnPlayer
 
     triggerCondition:
       event: actionResolved
       condition:
+        turnRelation:
+          relation: turnPlayer
         actionId: action.end
 
     text:
-      effect: ターンを持っているプレイヤーの場にいる全てのキャラクターをチャージ状態にする。
+      trigger: ターンプレイヤーであり、かつ、エンドアクションが解決した時に誘発する。
+      effect: 自分の場にいるキャラクターを全てチャージ状態にする。
 
     effect:
       - setAllUnitState:

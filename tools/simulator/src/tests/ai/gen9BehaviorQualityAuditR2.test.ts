@@ -42,8 +42,9 @@ describe("Work 5-7A R2: 最終診断の真正性確認 (Core生成DecisionReques
   afterAll(() => {
     const evidencePath = path.resolve(
       __dirname,
-      "../../../evidence/gen9_behavior_quality_audit_work57a_r2.json"
+      "../../../.artifacts/test-evidence/gen9_behavior_quality_audit_work57a_r2.json"
     );
+    fs.mkdirSync(path.dirname(evidencePath), { recursive: true });
     fs.writeFileSync(evidencePath, JSON.stringify(r2EvidenceData, null, 2), "utf-8");
   });
 

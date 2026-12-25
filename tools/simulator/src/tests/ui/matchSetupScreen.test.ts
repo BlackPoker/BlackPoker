@@ -468,6 +468,7 @@ describe("MatchSetupScreen & Entry UX (UI Phase 3.1)", () => {
         "official:pro-rarePack",
         "official:pro-strategy",
         "official:mast-strategy",
+        "official:mast-extra",
       ]);
 
       // Pro が Standard より後にレンダリングされていることを確認

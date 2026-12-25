@@ -1,3 +1,5 @@
+import { iterateZoneCards } from "../../domain/rules/PlayerZones";
+
 /**
  * カードのスート記号・表示形式を統一するユーティリティ。
  */
@@ -63,6 +65,23 @@ export function isRedSuit(suit?: string): boolean {
   return norm === "heart" || norm === "diamond";
 }
 
+/** 記録の文に入れる札の名前。記録は文字のまま出すので、マークを公式の文と同じ ♡・♢ にそろえる */
+export const toLogSuits = (text: string): string => text.replace(/♥/g, "♡").replace(/♦/g, "♢");
+
+/** 札のコード（"S6"、2枚なら "S6+JJoker"）を、画面に出す書き方（♠6+★J）にする */
+export function formatCardCode(code: string): string {
+  return nameJoker(code, "★J").replace(/[SHDC♡♢]/g, (suit) => formatOfficialSuitSymbol(suit));
+}
+
+/** 文の中の「JJoker」（マークの J と数字の Joker をつなげたもの）を書き直す。画面では ★J、記録やエラーの文では ★Joker */
+export function nameJoker(text: string, name: "★J" | "★Joker"): string {
+  return text.replace(/\bJJoker\b/g, name);
+}
+
+/** エラーの文などに書く、札の名前（S6、★Joker） */
+export function cardRefText({ suit, rank }: { readonly suit: string; readonly rank: string }): string {
+  return nameJoker(`${suit}${rank}`, "★Joker");
+}
 
 export function isJokerCard(card?: any): boolean {
   if (!card) return false;
@@ -162,7 +181,8 @@ export function matchesRank(cardRank: string, cardValue: number, expectedRank: a
     }
   }
 
-  return true;
+  // YAML で引用符を忘れた数字（rank: 5）などを、「どのカードでもよい」と読まない
+  throw new Error(`rank の条件が文字ではありません: ${JSON.stringify(expectedRank)} (fail-closed)`);
 }
 
 /**
@@ -207,66 +227,13 @@ export function formatCardCodeShort(card: any): string {
 }
 
 /**
- * 指定カードがゲーム盤面の主要ゾーン（hand, field, fog, grave, life）のいずれかに存在するか判定します。
+ * 指定カードが、どちらかのプレイヤーの置き場（PLAYER_ZONES の全部）にあるか判定します。
  */
 export function isCardInGameZones(cardId: string, state: any): boolean {
   if (!cardId || !state?.players) return false;
   for (const player of Object.values<any>(state.players)) {
-    // 1. hand
-    if (Array.isArray(player.hand) && player.hand.some((c: any) => c?.id === cardId)) {
-      return true;
-    }
-    // 2. field
-    if (Array.isArray(player.field)) {
-      for (const unit of player.field) {
-        if (unit?.card?.id === cardId) {
-          return true;
-        }
-        if (Array.isArray(unit.cards) && unit.cards.some((c: any) => c?.id === cardId)) {
-          return true;
-        }
-      }
-    }
-    // 3. fog
-    if (Array.isArray(player.fog)) {
-      for (const fog of player.fog) {
-        if (fog.card?.id === cardId) return true;
-        if (Array.isArray(fog.cards) && fog.cards.some((c: any) => c?.id === cardId)) {
-          return true;
-        }
-      }
-    }
-    // 4. grave
-    if (Array.isArray(player.grave)) {
-      for (const g of player.grave) {
-        if (g?.id === cardId) return true;
-        if (Array.isArray(g?.cards) && g.cards.some((c: any) => c?.id === cardId)) {
-          return true;
-        }
-      }
-    }
-    // 5. life
-    if (Array.isArray(player.life) && player.life.some((c: any) => c?.id === cardId)) {
-      return true;
-    }
-    // 6. pack
-    if (player.pack && Array.isArray(player.pack.cards) && player.pack.cards.some((c: any) => c?.id === cardId)) {
-      return true;
-    }
-    // 7. rareCards
-    if (Array.isArray(player.rareCards) && player.rareCards.some((c: any) => c?.id === cardId)) {
-      return true;
-    }
-    // 8. trumps
-    if (Array.isArray(player.trumps)) {
-      for (const trump of player.trumps) {
-        if (trump?.id === cardId || trump?.card?.id === cardId) {
-          return true;
-        }
-        if (Array.isArray(trump?.cards) && trump.cards.some((c: any) => c?.id === cardId)) {
-          return true;
-        }
-      }
+    for (const { card } of iterateZoneCards(player)) {
+      if (card.id === cardId) return true;
     }
   }
   return false;

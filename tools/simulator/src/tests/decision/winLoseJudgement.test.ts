@@ -13,6 +13,7 @@ import { GameSession } from "../../engine/session/GameSession";
  *   「もし、両プレイヤーのライフが0枚の場合、ターンプレイヤーの負けとなります。」
  * - source/core/core.rst 誘発アクション処理:
  *   [5-D-4] 取り出したリクエストを解決する → [5-D-5] 勝敗判定（決着したら終了）
+ * - source/core/coreflow.puml: 勝敗判定 [8] は、リクエストの解決 [7] [13] の後だけ（コストを払う [4] の後にはない）
  */
 describe("勝敗判定（両者ライフ0枚・誘発した即時アクション1件ごとの判定）", () => {
   let rulePackage: RulePackage;
@@ -52,7 +53,7 @@ describe("勝敗判定（両者ライフ0枚・誘発した即時アクション
       hand: [] as any[],
       field: [] as any[],
       fog: [] as any[],
-      trump: [] as any[],
+      trumps: [] as any[],
       grave: [] as any[],
     });
     return {
@@ -104,6 +105,27 @@ describe("勝敗判定（両者ライフ0枚・誘発した即時アクション
       .events.filter((e) => e.type === "request.resolved")
       .map((e: any) => `${e.controller}:${e.actionRef}`);
 
+  /** 選んだアクションをリクエストする */
+  const requestAction = (session: GameSession, actionId: string): any => {
+    const { request }: any = session.advance();
+    return submit(
+      session,
+      request,
+      request.patterns.findIndex((p: any) => request.catalog.actions[p.actionSelectionRef]?.actionId === actionId)
+    );
+  };
+
+  /** 決着するまで進める。行動ではパスし、効果の選択では最後の選択肢を選ぶ */
+  const passUntilFinished = (session: GameSession, first: any): any => {
+    let step = first;
+    for (let i = 0; i < 20 && step.type === "WAITING_FOR_DECISION"; i++) {
+      const { patterns } = step.request;
+      const pass = patterns.findIndex((p: any) => p.kind === "PASS");
+      step = submit(session, step.request, pass >= 0 ? pass : patterns.length - 1);
+    }
+    return step;
+  };
+
   const finishedEvents = (session: GameSession) =>
     session.getMatchLog().events.filter((e) => e.type === "match.finished") as any[];
 
@@ -125,6 +147,7 @@ describe("勝敗判定（両者ライフ0枚・誘発した即時アクション
         winner: np,
         reason: step.result.reason,
       });
+      expect(session.advance().type).toBe("FINISHED");
     });
 
     it("英雄（J）どうしの相打ちで両者の世代交代が誘発した場合、先に解決するターンプレイヤーの世代交代で決着し、相手の世代交代は解決しないこと", () => {
@@ -198,6 +221,87 @@ describe("勝敗判定（両者ライフ0枚・誘発した即時アクション
       expect(bufferedActions(session)).toEqual([]);
     });
 
+    describe("最後のライフを使ったとき、アクションの解決が終わってから判定する（#718）", () => {
+      const createLastLifeState = (life: any[], hand: any[]) => {
+        const state = createState(tp);
+        state.players[tp].life = life;
+        state.players[tp].hand = hand;
+        state.players[tp].field = [unit("character.bulwark", card(tp, "C", "3", 3), { face: "down" })];
+        state.players[np].life = [card(np, "H", "4", 4), card(np, "D", "5", 5)];
+        return state;
+      };
+      const expectLose = (session: GameSession, step: any) => {
+        expect(step.type).toBe("FINISHED");
+        expect(step.result.winner).toBe(np);
+        expect(session.state.players[tp].life).toHaveLength(0);
+        expect(finishedEvents(session)).toHaveLength(1);
+      };
+
+      it("コストで最後のライフを払っても、その場では負けず、アクションが解決してから負ける", () => {
+        const state = createLastLifeState([card(tp, "H", "8", 8)], [card(tp, "S", "6", 6)]);
+        const session = new GameSession(state, rulePackage);
+
+        const step = requestAction(session, "action.summonSoldier");
+
+        expect(session.state.players[tp].life).toHaveLength(0);
+        expect(step.type).toBe("WAITING_FOR_DECISION");
+        expect(session.state.stage.requests).toHaveLength(1);
+        expect(finishedEvents(session)).toHaveLength(0);
+
+        const restored = GameSession.fromSnapshot(session.createSnapshot(), rulePackage);
+        for (const target of [session, restored]) {
+          expectLose(target, passUntilFinished(target, target.advance()));
+          expect(resolvedActions(target)).toEqual([`${tp}:action.summonSoldier`]);
+          expect(target.state.players[tp].field.map((u: any) => u.componentId)).toContain("character.soldier");
+        }
+      });
+
+      it("即時アクション：最後のライフを払って防壁を伏せると、伏せ終わってから負ける", () => {
+        const state = createLastLifeState([card(tp, "H", "8", 8)], [card(tp, "S", "6", 6)]);
+        const session = new GameSession(state, rulePackage);
+
+        const step = requestAction(session, "action.setBulwark");
+
+        expect(session.state.players[tp].life).toHaveLength(0);
+        expect(step.request.source.type).toBe("EFFECT_RESOLUTION");
+        expectLose(session, submit(session, step.request, 0));
+        expect(session.state.players[tp].field).toHaveLength(2);
+      });
+
+      it("即時アクション：サーチで最後の1枚を取ると、取り終わってから負ける", () => {
+        const state = createLastLifeState([card(tp, "H", "8", 8)], [card(tp, "", "Joker", 0)]);
+        const session = new GameSession(state, rulePackage, { matchSeed: 1 });
+
+        const step = requestAction(session, "action.search");
+
+        expect(step.request.source.type).toBe("EFFECT_RESOLUTION");
+        expectLose(session, submit(session, step.request, 0));
+        expect(session.state.players[tp].hand.map((c: any) => c.id)).toEqual([`${tp}-H8`]);
+      });
+
+      it("B・J で最後までめくって22点以上になると、墓地の一番上を選び終わってから負ける（途中で保存しても同じ）", () => {
+        const life = [card(tp, "H", "8", 8), card(tp, "H", "9", 9), card(tp, "H", "10", 10)];
+        const state = createLastLifeState(life, [card(tp, "S", "A", 1), card(tp, "S", "J", 11)]);
+        const session = new GameSession(state, rulePackage);
+
+        let step = requestAction(session, "action.bj");
+        for (let i = 0; i < 10 && step.request?.source.type !== "ZONE_TOP_SELECTION"; i++) {
+          const { patterns, catalog } = step.request;
+          const ref = patterns.findIndex(
+            (p: any) => p.kind === "PASS" || catalog.effectSelections[p.effectSelectionRef]?.selectedValues[0] === "hit"
+          );
+          step = submit(session, step.request, ref);
+        }
+        expect(session.state.players[tp].life).toHaveLength(0);
+        expect(finishedEvents(session)).toHaveLength(0);
+
+        const restored = GameSession.fromSnapshot(session.createSnapshot(), rulePackage);
+        for (const target of [session, restored]) {
+          expectLose(target, passUntilFinished(target, target.advance()));
+        }
+      });
+    });
+
     describe("誘発した即時アクション（反撃）の解決が墓地TOPの選択待ちで止まる場合", () => {
       /**
        * 相手（np）の場に表向きの要塞と防壁2体、英雄（J）1体を置き、3体のアタッカーをブロックさせる。
@@ -205,7 +309,7 @@ describe("勝敗判定（両者ライフ0枚・誘発した即時アクション
        */
       const createCounterattackState = (turnPlayerLife: any[]) => {
         const state = createState(tp);
-        state.players[np].trump = [
+        state.players[np].trumps = [
           { id: "trump-fortress", componentId: "trump.fortress", name: "要塞", face: "up", zone: "trump" },
         ];
         const attackers = [

@@ -17,7 +17,7 @@ import type {
   ReplayDifference,
 } from "./ReplayTypes";
 
-import type { CardOccurrenceSelection } from "../regulation/SimulatorDeckProfileResolver";
+import { pickPreGameSelections, type PreGameSelections } from "../regulation/PreGameCardKinds";
 
 export const MAX_AUTO_PROGRESS_STEPS = 10000;
 
@@ -26,17 +26,9 @@ export interface ReplayExecutedDecision {
   readonly request: DecisionRequest;
 }
 
-export interface ReconstructMatchParams {
+export interface ReconstructMatchParams extends PreGameSelections {
   readonly environmentId: string;
   readonly seed?: number;
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
-  readonly scenarioHandSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
   readonly transcript: readonly ReplayDecisionEntryV1[];
   readonly decisionCount?: number;
   readonly trailingNormalization?: "EXTERNAL_DECISION_BOUNDARY" | "EXACT_AFTER_TRANSCRIPT";
@@ -109,8 +101,7 @@ export function reconstructMatch(
     const outcome = startMatchAttempt({
       environmentId: params.environmentId,
       seedInput: params.seed !== undefined ? String(params.seed) : "",
-      rareCardSelections: params.rareCardSelections,
-      scenarioHandSelections: params.scenarioHandSelections,
+      ...pickPreGameSelections(params),
       catalog: params.catalog,
       fullRulePackage: params.fullRulePackage,
       allowUnimplemented: params.allowUnimplemented,
@@ -299,15 +290,16 @@ export function reconstructMatch(
         };
       }
 
-      // パターン参照インデックスの範囲内チェック
+      // パターン参照インデックスの範囲内チェック（ブロックの割り当てが多いときは patterns に並ばないので、その数で調べる）
+      const availablePatterns = actualRequest.patterns.length || (actualRequest.blockAssignmentStream?.patternCount ?? 0);
       if (
         entry.response.selectedPatternRef < 0 ||
-        entry.response.selectedPatternRef >= actualRequest.patterns.length
+        entry.response.selectedPatternRef >= availablePatterns
       ) {
         return {
           status: "DIVERGED",
           code: "PATTERN_REF_OUT_OF_RANGE",
-          message: `Pattern ref out of range at seq ${entry.seq}: selected ${entry.response.selectedPatternRef}, available patterns: ${actualRequest.patterns.length}`,
+          message: `Pattern ref out of range at seq ${entry.seq}: selected ${entry.response.selectedPatternRef}, available patterns: ${availablePatterns}`,
           stepIndex,
           decisionSeq: entry.seq,
           session,

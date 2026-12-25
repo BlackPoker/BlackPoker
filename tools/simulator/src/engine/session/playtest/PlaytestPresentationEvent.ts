@@ -10,6 +10,7 @@ export type PlaytestPresentationEventKind =
   | "UNIT_STATE_CHANGED"
   | "DAMAGE"
   | "DRAW"
+  | "LIFE_MOVED"
   | "UNIT_DEFEATED"
   | "TURN_CHANGED"
   | "COST_PAID"
@@ -17,6 +18,9 @@ export type PlaytestPresentationEventKind =
   | "STAGE_REMOVED"
   | "DAMAGE_JUDGE"
   | "BULWARK_JUDGE"
+  | "TRUMP_CHANGED"
+  | "TRUMP_EFFECT"
+  | "TARGET_CHANGED"
   | "GENERIC";
 
 /**
@@ -52,6 +56,18 @@ export interface PlaytestPresentationEvent extends FormattedLogEntry {
   readonly calculatedDamage?: number;
   readonly remainingLifeDisplay?: string;
   readonly drawCount?: number;
+  /** 画面の上に出す知らせの、右の印と文。切札の動き、対象の変更、効果を発揮しなかったことなど、記録の行だけでは気づきにくいもの */
+  readonly flash?: {
+    readonly badge: string;
+    readonly text: string;
+    /** 1つのアクションに知らせがいくつもあるとき、これを先に出す（ユニットが場に出たこと） */
+    readonly isMain?: boolean;
+  };
+  /**
+   * viewer の人だけに見せてよい文（探した領域の中身）。message には入れない。
+   * 2人で1つの画面を使うときは、記録も2人で1つなので、出す側（画面）が、今見ている人と比べてから出す。
+   */
+  readonly privateDetail?: { readonly viewer: PlayerKey; readonly text: string };
   readonly timestamp?: string;
 }
 

@@ -44,3 +44,6 @@ tools/actionlist/original/merged-frame.yaml
 
 # tools/simulator runtime artifacts
 tools/simulator/.artifacts/
+
+# tools/simulator build output
+tools/simulator/dist/

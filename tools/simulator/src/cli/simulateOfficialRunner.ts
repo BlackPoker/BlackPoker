@@ -1,6 +1,8 @@
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { OfficialRegulationMatchFactory } from "../engine/regulation/OfficialRegulationMatchFactory";
+import { isAllowedPreviewRegulation } from "../engine/playtest/PlaytestEnvironmentController";
+import { selectPreGameCardsAutomatically } from "../engine/regulation/PreGameMatchSelections";
 import { loadRegulationCatalog } from "../engine/regulation/RegulationLoader";
 import { RegulationValidator } from "../engine/regulation/RegulationValidator";
 import { loadRulePackageFromDirectory } from "../engine/rules/RuleLoader";
@@ -12,10 +14,12 @@ import { StateHasher } from "../engine/simulation/StateHasher";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-function parseArgs(args: string[]): { regulationId: string; seed: number; maxDecisions: number } {
+function parseArgs(args: string[]): { regulationId: string; seed: number; maxDecisions: number; allowPreview: boolean } {
   let regulationId = "light-entry16";
   let seed = 42;
   let maxDecisions = 300;
+  // 作っている途中の形式は、画面の ?preview= と同じく、--preview を付けたときだけ動かす
+  const allowPreview = args.includes("--preview");
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -43,19 +47,22 @@ function parseArgs(args: string[]): { regulationId: string; seed: number; maxDec
     }
   }
 
-  return { regulationId, seed, maxDecisions };
+  return { regulationId, seed, maxDecisions, allowPreview };
 }
 
 async function main() {
-  const { regulationId, seed, maxDecisions } = parseArgs(process.argv.slice(2));
+  const { regulationId, seed, maxDecisions, allowPreview } = parseArgs(process.argv.slice(2));
 
   console.log("================================================================================");
   console.log(`  BLACKPOKER OFFICIAL REGULATION SIMULATION`);
   console.log("================================================================================");
 
   const catalog = await loadRegulationCatalog();
+  if (!allowPreview && isAllowedPreviewRegulation(regulationId)) {
+    throw new Error(`"${regulationId}" は作っている途中です。--preview を付けると動かせます。`);
+  }
   const validation = RegulationValidator.validateRegulation(catalog, regulationId, {
-    assertImplemented: true,
+    assertImplemented: !allowPreview || !isAllowedPreviewRegulation(regulationId),
   });
 
   const reg = validation.regulation!;
@@ -76,16 +83,19 @@ async function main() {
     catalog,
     fullRulePackage,
     matchId: `match-official-${seed}`,
+    preGameSelections: selectPreGameCardsAutomatically,
+    allowPreview,
   });
 
   const state = session.state;
   const p1 = state.players?.p1;
   const p2 = state.players?.p2;
 
+  const trumps = (player: any) => (player?.trumps?.length > 0 ? `, Trump ${player.trumps.length}` : "");
   console.log(`Initial Setup Summary:`);
   console.log(`  First Player: ${state.turnPlayer} (${state.turnPlayer === "p1" ? p1?.name : p2?.name})`);
-  console.log(`  P1 (${p1?.name}): Hand ${p1?.hand?.length ?? 0}, Life ${p1?.life?.length ?? 0}, Field ${p1?.field?.length ?? 0}, Grave ${p1?.grave?.length ?? 0}`);
-  console.log(`  P2 (${p2?.name}): Hand ${p2?.hand?.length ?? 0}, Life ${p2?.life?.length ?? 0}, Field ${p2?.field?.length ?? 0}, Grave ${p2?.grave?.length ?? 0}`);
+  console.log(`  P1 (${p1?.name}): Hand ${p1?.hand?.length ?? 0}, Life ${p1?.life?.length ?? 0}, Field ${p1?.field?.length ?? 0}, Grave ${p1?.grave?.length ?? 0}${trumps(p1)}`);
+  console.log(`  P2 (${p2?.name}): Hand ${p2?.hand?.length ?? 0}, Life ${p2?.life?.length ?? 0}, Field ${p2?.field?.length ?? 0}, Grave ${p2?.grave?.length ?? 0}${trumps(p2)}`);
   console.log("--------------------------------------------------------------------------------");
 
   const policyRng = new SeededRandom(seed ^ 0x5a5a5a5a);

@@ -160,7 +160,11 @@ describe("作業3A-2: 一括変形・一括墓地移動テスト", () => {
       expect(p2Pending).toBeUndefined();
 
       // 各破壊カードについて cardMoved イベントが発行されたこと (計3件)
-      expect(mockInterpreter.dispatchEvent).toHaveBeenCalledTimes(3);
+      // 2枚組の兵士の再生（#746）のために、カードの枚数によらず、ユニット1体に1回の unitMoved も発行される (計3件)
+      const types = mockInterpreter.dispatchEvent.mock.calls.map(([event]: any[]) => event.type);
+      expect(types.filter((t: string) => t === "cardMoved")).toHaveLength(3);
+      expect(types.filter((t: string) => t === "unitMoved")).toHaveLength(3);
+      expect(types).toHaveLength(6);
     });
   });
 

@@ -606,14 +606,15 @@ describe("作業3B: マスターアクション（剣の雨・フォース・奇
         { id: "c-s-4", suit: "S", rank: "4", value: 4 },
       ];
       // p2 のフィールド:
-      // - 魔術士 A: サイズ 6 (<= 7 なので破壊対象)
-      // - 魔術士 B: サイズ 10 (> 7 なので生存)
+      // 公式（act.yaml の魔術士）：キーは Joker、サイズは 0。
+      // - 魔術士 A: サイズ 0 (<= 7 なので破壊対象)
+      // - 魔術士 B: アップで 8 を足して、サイズ 8 (> 7 なので生存)
       state.players.p2.field = [
         {
           unitId: "u-magician-small",
           componentId: "character.magician",
           kind: "魔術士",
-          cards: [{ id: "c-m-1", suit: "C", rank: "6", value: 6 }],
+          cards: [{ id: "c-m-1", suit: "J", rank: "Joker", value: 0 }],
           face: "up",
           state: "charge",
           labels: ["attack", "defense"],
@@ -622,12 +623,13 @@ describe("作業3B: マスターアクション（剣の雨・フォース・奇
           unitId: "u-magician-big",
           componentId: "character.magician",
           kind: "魔術士",
-          cards: [{ id: "c-m-2", suit: "C", rank: "10", value: 10 }],
+          cards: [{ id: "c-m-2", suit: "J", rank: "Joker", value: 0 }],
           face: "up",
           state: "charge",
           labels: ["attack", "defense"],
         },
       ];
+      state.players.p2.fog = [{ fogId: "f-up", componentId: "fog.upFog", card: { id: "c-up", suit: "H", rank: "8", value: 8 }, bindings: { target: "u-magician-big", amount: 8 } }];
 
       const session = new GameSession(state, masterRulePackage);
       let step: any = session.advance();
@@ -646,7 +648,7 @@ describe("作業3B: マスターアクション（剣の雨・フォース・奇
 
       resolveStageToEmpty(session);
 
-      // 検証: サイズ6の魔術士は破壊されて墓地へ移動し、サイズ10の魔術士は生存
+      // 検証: サイズ0の魔術士は破壊されて墓地へ移動し、サイズ8の魔術士は生存
       expect(session.state.players.p2.field.find((u: any) => u.unitId === "u-magician-small")).toBeUndefined();
       expect(session.state.players.p2.grave.some((u: any) => u.unitId === "u-magician-small")).toBe(true);
       expect(session.state.players.p2.field.find((u: any) => u.unitId === "u-magician-big")).toBeDefined();

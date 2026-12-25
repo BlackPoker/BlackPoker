@@ -1113,7 +1113,12 @@ describe("作業6: 共通キーカード同時墓地移動・墓地TOP選択・�
 
       const session = new GameSession(state, masterRulePackage);
       let step: any = session.advance();
-      const unsummonsRef = findActionPatternRef(step.request, "action.unsummons");
+      // 選択肢は場の並びの順なので（#718）、対象の兵士を指定して選ぶ
+      const unsummonsRef = step.request.patterns.findIndex(
+        (p: any) =>
+          step.request.catalog.actions[p.actionSelectionRef]?.actionId === "action.unsummons" &&
+          step.request.catalog.targetSelections[p.targetSelectionRef]?.targetUnitId === "p1-sol"
+      );
       expect(unsummonsRef).toBeGreaterThanOrEqual(0);
       step = session.submitDecision({
         decisionId: step.request.decisionId,

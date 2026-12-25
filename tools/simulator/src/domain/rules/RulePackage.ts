@@ -8,6 +8,15 @@ export type RulePackage = {
   components: ComponentDefinition[];
 };
 
+/** 指定した切札などが置いてあること。起動条件と誘発条件の両方で使う */
+export interface ActiveComponentCondition {
+  readonly relation?: "self" | "opponent";
+  readonly zone?: string;
+  readonly component?: string;
+  readonly componentId?: string;
+  readonly face?: "up" | "down";
+}
+
 export interface ActionActivationCondition {
   readonly all?: readonly ActionActivationCondition[];
   readonly any?: readonly ActionActivationCondition[];
@@ -30,6 +39,7 @@ export interface ActionActivationCondition {
     readonly equals?: number;
     readonly notEquals?: number;
   };
+  readonly activeComponent?: ActiveComponentCondition;
 }
 
 export interface ActionTargetCondition {
@@ -39,8 +49,22 @@ export interface ActionTargetCondition {
   readonly componentType?: "character" | "fog" | "trump" | string;
   readonly characterType?: string;
   readonly state?: "charge" | "drive" | string | string[];
+  readonly face?: "up" | "down" | string;
   readonly matchSuitWithKey?: boolean;
   readonly [key: string]: any;
+}
+
+/** キーユニット条件（公式の actUnit）。いつも自分の場から1体を選ぶ。label は、与えられたラベル（<…> を持つ） */
+export interface KeyUnitCondition {
+  readonly characterType?: "soldier" | "bulwark" | string;
+  readonly component?: string;
+  readonly label?: string;
+}
+
+/** 能力 grantLabel：自分の場の、当てはまるユニットがラベルを持つ */
+export interface GrantLabelAbility {
+  readonly target: { readonly relation: "self"; readonly characterType: "soldier" | "bulwark" | string; readonly suit?: string | readonly string[] };
+  readonly label: string;
 }
 
 export type ActionDefinition = {
@@ -53,11 +77,11 @@ export type ActionDefinition = {
     trigger: "direct" | "triggered" | string;
     speed: "normal" | "immediate" | string;
     timing: "main" | "quick" | "block" | "damageJudge" | string;
-    controller?: "turnPlayer" | "nonTurnPlayer" | "eventPlayer" | "self" | string;
-    definitionOwner?: "turnPlayer" | "nonTurnPlayer" | "eventPlayer" | "self" | string;
     usageLimit?: {
       scope?: "turn" | "match" | string;
       max?: number;
+      /** direct なら、直接のリクエストだけを数える。書かなければ、効果の中ではリクエストできない（isRequestableFromEffect） */
+      counts?: "direct";
     };
   };
   cost?: string;
@@ -70,6 +94,7 @@ export type ActionDefinition = {
     sameRank?: boolean;
     visibilityOnRequest?: "public" | "hidden" | string;
   };
+  keyUnit?: KeyUnitCondition;
   targets?: Array<{
     id: string;
     type?: string;
@@ -78,6 +103,8 @@ export type ActionDefinition = {
   }>;
   activationCondition?: ActionActivationCondition;
   text?: {
+    /** 誘発条件の文（公式の actTriggerCond） */
+    trigger?: string;
     effect?: string;
     ability?: string;
   };
@@ -98,6 +125,8 @@ export type ComponentDefinition = {
   unitCondition?: Record<string, any>;
   properties?: Record<string, any>;
   abilities?: Array<Record<string, any>>;
+  /** 切札だけ：この切札を持つプレイヤーの一覧に入れるアクション */
+  actions?: readonly string[];
   text?: Record<string, string>;
 };
 
@@ -145,6 +174,8 @@ export type ActionRequest = {
   actionId: string;
   controller: string; // "p1" | "p2"
   keyCards: any[];
+  /** キーユニット。場を離れることがあるので、使うときに今の盤面から引く */
+  keyUnitId?: string;
   targets?: ActionRequestTarget[];
   cost?: string;
   status: "pending" | "resolving" | "resolved" | "cancelled";
@@ -157,7 +188,11 @@ export type ActionRequest = {
   definitionOwner?: string;
   selectedCostPayment?: CostPayment;
   paidCostSummary?: string;
+  /** 効果を発揮する直前に決めた、この効果のダメージを受けないプレイヤー（要塞）。いなければ書かない */
+  damagePreventedFor?: readonly string[];
   sourcePatternId?: string;
+  /** ほかのアクションの効果の中でリクエストされたときの、そのアクションとリクエスト（修繕の「装備」） */
+  requestedBy?: { readonly actionId: string; readonly requestId: string };
   result?: ActionResolutionResult;
   triggerBindings?: Record<string, any>;
 };
@@ -170,12 +205,19 @@ export type Stage = {
 export type TriggerCondition = {
   event: string;
   condition?: {
+    /** コントローラーが、ターンプレイヤーか */
+    turnRelation?: {
+      relation: "turnPlayer" | "nonTurnPlayer";
+    };
     fromZone?: string;
     toZone?: string;
     actionId?: string;
     hasAttacker?: boolean;
     hasAttackerAndBlocker?: boolean;
     characterType?: string;
+    /** 出来事 unitMoved の、移ったユニットの種類と持ち主 */
+    component?: string;
+    owner?: "self" | "opponent";
     cause?: {
       actionId?: string;
       command?: string;
@@ -185,16 +227,10 @@ export type TriggerCondition = {
       role?: string;
       [key: string]: any;
     };
-    activeComponent?: {
-      relation?: "self" | "opponent";
-      zone?: string;
-      component?: string;
-      componentId?: string;
-      face?: "up" | "down";
-    };
+    activeComponent?: ActiveComponentCondition;
     card?: {
       rank?: string | string[];
-      owner?: "self" | string;
+      owner?: "self" | "opponent";
     };
     forEach?: {
       path: string;
@@ -220,16 +256,30 @@ export type TriggeredActionRequest = {
   sourceEvent?: unknown; // anyを徹底排除
   definitionOwner?: string;
   triggerBindings?: Record<string, any>;
+  /**
+   * まだ誘発したと決まっていない。「自分の表切札に「内乱」があり」のような、今の置き場の条件（activeComponent）は、
+   * 出来事が起きたときのほかに、次の誘発チェックの始めにも見る（TriggerResolver.confirmHeld）
+   */
+  held?: true;
 };
 
 export type TriggerHistory = {
   actionId: string;
-  status: "triggered" | "discarded" | "movedToStage";
+  status: "triggered" | "discarded" | "movedToStage" | "resolvedImmediately";
   reason?: string;
   sourceEvent?: unknown; // anyを徹底排除
 };
 
+/** 誘発チェックで、まとめて処理する組：だれの、どのスピード・タイミングの分か */
+export interface TriggerGroup {
+  readonly speed: "immediate" | "normal";
+  readonly controller: string;
+  readonly timing: "main" | "quick";
+}
+
 export type RequestBuffer = {
   requests: TriggeredActionRequest[];
   history: TriggerHistory[];
+  /** 誘発チェックの途中のとき、今処理している組。選択で止まっても、ここから続ける */
+  current?: TriggerGroup;
 };

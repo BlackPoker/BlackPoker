@@ -872,9 +872,9 @@ describe("action.reverse (リバース) & Generic Character Transform Tests [BP-
           { id: "cb", suit: "H", rank: "5" },
         ],
       };
-      // Another unit already has the ID that would be generated: "source-sol-split-ca"
+      // Another unit already has the ID that would be generated: "source-sol-split-1"
       const conflictingUnit = {
-        unitId: "source-sol-split-ca",
+        unitId: "source-sol-split-1",
         componentId: "character.bulwark",
         state: "charge",
         cards: [{ id: "cx", suit: "D", rank: "9" }],
@@ -1140,10 +1140,11 @@ describe("action.reverse (リバース) & Generic Character Transform Tests [BP-
       });
 
       expect(result.results).toHaveLength(3);
+      // ID は分かれた順番で作り、札の ID は入れない (#718)
       expect(result.results.map((r) => r.unitId)).toEqual([
-        "armed-sol-split-c1",
-        "armed-sol-split-c2",
-        "armed-sol-split-c3",
+        "armed-sol-split-1",
+        "armed-sol-split-2",
+        "armed-sol-split-3",
       ]);
 
       for (const res of result.results) {
@@ -1160,9 +1161,9 @@ describe("action.reverse (リバース) & Generic Character Transform Tests [BP-
       // In field
       expect(state.players.p1.field).toHaveLength(3);
       expect(state.players.p1.field.map((u: any) => u.unitId)).toEqual([
-        "armed-sol-split-c1",
-        "armed-sol-split-c2",
-        "armed-sol-split-c3",
+        "armed-sol-split-1",
+        "armed-sol-split-2",
+        "armed-sol-split-3",
       ]);
     });
   });
@@ -2080,8 +2081,8 @@ describe("action.reverse (リバース) & Generic Character Transform Tests [BP-
 
       // Verify: Armed Soldier has split into 2 Bulwarks!
       expect(state.players.p2.field).toHaveLength(2);
-      expect(state.players.p2.field[0].unitId).toBe("target-armed-soldier-split-card-a");
-      expect(state.players.p2.field[1].unitId).toBe("target-armed-soldier-split-card-b");
+      expect(state.players.p2.field[0].unitId).toBe("target-armed-soldier-split-1");
+      expect(state.players.p2.field[1].unitId).toBe("target-armed-soldier-split-2");
       expect(state.players.p2.field.find((u: any) => u.unitId === "target-armed-soldier")).toBeUndefined();
 
       // Step 4: Now Twist is at Stage TOP and resolves next

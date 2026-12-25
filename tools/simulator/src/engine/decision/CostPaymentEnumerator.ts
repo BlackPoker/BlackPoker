@@ -2,7 +2,8 @@ import { CostPayment } from "../../domain/decision/DecisionCatalog";
 import { parseCost, CostSymbol } from "../rules/CostParser";
 import { formatSuitSymbol } from "../rules/cardUtils";
 import { ComponentDefinition } from "../../domain/rules/RulePackage";
-import { isCharacterComponent, isBulwarkType } from "../rules/characterUtils";
+import { getUnitDisplayName, isCharacterComponent, isBulwarkType } from "../rules/characterUtils";
+import { nameKeyUnit } from "../rules/keyUnitUtils";
 
 /**
  * コスト支払い候補の全列挙を行うクラス。
@@ -10,12 +11,15 @@ import { isCharacterComponent, isBulwarkType } from "../rules/characterUtils";
 export class CostPaymentEnumerator {
   /**
    * コスト文字列とコンテキストから、可能なすべての具体的な支払い方法を列挙します。
+   * 並びは、手札と場の並びの順です（ID では並べません。#718）。
+   * keyUnit は、コスト C でドライブするキーユニットです。
    */
   static enumeratePayments(
     costStr: string | undefined,
     player: any,
     excludedCardIds: ReadonlySet<string> = new Set(),
-    components: readonly ComponentDefinition[] = []
+    components: readonly ComponentDefinition[] = [],
+    keyUnit?: any
   ): CostPayment[] {
     if (!costStr || costStr.trim() === "") {
       return [
@@ -40,12 +44,17 @@ export class CostPaymentEnumerator {
     let requiredL = 0;
     let requiredB = 0;
     let requiredS = 0;
+    let requiredC = 0;
 
     for (const sym of symbols) {
       if (sym === "D") requiredD++;
       else if (sym === "L") requiredL++;
       else if (sym === "B") requiredB++;
       else if (sym === "S") requiredS++;
+      else if (sym === "C") requiredC++;
+    }
+    if (requiredC > (keyUnit?.state === "charge" ? 1 : 0)) {
+      return []; // チャージ状態のキーユニットがない
     }
 
     // 1. D (Discard) 候補の列挙
@@ -84,7 +93,7 @@ export class CostPaymentEnumerator {
       return []; // キャラクター不足
     }
     const sacrificeCombinations: string[][] = this.getCombinations<string>(
-      availableCharacters.map((u: any) => u.unitId as string).sort(),
+      availableCharacters.map((u: any) => u.unitId as string),
       requiredS
     );
 
@@ -119,18 +128,20 @@ export class CostPaymentEnumerator {
           }
           if (driven.length > 0) {
             const bulwarkLabels = driven.map((id) => {
+              // 払った後はステージの欄で相手にも見えるので、ID ではなく、盤面と同じ番号（防壁② など）で書く
               const u = availableBulwarks.find((b: any) => b.unitId === id);
-              return u ? `防壁 #${id.slice(-4)}` : id;
+              return getUnitDisplayName(u, player.field);
             });
             parts.push(`$B (${bulwarkLabels.join(", ")} ドライブ)`);
           }
           if (sacrificed.length > 0) {
             const charLabels = sacrificed.map((id) => {
               const u = availableCharacters.find((c: any) => c.unitId === id);
-              return u?.name || u?.kind || id;
+              return u?.name || getUnitDisplayName(u, player.field);
             });
             parts.push(`$S (${charLabels.join(", ")} 墓地)`);
           }
+          if (requiredC > 0) parts.push(`$C (${nameKeyUnit(keyUnit, player.field)} ドライブ)`);
           if (requiredL > 0) {
             parts.push(`$L (${requiredL}点 ライフ消費)`);
           }
@@ -140,24 +151,18 @@ export class CostPaymentEnumerator {
             drivenBulwarkUnitIds: Object.freeze<string[]>([...driven]),
             sacrificedUnitIds: Object.freeze<string[]>([...sacrificed]),
             lifeCount: requiredL,
+            ...(requiredC > 0 && { drivenKeyUnitId: keyUnit.unitId }),
             summary: parts.length > 0 ? parts.join(", ") : "コストなし",
           });
         }
       }
     }
 
-    // 安定ソート（再現性確保）
-    results.sort((a, b) => {
-      const aKey = `${a.discardedCardIds.join(",")}|${a.drivenBulwarkUnitIds.join(",")}|${a.sacrificedUnitIds.join(",")}|${a.lifeCount}`;
-      const bKey = `${b.discardedCardIds.join(",")}|${b.drivenBulwarkUnitIds.join(",")}|${b.sacrificedUnitIds.join(",")}|${b.lifeCount}`;
-      return aKey.localeCompare(bKey);
-    });
-
     return results;
   }
 
   /**
-   * 配列から k 個選ぶすべての組み合わせ（順序考慮なし、ソート済み）を生成
+   * 配列から k 個選ぶすべての組み合わせ（順序考慮なし、もとの配列の並びの順）を生成
    */
   private static getCombinations<T>(array: readonly T[], k: number): T[][] {
     if (k === 0) return [[]];

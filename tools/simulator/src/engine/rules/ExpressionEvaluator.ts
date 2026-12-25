@@ -1,7 +1,8 @@
 import { CommandContext } from "./CommandRegistry";
 import { AbilityEvaluator } from "./AbilityEvaluator";
-import { normalizeSuit, rankToValue } from "./cardUtils";
-import { findUnitOwnerPlayerKey } from "./playerUtils";
+import { isSamePrintedCard, normalizeSuit, rankToValue } from "./cardUtils";
+import { findUnitOwnerPlayerKey, resolveEffectPlayerKey } from "./playerUtils";
+import { findRequestKeyUnit } from "./keyUnitUtils";
 
 /**
  * 指定されたスートに合致するキーカードのランク数値を解決します。
@@ -13,6 +14,9 @@ export function resolveKeyCardRankValueBySuit(context: CommandContext, suit: str
   if (!card) return 0;
   return card.value !== undefined ? card.value : rankToValue(card.rank);
 }
+
+/** キーカードの数字の合計 */
+const sumRankValues = (cards: readonly any[]): number => cards.reduce((sum, c) => sum + (c.value !== undefined ? c.value : rankToValue(c.rank)), 0);
 
 /**
  * 条件式判定やバインディング値の評価・解決を担当します。
@@ -109,6 +113,12 @@ export class ExpressionEvaluator {
         : 0;
     }
 
+    if (token === "keyUnit.size") {
+      const unit = findRequestKeyUnit(context);
+      if (!unit) throw new Error("式の中の 'keyUnit.size' を数にできません。キーユニットが場にいません (fail-closed)");
+      return abilityEvaluator ? abilityEvaluator.calculateUnitSize(unit, context.state, context.components) : 0;
+    }
+
     if (token === "key.rankValue") {
       const card = context.keyCard || context.keyCards?.[0];
       if (!card) return 0;
@@ -116,8 +126,7 @@ export class ExpressionEvaluator {
     }
 
     if (token === "keyCards.totalRankValue" || token === "keyCards.sumRankValue") {
-      const cards = context.keyCards || (context.keyCard ? [context.keyCard] : []);
-      return cards.reduce((sum, c) => sum + (c.value !== undefined ? c.value : rankToValue(c.rank)), 0);
+      return sumRankValues(context.keyCards || (context.keyCard ? [context.keyCard] : []));
     }
 
     if (token === "keyCards.spade.rankValue") {
@@ -126,6 +135,16 @@ export class ExpressionEvaluator {
 
     if (token === "keyCards.diamond.rankValue") {
       return resolveKeyCardRankValueBySuit(context, "diamond");
+    }
+
+    if (token === "keyCards.sameAsTarget.count") {
+      const targetCards: any[] = context.targetComponent?.cards ?? [];
+      const keyCards = context.keyCards ?? (context.keyCard ? [context.keyCard] : []);
+      return keyCards.filter((key) => targetCards.some((card) => isSamePrintedCard(card, key))).length;
+    }
+
+    if (token === "targetRequest.keyCards.totalRankValue") {
+      return sumRankValues(context.targetRequest?.keyCards ?? []);
     }
 
     if (token === "targetRequest.keyCards.count") {
@@ -141,7 +160,18 @@ export class ExpressionEvaluator {
       return card.value !== undefined ? card.value : rankToValue(card.rank);
     }
 
-    return 0;
+    if (token === "self.hand.count" || token === "opponent.hand.count" || token === "targetPlayer.hand.count") {
+      return context.state.players[resolveEffectPlayerKey(token.split(".")[0], context)].hand.length;
+    }
+
+    if (token === "movedUnits.count" || token === "movedUnits.totalSize") {
+      const moved = context.results?.movedUnits;
+      if (!moved) throw new Error(`式の中の '${token}' を数にできません。moveSelectedUnitsToGraveyard が、前にありません (fail-closed)`);
+      return token === "movedUnits.count" ? moved.count : moved.totalSize;
+    }
+
+    // 書き間違えた言葉を 0 と読むと、条件が黙って違う結果になる
+    throw new Error(`式の中の '${token}' を数にできません (fail-closed)`);
   }
 
   /**
@@ -153,8 +183,10 @@ export class ExpressionEvaluator {
         return context.keyCard.value !== undefined ? context.keyCard.value : rankToValue(context.keyCard.rank);
       }
       if (value === "keyCards.totalRankValue" || value === "keyCards.sumRankValue") {
-        const cards = context.keyCards || (context.keyCard ? [context.keyCard] : []);
-        return cards.reduce((sum, c) => sum + (c.value !== undefined ? c.value : rankToValue(c.rank)), 0);
+        return sumRankValues(context.keyCards || (context.keyCard ? [context.keyCard] : []));
+      }
+      if (value === "targetRequest.keyCards.totalRankValue" && context.targetRequest) {
+        return sumRankValues(context.targetRequest.keyCards ?? []);
       }
       if (value === "-key.rankValue" && context.keyCard) {
         const val = context.keyCard.value !== undefined ? context.keyCard.value : rankToValue(context.keyCard.rank);
@@ -181,6 +213,9 @@ export class ExpressionEvaluator {
       }
       if (value === "target" && context.targetComponent) {
         return context.targetComponent.unitId;
+      }
+      if (value === "keyUnit") {
+        return context.currentRequest?.keyUnitId;
       }
       if (value === "targetRequest" && context.targetRequest) {
         return context.targetRequest.id;

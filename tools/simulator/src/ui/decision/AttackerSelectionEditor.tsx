@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { RichCardText } from "../common/RichCardText";
+import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
+import { isOneUnitRequest, nameChoiceUnit, targetUnitOf } from "./EffectChoiceNote";
 
 export interface AttackerSelectionEditorProps {
   request: DecisionRequest;
@@ -24,7 +26,8 @@ export function buildUnitSetSelectionModel(request: Readonly<DecisionRequest>): 
 } {
   if (
     request.source?.type !== "EFFECT_RESOLUTION" ||
-    request.source.sourceActionId !== "action.attack"
+    (request.source.sourceActionId !== "action.attack" && !request.source.unitChoice) ||
+    isOneUnitRequest(request)
   ) {
     return { isUnitSetSelection: false, candidateUnitIds: [], patternMap: new Map() };
   }
@@ -64,6 +67,18 @@ export function buildUnitSetSelectionModel(request: Readonly<DecisionRequest>): 
   };
 }
 
+/** だれも選ばずに決めると、どうなるか。使える回数に限りがあるアクションなら、その分を使うことも書く（効果でリクエストされた追撃のアタックは、使わない） */
+function emptySelectionWarning({ source, observation }: DecisionRequest): string {
+  const choice = source.type === "EFFECT_RESOLUTION" ? source.unitChoice : undefined;
+  if (choice && choice.laterCount > 0) return "0体のまま決定すると、この中からは選ばずに、残りを選ぶ画面へ進みます。";
+  if (choice && choice.chosenUnitIds.length > 0) return `0体のまま決定すると、前に選んだ${choice.chosenUnitIds.length}体だけに決まります。`;
+  const action = getPresentationRules().actions.find((a) => source.type === "EFFECT_RESOLUTION" && a.id === source.sourceActionId);
+  const { scope, max } = action?.request?.usageLimit ?? {};
+  const isByEffect = source.type === "EFFECT_RESOLUTION" && observation?.stageRequests?.some((r) => r.requestId === source.sourceRequestRef && r.requestedByActionId);
+  const used = scope === "turn" && max === 1 && !isByEffect ? "1ターンに1回までなので、このターンはもう使えません。" : "";
+  return `0体のまま決定すると、だれも選ばずに「${action?.name ?? "アクション"}」を解決します。${used}`;
+}
+
 export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = ({
   request,
   unitNumberMap,
@@ -75,9 +90,14 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
     [request]
   );
 
-  // 初期選択: 空集合が合法なら空集合、そうでなければ最初の合法パターン
+  const unitChoice = request.source.type === "EFFECT_RESOLUTION" ? request.source.unitChoice : undefined;
+
+  // 必ず選ぶユニット（アタックするときの巨人）。最初の合法パターンはこれだけの組なので、初めから選んである。外せない
+  const requiredIds = (request.source.type === "EFFECT_RESOLUTION" && request.source.requiredUnitIds) || [];
+
+  // 初期選択: 空集合が合法なら空集合、そうでなければ最初の合法パターン。数を選ぶ画面では、勝手に選んでおかない
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
-    if (patternMap.has("")) return [];
+    if (patternMap.has("") || unitChoice) return [];
     const firstEffRef = request.patterns[0]?.effectSelectionRef;
     const firstEff =
       firstEffRef !== undefined ? request.catalog.effectSelections?.[firstEffRef] : undefined;
@@ -98,7 +118,7 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
     if (!lastBoardUnitClick || lastBoardUnitClick.seq === lastProcessedSeqRef.current) return;
     lastProcessedSeqRef.current = lastBoardUnitClick.seq;
     const clickedId = lastBoardUnitClick.unitId;
-    if (!candidateUnitIds.includes(clickedId)) return;
+    if (!candidateUnitIds.includes(clickedId) || requiredIds.includes(clickedId)) return;
 
     setSelectedIds((prev) =>
       prev.includes(clickedId) ? prev.filter((id) => id !== clickedId) : [...prev, clickedId]
@@ -106,13 +126,14 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
   }, [lastBoardUnitClick, candidateUnitIds]);
 
   const toggleUnit = (unitId: string) => {
+    if (requiredIds.includes(unitId)) return;
     setSelectedIds((prev) =>
       prev.includes(unitId) ? prev.filter((id) => id !== unitId) : [...prev, unitId]
     );
   };
 
   const canSelectAll = patternMap.has(makeSetKey(candidateUnitIds));
-  const canClearAll = patternMap.has("");
+  const canClearAll = requiredIds.length > 0 ? selectedIds.length > requiredIds.length : patternMap.has("") || (unitChoice !== undefined && selectedIds.length > 0);
 
   const handleSelectAll = () => {
     if (canSelectAll) {
@@ -122,11 +143,18 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
 
   const handleClearAll = () => {
     if (canClearAll) {
-      setSelectedIds([]);
+      setSelectedIds([...requiredIds]);
     }
   };
 
   const isCurrentValid = patternMap.has(makeSetKey(selectedIds));
+
+  // 何体・合計サイズがいくつか。多くて分けて聞くときは、前に選んだものも入れる
+  const chosenIds = [...(unitChoice?.chosenUnitIds ?? []), ...selectedIds];
+  const units = (request.observation?.players ?? []).flatMap((p) => p.field);
+  const totalSize = chosenIds.reduce((sum, id) => sum + (units.find((u) => u.unitId === id)?.currentSize ?? 0), 0);
+  const target = unitChoice && targetUnitOf(request);
+  const missing = unitChoice ? unitChoice.min - chosenIds.length : 0;
 
   return (
     <div data-testid="attacker-selection-editor" className="space-y-2">
@@ -155,6 +183,31 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
         </div>
       </div>
 
+      {unitChoice && (unitChoice.laterCount > 0 || unitChoice.chosenUnitIds.length > 0) && (
+        <div data-testid="unit-choice-parts" className="text-[11px] font-mono text-zinc-700">
+          数が多いので、分けて選びます（前に選んだのは {unitChoice.chosenUnitIds.length}体、この後で選ぶのは {unitChoice.laterCount}体の中から）。
+        </div>
+      )}
+
+      {target && (
+        <div data-testid="unit-choice-total" className="rounded border border-zinc-300 bg-white p-2 text-xs font-mono text-zinc-900 flex flex-wrap gap-x-4 gap-y-1">
+          <span>選んだ {chosenIds.length}体のサイズの合計: <strong className="text-sm">{totalSize}</strong></span>
+          <span>対象のサイズ: <strong className="text-sm">{target.currentSize ?? "?"}</strong></span>
+        </div>
+      )}
+
+      {isCurrentValid && selectedIds.length === 0 && (
+        <div data-testid="empty-selection-warning" className="text-[11px] font-mono text-amber-700 font-bold">
+          {emptySelectionWarning(request)}
+        </div>
+      )}
+
+      {requiredIds.length > 0 && (
+        <div data-testid="required-units-note" className="text-[11px] font-mono font-bold text-zinc-950">
+          <RichCardText text={`${requiredIds.map((id) => nameChoiceUnit(request, id)).join("、")} は、能力で必ず選びます。外せません。`} />
+        </div>
+      )}
+
       <div className="text-[10px] font-mono text-zinc-500">
         盤面の兵士または下記をタップして選択・解除してください
       </div>
@@ -163,7 +216,11 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
         {candidateUnitIds.map((unitId) => {
           const info = unitNumberMap.get(unitId);
           const isSelected = selectedIds.includes(unitId);
-          const label = info?.label || unitId;
+          const isRequired = requiredIds.includes(unitId);
+          // 自分のユニットだけなので、「自分 Player A の」を付けず、種類と札だけを書く。数を選ぶ画面は、番号の代わりにサイズを出す
+          const found = units.find((u) => u.unitId === unitId);
+          const unit = unitChoice && found;
+          const label = found ? nameChoiceUnit(request, unitId) : info?.label || unitId;
 
           return (
             <button
@@ -172,6 +229,7 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
               onClick={() => toggleUnit(unitId)}
               data-testid={`attacker-unit-btn-${unitId}`}
               aria-pressed={isSelected}
+              disabled={isRequired}
               className={`rounded border p-2 text-left transition flex items-center justify-between gap-2 min-h-[42px] ${
                 isSelected
                   ? "border-zinc-950 bg-zinc-950 text-white shadow ring-1 ring-zinc-950"
@@ -188,7 +246,7 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
                 >
                   ✓
                 </span>
-                {info?.badge && (
+                {!unit && info?.badge && (
                   <span
                     className={`px-1 py-0.2 rounded text-[10px] font-bold shrink-0 ${
                       isSelected ? "bg-zinc-800 text-zinc-100" : "bg-zinc-100 text-zinc-700"
@@ -197,18 +255,22 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
                     {info.badge}
                   </span>
                 )}
-                <span className="font-bold text-xs truncate">
+                <span className="font-bold text-xs min-w-0">
                   <RichCardText text={label} />
                 </span>
               </div>
+              {isRequired && <span className="shrink-0 rounded bg-white px-1 text-[10px] font-bold text-zinc-950">必ず選ぶ</span>}
+              {unit && <span className="shrink-0 text-[10px] font-mono">サイズ {unit.currentSize ?? "?"}</span>}
             </button>
           );
         })}
       </div>
 
       {!isCurrentValid && (
-        <div className="text-[11px] font-mono text-red-600 font-bold">
-          この組み合わせはルール上選択できません。別の組み合わせを選択してください。
+        <div data-testid="invalid-selection" className="text-[11px] font-mono text-red-600 font-bold">
+          {missing > 0 && unitChoice!.laterCount === 0
+            ? `${unitChoice!.min}体以上を選んでください。`
+            : "この組み合わせはルール上選択できません。別の組み合わせを選択してください。"}
         </div>
       )}
     </div>

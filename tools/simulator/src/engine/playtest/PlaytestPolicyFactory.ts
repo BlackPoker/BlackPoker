@@ -22,7 +22,12 @@ import { GenericTacticalEvaluator } from "../rules/GenericTacticalEvaluator";
 import { RulePackage } from "../../domain/rules/RulePackage";
 import { COST_DIAGNOSTIC_WEIGHTS } from "../ai/CostFeatureDiagnosticEngine";
 import { BatchSimulationRunner } from "../simulation/BatchSimulationRunner";
+import { withoutRepeats } from "../simulation/withoutRepeats";
 import { PlaytestPolicyId, PlaytestSeatControllers } from "./PlaytestSeatController";
+import { withGradualBlocks } from "./withGradualBlocks";
+import { withoutCostOnlyActions } from "./withoutCostOnlyActions";
+import { DecisionDNA } from "../../domain/ai/DecisionDNATypes";
+import extraStudentJson from "../../data/ai/extra-student.json";
 
 export const GEN9_R4_V72_SUPPORTED_REGULATION_ID = "standard-pack";
 export const GEN9_COST_PREVIEW_V73_SUPPORTED_REGULATION_ID = "standard-pack";
@@ -30,6 +35,7 @@ export const GEN9_R4_V72B_SUPPORTED_REGULATION_ID = "standard-pack";
 export const GEN9_COST_V73B_SUPPORTED_REGULATION_ID = "standard-pack";
 export const GEN9_R4_V72C_SUPPORTED_REGULATION_ID = "standard-pack";
 export const GEN9_COST_V73C_SUPPORTED_REGULATION_ID = "standard-pack";
+export const EXTRA_STUDENT_SUPPORTED_REGULATION_ID = "mast-extra";
 
 /**
  * Playtest UI 用 AI Policy ファクトリ。
@@ -48,9 +54,19 @@ export class PlaytestPolicyFactory {
   }
 
   /**
-   * Policy ID に応じた DecisionPolicy インスタンスを生成
+   * Policy ID に応じた DecisionPolicy インスタンスを生成。同じターンに同じ手を繰り返さないようにして返す
    */
   public static createPolicy(
+    policyId: PlaytestPolicyId,
+    matchSeed: number | undefined,
+    seat: string,
+    regulationId?: string,
+    rulePackage?: RulePackage
+  ): DecisionPolicy {
+    return withoutRepeats(this.createBasePolicy(policyId, matchSeed, seat, regulationId, rulePackage));
+  }
+
+  private static createBasePolicy(
     policyId: PlaytestPolicyId,
     matchSeed: number | undefined,
     seat: string,
@@ -223,6 +239,16 @@ export class PlaytestPolicyFactory {
           TACTICAL_FEATURE_ENCODER_VERSION_V73,
           "v7.2c"
         );
+      }
+
+      case "extra-student": {
+        if (regulationId !== EXTRA_STUDENT_SUPPORTED_REGULATION_ID) {
+          throw new Error(
+            `エクストラの練習相手は公式レギュレーション ${EXTRA_STUDENT_SUPPORTED_REGULATION_ID} 専用です (現在の環境: ${regulationId ?? "undefined"})`
+          );
+        }
+        // 重みは extra-student.json を差し替えるだけで替わる。形と大きさは GenomePolicy が調べる。名前は、重みの metadata のもの
+        return withoutCostOnlyActions(withGradualBlocks(new GenomePolicy(extraStudentJson as DecisionDNA, undefined, true)));
       }
 
       default: {

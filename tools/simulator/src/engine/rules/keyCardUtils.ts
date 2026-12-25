@@ -1,4 +1,4 @@
-import { ActionDefinition } from "../../domain/rules/RulePackage";
+import { ActionDefinition, ActionRequest } from "../../domain/rules/RulePackage";
 import { ValidationError } from "./ActionRequestValidator";
 
 export type KeyCardSourceZone = "hand" | "rare";
@@ -41,6 +41,19 @@ export function resolveKeyCardSourceZone(action: ActionDefinition): KeyCardSourc
   }
 
   throw new Error(`未知のキーカード元ゾーンです: '${specifiedZone}' (fail-closed)`);
+}
+
+/**
+ * リクエストのキーカード。
+ * 誘発のリクエストの keyCards には、きっかけになったカードが入っている（TriggerResolver）。
+ * アクションに key がない誘発では、それはキーカードではないので、キーカードはないものとして扱う。
+ */
+export function getRequestKeyCards(
+  request: Pick<ActionRequest, "triggered"> & { readonly keyCards?: readonly unknown[]; readonly action?: ActionDefinition },
+  action: ActionDefinition | undefined = request.action
+): any[] {
+  if (request.triggered && !action?.key) return [];
+  return (request.keyCards as any[] | undefined) ?? [];
 }
 
 /**

@@ -31,7 +31,7 @@ describe("Giant Character & Bulwark Resistance Integration Tests (Phase 20)", ()
           hand: [],
           field: [],
           fog: [],
-          trump: [],
+          trumps: [],
           grave: [],
         },
         p2: {
@@ -45,7 +45,7 @@ describe("Giant Character & Bulwark Resistance Integration Tests (Phase 20)", ()
           hand: [],
           field: [],
           fog: [],
-          trump: [],
+          trumps: [],
           grave: [],
         },
       },
@@ -455,7 +455,7 @@ describe("Giant Character & Bulwark Resistance Integration Tests (Phase 20)", ()
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",
@@ -510,7 +510,7 @@ describe("Giant Character & Bulwark Resistance Integration Tests (Phase 20)", ()
     const state = createBaseState();
 
     // p2 に表向き要塞
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       face: "up",

@@ -1,6 +1,8 @@
 import { RulePackage } from "../../domain/rules/RulePackage";
 import {
+  FrameDefinition,
   RegulationCatalog,
+  RegulationDefinition,
   OfficialSetupRuleUnspecifiedError,
 } from "../../domain/regulation/RegulationDefinition";
 import { loadRegulationCatalog } from "./RegulationLoader";
@@ -8,12 +10,12 @@ import { RegulationValidator } from "./RegulationValidator";
 import { RegulationRulePackageSelector } from "./RegulationRulePackageSelector";
 import { loadRulePackageFromDirectory } from "../rules/RuleLoader";
 import { GameSession } from "../session/GameSession";
+import { isAllowedPreviewRegulation } from "../playtest/PlaytestEnvironmentController";
 import { BatchMatchContext } from "../../domain/simulation/BatchSimulationTypes";
-import {
-  OfficialRegulationMatchSetup,
-  InGameCard,
-  OfficialRegulationSetupOptions,
-} from "./OfficialRegulationMatchSetup";
+import { OfficialRegulationMatchSetup, InGameCard } from "./OfficialRegulationMatchSetup";
+import { PreGameSelections } from "./PreGameCardKinds";
+import { PreGameSelectionContext } from "./PreGameMatchSelections";
+import { SimulatorDeckProfileResolver } from "./SimulatorDeckProfileResolver";
 
 export type { InGameCard };
 
@@ -25,6 +27,14 @@ export interface OfficialMatchFactoryOptions {
     readonly p1?: string;
     readonly p2?: string;
   };
+  /**
+   * 対戦の前に選んだ札。全部の試合で同じ札を使うか、試合ごとに決める関数を渡す。
+   * 自動で選んでよければ `selectPreGameCardsAutomatically`（`PreGameMatchSelections.ts`）を渡す。
+   * 渡さなければ、既定のあるレアカードだけを補い、シナリオ手札などが要る形式では、選ばずに止まる。
+   */
+  readonly preGameSelections?: PreGameSelections | ((context: PreGameSelectionContext) => PreGameSelections);
+  /** 作っている途中の形式も始めてよいか。よいのは、画面の `?preview=` で出るものだけ（`PREVIEW_ALLOWED_REGULATION_IDS`） */
+  readonly allowPreview?: boolean;
 }
 
 /**
@@ -46,7 +56,7 @@ export class OfficialRegulationMatchFactory {
   ): Promise<GameSession> {
     const catalog = options?.catalog || (await loadRegulationCatalog());
     const validation = RegulationValidator.validateRegulation(catalog, regulationId, {
-      assertImplemented: true,
+      assertImplemented: !(options?.allowPreview && isAllowedPreviewRegulation(regulationId)),
     });
 
     const regulation = validation.regulation!;
@@ -67,17 +77,37 @@ export class OfficialRegulationMatchFactory {
             frame
           );
 
-    // セットアップ実行
-    const outcome = this.setupMatch(regulation, frame, officialRulePackage, matchSeed, {
-      matchId: options?.matchId,
+    return this.startSession(regulation, frame, officialRulePackage, matchSeed, options?.matchId, options);
+  }
+
+  /** 対戦の準備をして、始められる GameSession を作る */
+  private static startSession(
+    regulation: RegulationDefinition,
+    frame: FrameDefinition,
+    rulePackage: RulePackage,
+    matchSeed: number,
+    matchId: string | undefined,
+    options: OfficialMatchFactoryOptions | undefined
+  ): GameSession {
+    const selections = options?.preGameSelections;
+    const outcome = OfficialRegulationMatchFactory.setupMatch(regulation, frame, rulePackage, matchSeed, {
+      matchId,
       playerNames: options?.playerNames,
+      ...(typeof selections === "function"
+        ? selections({
+            setup: frame.setup,
+            deckProfile: SimulatorDeckProfileResolver.resolveDeckProfile(frame, regulation.id),
+            components: rulePackage.components,
+            matchSeed,
+          })
+        : selections),
     });
 
     if (outcome.type === "TERMINAL") {
       // 敗北状態のセッション（Life 0）を生成
       const terminalState: any = {
         stateVersion: 1,
-        matchId: options?.matchId || `match-official-${matchSeed}`,
+        matchId: matchId || `match-official-${matchSeed}`,
         turnPlayer: outcome.loser,
         chancePlayer: outcome.loser,
         focusPlayer: outcome.loser,
@@ -86,14 +116,14 @@ export class OfficialRegulationMatchFactory {
           p2: { life: outcome.winner === "p2" ? [1] : [] },
         },
       };
-      return new GameSession(terminalState, officialRulePackage);
+      return new GameSession(terminalState, rulePackage);
     }
 
     if (outcome.type === "RULE_UNSPECIFIED") {
       throw new OfficialSetupRuleUnspecifiedError(outcome);
     }
 
-    return new GameSession(outcome.state, officialRulePackage, {
+    return new GameSession(outcome.state, rulePackage, {
       matchId: outcome.state.matchId,
       matchSeed,
     });
@@ -134,7 +164,7 @@ export class OfficialRegulationMatchFactory {
       }
 
       const validation = RegulationValidator.validateRegulation(preloaded.catalog, regulationId, {
-        assertImplemented: true,
+        assertImplemented: !(options?.allowPreview && isAllowedPreviewRegulation(regulationId)),
       });
 
       const officialRulePackage = RegulationRulePackageSelector.selectRulePackage(
@@ -144,40 +174,14 @@ export class OfficialRegulationMatchFactory {
         validation.frame!
       );
 
-      const outcome = OfficialRegulationMatchFactory.setupMatch(
+      return OfficialRegulationMatchFactory.startSession(
         validation.regulation!,
         validation.frame!,
         officialRulePackage,
         ctx.matchSeed,
-        {
-          matchId: ctx.matchId,
-          playerNames: options?.playerNames,
-        }
+        ctx.matchId,
+        options
       );
-
-      if (outcome.type === "TERMINAL") {
-        const terminalState: any = {
-          stateVersion: 1,
-          matchId: ctx.matchId,
-          turnPlayer: outcome.loser,
-          chancePlayer: outcome.loser,
-          focusPlayer: outcome.loser,
-          players: {
-            p1: { life: outcome.winner === "p1" ? [1] : [] },
-            p2: { life: outcome.winner === "p2" ? [1] : [] },
-          },
-        };
-        return new GameSession(terminalState, officialRulePackage);
-      }
-
-      if (outcome.type === "RULE_UNSPECIFIED") {
-        throw new OfficialSetupRuleUnspecifiedError(outcome);
-      }
-
-      return new GameSession(outcome.state, officialRulePackage, {
-        matchId: outcome.state.matchId,
-        matchSeed: ctx.matchSeed,
-      });
     };
   }
 

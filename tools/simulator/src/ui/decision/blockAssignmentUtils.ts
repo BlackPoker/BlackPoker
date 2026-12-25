@@ -91,6 +91,11 @@ export function findMatchingEffectSelectionIndices(
   return matchingIndices;
 }
 
+/** 並んでいない（ストリーミング方式の）ときの、割り当てのインデックス。合法でなければ undefined */
+function indexInStream(map: AttackerBlockMap, stream: BlockAssignmentStreamProvider): number | undefined {
+  return stream.indexOfAssignment(Object.entries(map).map(([sourceUnitId, selectedUnitIds]) => ({ sourceUnitId, selectedUnitIds })));
+}
+
 /**
  * 特定のアタッカーにあるブロッカーを追加/トグルした場合に、適合する合法パターンが存在するか検証
  */
@@ -117,23 +122,8 @@ export function canAssignBlocker(
   };
 
   if (effectSelections.length === 0 && stream) {
-    for (const targetAssignments of stream.iterateAssignments()) {
-      const targetMap: { [atkId: string]: readonly string[] } = {};
-      for (const asgn of targetAssignments) {
-        targetMap[asgn.sourceUnitId] = asgn.selectedUnitIds || [];
-      }
-      let isCandidate = true;
-      for (const [atkId, curBlockers] of Object.entries(hypotheticalMap)) {
-        if (curBlockers.length === 0) continue;
-        const tgtBlockers = targetMap[atkId] || [];
-        if (!curBlockers.every((bId) => tgtBlockers.includes(bId))) {
-          isCandidate = false;
-          break;
-        }
-      }
-      if (isCandidate) return true;
-    }
-    return false;
+    // 合法な割り当ては、ブロッカーを減らしても合法。なので「適合する合法パターンがある」のは、足した後の割り当てが合法なときだけ
+    return indexInStream(hypotheticalMap, stream) !== undefined;
   }
 
   const matches = findMatchingEffectSelectionIndices(hypotheticalMap, effectSelections);
@@ -149,14 +139,7 @@ export function findExactMatchPatternRef(
   stream?: BlockAssignmentStreamProvider
 ): number | null {
   if (effectSelections.length === 0 && stream) {
-    let idx = 0;
-    for (const assignments of stream.iterateAssignments()) {
-      if (isAssignmentExactMatch(currentMap, assignments)) {
-        return idx;
-      }
-      idx++;
-    }
-    return null;
+    return indexInStream(currentMap, stream) ?? null;
   }
 
   for (let i = 0; i < effectSelections.length; i++) {

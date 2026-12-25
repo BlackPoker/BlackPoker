@@ -3,10 +3,16 @@ import * as path from "path";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
 import { RulePackage } from "../../domain/rules/RulePackage";
 import { CommandRegistry, CommandContext } from "../../engine/rules/CommandRegistry";
-import { TriggerProcessingCoordinator } from "../../engine/rules/TriggerProcessingCoordinator";
+import { TriggerProcessingCoordinator, TriggerProcessingResult } from "../../engine/rules/TriggerProcessingCoordinator";
 import { GraveTopCoordinator } from "../../engine/rules/GraveTopCoordinator";
-import { GameSession, TRIGGER_IMMEDIATE_FINALIZATION_STEP_ID } from "../../engine/session/GameSession";
+import { GameSession } from "../../engine/session/GameSession";
 import { StateHasher } from "../../engine/simulation/StateHasher";
+
+/** 墓地TOPを選んだ後の続き。即時の誘発も、ほかのアクションと同じ resumeRequest で解決し終える（#719 To-Be 4） */
+function resumeInterrupted(registry: CommandRegistry, result: TriggerProcessingResult) {
+  const { request, continuation, context } = result.interruptedImmediateResolution!;
+  expect(registry.resumeRequest(request, continuation, undefined, context).type).toBe("COMPLETED");
+}
 
 describe("Counterattack Action Integration Tests (Phase 18)", () => {
   let rulePackage: RulePackage;
@@ -34,7 +40,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
           hand: [],
           field: [],
           fog: [],
-          trump: [],
+          trumps: [],
           grave: [],
         },
         p2: {
@@ -48,7 +54,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
           hand: [],
           field: [],
           fog: [],
-          trump: [],
+          trumps: [],
           grave: [],
         },
       },
@@ -63,7 +69,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     const state = createBaseState();
 
     // p2 表向き要塞
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       name: "要塞",
@@ -131,11 +137,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     GraveTopCoordinator.applyGraveTopSelection(state, pending.playerId, pending.candidateCardIds[0]);
 
     // 解決確定ヘルパーを呼び出し
-    coordinator.finalizeImmediateTriggeredRequest(
-      procResult.interruptedImmediateResolution!.request,
-      procResult.interruptedImmediateResolution!.context,
-      registry
-    );
+    resumeInterrupted(registry, procResult);
 
     expect(procResult.interruptedImmediateResolution!.request.status).toBe("resolved");
     expect(state.stage.history.some((r: any) => r.actionId === "action.counterattack")).toBe(true);
@@ -148,7 +150,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     const coordinator = new TriggerProcessingCoordinator();
     const state = createBaseState();
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       name: "要塞",
@@ -205,11 +207,63 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     // 墓地TOP選択と解決確定
     const pending = state.pendingGraveTopSelections[0];
     GraveTopCoordinator.applyGraveTopSelection(state, pending.playerId, pending.candidateCardIds[0]);
-    coordinator.finalizeImmediateTriggeredRequest(
-      procResult.interruptedImmediateResolution!.request,
-      procResult.interruptedImmediateResolution!.context,
-      registry
-    );
+    resumeInterrupted(registry, procResult);
+  });
+
+  it("Test B2: 両方に要塞、ブロックした防壁が♠でも、反撃の2点は無効にならない（反撃にキーカードはない）", () => {
+    const registry = new CommandRegistry();
+    const coordinator = new TriggerProcessingCoordinator();
+    const state = createBaseState();
+
+    // 要塞の無効化は「キーカードに♠を含むアクション」のダメージだけ。反撃（公式の counterattack）には key がない
+    for (const key of ["p1", "p2"]) {
+      state.players[key].trumps.push({
+        id: `trump-fortress-${key}`,
+        componentId: "trump.fortress",
+        name: "要塞",
+        face: "up",
+        zone: "trump",
+      });
+    }
+    // 数が合わないのでアタッカーは残り、攻撃した側の場に「キャラクターがいる」
+    state.players.p1.field.push({
+      unitId: "att-1",
+      componentId: "character.soldier",
+      state: "drive",
+      cards: [{ id: "c-att", suit: "H", rank: "6", value: 6 }],
+      labels: ["攻撃"],
+      battle: { role: "attacker", targetPlayerKey: "p2" },
+    });
+    state.players.p2.field.push({
+      unitId: "bw-1",
+      kind: "防壁",
+      componentId: "character.bulwark",
+      face: "down",
+      state: "drive",
+      cards: [{ id: "c-bw", suit: "S", rank: "5", value: 5 }],
+      labels: ["防御"],
+      battle: { role: "blocker", blocksUnitId: "att-1" },
+    });
+
+    const damageJudgeAction = rulePackage.actions.find((a) => a.id === "action.damageJudge")!;
+    const context: CommandContext = {
+      state,
+      playerKey: "p1",
+      actions: rulePackage.actions,
+      components: rulePackage.components,
+    };
+    registry.createRequest(damageJudgeAction, context);
+    registry.resolveTopRequest(context);
+    const procResult = coordinator.processPendingTriggers(state, rulePackage, registry);
+
+    expect(state.players.p1.field.length).toBe(1);
+    expect(state.players.p1.life.length).toBe(2);
+    expect(state.players.p1.grave.length).toBe(2);
+
+    const pending = state.pendingGraveTopSelections[0];
+    GraveTopCoordinator.applyGraveTopSelection(state, pending.playerId, pending.candidateCardIds[0]);
+    resumeInterrupted(registry, procResult);
+    expect(state.stage.history.filter((r: any) => r.actionId === "action.counterattack").length).toBe(1);
   });
 
   it("Test C: Without Fortress -> counterattack does NOT trigger", () => {
@@ -259,7 +313,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     const state = createBaseState();
 
     // 要塞が裏向き
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       name: "要塞",
@@ -300,7 +354,8 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     registry.createRequest(damageJudgeAction, context);
     registry.resolveTopRequest(context);
 
-    // 要塞が裏向きのため反撃は誘発しない
+    // 要塞が裏向きのため反撃は誘発しない。表か裏かは、誘発チェックの始めに見る
+    registry.triggerResolver.confirmHeld(context);
     expect(state.requestBuffer.requests.length).toBe(0);
   });
 
@@ -308,7 +363,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       name: "要塞",
@@ -357,7 +412,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       name: "要塞",
@@ -408,7 +463,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     const coordinator = new TriggerProcessingCoordinator();
     const state = createBaseState();
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       name: "要塞",
@@ -488,11 +543,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     GraveTopCoordinator.applyGraveTopSelection(state, pending1.playerId, pending1.candidateCardIds[0]);
 
     // 1件目の反撃を確定
-    coordinator.finalizeImmediateTriggeredRequest(
-      procResult.interruptedImmediateResolution!.request,
-      procResult.interruptedImmediateResolution!.context,
-      registry
-    );
+    resumeInterrupted(registry, procResult);
     expect(procResult.interruptedImmediateResolution!.request.status).toBe("resolved");
 
     // 2件目の即時誘発処理を実行（2件目の反撃実行後、2点ダメージによるGrave TOP選択が発生し一時停止）
@@ -508,11 +559,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     GraveTopCoordinator.applyGraveTopSelection(state, pending2.playerId, pending2.candidateCardIds[0]);
 
     // 2件目の反撃を確定
-    coordinator.finalizeImmediateTriggeredRequest(
-      procResult2.interruptedImmediateResolution!.request,
-      procResult2.interruptedImmediateResolution!.context,
-      registry
-    );
+    resumeInterrupted(registry, procResult2);
     expect(procResult2.interruptedImmediateResolution!.request.status).toBe("resolved");
 
     // 2 + 2 = 4 点ダメージで p1 のライフは 4 -> 0
@@ -525,7 +572,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     const coordinator = new TriggerProcessingCoordinator();
     const state = createBaseState();
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       name: "要塞",
@@ -594,11 +641,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     GraveTopCoordinator.applyGraveTopSelection(state, pending.playerId, pending.candidateCardIds[0]);
 
     // 解決確定ヘルパーを呼び出し
-    coordinator.finalizeImmediateTriggeredRequest(
-      procResult.interruptedImmediateResolution!.request,
-      procResult.interruptedImmediateResolution!.context,
-      registry
-    );
+    resumeInterrupted(registry, procResult);
 
     // Test I: immediate なので stage.requests には残らず、stage.history に resolved として残る
     expect(state.stage.requests.length).toBe(0);
@@ -618,7 +661,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     const coordinator = new TriggerProcessingCoordinator();
     const state = createBaseState();
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       name: "要塞",
@@ -675,16 +718,12 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     // 墓地TOP選択と解決確定
     const pending = state.pendingGraveTopSelections[0];
     GraveTopCoordinator.applyGraveTopSelection(state, pending.playerId, pending.candidateCardIds[0]);
-    coordinator.finalizeImmediateTriggeredRequest(
-      procResult.interruptedImmediateResolution!.request,
-      procResult.interruptedImmediateResolution!.context,
-      registry
-    );
+    resumeInterrupted(registry, procResult);
   });
 
   it("Test M: GameSession Integration - Full counterattack flow with deferred finalization and exact match log sequence", () => {
     const state = createBaseState();
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       name: "要塞",
@@ -740,7 +779,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     expect(session.resolvingRequest).toBeDefined();
     expect(session.resolvingRequest.actionId).toBe("action.counterattack");
     expect(session.resolvingRequest.status).toBe("resolving");
-    expect(session.continuation?.effectStepId).toBe(TRIGGER_IMMEDIATE_FINALIZATION_STEP_ID);
+    expect(session.continuation?.effectStepId).toBe("zoneTopSelection");
 
     // 決定提出前の Match Log を検証
     const logBefore = session.getMatchLog();
@@ -800,7 +839,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
       { id: "l-die-1", suit: "S", rank: "2", value: 2 },
       { id: "l-die-2", suit: "H", rank: "3", value: 3 },
     ];
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       name: "要塞",
@@ -882,7 +921,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
 
   it("Test O: Snapshot / Restore while Immediate Finalization Pending", () => {
     const state = createBaseState();
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       name: "要塞",
@@ -931,7 +970,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     // Snapshot 取得
     const snapshot = originalSession.createSnapshot();
     expect(snapshot.snapshotFormatVersion).toBe(2);
-    expect(snapshot.session.continuation?.effectStepId).toBe(TRIGGER_IMMEDIATE_FINALIZATION_STEP_ID);
+    expect(snapshot.session.continuation?.effectStepId).toBe("zoneTopSelection");
     expect(snapshot.session.resolvingRequest).toBeDefined();
 
     // Snapshot から復元
@@ -940,7 +979,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     expect(restoredSession.resolvingRequest).toBeDefined();
     expect(restoredSession.resolvingRequest.id).toBe(originalSession.resolvingRequest.id);
     expect(restoredSession.resolvingRequest.action?.id).toBe("action.counterattack");
-    expect(restoredSession.continuation?.effectStepId).toBe(TRIGGER_IMMEDIATE_FINALIZATION_STEP_ID);
+    expect(restoredSession.continuation?.effectStepId).toBe("zoneTopSelection");
 
     // StateHash 一致確認
     expect(StateHasher.hash(restoredSession.state)).toBe(StateHasher.hash(originalSession.state));
@@ -971,7 +1010,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
   it("Test P: Fresh Synthetic Replay Determinism with Immediate Trigger Decision", () => {
     // Session A のセットアップと実行
     const stateA = createBaseState();
-    stateA.players.p2.trump.push({
+    stateA.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       name: "要塞",
@@ -1025,7 +1064,7 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
 
     // Fresh Session B を同一初期状態から作成してリプレイ
     const stateB = createBaseState();
-    stateB.players.p2.trump.push({
+    stateB.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       name: "要塞",
@@ -1078,41 +1117,35 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     expect(finalHashB).toBe(finalHashA);
   });
 
-  it("Test Q: Fail-closed verification for finalizeImmediateTriggeredRequest", () => {
-    const coordinator = new TriggerProcessingCoordinator();
+  it("Test Q: 即時の誘発の解決は、二重に終えたり、墓地TOPを選ぶ前に終えたりできない (fail-closed)", () => {
     const registry = new CommandRegistry();
     const state = createBaseState();
     const context: CommandContext = {
       state,
-      playerKey: "p1",
+      playerKey: "p2",
       actions: rulePackage.actions,
       components: rulePackage.components,
     };
-
-    const dummyReq: any = {
+    const request: any = {
       id: "req-fail-1",
       actionId: "action.counterattack",
       controller: "p2",
-      status: "resolved", // not resolving!
+      status: "resolved",
+      source: "requestBuffer",
     };
 
-    // status !== "resolving" の場合は throw
-    expect(() => {
-      coordinator.finalizeImmediateTriggeredRequest(dummyReq, context, registry);
-    }).toThrow(/expected 'resolving'/);
+    // すでに解決したリクエスト
+    expect(() => registry.finalizeRequestResolution(request, context, { effectExecuted: true })).toThrow(/既に解決完了/);
 
-    // pendingGraveTopSelections が残っている場合は throw
-    dummyReq.status = "resolving";
+    // 墓地TOPの選択が残っている
+    request.status = "resolving";
     state.pendingGraveTopSelections = [
-      {
-        playerId: "p1",
-        candidateCardIds: ["c1", "c2"],
-        reason: "MULTI_CARD_GRAVE_MOVE",
-      },
+      { playerId: "p1", candidateCardIds: ["c1", "c2"], reason: "MULTI_CARD_GRAVE_MOVE" },
     ];
-
-    expect(() => {
-      coordinator.finalizeImmediateTriggeredRequest(dummyReq, context, registry);
-    }).toThrow(/pendingGraveTopSelections remain/);
+    expect(() => registry.finalizeRequestResolution(request, context, { effectExecuted: true })).toThrow(
+      /未解決の pendingGraveTopSelections/
+    );
+    expect(state.stage.history).toEqual([]);
+    expect(state.requestBuffer.history).toEqual([]);
   });
 });

@@ -1,0 +1,99 @@
+components:
+  - id: trump.s2
+    name: スラッシュ
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: spade
+        rank: "2"
+      face: up
+
+    abilities:
+      - grantLabel:
+          target:
+            relation: self
+            characterType: soldier
+            suit: spade
+          label: スラッシュ
+
+    text:
+      ability: 自分の場にいる♠の兵士は <スラッシュ> を持つ。
+
+    actions:
+      - action.slash
+      - action.quickSoldierSummonS
+
+actions:
+  - id: action.slash
+    name: スラッシュ
+    type: soldierOrigin
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: quick
+
+    cost: C
+
+    keyUnit:
+      characterType: soldier
+      label: スラッシュ
+
+    targets:
+      - id: target
+        type: unit
+        condition:
+          characterType: soldier
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.s2
+
+    text:
+      effect: 対象の兵士のサイズが X 以下なら、その兵士を墓地に移す。X はキーユニットのサイズに等しい。
+
+    effect:
+      - if:
+          condition: target.size <= keyUnit.size
+          then:
+            - moveToGraveyard:
+                target: target
+
+  - id: action.quickSoldierSummonS
+    name: クイック兵士召喚♠
+    ruby: クイックへいししょうかんスペード
+    type: summon
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: quick
+
+    cost: D
+
+    key:
+      id: key
+      condition:
+        card:
+          suit: spade
+          rank: "2..10"
+          zone: hand
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.s2
+
+    text:
+      effect: キーカードを一般兵として表向きかつチャージ状態で場に出す。
+
+    effect:
+      - summonUnit:
+          card: key
+          component: character.soldier
+          face: up
+          state: charge

@@ -1,0 +1,66 @@
+components:
+  - id: trump.c8
+    name: リセット
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: club
+        rank: "8"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.reset
+
+actions:
+  - id: action.reset
+    name: リセット
+    type: magic
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: quick
+
+    cost: L
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.c8
+
+    text:
+      effect: |-
+        1. 対戦相手は手札を2枚捨ててもよい。対戦相手が2枚捨てた場合、自分の切札にある♣8を墓地に移す。
+        2. 全ての防壁と兵士を墓地に移す。
+        3. 全ての切札を裏切札にする。
+
+    effect:
+      - selectCards:
+          id: discarded
+          player: opponent
+          zone: hand
+          count: 2
+          optional: true
+      - discardCards:
+          player: opponent
+          cards: selection.discarded
+          resultId: hasDiscarded
+      - ifResult:
+          id: hasDiscarded
+          equals: true
+          then:
+            - moveMatchingTrumpsToGrave:
+                card:
+                  suit: club
+                  rank: "8"
+      - moveMatchingUnitsToGraveyard:
+          componentType: character
+      # 自分の「内乱」もここで裏になる。1で捨てた手札の「暴動」は、この後の誘発チェックで見るので、誘発しない（公式の「よくある質問」）
+      - setAllTrumpFace:
+          face: down

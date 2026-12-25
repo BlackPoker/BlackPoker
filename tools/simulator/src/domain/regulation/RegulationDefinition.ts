@@ -46,9 +46,15 @@ export interface FrameSetupDefinition {
   readonly scenarioHandCount?: number;
   readonly packCount?: number;
   readonly rareCardCount?: number;
+  /** 切札として伏せて置く枚数 */
+  readonly trumpCount?: number;
+  /** 先攻が決まった後に、先攻から順に表にする切札の枚数 */
+  readonly openTrumpCount?: number;
   readonly preset: {
     readonly bulwarkCount: number;
     readonly soldierCount: number;
+    /** 兵士を出すときの表裏（書かなければ up）。down なら、先攻が決まった後に、先攻から順に表にする */
+    readonly soldierFace?: "up" | "down";
   };
 }
 
@@ -70,6 +76,8 @@ export interface FrameDefinition {
   readonly setup: FrameSetupDefinition;
   /** フレーム固有アクションID一覧 (例: パックフレームの ["action.packOpen"]) */
   readonly actions?: readonly string[];
+  /** フレーム固有コンポーネントID一覧（切札、兵士、フォグ）。フォーマットのコンポーネントに足す */
+  readonly components?: readonly string[];
 }
 
 /**

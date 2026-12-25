@@ -1,0 +1,96 @@
+components:
+  - id: trump.h3
+    name: 誘惑
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: heart
+        rank: "3"
+      face: up
+
+    abilities:
+      - grantLabel:
+          target:
+            relation: self
+            characterType: soldier
+            suit: heart
+          label: 誘惑
+
+    text:
+      ability: 自分の場にいる♡の兵士は <誘惑> を持つ。
+
+    actions:
+      - action.allure
+      - action.quickSoldierSummonH
+
+actions:
+  - id: action.allure
+    name: 誘惑
+    type: soldierOrigin
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: quick
+
+    cost: C
+
+    keyUnit:
+      characterType: soldier
+      label: 誘惑
+
+    targets:
+      - id: target
+        type: unit
+        condition:
+          characterType: soldier
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.h3
+
+    text:
+      effect: 対象の兵士をオーナーの手札に戻す。
+
+    effect:
+      - moveUnitToHand:
+          target: target
+
+  - id: action.quickSoldierSummonH
+    name: クイック兵士召喚♡
+    ruby: クイックへいししょうかんハート
+    type: summon
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: quick
+
+    cost: D
+
+    key:
+      id: key
+      condition:
+        card:
+          suit: heart
+          rank: "2..10"
+          zone: hand
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.h3
+
+    text:
+      effect: キーカードを一般兵として表向きかつチャージ状態で場に出す。
+
+    effect:
+      - summonUnit:
+          card: key
+          component: character.soldier
+          face: up
+          state: charge

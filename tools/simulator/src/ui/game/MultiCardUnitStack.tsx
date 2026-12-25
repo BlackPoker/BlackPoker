@@ -1,12 +1,19 @@
 import React from "react";
 import { CardView } from "./CardView";
+import { RichCardText } from "../common/RichCardText";
+import { cardsText } from "./TrumpPresenter";
 
 export interface MultiCardUnitStackProps {
   readonly cards: readonly any[];
   readonly faceDown?: boolean;
   readonly isDrive?: boolean;
   readonly onOpenDetail?: (e: React.MouseEvent) => void;
+  /** 盤面から選んでいる途中か。札の絵を押したら、詳細を開かずに、選ぶ・外す（外側の UnitCard が受ける） */
+  readonly isSelecting?: boolean;
 }
+
+/** スートの違うカードを合わせたユニットか（2枚組の兵士）。装備兵は、全部同じスート */
+export const hasMixedSuits = (cards: readonly any[] = []): boolean => cards.some((c) => c.suit !== cards[0].suit);
 
 /**
  * 複数枚カード構成ユニットの汎用スタック表示コンポーネント。
@@ -18,6 +25,7 @@ export const MultiCardUnitStack: React.FC<MultiCardUnitStackProps> = ({
   faceDown = false,
   isDrive = false,
   onOpenDetail,
+  isSelecting = false,
 }) => {
   const cardCount = cards.length;
 
@@ -38,6 +46,8 @@ export const MultiCardUnitStack: React.FC<MultiCardUnitStackProps> = ({
   // 前面に cards[0] を完全に表示し、背後に1〜2枚のカード端をオフセット配置してスタック感を演出
   const hasSecondLayer = cardCount >= 2;
   const hasThirdLayer = cardCount >= 3;
+  // スートの違う2枚組は、どちらのスートの兵士でもあるので、2枚目の札の名前が「♡10」でも読めるところまでずらす。その分、前の札を少し右に寄せる
+  const isMixedSuit = !faceDown && hasMixedSuits(cards);
 
   return (
     <div className="flex flex-col items-center justify-center py-1">
@@ -46,14 +56,15 @@ export const MultiCardUnitStack: React.FC<MultiCardUnitStackProps> = ({
         style={{
           width: "48px",
           height: "56px",
+          left: isMixedSuit ? "6px" : undefined,
         }}
         onClick={(e) => {
-          if (onOpenDetail) {
+          if (onOpenDetail && !isSelecting) {
             e.stopPropagation();
             onOpenDetail(e);
           }
         }}
-        title={`複数枚構成ユニット (${cardCount}枚) - クリックで詳細を表示`}
+        title={`複数枚構成ユニット (${cardCount}枚) - ${isSelecting ? "クリックで選択・解除" : "クリックで詳細を表示"}`}
         data-testid="multi-card-stack"
       >
         {/* 最背面レイヤー (3枚以上の場合) */}
@@ -77,15 +88,15 @@ export const MultiCardUnitStack: React.FC<MultiCardUnitStackProps> = ({
             style={{
               width: "40px",
               height: "52px",
-              left: "-3px",
+              left: isMixedSuit ? "-26px" : "-3px",
               top: "-2px",
               zIndex: 2,
             }}
           >
             {/* 2枚目のスーツ・ランクがチラ見えする演出 */}
             {!faceDown && cards[1] && (
-              <span className="text-[8px] font-mono font-bold text-zinc-500 pl-0.5 leading-none">
-                {cards[1].rank || ""}
+              <span className={`${isMixedSuit ? "block pt-0.5 text-[10px] text-zinc-950" : "text-[8px] text-zinc-500"} font-mono font-bold pl-0.5 leading-none`}>
+                {isMixedSuit ? <RichCardText text={cardsText([cards[1]])} /> : cards[1].rank || ""}
               </span>
             )}
           </div>

@@ -11,7 +11,11 @@ import {
   evaluateUnitTargetCondition,
   evaluateRequestTargetCondition,
   evaluatePlayerTargetCondition,
+  resolveTargetType,
 } from "./targetConditionUtils";
+import type { AbilityEvaluator } from "./AbilityEvaluator";
+import { describeTargetUnit } from "./trumpUtils";
+import { listPlacedUnits } from "./unitLookup";
 
 export type TargetDefinition = NonNullable<ActionDefinition["targets"]>[number];
 
@@ -38,6 +42,8 @@ export function isActiveStageRequest(request: any): boolean {
 export class ActionTargetService {
   /**
    * アクション定義と盤面状態から、選択可能なターゲット候補を列挙します。
+   * 並びは、対象の定義の順 → 場とステージの並びの順です。本当の ID では並べません
+   * （相手の伏せた防壁どうしの大小が、並びから読めてしまうため。#718）。
    */
   static enumerateTargets(
     action: ActionDefinition,
@@ -74,13 +80,6 @@ export class ActionTargetService {
       results.push(...candidates);
     }
 
-    // 安定ソート（targetDefinitionId を含めて一意ソート）
-    results.sort((a, b) => {
-      const aKey = `${a.targetDefinitionId || ""}:${a.targetType}:${a.targetPlayerKey || ""}:${a.targetUnitId || ""}:${a.targetRequestId || ""}`;
-      const bKey = `${b.targetDefinitionId || ""}:${b.targetType}:${b.targetPlayerKey || ""}:${b.targetUnitId || ""}:${b.targetRequestId || ""}`;
-      return aKey.localeCompare(bKey);
-    });
-
     return results;
   }
 
@@ -88,6 +87,9 @@ export class ActionTargetService {
    * 既存のリクエスト（targetRequest）に対して、差し替え可能なターゲット候補を列挙します。
    * 重要: 候補の適格性判定（自軍/敵軍、キーカードスート等）は、元のリクエスト（targetRequest）の
    * コントローラーおよびキーカード等のコンテキストを正（SSOT）として評価します。
+   * 候補の表示名だけは、選ぶ人（viewerPlayerKey）の目線で作ります。元のリクエストのコントローラーの目線で作ると、
+   * その人の伏せた防壁の中身が、選ぶ相手に見えてしまうためです（#718）。
+   * 並びは enumerateTargets と同じで、場とステージの並びの順です。
    */
   static enumerateReplacementTargets(
     targetRequest: ActionRequest,
@@ -96,6 +98,8 @@ export class ActionTargetService {
     options?: {
       targetDefinitionId?: string;
       actions?: readonly ActionDefinition[];
+      /** 候補を見て選ぶ人。省くと、元のリクエストのコントローラー */
+      viewerPlayerKey?: string;
     }
   ): TargetSelection[] {
     const action =
@@ -154,10 +158,11 @@ export class ActionTargetService {
         targetRequest.controller,
         components,
         {
+          actionId: targetRequest.actionId,
           keyCards: targetRequest.keyCards,
           currentRequestId: targetRequest.id, // 変更対象リクエスト自身へのセルフターゲット禁止
-          actionId: action.id,
           actions: options?.actions,
+          viewerPlayerKey: options?.viewerPlayerKey,
         }
       );
 
@@ -168,13 +173,6 @@ export class ActionTargetService {
         });
       }
     }
-
-    // 安定ソート（targetDefinitionId を含める）
-    candidates.sort((a, b) => {
-      const aKey = `${a.targetDefinitionId || ""}:${a.targetType}:${a.targetPlayerKey || ""}:${a.targetUnitId || ""}:${a.targetRequestId || ""}`;
-      const bKey = `${b.targetDefinitionId || ""}:${b.targetType}:${b.targetPlayerKey || ""}:${b.targetUnitId || ""}:${b.targetRequestId || ""}`;
-      return aKey.localeCompare(bKey);
-    });
 
     return candidates;
   }
@@ -239,17 +237,16 @@ export class ActionTargetService {
     requesterPlayerKey: string,
     components: ComponentDefinition[] = [],
     contextOptions?: {
+      actionId?: string;
       keyCards?: readonly any[];
       currentRequestId?: string;
-      actionId?: string;
       actions?: readonly any[];
+      viewerPlayerKey?: string;
     }
   ): TargetSelection[] {
+    const viewer = (contextOptions?.viewerPlayerKey ?? requesterPlayerKey) as PlayerKey;
     const cond = targetDef.condition;
-    let targetType = targetDef.type || (targetDef as any).targetType || (cond ? cond.type : undefined);
-    if (!targetType && (cond?.component || cond?.componentType || cond?.characterType || targetDef.id === "target" || targetDef.id === "targetUnit")) {
-      targetType = "unit";
-    }
+    const targetType = resolveTargetType(targetDef);
 
     const results: TargetSelection[] = [];
 
@@ -268,7 +265,7 @@ export class ActionTargetService {
         const labels = PlaytestTargetPresenter.formatTarget(
           candidate,
           state,
-          requesterPlayerKey as PlayerKey
+          viewer
         );
         results.push({
           ...candidate,
@@ -287,64 +284,68 @@ export class ActionTargetService {
 
         const evalResult = evaluateRequestTargetCondition(req, cond, {
           currentRequestId: contextOptions?.currentRequestId,
-          actionId: contextOptions?.actionId,
           actions: contextOptions?.actions,
         });
         if (!evalResult.isValid) continue;
 
-        const candidate: TargetSelection = {
-          targetType: "request",
-          targetPlayerKey: req.controller,
-          targetRequestId: req.id,
-          targetDefinitionId: targetDef.id,
-        };
-        const labels = PlaytestTargetPresenter.formatTarget(
-          candidate,
-          state,
-          requesterPlayerKey as PlayerKey
-        );
-        results.push({
-          ...candidate,
-          displayName: labels.displayName,
-          primaryLabel: labels.primaryLabel,
-          secondaryLabel: labels.secondaryLabel,
-        });
+        results.push(this.describeRequestCandidate(req, targetDef.id, state, viewer));
       }
     } else if (targetType === "unit") {
-      const players = state.players || {};
-      for (const [pKey, player] of Object.entries<any>(players)) {
-        if (!player?.field) continue;
-        for (const unit of player.field) {
-          const evalResult = evaluateUnitTargetCondition(unit, cond, {
-            components,
-            keyCards: contextOptions?.keyCards,
-            playerKey: requesterPlayerKey,
-            unitOwnerKey: pKey,
-          });
-          if (!evalResult.isValid) continue;
-
-          const candidate: TargetSelection = {
-            targetType: "unit",
-            targetPlayerKey: pKey,
-            targetUnitId: unit.unitId,
-            targetDefinitionId: targetDef.id,
-          };
-          const labels = PlaytestTargetPresenter.formatTarget(
-            candidate,
-            state,
-            requesterPlayerKey as PlayerKey
-          );
-          results.push({
-            ...candidate,
-            displayName: labels.displayName,
-            primaryLabel: labels.primaryLabel,
-            secondaryLabel: labels.secondaryLabel,
-          });
-        }
+      for (const { unit, ownerKey, zone } of listPlacedUnits(state)) {
+        const evalResult = evaluateUnitTargetCondition(unit, cond, {
+          components,
+          keyCards: contextOptions?.keyCards,
+          playerKey: requesterPlayerKey,
+          unitOwnerKey: ownerKey,
+          unitZone: zone,
+          actionId: contextOptions?.actionId,
+        });
+        if (!evalResult.isValid) continue;
+        results.push(this.describeUnitCandidate(unit.unitId, ownerKey, targetDef.id, state, viewer, components));
       }
     }
 
     return results;
+  }
+
+  private static describeUnitCandidate(
+    targetUnitId: string,
+    targetPlayerKey: PlayerKey,
+    targetDefinitionId: string | undefined,
+    state: any,
+    viewer: PlayerKey,
+    components: readonly ComponentDefinition[]
+  ): TargetSelection {
+    const candidate: TargetSelection = { targetType: "unit", targetPlayerKey, targetUnitId, targetDefinitionId };
+    const { displayName, primaryLabel, secondaryLabel } = PlaytestTargetPresenter.formatTarget(candidate, state, viewer, components);
+    return { ...candidate, displayName, primaryLabel, secondaryLabel };
+  }
+
+  private static describeRequestCandidate(request: ActionRequest, targetDefinitionId: string | undefined, state: any, viewer: PlayerKey): TargetSelection {
+    const candidate: TargetSelection = { targetType: "request", targetPlayerKey: request.controller, targetRequestId: request.id, targetDefinitionId };
+    const { displayName, primaryLabel, secondaryLabel } = PlaytestTargetPresenter.formatTarget(candidate, state, viewer);
+    return { ...candidate, displayName, primaryLabel, secondaryLabel };
+  }
+
+  /** selectRequest の候補：ステージのリクエストのうち、今解決しているもの（resolvingId）のほかで、matches に合うもの。並びは、ステージの並び */
+  static enumerateStageRequests(state: any, resolvingId: string | undefined, matches: (request: ActionRequest) => boolean, viewer: PlayerKey): TargetSelection[] {
+    return ((state.stage?.requests ?? []) as ActionRequest[])
+      .filter((request) => request.id !== resolvingId && isActiveStageRequest(request) && matches(request))
+      .map((request) => this.describeRequestCandidate(request, undefined, state, viewer));
+  }
+
+  /** selectTrump の候補：playerKey の切札のうち、turnTo の向きに変えられるもの。並びは、切札の置き場の並び */
+  static enumerateTrumpsToTurn(
+    turnTo: "up" | "down",
+    state: any,
+    playerKey: PlayerKey,
+    abilityEvaluator: AbilityEvaluator,
+    components: readonly ComponentDefinition[] = []
+  ): TargetSelection[] {
+    return listPlacedUnits(state)
+      .filter(({ unit, ownerKey, zone }) => zone === "trump" && ownerKey === playerKey && unit.face !== turnTo)
+      .filter(({ unit }) => turnTo === "down" || !abilityEvaluator.isFaceUpPrevented(unit, state, components))
+      .map(({ unit }) => this.describeUnitCandidate(unit.unitId, playerKey, undefined, state, playerKey, components));
   }
 
   /**
@@ -395,14 +396,12 @@ export class ActionTargetService {
     selection: TargetSelection,
     state: any,
     targetRequest: ActionRequest,
-    components: ComponentDefinition[] = []
+    components: ComponentDefinition[] = [],
+    actions?: readonly ActionDefinition[]
   ): { canonicalTarget: ActionRequestTarget; matchedEntity: any } {
     const defId = targetDef.id;
     const cond = targetDef.condition;
-    let expectedType = targetDef.type || (targetDef as any).targetType || (cond ? cond.type : undefined);
-    if (!expectedType && (cond?.component || cond?.componentType || cond?.characterType || targetDef.id === "target" || targetDef.id === "targetUnit")) {
-      expectedType = "unit";
-    }
+    const expectedType = resolveTargetType(targetDef);
 
     if (selection.targetDefinitionId && selection.targetDefinitionId !== targetDef.id) {
       throw new Error(
@@ -419,16 +418,8 @@ export class ActionTargetService {
         throw new Error("ユニットIDが指定されていません。");
       }
 
-      // 全プレイヤーのフィールドを走査
-      const matches: Array<{ unit: any; ownerKey: string }> = [];
-      for (const [pKey, p] of Object.entries<any>(state.players || {})) {
-        if (!p?.field) continue;
-        for (const u of p.field) {
-          if (u.unitId === unitId) {
-            matches.push({ unit: u, ownerKey: pKey });
-          }
-        }
-      }
+      // 全プレイヤーの場と、切札の置き場を走査
+      const matches = listPlacedUnits(state).filter(({ unit }) => unit.unitId === unitId);
 
       if (matches.length === 0) {
         throw new Error(`ユニット [${unitId}] はフィールド上に存在しません。`);
@@ -439,7 +430,8 @@ export class ActionTargetService {
 
       const match = matches[0];
       const matchedUnit = match.unit;
-      if (!matchedUnit.componentId) {
+      const { kind, componentId } = describeTargetUnit(match, components);
+      if (!componentId) {
         throw new Error(`ユニット [${unitId}] の componentId が無効です。`);
       }
 
@@ -449,6 +441,8 @@ export class ActionTargetService {
         keyCards: targetRequest.keyCards,
         playerKey: targetRequest.controller,
         unitOwnerKey: match.ownerKey,
+        unitZone: match.zone,
+        actionId: targetRequest.actionId,
       });
 
       if (!evalResult.isValid) {
@@ -458,8 +452,8 @@ export class ActionTargetService {
       const canonicalTarget: ActionRequestTarget = {
         type: "unit",
         unitId: matchedUnit.unitId,
-        kind: matchedUnit.kind || "character",
-        componentId: matchedUnit.componentId,
+        kind: kind || "character",
+        componentId,
         targetDefinitionId: defId,
         id: defId,
       };
@@ -502,6 +496,7 @@ export class ActionTargetService {
       // 元リクエストの条件で再評価
       const evalResult = evaluateRequestTargetCondition(matchedReq, cond, {
         currentRequestId: targetRequest.id,
+        actions,
       });
 
       if (!evalResult.isValid) {
@@ -645,7 +640,8 @@ export class ActionTargetService {
       selection,
       state,
       targetRequest,
-      components
+      components,
+      actions
     );
 
     // 5. 同一ターゲット判定 (正規化・再検証後に実施)

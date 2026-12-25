@@ -34,7 +34,7 @@ describe("Official Common Setup Procedures Tests (3.9.2 & 3.9.3)", () => {
         // カードが両者の墓地へ移動していること
         expect(p1.grave.length).toBe(1);
         expect(p1.grave[0].id).toBe("p1-c1");
-        expect(p1.grave[0].unitId).toBe("unit-first-draw-p1-c1");
+        expect(p1.grave[0].unitId).toBe("unit-first-draw-p1-0");
         expect(p2.grave.length).toBe(1);
         expect(p2.grave[0].id).toBe("p2-c1");
       }

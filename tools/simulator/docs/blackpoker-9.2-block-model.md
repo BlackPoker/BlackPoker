@@ -8,6 +8,8 @@ BlackPoker 9.2 では、公式戦闘処理の明確化および UI/Core 分離�
 
 9.2 では、**「Block アクションの controller および definitionOwner を非ターンプレイヤー（nonTurnPlayer）自身とする」** 公式モデルへ移行しました。
 
+> #722 から、YAML に `controller` と `definitionOwner` は書かない。「非ターンプレイヤーであり」を `triggerCondition` の `turnRelation` に書く（`sourceController` の代わり）。だれがブロックするかは変わらない。書き方は [BP言語の仕様書](bp-language.md#誘発したアクション)。
+
 ---
 
 ## 2. 9.1.2 と 9.2 の仕様比較

@@ -5,7 +5,7 @@
  * Engine層に配置し、UI層やReact、ブラウザDOMには一切依存しない。
  */
 
-import type { CardOccurrenceSelection } from "../regulation/SimulatorDeckProfileResolver";
+import type { PreGameSelections } from "../regulation/PreGameCardKinds";
 
 export type ReplayDecisionEntryV1 = {
   seq: number;
@@ -18,7 +18,7 @@ export type ReplayDecisionEntryV1 = {
   };
 };
 
-export type ReplayPlanV1 = {
+export type ReplayPlanV1 = PreGameSelections & {
   environmentId: string;
   seed?: number;
   sourceBuild: {
@@ -28,14 +28,6 @@ export type ReplayPlanV1 = {
   sourceRulePackage?: {
     id?: string;
     version?: string;
-  };
-  rareCardSelections?: {
-    p1?: readonly CardOccurrenceSelection[];
-    p2?: readonly CardOccurrenceSelection[];
-  };
-  scenarioHandSelections?: {
-    p1?: readonly CardOccurrenceSelection[];
-    p2?: readonly CardOccurrenceSelection[];
   };
   decisions: readonly ReplayDecisionEntryV1[];
   expected: {

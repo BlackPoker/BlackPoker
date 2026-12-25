@@ -127,8 +127,8 @@ describe("Playtest Presentation Event & Format Tests", () => {
 
       expect(stateEvents.length).toBe(1);
       expect(stateEvents[0].message).not.toContain("#eset");
-      expect(stateEvents[0].message).toContain("Player A の 英雄 が charge → drive に切り替わりました");
-      expect(stateEvents[0].unitLabel).toBe("Player A の 英雄");
+      expect(stateEvents[0].message).toContain("Player A の 英雄 ♠1 が charge → drive に切り替わりました");
+      expect(stateEvents[0].unitLabel).toBe("Player A の 英雄 ♠1");
     });
 
     it("ユニット墓地送り時に #eset が表示されないこと", () => {

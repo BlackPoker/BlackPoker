@@ -1,0 +1,157 @@
+id: extra
+name: エクストラ
+description: 公式BlackPoker エクストラフレーム
+recommendedFormatIds:
+  - mast
+# 公式の inherits（ストラテジー）の分も、省かずに全部書く。切札は、そのアクションが全部そろってから足す
+actions:
+  # ストラテジー
+  - action.packOpen
+  - action.rareDraw
+  - action.rareSummon
+  - action.trapCounter
+  # 切札操作（どの切札でも使う）
+  - action.quickOpen
+  - action.open
+  - action.close
+  - action.trumpDestroy
+  # ♠A 革命
+  - action.revolutionDraw
+  # ♠2 スラッシュ
+  - action.slash
+  - action.quickSoldierSummonS
+  # ♠3 ドレイン
+  - action.drain
+  # ♠4 威圧
+  - action.intimidate
+  - action.quickIntimidate
+  # ♠5 蘇生
+  - action.resurrection
+  # ♠7 瞬殺
+  - action.instantKill
+  # ♠J リアニメーター
+  - action.summonReanimator
+  - action.quickSummonReanimator
+  - action.reincarnationSummon
+  - action.reanimatorRevive
+  # ♠K 魔王
+  - action.summonDarkLord
+  - action.darkWhisper
+  # ♡2 援軍
+  - action.summonReinforcement
+  # ♡3 誘惑
+  - action.allure
+  - action.quickSoldierSummonH
+  # ♡4 休戦
+  - action.retreat
+  # ♡5 追撃
+  - action.pursuit
+  # ♡7 ファントム
+  - action.phantomReverse
+  - action.illusion
+  # ♡8 救済
+  - action.salvation
+  # ♡J 破砕士
+  - action.summonWallBreaker
+  - action.quickSummonWallBreaker
+  - action.pulverize
+  - action.wallBreakerRevive
+  # ♡K 巨人
+  - action.summonGiant
+  # ♢A 防壁追加
+  - action.putBulwark
+  - action.quickSetBulwark
+  # ♢3 交渉
+  - action.negotiate
+  - action.quickSoldierSummonD
+  # ♢4 相殺
+  - action.reckoning
+  # ♢5 喪失
+  - action.lethargy
+  # ♢8 修繕
+  - action.repair
+  # ♢9 充足
+  - action.rest
+  - action.satisfaction
+  # ♢J 策士
+  - action.summonStrategist
+  - action.quickSummonStrategist
+  - action.counterSummonStrategist
+  - action.strategistPredict
+  - action.strategistRevive
+  # ♣4 スイッチ
+  - action.switch
+  - action.quickSoldierSummonC
+  # ♣5 内乱
+  - action.civilWar
+  - action.riot
+  # ♣7 手札補充
+  - action.handRefill
+  # ♣8 リセット
+  - action.reset
+  # ♣9 要塞
+  - action.counterattack
+  # ♣10 悪あがき
+  - action.lastDitch
+  # ♣J 騎士
+  - action.summonKnight
+  - action.quickSummonKnight
+  - action.knightSweep
+  - action.knightRevive
+# フォグと、2枚組の兵士と、切札。どの札でも切札に選べる。ここに個別の表切札がない札は、表にすると trump.unassignedTrump になる
+components:
+  - fog.closeFog
+  - character.reanimator
+  - character.wallBreaker
+  - character.strategist
+  - character.knight
+  - character.darklord
+  - character.giant
+  - trump.secretTrump
+  - trump.unassignedTrump
+  - trump.revolution
+  - trump.s2
+  - trump.s3
+  - trump.s4
+  - trump.s5
+  - trump.s7
+  - trump.sJ
+  - trump.sK
+  - trump.h2
+  - trump.h3
+  - trump.h4
+  - trump.h5
+  - trump.h7
+  - trump.h8
+  - trump.hJ
+  - trump.hK
+  - trump.dA
+  - trump.d3
+  - trump.d4
+  - trump.d5
+  - trump.d8
+  - trump.d9
+  - trump.dJ
+  - trump.c4
+  - trump.c5
+  - trump.c7
+  - trump.c8
+  - trump.fortress
+  - trump.c10
+  - trump.cJ
+deck:
+  type: constructed
+  minCards: 40
+setup:
+  initialHandCount: 7
+  scenarioHandCount: 3
+  rareCardCount: 1
+  packCount: 14
+  # 切札は2枚とも伏せて置き、先攻が決まった後に、先攻から順に1枚ずつ表にする
+  trumpCount: 2
+  openTrumpCount: 1
+  preset:
+    bulwarkCount: 1
+    soldierCount: 1
+    # 兵士は裏向きで出し、先攻が決まった後に、先攻から順に表にする
+    soldierFace: down

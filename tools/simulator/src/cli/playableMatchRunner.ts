@@ -3,6 +3,7 @@ import { loadRulePackageFromDirectory } from "../engine/rules/RuleLoader";
 import { GameSession } from "../engine/session/GameSession";
 import { createCoreBattlePresetState } from "../engine/session/playtest/createCoreBattlePlaytest";
 import { getPlaytestRulePackage } from "../engine/rules/RulePackageSelector";
+import { hideUnitIds } from "../engine/decision/hiddenNames";
 
 const colors = {
   reset: "\x1b[0m",
@@ -227,7 +228,8 @@ async function runPlayableMatch() {
     if (act?.actionId !== "action.twist") return false;
     const target =
       p.targetSelectionRef !== undefined ? reqTwist.catalog.targetSelections[p.targetSelectionRef] : undefined;
-    return target?.targetUnitId === "bw-p1";
+    // 選ぶ人に見えない防壁は、依頼の中では隠した名前になっている
+    return target?.targetUnitId === hideUnitIds("bw-p1", state, reqTwist.playerId);
   });
   step = session.submitDecision({
     decisionId: reqTwist.decisionId,
@@ -252,7 +254,16 @@ async function runPlayableMatch() {
     stateVersion: reqTwistPass2.stateVersion,
     selectedPatternRef: findPassPatternIndex(reqTwistPass2),
   });
-  console.log(`[RESOLVE] ツイストが先に解決 (LIFO順序)`);
+  if (step.type !== "WAITING_FOR_DECISION") return;
+  const reqTwistState = step.request;
+  step = session.submitDecision({
+    decisionId: reqTwistState.decisionId,
+    stateVersion: reqTwistState.stateVersion,
+    selectedPatternRef: reqTwistState.patterns.findIndex(
+      (p) => reqTwistState.catalog.effectSelections[p.effectSelectionRef!]?.selectedValues?.[0] === "drive"
+    ),
+  });
+  console.log(`[RESOLVE] ツイストが先に解決 (LIFO順序)。Player A が選んだドライブ状態になる`);
 
   // Draw 解決
   if (step.type !== "WAITING_FOR_DECISION") return;

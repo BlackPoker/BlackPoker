@@ -142,13 +142,14 @@ describe("Deterministic Replay Gate (決定論的リプレイ検証)", () => {
     // 2. Issue #669 (Fog同時墓地移動) 整合後の期待値検証
     // Turn 1 エンド時、p1のFog 2枚が同時墓地移動となり、新仕様に基づき [D-41] で ZONE_TOP_SELECTION が発生。
     // その後の対戦フロー自体は決定論的に完全に同一(7ターン完走、勝者p1)で進行し、総決定数が 124 -> 125 へ遷移する。
+    // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。125手・7ターン・p1 → 171手・11ターン・p2
     expect(res1.completed).toBe(true);
-    expect(res1.winner).toBe("p1");
-    expect(res1.totalDecisions).toBe(125);
-    expect(res1.turnCount).toBe(7);
-    expect(res1.finalStateHash).toBe("sh2-bfdd5ce046dc20aa");
+    expect(res1.winner).toBe("p2");
+    expect(res1.totalDecisions).toBe(171);
+    expect(res1.turnCount).toBe(11);
+    expect(res1.finalStateHash).toBe("sh3-1712670138266505");
     expect(computeTraceDigest(res1)).toBe(
-      "0a49c286c6c7f20c8bbd1847cb24535aaff227fc916d4dfa40cd438f20f19836"
+      "714836d034011cf7c0f09a651d2f6a41cd2737cadfdc2eb8f52381f26eca65d8"
     );
   });
 
@@ -193,13 +194,14 @@ describe("Deterministic Replay Gate (決定論的リプレイ検証)", () => {
     // 2. Issue #669 (Fog同時墓地移動) 整合後の期待値検証
     // Turn 1 エンド時、p1のFog 2枚が同時墓地移動となり、新仕様に基づき [D-41] で ZONE_TOP_SELECTION が発生。
     // その後の対戦フロー自体は決定論的に完全に同一(3ターン完走、勝者p1)で進行し、総決定数が 70 -> 71 へ遷移する。
+    // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。71手・3ターン・p1 → 254手・15ターン・p1
     expect(res1.completed).toBe(true);
     expect(res1.winner).toBe("p1");
-    expect(res1.totalDecisions).toBe(71);
-    expect(res1.turnCount).toBe(3);
-    expect(res1.finalStateHash).toBe("sh2-8e6708da7541e58d");
+    expect(res1.totalDecisions).toBe(254);
+    expect(res1.turnCount).toBe(15);
+    expect(res1.finalStateHash).toBe("sh3-070aa2fa38f8a2dc");
     expect(computeTraceDigest(res1)).toBe(
-      "5ada3d692594d74ed676800f009f8e5a37c955e9ff036e42d20b67dce19b0e9a"
+      "45f86415be3c1ab8b11bd009e7df68527cf92de3e645d45fe5097349aca3fbfe"
     );
   });
 
@@ -243,13 +245,14 @@ describe("Deterministic Replay Gate (決定論的リプレイ検証)", () => {
 
     // 2. 作業6（共通2枚以上キーカード同時墓地移動に伴う ZONE_TOP_SELECTION）適用後の決定論的再現期待値
     // （過去の R3 Evidence JSON ファイル自体は歴史的資料として改変しない）
+    // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。271手・17ターン・p2 → 310手・20ターン・p1
     expect(res1.completed).toBe(true);
-    expect(res1.winner).toBe("p2"); // Offspring #1 が p2 で勝利
-    expect(res1.totalDecisions).toBe(271);
-    expect(res1.turnCount).toBe(17);
-    expect(res1.finalStateHash).toBe("sh2-d905476174bc5762");
+    expect(res1.winner).toBe("p1");
+    expect(res1.totalDecisions).toBe(310);
+    expect(res1.turnCount).toBe(20);
+    expect(res1.finalStateHash).toBe("sh3-1002445f6ab5b2fd");
     expect(computeTraceDigest(res1)).toBe(
-      "fae005fd98a1edaecd2296a6677d9bc8fd3c0847c69d2328c4e932394867513e"
+      "eb96450ea06246787fec433dca5f76067980614cd6dcb1239774538379a137e6"
     );
   });
 });

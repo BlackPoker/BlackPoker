@@ -2,6 +2,7 @@ import {
   PlaytestMatchMode,
   PlaytestPolicyId,
   PLAYTEST_POLICY_OPTIONS,
+  isPolicyForRegulation,
   normalizeHumanSeatForMode,
 } from "../../engine/playtest/PlaytestSeatController";
 import { RegulationCatalog } from "../../domain/regulation/RegulationDefinition";
@@ -24,7 +25,18 @@ import {
   ChallengeDefinitionV1,
   isChallengeDefinitionV1,
 } from "../../domain/challenge/ChallengeDefinition";
-import type { CardOccurrenceSelection } from "../../engine/regulation/SimulatorDeckProfileResolver";
+import { CardOccurrenceSelection, SimulatorDeckProfileResolver } from "../../engine/regulation/SimulatorDeckProfileResolver";
+import { PreGameSelectionRules, validateKind } from "../../engine/regulation/PreGameMatchSelections";
+import {
+  getPreGameCardKinds,
+  getRequiredCount,
+  PRE_GAME_SEATS,
+  PreGameCardCounts,
+  PreGameSeat,
+  PreGameSelectionField,
+  PreGameSelections,
+  SelectionsBySeat,
+} from "../../engine/regulation/PreGameCardKinds";
 
 export const SHARE_URL_VERSION = 1 as const;
 export const CHALLENGE_URL_PARAM_KEY = "challenge";
@@ -38,9 +50,9 @@ export const SHARE_PARAM_KEYS = [
   "seed",
   "challenge",
   "scenario",
-  "rc1",
-  "rc2",
-] as const;
+  // 対戦の前に選んだ札（rc1, rc2 など）
+  ...getPreGameCardKinds().flatMap(({ shareUrlKeys }) => (shareUrlKeys ? Object.values(shareUrlKeys) : [])),
+];
 
 export const CHALLENGE_CODE_WIN_CURRENT_TURN = "c1.winCurrentTurn";
 const CHALLENGE_PREFIX_PATTERN = /^c([0-9]+)\./;
@@ -54,19 +66,20 @@ export function encodeRareCardSelectionsToUrlParam(
 }
 
 export function decodeRareCardSelectionsFromUrlParam(
-  param: string
+  param: string,
+  label = "レアカード"
 ):
   | { readonly success: true; readonly selections: CardOccurrenceSelection[] }
   | { readonly success: false; readonly error: string } {
   if (!param || typeof param !== "string") {
-    return { success: false, error: "レアカードパラメータが空です。" };
+    return { success: false, error: `${label}パラメータが空です。` };
   }
   const parts = param.split(",");
   const selections: CardOccurrenceSelection[] = [];
   for (const part of parts) {
     const tokens = part.split(".");
     if (tokens.length < 2 || tokens.length > 3) {
-      return { success: false, error: `無効なレアカード形式です: "${part}"` };
+      return { success: false, error: `無効な${label}形式です: "${part}"` };
     }
     const suit = tokens[0] as any;
     const rank = tokens[1];
@@ -86,6 +99,72 @@ export function decodeRareCardSelectionsFromUrlParam(
     selections.push({ suit, rank, occurrence });
   }
   return { success: true, selections };
+}
+
+/**
+ * URL に入っている、対戦の前に選んだ札を読む。読めないものと、その環境で選ばない種類は、警告して使わない。
+ * `usableIn` を渡すと、読めても、その形式で使えない札（枚数が違う、デッキにない）を、警告して使わない。
+ */
+function readSelectionsFromParams(
+  params: URLSearchParams,
+  environmentId: string,
+  counts: PreGameCardCounts | undefined,
+  seats: readonly PreGameSeat[],
+  usableIn?: Pick<PreGameSelectionRules, "setup" | "deckProfile">
+): { readonly selections: PreGameSelections; readonly warnings: string[] } {
+  const selections: { [F in PreGameSelectionField]?: SelectionsBySeat } = {};
+  const warnings: string[] = [];
+  for (const kind of getPreGameCardKinds()) {
+    const { field, label, shareUrlKeys } = kind;
+    if (!shareUrlKeys) continue;
+    if (getRequiredCount(kind, counts) === 0) {
+      if (PRE_GAME_SEATS.some((seat) => params.has(shareUrlKeys[seat]))) {
+        warnings.push(`${label}を使用しない環境 (${environmentId}) では${label}設定は不要なため無視されました。`);
+      }
+      continue;
+    }
+    const chosen: { [S in PreGameSeat]?: CardOccurrenceSelection[] } = {};
+    for (const seat of seats) {
+      const raw = params.get(shareUrlKeys[seat]);
+      if (raw === null) continue;
+      const owner = seat === "p1" ? "Player A" : "Player B";
+      const decoded = decodeRareCardSelectionsFromUrlParam(raw, label);
+      if (decoded.success === false) {
+        warnings.push(`${owner} の${label}設定が無効です: "${raw}" (${decoded.error})。`);
+        continue;
+      }
+      // 使ってよい札か（`isSelectable`）は、コンポーネント定義が要るので、対戦の始まりで調べる
+      const usable = usableIn && validateKind({ ...kind, isSelectable: undefined }, { ...usableIn, components: [] }, decoded.selections);
+      if (usable?.valid === false) {
+        warnings.push(`${owner} の${label}設定は使えないため、既定の札にしました: "${raw}" (${usable.errors.join(", ")})`);
+        continue;
+      }
+      chosen[seat] = decoded.selections;
+    }
+    if (chosen.p1 || chosen.p2) selections[field] = chosen;
+  }
+  return { selections, warnings };
+}
+
+/** 対戦の前に選んだ札を URL に入れる。`counts` を渡すと、その環境で選ばない種類は入れない */
+function writeSelectionsToParams(
+  params: URLSearchParams,
+  selections: PreGameSelections,
+  seats: readonly PreGameSeat[],
+  counts?: PreGameCardCounts
+): void {
+  for (const kind of getPreGameCardKinds()) {
+    if (!kind.shareUrlKeys || (counts && getRequiredCount(kind, counts) === 0)) continue;
+    for (const seat of seats) {
+      const chosen = selections[kind.field]?.[seat];
+      if (chosen?.length > 0) params.set(kind.shareUrlKeys[seat], encodeRareCardSelectionsToUrlParam(chosen));
+    }
+  }
+}
+
+function getFrame(environmentId: string, catalog: RegulationCatalog | undefined) {
+  const regulation = catalog?.regulations.get(extractRegulationId(environmentId) ?? "");
+  return regulation && catalog!.frames.get(regulation.frameId);
 }
 
 export function encodeChallengeDefinitionToUrlParam(def: ChallengeDefinitionV1): string {
@@ -124,7 +203,7 @@ export function decodeChallengeDefinitionFromUrlParam(
 /**
  * Playtest 共有設定 (Schema v1)
  */
-export interface PlaytestShareConfigV1 {
+export interface PlaytestShareConfigV1 extends PreGameSelections {
   readonly version: 1;
   readonly environmentId: string;
   readonly mode: PlaytestMatchMode;
@@ -133,10 +212,6 @@ export interface PlaytestShareConfigV1 {
   readonly seedInput: string;
   readonly scenarioDefinition?: ScenarioDefinitionV1;
   readonly challengeDefinition?: ChallengeDefinitionV1;
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
 }
 
 /**
@@ -336,7 +411,9 @@ export function parsePlaytestShareUrl(
       if (rawPolicy) {
         const matched = PLAYTEST_POLICY_OPTIONS.find((p) => p.id === rawPolicy);
         if (matched) {
-          if (matched.supportedRegulationIds) {
+          // その形式で初めから選んである AI は、場面でも使える。ほかの形式専用の AI は、まだ使えない（#716）
+          const isOwnPolicy = matched.isInitialChoice && isPolicyForRegulation(matched.id, regId);
+          if (matched.supportedRegulationIds && !isOwnPolicy) {
             warnings.push(`シナリオ環境では "${matched.label}" を使用できないため、デフォルト (FirstLegal) を設定しました。`);
             policyId = "firstLegal";
           } else {
@@ -347,6 +424,14 @@ export function parsePlaytestShareUrl(
         }
       }
     }
+
+    // 相手の札も盤面に関わるので、対戦モードによらず両方の席を読む
+    const frame = getFrame(def.environmentId, catalog)!;
+    const preGame = readSelectionsFromParams(params, def.environmentId, frame.setup, PRE_GAME_SEATS, {
+      setup: frame.setup,
+      deckProfile: SimulatorDeckProfileResolver.resolveDeckProfile(frame, regId),
+    });
+    warnings.push(...preGame.warnings);
 
     return {
       kind: "READY",
@@ -359,6 +444,7 @@ export function parsePlaytestShareUrl(
         seedInput: String(def.seed),
         scenarioDefinition: def,
         challengeDefinition,
+        ...preGame.selections,
       },
       warnings,
     };
@@ -487,49 +573,22 @@ export function parsePlaytestShareUrl(
     seedInput = "42";
   }
 
-  // 5. Rare Card Selections (rc1, rc2) の検証 & デコード
-  const rawRc1 = params.get("rc1");
-  const rawRc2 = params.get("rc2");
-  let rareCardSelections: { p1?: readonly CardOccurrenceSelection[]; p2?: readonly CardOccurrenceSelection[] } | undefined = undefined;
-
-  const matchedEnv = availableEnvs.find((e) => e.id === environmentId);
-  const rareCardCount = matchedEnv?.setupRequirements?.rareCardCount ?? 0;
-
-  if (rareCardCount > 0) {
-    let p1Selections: CardOccurrenceSelection[] | undefined = undefined;
-    let p2Selections: CardOccurrenceSelection[] | undefined = undefined;
-
-    if (rawRc1 !== null) {
-      const decoded1 = decodeRareCardSelectionsFromUrlParam(rawRc1);
-      if (decoded1.success === false) {
-        warnings.push(`Player A のレアカード設定が無効です: "${rawRc1}" (${decoded1.error})。`);
-      } else {
-        p1Selections = decoded1.selections;
-      }
-    }
-
-    if (mode === "humanVsHuman" && rawRc2 !== null) {
-      const decoded2 = decodeRareCardSelectionsFromUrlParam(rawRc2);
-      if (decoded2.success === false) {
-        warnings.push(`Player B のレアカード設定が無効です: "${rawRc2}" (${decoded2.error})。`);
-      } else {
-        p2Selections = decoded2.selections;
-      }
-    }
-
-    if (p1Selections || p2Selections) {
-      rareCardSelections = {
-        ...(p1Selections ? { p1: p1Selections } : {}),
-        ...(p2Selections ? { p2: p2Selections } : {}),
-      };
-      warnings.push("共有URLにレアカード選択情報（非公開情報）が含まれています。");
-    } else {
-      warnings.push("レアカードが未選択です。対戦を開始するにはレアカードを選択してください。");
-    }
-  } else {
-    if (rawRc1 !== null || rawRc2 !== null) {
-      warnings.push(`レアカードを使用しない環境 (${environmentId}) ではレアカード設定は不要なため無視されました。`);
-    }
+  // 5. 対戦の前に選んだ札の検証 & デコード（AI の席の札は、始めるときに決めるので読まない）
+  const setupRequirements = availableEnvs.find((e) => e.id === environmentId)?.setupRequirements;
+  const preGame = readSelectionsFromParams(
+    params,
+    environmentId,
+    setupRequirements,
+    mode === "humanVsHuman" ? PRE_GAME_SEATS : ["p1"]
+  );
+  warnings.push(...preGame.warnings);
+  for (const kind of getPreGameCardKinds()) {
+    if (!kind.shareUrlKeys || getRequiredCount(kind, setupRequirements) === 0) continue;
+    warnings.push(
+      preGame.selections[kind.field]
+        ? `共有URLに${kind.label}選択情報（非公開情報）が含まれています。`
+        : `${kind.label}が未選択です。対戦を開始するには${kind.label}を選択してください。`
+    );
   }
 
   return {
@@ -541,7 +600,7 @@ export function parsePlaytestShareUrl(
       humanSeat,
       policyId,
       seedInput,
-      ...(rareCardSelections ? { rareCardSelections } : {}),
+      ...preGame.selections,
     },
     warnings,
   };
@@ -585,26 +644,18 @@ export function resolvePlaytestInitialBootstrap(
   }
 }
 
+/** 共有 URL を作るときに渡す設定 */
+export type PlaytestShareUrlConfig = Pick<PlaytestShareConfigV1, "environmentId" | "mode"> &
+  Partial<Omit<PlaytestShareConfigV1, "version">>;
+
 /**
  * Playtest 設定から Canonical クエリ文字列（先頭 ? 付き）を生成します。
- * パラメータ順序: bpv -> env -> mode -> human -> policy -> seed (および scenario)
+ * パラメータ順序: bpv -> env -> mode -> human -> policy -> seed -> rc1 -> rc2 (および challenge, scenario)
  * モードに不要なパラメータ（humanVsHuman 時の human/policy、非公式環境時の seed）は除外されます。
  */
 export function serializePlaytestShareUrl(
-  config: {
-    readonly environmentId: string;
-    readonly mode: PlaytestMatchMode;
-    readonly humanSeat?: "p1" | "p2";
-    readonly policyId?: PlaytestPolicyId;
-    readonly seedInput?: string;
-    readonly scenarioDefinition?: ScenarioDefinitionV1;
-    readonly challengeDefinition?: ChallengeDefinitionV1;
-    readonly rareCardSelections?: {
-      readonly p1?: readonly CardOccurrenceSelection[];
-      readonly p2?: readonly CardOccurrenceSelection[];
-    };
-  },
-  _catalog?: RegulationCatalog
+  config: PlaytestShareUrlConfig,
+  catalog?: RegulationCatalog
 ): string {
   const params = new URLSearchParams();
 
@@ -621,6 +672,8 @@ export function serializePlaytestShareUrl(
       params.set("policy", config.policyId || "firstLegal");
     }
     params.set("seed", String(def.seed));
+    // 相手の札も盤面に関わるので、対戦モードによらず両方の席を入れる
+    writeSelectionsToParams(params, config, PRE_GAME_SEATS, getFrame(def.environmentId, catalog)?.setup);
     if (config.challengeDefinition) {
       params.set(
         CHALLENGE_URL_PARAM_KEY,
@@ -650,13 +703,8 @@ export function serializePlaytestShareUrl(
     params.set("seed", seedVal.valid ? (config.seedInput || "42").trim() : "42");
   }
 
-  // 7. rc1 & rc2 (Rare Card Selections)
-  if (config.rareCardSelections?.p1 && config.rareCardSelections.p1.length > 0) {
-    params.set("rc1", encodeRareCardSelectionsToUrlParam(config.rareCardSelections.p1));
-  }
-  if (config.mode === "humanVsHuman" && config.rareCardSelections?.p2 && config.rareCardSelections.p2.length > 0) {
-    params.set("rc2", encodeRareCardSelectionsToUrlParam(config.rareCardSelections.p2));
-  }
+  // 7. 対戦の前に選んだ札（AI の席の札は、始めるときに決めるので入れない）
+  writeSelectionsToParams(params, config, config.mode === "humanVsHuman" ? PRE_GAME_SEATS : ["p1"]);
 
   return `?${params.toString()}`;
 }
@@ -667,19 +715,7 @@ export function serializePlaytestShareUrl(
  */
 export function buildPlaytestShareUrl(
   currentUrlOrHref: string,
-  config: {
-    readonly environmentId: string;
-    readonly mode: PlaytestMatchMode;
-    readonly humanSeat?: "p1" | "p2";
-    readonly policyId?: PlaytestPolicyId;
-    readonly seedInput?: string;
-    readonly scenarioDefinition?: ScenarioDefinitionV1;
-    readonly challengeDefinition?: ChallengeDefinitionV1;
-    readonly rareCardSelections?: {
-      readonly p1?: readonly CardOccurrenceSelection[];
-      readonly p2?: readonly CardOccurrenceSelection[];
-    };
-  },
+  config: PlaytestShareUrlConfig,
   catalog?: RegulationCatalog
 ): string {
   let url: URL;
@@ -695,7 +731,7 @@ export function buildPlaytestShareUrl(
   // 既存クエリパラメータのうち、非Shareパラメータを抽出
   const nonShareParams: Array<[string, string]> = [];
   for (const [key, val] of url.searchParams.entries()) {
-    if (!SHARE_PARAM_KEYS.includes(key as any)) {
+    if (!SHARE_PARAM_KEYS.includes(key)) {
       nonShareParams.push([key, val]);
     }
   }

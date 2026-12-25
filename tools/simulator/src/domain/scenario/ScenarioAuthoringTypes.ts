@@ -3,10 +3,11 @@ import {
   ScenarioUnitV1,
   ScenarioZoneConfigV1,
   ScenarioPackConfigV1,
+  ScenarioTrumpV1,
   ScenarioDefinitionV1,
   ScenarioValidationError,
 } from "./ScenarioTypes";
-import { CardOccurrenceSelection } from "../../engine/regulation/RareCardSelectionService";
+import type { PreGameSelections } from "../../engine/regulation/PreGameCardKinds";
 
 /**
  * 手札ドラフト設定
@@ -58,13 +59,15 @@ export interface ScenarioAuthoringPlayerDraftV1 {
   readonly field?: readonly ScenarioUnitV1[];
   readonly grave?: ScenarioAuthoringGraveDraftV1 | readonly ScenarioCardRefV1[];
   readonly pack?: ScenarioAuthoringPackDraftV1 | ScenarioPackConfigV1;
+  /** 切札。足りない分の自動補完はしない（0枚や1枚の場面も作るため） */
+  readonly trumps?: readonly ScenarioTrumpV1[];
 }
 
 /**
  * シナリオ作成用ドラフト V1
  * Canonical な ScenarioDefinitionV1 を構築するための部分指定用ドラフト。
  */
-export interface ScenarioAuthoringDraftV1 {
+export interface ScenarioAuthoringDraftV1 extends PreGameSelections {
   readonly environmentId: string;
   readonly seed: number;
   readonly turnPlayer: "p1" | "p2";
@@ -75,10 +78,6 @@ export interface ScenarioAuthoringDraftV1 {
   readonly players: {
     readonly p1: ScenarioAuthoringPlayerDraftV1;
     readonly p2: ScenarioAuthoringPlayerDraftV1;
-  };
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
   };
 }
 

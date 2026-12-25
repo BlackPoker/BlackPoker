@@ -2,11 +2,14 @@ import { CommandRegistry, CommandContext } from "./CommandRegistry";
 import { ExpressionEvaluator } from "./ExpressionEvaluator";
 import { AbilityEvaluator } from "./AbilityEvaluator";
 import { getOpponentPlayerKey, findUnitOwnerPlayerKey, resolveEffectPlayerKey } from "./playerUtils";
-import { hasUnitLabel, isCharacterComponent, hasHaste } from "./characterUtils";
+import { pickRequiredUnits } from "./requiredActions";
+import { findSelectableUnits } from "./selectableUnits";
 import { matchesSuit, matchesRank } from "./cardUtils";
+import type { ActionRequest } from "../../domain/rules/RulePackage";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import { validateOptionSelectionDefinition } from "./OptionSelectionValidator";
 import { validatePartialOrder, validateCompleteOrder } from "./OrderSelectionValidator";
+import type { CardSearch, LifePosition, UnitChoice } from "../../domain/decision/DecisionSource";
 import { enumeratePhysicalCardsInGrave } from "./graveCardUtils";
 import { EffectPathCodec, EffectBranchCode, BranchIdentity } from "./EffectPathCodec";
 import { ActionTargetService } from "./ActionTargetService";
@@ -24,8 +27,18 @@ export interface EffectInterruption {
   readonly effectIndex: number;
   readonly effectStepId: string;
   readonly selectionId: string;
-  readonly selectionType?: "unit" | "unitAssignment" | "card" | "option" | "order" | "zoneTop" | "target";
+  readonly selectionType?: "unit" | "unitAssignment" | "card" | "option" | "order" | "unitOrder" | "zoneTop" | "target";
   readonly candidates: any[];
+  /** ユニットを好きな数だけ選ぶときの、数の決まりと、先に選んだもの */
+  readonly unitChoice?: UnitChoice;
+  /** カードを並べる順を選ぶときの、並べたカードを置く所 */
+  readonly lifePosition?: LifePosition;
+  /** 札を探す領域を選ぶときの、探している札と、もう見た領域 */
+  readonly search?: CardSearch;
+  /** 候補のうち、必ず選ぶユニット */
+  readonly requiredUnitIds?: readonly string[];
+  /** カードを選ばなくてもよい */
+  readonly optional?: boolean;
   readonly attackers?: any[];
   readonly requiredCount?: number;
   readonly decisionPlayerKey?: PlayerKey;
@@ -370,32 +383,76 @@ export class EffectInterpreter {
 
         const decisionPlayerKey = this.resolveDecisionPlayerKey(args.decisionPlayer || args.chooser, context);
 
-        // テスト等で targetComponent が明示されている場合は自動束縛
-        if (context.targetComponent) {
+        // 対象を取らないアクションに targetComponent が渡されている場合（テスト等）は、それを選んだことにする
+        if (context.targetComponent && !context.currentAction?.targets?.length) {
           if (!context.selections) context.selections = {};
           context.selections[selectionId] = [context.targetComponent.unitId || context.targetComponent];
           continue;
         }
 
+        // 候補0体の場合はDecisionを発生させず、空配列をバインドして継続。
+        // 選び方は候補が1体ふえるごとに倍になるので、askAtOnce があれば、前から順にその数ずつ分けて聞く
         const candidates = this.findSelectableUnits(args, context, decisionPlayerKey);
-        if (candidates.length === 0) {
-          // 候補0体の場合はDecisionを発生させず、空配列をバインドして継続
-          if (!context.selections) context.selections = {};
-          context.selections[selectionId] = [];
+        const askAtOnce = args.askAtOnce ?? Math.max(candidates.length, 1);
+        const partCount = Math.ceil(candidates.length / askAtOnce);
+        const partId = (part: number) => (partCount === 1 ? selectionId : `${selectionId}#${part + 1}`);
+        const selections = (context.selections ??= {});
+        const chosen: string[] = [];
+        let part = 0;
+        while (part < partCount && selections[partId(part)] !== undefined) chosen.push(...selections[partId(part++)]);
+        if (part >= partCount || (args.max !== undefined && chosen.length >= args.max)) {
+          selections[selectionId] = chosen;
           continue;
         }
 
-        // 候補1体以上が存在する場合は中断してDecisionを要求
+        const start = part * askAtOnce;
+        const asked = candidates.slice(start, start + askAtOnce);
+        const laterCount = candidates.length - start - asked.length;
+        const min = Math.min(args.min ?? 0, candidates.length);
+        const { max } = args;
+        const required = pickRequiredUnits(asked, context.currentAction?.id, selectionId, context.components);
         return {
           interrupted: true,
           effectIndex: i,
           effectStepId: name,
-          selectionId,
+          selectionId: partId(part),
           selectionType: "unit",
-          candidates,
+          candidates: asked,
+          // 数の決まりを書いていない、アタッカーを選ぶときは付けない
+          ...((args.min !== undefined || max !== undefined || args.askAtOnce !== undefined) && {
+            unitChoice: { min, ...(max !== undefined && { max }), chosenUnitIds: chosen, laterCount },
+          }),
+          ...(required.length > 0 && { requiredUnitIds: required.map((unit) => unit.unitId) }),
           decisionPlayerKey,
           effectPath: EffectPathCodec.createTopLevelPath(i),
         };
+      }
+
+      if (name === "selectUnitOrder") {
+        const { id: selectionId, condition } = args;
+        const units = this.findSelectableUnits({ condition }, context);
+        const unitIds: string[] = units.map((u) => u.unitId);
+        const selections = (context.selections ??= {});
+        const order: string[] | undefined = selections[selectionId];
+        if (unitIds.length <= 1) selections[selectionId] = []; // 並べ替えようがないので、聞かない
+        else if (order === undefined || (order.length > 0 && order.length < unitIds.length)) {
+          validatePartialOrder(order ?? [], unitIds);
+          const rest = unitIds.filter((id) => !order?.includes(id));
+          if (rest.length > 1) {
+            return {
+              interrupted: true,
+              effectIndex: i,
+              effectStepId: name,
+              selectionId,
+              selectionType: "unitOrder",
+              candidates: units,
+              decisionPlayerKey: context.playerKey as PlayerKey,
+              effectPath: EffectPathCodec.createTopLevelPath(i),
+            };
+          }
+          selections[selectionId] = [...order!, ...rest];
+        }
+        continue;
       }
 
       if (name === "selectBlockAssignments" || name === "selectUnitAssignments") {
@@ -473,7 +530,8 @@ export class EffectInterpreter {
         const decisionPlayerKey = this.resolveDecisionPlayerKey(decisionPlayerSpec, context);
         const candidates = this.findSelectableCards(args, context, candidatePlayerKey);
 
-        if (candidates.length === 0) {
+        // 「2枚捨ててもよい」は、2枚なければ選べない
+        if (candidates.length === 0 || (args.optional && candidates.length < count)) {
           if (!context.selections) context.selections = {};
           context.selections[selectionId] = [];
           continue;
@@ -487,6 +545,7 @@ export class EffectInterpreter {
           selectionType: "card",
           candidates,
           requiredCount: count,
+          optional: args.optional,
           decisionPlayerKey,
           effectPath: EffectPathCodec.createTopLevelPath(i),
         };
@@ -620,6 +679,54 @@ export class EffectInterpreter {
         };
       }
 
+      if (name === "selectTrump") {
+        const selectionId = args.id;
+        if (context.selections && context.selections[selectionId] !== undefined) continue;
+        const candidates = ActionTargetService.enumerateTrumpsToTurn(
+          args.turnTo, context.state, context.playerKey as PlayerKey, this.abilityEvaluator, context.components
+        );
+        if (candidates.length <= 1) {
+          // 選びようがないときは聞かない。1枚もなければ、続きの命令は何もしない
+          if (!context.selections) context.selections = {};
+          context.selections[selectionId] = candidates[0] ?? null;
+          continue;
+        }
+        return {
+          interrupted: true,
+          effectIndex: i,
+          effectStepId: name,
+          selectionId,
+          selectionType: "target",
+          candidates,
+          decisionPlayerKey: context.playerKey as PlayerKey,
+          effectPath: EffectPathCodec.createTopLevelPath(i),
+        };
+      }
+
+      if (name === "selectRequest") {
+        const selectionId = args.id;
+        if (context.selections && context.selections[selectionId] !== undefined) continue;
+        // 条件の式の targetRequest は、調べている1つずつを指す
+        const matches = (targetRequest: ActionRequest) => this.expressionEvaluator.evaluateCondition(args.condition, { ...context, targetRequest }, this.abilityEvaluator);
+        const candidates = ActionTargetService.enumerateStageRequests(context.state, context.currentRequest?.id, matches, context.playerKey as PlayerKey);
+        if (candidates.length <= 1) {
+          // 選びようがないときは聞かない。1つもなければ、選んだものを使う命令は何もしない
+          if (!context.selections) context.selections = {};
+          context.selections[selectionId] = candidates[0] ?? null;
+          continue;
+        }
+        return {
+          interrupted: true,
+          effectIndex: i,
+          effectStepId: name,
+          selectionId,
+          selectionType: "target",
+          candidates,
+          decisionPlayerKey: context.playerKey as PlayerKey,
+          effectPath: EffectPathCodec.createTopLevelPath(i),
+        };
+      }
+
       if (name === "selectActionTarget") {
         const selectionId = args.id || "replacementTarget";
         if (context.selections && context.selections[selectionId] !== undefined) {
@@ -645,6 +752,7 @@ export class EffectInterpreter {
           {
             targetDefinitionId: args.targetDefinitionId,
             actions: context.actions,
+            viewerPlayerKey: decisionPlayerKey,
           }
         );
 
@@ -754,6 +862,9 @@ export class EffectInterpreter {
       cardPool = Array.isArray(player.rareCards) ? [...player.rareCards] : [];
     }
 
+    // 一番上から何枚かだけを見る（例: 援軍）。見ていない札は、条件に合っていても候補にしない
+    if (args.top !== undefined) cardPool = cardPool.slice(0, args.top);
+
     // 候補カードの絞り込み
     return cardPool.filter((card) => {
       // 1. component (例: character.bulwark) 定義からの判定
@@ -789,71 +900,20 @@ export class EffectInterpreter {
         return false;
       }
 
+      // 4. 対象のユニットと同じスート (例: 修繕)
+      if (condition.sameSuitAsTarget) {
+        const targetSuit = context.targetComponent?.cards?.[0]?.suit;
+        if (!targetSuit || !matchesSuit(card.suit, targetSuit)) return false;
+      }
+
       return true;
     });
   }
 
 
-  /**
-   * 盤面から選択可能なユニット群を抽出します。
-   */
+  /** 盤面から選択可能なユニット群を抽出します。 */
   findSelectableUnits(args: any, context: CommandContext, decisionPlayerKey?: PlayerKey): any[] {
-    const relation = args.relation || "self";
-    const condition = args.condition || {};
-
-    let playerKey: PlayerKey = context.playerKey;
-    if (relation === "decisionPlayer") {
-      playerKey = decisionPlayerKey || context.playerKey;
-    } else if (relation === "opponent") {
-      playerKey = getOpponentPlayerKey(context.playerKey, context.state);
-    } else if (relation === "self") {
-      playerKey = context.playerKey;
-    }
-
-    const player = context.state.players?.[playerKey];
-    if (!player || !player.field) return [];
-
-    return player.field.filter((unit: any) => {
-      // 状態チェック (例: charge)
-      if (condition.state && unit.state !== condition.state) return false;
-
-      // ラベルチェック (例: 攻撃 / attack, 防御 / defense)
-      if (condition.label) {
-        const expectedLabels = Array.isArray(condition.label) ? condition.label : [condition.label];
-        const hasLabel = expectedLabels.some((l: string) =>
-          hasUnitLabel(unit, l, context.components)
-        );
-        if (!hasLabel) return false;
-      }
-
-      // componentType チェック (例: character)
-      if (condition.componentType === "character") {
-        if (!isCharacterComponent(unit, context.components)) {
-          return false;
-        }
-      } else if (condition.componentType) {
-        const compId = unit.componentId || "";
-        const compDef = context.components?.find((c: any) => c.id === compId);
-        const matchType = compDef ? compDef.type === condition.componentType : compId.startsWith(`${condition.componentType}.`);
-        if (!matchType) return false;
-      }
-
-      // 召喚酔いチェック (アタッカー指定時: このターン場に出たキャラクターは <速攻> を持たない限りアタッカー指定不可)
-      // ※ プリセット配置 (enteredFieldBeforeGame === true) のユニットはゲーム開始前配置のため Turn 1 からアタック可能
-      const isAttackerSelection = args.id === "attackers" || condition.canAttack === true;
-      if (isAttackerSelection) {
-        const currentTurn = context.state.turnCount ?? 1;
-        const isPreset = unit.enteredFieldBeforeGame === true || unit.enteredFieldTurn === 0 || unit.enteredTurn === 0;
-        if (!isPreset) {
-          const enteredThisTurn = unit.enteredFieldTurn === currentTurn || (unit.enteredFieldTurn === undefined && unit.enteredTurn === currentTurn);
-          if (enteredThisTurn && !hasHaste(unit, context.components)) {
-            return false;
-          }
-        }
-      }
-
-      return true;
-    });
+    return findSelectableUnits(args, context, decisionPlayerKey);
   }
 
   /**

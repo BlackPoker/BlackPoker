@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { chooseTwistState } from "./twistChoice";
 import * as path from "path";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
 import { RulePackage } from "../../domain/rules/RulePackage";
@@ -176,6 +177,9 @@ describe("Phase 21B.6.2: Decision Reset, Twist LIFO & Up/Down Exposure E2E Tests
       stateVersion: reqPassA2.stateVersion,
       selectedPatternRef: findPassIndex(reqPassA2),
     });
+
+    // Twist を使った Player B が、ドライブ状態を選ぶ
+    step = chooseTwistState(session, "drive");
 
     // 3. Twist 解決後:
     // - soldier-p2-1 が charge -> drive に切り替わる

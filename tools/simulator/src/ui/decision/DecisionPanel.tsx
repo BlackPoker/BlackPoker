@@ -2,13 +2,22 @@ import React, { useState, useMemo, useEffect, useRef } from "react";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { DecisionResponse } from "../../domain/decision/DecisionResponse";
 import { PatternExpander } from "../../engine/decision/PatternExpander";
-import { formatCardDisplay, formatCardList, formatSuitSymbol, formatOfficialSuitSymbol } from "../../engine/rules/cardUtils";
+import { nameSacrificedUnits, PaidCounts, repeatCostMarks } from "../../engine/session/playtest/costNames";
+import { formatCardCode, formatCardDisplay, formatCardList, formatSuitSymbol, formatOfficialSuitSymbol } from "../../engine/rules/cardUtils";
 import { BlockAssignmentEditor } from "./BlockAssignmentEditor";
 import { isBlockAssignmentRequest } from "./blockAssignmentUtils";
 import { AttackerSelectionEditor, buildUnitSetSelectionModel } from "./AttackerSelectionEditor";
+import { cardSearchOf, EffectChoiceNote, isOneUnitRequest, isRequestChoice, isUnitOrderRequest, nameChoiceUnit, nameOwnUnit, nameSearchZone, RequiredFirstNote, UnitOrderProgress } from "./EffectChoiceNote";
 import { BattleRelationPresenter, type UnitBattleDisplayInfo } from "../game/BattleRelationPresenter";
 import { RichCardText } from "../common/RichCardText";
 import { CardView } from "../game/CardView";
+import { findPickableHand, HandCardPicker } from "./HandCardPicker";
+import { withStageNumbers } from "../game/StageTargetPresenter";
+import { describeTrump, isTrumpUnit } from "../game/TrumpPresenter";
+import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
+import { describeDecisionKind } from "./decisionKinds";
+import type { CostPayment, EffectSelection } from "../../domain/decision/DecisionCatalog";
+import type { UnitView } from "../../domain/decision/PlayerObservation";
 
 export interface DecisionPanelDraftState {
   readonly decisionId: string;
@@ -38,8 +47,19 @@ export interface DecisionPanelProps {
   readonly onUndo?: () => void;
   readonly canUndo?: boolean;
   readonly disabled?: boolean;
+  /** 効果で選ぶものが今1つもないアクションの知らせ（EmptyChoice.ts）。盤面が要るので、対戦の画面から渡す */
+  readonly describeEmptyChoice?: (actionId: string, payment?: CostPayment, keyCardIds?: readonly string[]) => string | undefined;
+  /** 対象にするリクエストで決まる、自分が受けるダメージの知らせ（EmptyChoice.ts） */
+  readonly describeSelfDamage?: (actionId: string, targetRequestId?: string) => string | undefined;
 }
 
+/** 一覧で分類を書くアクションの種類。ここにない種類（今までの7形式のもの）は、分類を書かない */
+const ACTION_TYPE_LABELS: Readonly<Record<string, string>> = { trumpOperation: "切札操作", soldierOrigin: "兵士起因" };
+
+function actionTypeLabel(actionId: string): string | undefined {
+  const type = getPresentationRules().actions.find((a) => a.id === actionId)?.type;
+  return type && ACTION_TYPE_LABELS[type];
+}
 
 /**
  * コスト支払い要素の表示用文字列を生成します。
@@ -52,6 +72,7 @@ export function formatCostPaymentDisplay(
     readonly drivenBulwarkUnitIds?: readonly string[];
     readonly sacrificedUnitIds?: readonly string[];
     readonly lifeCount?: number;
+    readonly drivenKeyUnitId?: string;
     readonly summary?: string;
   },
   request: DecisionRequest,
@@ -59,6 +80,13 @@ export function formatCostPaymentDisplay(
 ): string {
   const parts: string[] = [];
   const decisionPlayer = request.observation?.players?.find((p) => p.playerId === request.playerId);
+
+  // 0. キーユニットのドライブ
+  if (costSel.drivenKeyUnitId) {
+    const own = decisionPlayer?.field?.find((u) => u.unitId === costSel.drivenKeyUnitId);
+    const unit = request.catalog.unitSelections.find((u) => u.unitIds[0] === costSel.drivenKeyUnitId);
+    parts.push(`キーユニット ${(own ? nameOwnUnit(own, decisionPlayer!.field) : unit?.displayNames?.[0]) ?? ""} をドライブ`);
+  }
 
   // 1. 手札破棄
   if (costSel.discardedCardIds && costSel.discardedCardIds.length > 0) {
@@ -91,7 +119,15 @@ export function formatCostPaymentDisplay(
   if (parts.length > 0) {
     return parts.join(", ");
   }
-  return costSel.summary || "コストなし";
+  return formatCostSummary(costSel, request) || "コストなし";
+}
+
+/** 依頼に付いているコストの文に、S で墓地へ送るユニットの札を添え、印を払う数だけ並べる（例: "$SS (一般兵 ♡6, 防壁① ♠9 墓地)"）。払う人だけが見るので、防壁の札も書く */
+function formatCostSummary(costSel: (PaidCounts & { readonly summary?: string }) | undefined, request: DecisionRequest): string | undefined {
+  if (!costSel?.summary) return undefined;
+  const field = request.observation?.players?.find((p) => p.playerId === request.playerId)?.field ?? [];
+  const named = costSel.sacrificedUnitIds?.length ? nameSacrificedUnits(costSel.summary, costSel.sacrificedUnitIds, field, true) : costSel.summary;
+  return repeatCostMarks(named, costSel);
 }
 
 export const DecisionPanel: React.FC<DecisionPanelProps> = ({
@@ -109,10 +145,15 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   onUndo,
   canUndo,
   disabled,
+  describeEmptyChoice,
+  describeSelfDamage,
 }) => {
 
   const catalog = request.catalog;
   const patterns = request.patterns;
+  const stageText = (text: string) => withStageNumbers(text, request.observation?.stageRequestRefs);
+  const decisionKind = describeDecisionKind(request);
+  const isChoiceLayout = decisionKind.layout === "choice";
 
   // 同一 decisionId でブレークポイント跨ぎ (1023px <-> 1024px) が発生した場合、draftStateRef から復元
   const matchingDraft =
@@ -146,6 +187,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     matchingDraft?.blockAssignments
   );
   const [isActionListExpanded, setIsActionListExpanded] = useState<boolean>(false);
+  // アクションかキーカードを選んだ回数。同じものを選び直しても、コストの札を初めから選べるようにする
+  const [costPickRound, setCostPickRound] = useState(0);
   const isSubmittedRef = useRef(false);
   const lastDecisionIdRef = useRef(request.decisionId);
   const lastProcessedBoardClickSeqRef = useRef<number>(lastBoardUnitClick?.seq ?? 0);
@@ -236,6 +279,9 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     return Array.from(refs);
   }, [patternsFilteredByAction, catalog.cardSelections]);
 
+  // キーカードを使わない手もあるときだけ、任意
+  const isKeyOptional = patternsFilteredByAction.some((p) => p.keyCardSelectionRef === undefined);
+
   // 3. 選択中アクション + キーカードで絞り込まれたパターン
   const patternsFilteredByKey = useMemo(() => {
     if (availableKeyRefs.length === 0) {
@@ -260,6 +306,9 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     }
     return Array.from(refs);
   }, [patternsFilteredByKey, catalog.costPayments]);
+
+  // キーユニットは、コスト C でドライブするユニット。どれで払うかを選ぶと、キーユニットも決まる
+  const hasKeyUnit = patternsFilteredByKey.some((p) => p.keyUnitSelectionRef !== undefined);
 
   // 4. 選択中アクション + キーカード + コストで絞り込まれたパターン
   const patternsFilteredByCost = useMemo(() => {
@@ -290,6 +339,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   const handleSelectAction = (actRef: number) => {
     setSelectedActionRef(actRef);
     setFirstSelectedCardId(null);
+    setCostPickRound((n) => n + 1);
 
     const acts = patterns.filter((p) => p.actionSelectionRef === actRef);
     const keyRefs = Array.from(
@@ -324,6 +374,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   const handleSelectKey = (keyRef: number | undefined) => {
     const kRef = keyRef !== undefined ? keyRef : null;
     setSelectedKeyRef(kRef);
+    setCostPickRound((n) => n + 1);
 
     const keys = patternsFilteredByAction.filter((p) =>
       kRef === null ? p.keyCardSelectionRef === undefined : p.keyCardSelectionRef === kRef
@@ -344,8 +395,9 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     setSelectedTargetRef(nextTargetRef);
   };
 
-  const handleSelectCost = (costRef: number) => {
+  const handleSelectCost = (costRef: number | null) => {
     setSelectedCostRef(costRef);
+    if (costRef === null) return setSelectedTargetRef(null);
 
     const costs = patternsFilteredByKey.filter((p) => p.costPaymentRef === costRef);
     const targetRefs = Array.from(new Set(costs.map((p) => p.targetSelectionRef).filter((r) => r !== undefined)));
@@ -492,6 +544,16 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     return new Map<string, UnitBattleDisplayInfo>();
   }, [battleRelationMap, request.observation]);
 
+  // 切札（unitId → 観測の切札）。対象に選ぶ切札は、カタログの targetSelection にだけ入っている
+  const trumpUnits = useMemo(
+    () => new Map<string, UnitView>((request.observation?.players ?? []).flatMap((p) => (p.trumps ?? []).map((t) => [t.unitId, t] as const))),
+    [request.observation]
+  );
+  const selectedTrumpId = (eff: EffectSelection): string | undefined => {
+    const unitId = eff.targetSelection?.targetUnitId;
+    return unitId !== undefined && trumpUnits.has(unitId) ? unitId : undefined;
+  };
+
   // EFFECT_RESOLUTION 時のアタッカー・ブロッカー情報の Observation 照合 & 番号マッピング
   // ※ 独自番号ロジックは一切作らず、BattleRelationPresenter / effectiveBattleRelationMap を SSOT として使用。
   // ※ P1/P2 双方の「①」の曖昧性を除去するため、「自分」「相手」の owner-relative プレフィックスを付与。
@@ -516,6 +578,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     const candidateUnitIds = new Set<string>();
     for (const eff of (catalog.effectSelections || [])) {
       if (eff.selectionType === "card") continue;
+      const trumpId = selectedTrumpId(eff);
+      if (trumpId) candidateUnitIds.add(trumpId);
       if (eff.selectedValues) {
         for (const uId of eff.selectedValues) {
           if (allFieldUnits.has(uId) || eff.selectionType === "unit" || eff.selectionType === "target") {
@@ -531,6 +595,12 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           }
         }
       }
+    }
+
+    // ブロックの割り当てが多いとき（ストリーミング方式）は catalog に並ばないので、アタッカーとブロッカーの一覧から集める
+    const { blockAssignmentStreamMeta } = request;
+    if (blockAssignmentStreamMeta && !catalog.effectSelections?.length) {
+      for (const uId of [...blockAssignmentStreamMeta.attackerUnitIds, ...blockAssignmentStreamMeta.candidateBlockerUnitIds]) candidateUnitIds.add(uId);
     }
 
     const NUMBER_BADGES = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫", "⑬", "⑭", "⑮", "⑯"];
@@ -567,13 +637,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         const formatted = unit.cards
           .map((c: any) => {
             if (c.code) {
-              return c.code
-                .replace(/S/g, "♠")
-                .replace(/H/g, "♥")
-                .replace(/D/g, "♦")
-                .replace(/C/g, "♣")
-                .replace(/♡/g, "♥")
-                .replace(/♢/g, "♦");
+              return formatCardCode(c.code);
             }
             if (c.suit) {
               const sym = formatOfficialSuitSymbol(c.suit);
@@ -618,10 +682,11 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     });
 
     return map;
-  }, [catalog.effectSelections, request.observation, request.playerId, effectiveBattleRelationMap]);
+  }, [catalog.effectSelections, request.blockAssignmentStreamMeta, request.observation, request.playerId, effectiveBattleRelationMap, trumpUnits]);
 
   // EFFECT_RESOLUTION 用の人間可読パターンリスト
   const humanReadableEffectPatterns = useMemo(() => {
+    const isAttackerSet = buildUnitSetSelectionModel(request).isUnitSetSelection;
     const rawPatterns = patterns.map((p, idx) => {
       // 順序選択 (p.orderSelectionRef)
       if (p.orderSelectionRef !== undefined && catalog.orderSelections) {
@@ -630,13 +695,26 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           return {
             patternIndex: idx,
             label: ord.summary || "順序選択",
-            selectedValues: ord.orderedIds || [],
+            // 場のユニットの順は1体ずつ選ぶので、盤面のタップで選べるように、この選択肢で足すユニットだけにする
+            selectedValues: isUnitOrderRequest(request) ? ord.orderedIds.slice(-1) : ord.orderedIds || [],
           };
         }
       }
 
       const eff = p.effectSelectionRef !== undefined ? catalog.effectSelections[p.effectSelectionRef] : undefined;
-      if (!eff) return { patternIndex: idx, label: "効果の選択", selectedValues: [] };
+      if (!eff) return { patternIndex: idx, label: p.kind === "PASS" ? "PASS" : "効果の選択", selectedValues: [] };
+
+      // 切札を1枚選ぶ（オープンなど）。伏せてある札は、表にしたときの名前も添える
+      const trumpId = selectedTrumpId(eff);
+      if (trumpId) {
+        const { faceUpName } = describeTrump(trumpUnits.get(trumpId)!);
+        const name = eff.targetSelection?.primaryLabel ?? eff.summary ?? "切札";
+        return {
+          patternIndex: idx,
+          label: `${unitNumberMap.get(trumpId)?.badge ?? ""} ${name}${faceUpName ? `（表にすると ${faceUpName}）` : ""}`.trim(),
+          selectedValues: [trumpId],
+        };
+      }
 
       // 0. カード選択 (selectionType === "card" / 手札破棄等)
       if (eff.selectionType === "card") {
@@ -660,6 +738,14 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           return { patternIndex: idx, label: "なし (0体)", selectedValues: [] };
         }
         const isUnitSelection = eff.selectedValues.some((val: string) => unitNumberMap.has(val));
+        if (isUnitSelection && request.source.type === "EFFECT_RESOLUTION" && request.source.unitChoice) {
+          // 自分のユニットには、持ち主の名前を付けない。自分の伏せた防壁は、札の名前まで出す。印に番号がないので、番号も書かない
+          return { patternIndex: idx, label: eff.selectedValues.map((id) => nameChoiceUnit(request, id)).join(" + "), selectedValues: eff.selectedValues };
+        }
+        if (isUnitSelection && isAttackerSet) {
+          // アタッカーは、一覧と同じ番号と短い名前で書く
+          return { patternIndex: idx, label: eff.selectedValues.map((id) => `${unitNumberMap.get(id)?.badge ?? ""} ${nameChoiceUnit(request, id)}`.trim()).join(" + "), selectedValues: eff.selectedValues };
+        }
         if (isUnitSelection) {
           const unitLabels = eff.selectedValues.map((uId: string) => {
             const info = unitNumberMap.get(uId);
@@ -670,6 +756,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           const label = isSingle && isAttackerSelection ? `${unitLabels[0]} のみ` : unitLabels.join(" + ");
           return { patternIndex: idx, label, selectedValues: eff.selectedValues };
         }
+
+        if (cardSearchOf(request)) return { patternIndex: idx, label: nameSearchZone(request, eff.selectedValues[0]), selectedValues: eff.selectedValues };
 
         // ユニットIDではないオプション選択 (例: ["charge"], ["drive"] 等)
         const optLabel = eff.summary || eff.selectedValues.join(", ");
@@ -695,7 +783,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
 
       return {
         patternIndex: idx,
-        label: eff.summary || "選択肢",
+        label: stageText(eff.summary || "選択肢"),
         selectedValues: [],
       };
     });
@@ -723,7 +811,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         label: `${item.label} [${currentIndex}]`,
       };
     });
-  }, [patterns, catalog, unitNumberMap]);
+  }, [request, patterns, catalog, unitNumberMap, trumpUnits]);
 
   // 盤面クリック選択 (selectedUnitIdsFromBoard / lastBoardUnitClick) との連動
   useEffect(() => {
@@ -766,7 +854,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       return;
     }
 
-    if (request.source?.type === "EFFECT_RESOLUTION") {
+    if (isChoiceLayout) {
       const isBlockAssignment = isBlockAssignmentRequest(request);
       if (isBlockAssignment) {
         // BlockAssignmentEditor 側で処理
@@ -828,14 +916,13 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     selectedEffectPatternRef,
   ]);
 
-  // 盤面マーカー（①, ②）と選択状態の通知 (EFFECT_RESOLUTION および ACTION_REQUEST のユニット対象選択に対応)
+  // 盤面の丸い印と選択状態の通知 (EFFECT_RESOLUTION および ACTION_REQUEST のユニット対象選択に対応)
   useEffect(() => {
     if (!onSelectionMarkersChange) return;
 
     const markers = new Map<string, { badge: string; isSelected: boolean }>();
-    const NUMBER_BADGES = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫", "⑬", "⑭", "⑮", "⑯"];
 
-    if (request.source?.type === "EFFECT_RESOLUTION" || request.source?.type === "ZONE_TOP_SELECTION") {
+    if (isChoiceLayout) {
       const isBlockAssignment = isBlockAssignmentRequest(request);
       if (isBlockAssignment) {
         const assignedBlockerIds = new Set<string>();
@@ -854,24 +941,23 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         const currentSelectedPattern =
           selectedEffectPatternRef !== null ? humanReadableEffectPatterns[selectedEffectPatternRef] : undefined;
         const currentSelectedValues = new Set(currentSelectedPattern?.selectedValues || []);
+        // 番号は、選択肢の一覧にも番号が出る画面だけに付ける。ほかの画面では、選択肢の「防壁①」などの番号と食い違う
+        const isNumbered = !isUnitOrderRequest(request) && !(request.source.type === "EFFECT_RESOLUTION" && request.source.unitChoice);
 
         unitNumberMap.forEach((info, unitId) => {
           markers.set(unitId, {
-            badge: info.badge,
+            badge: isNumbered ? info.badge : "",
             isSelected: currentSelectedValues.has(unitId),
           });
         });
       }
     } else if (request.source?.type === "ACTION_REQUEST" && selectedActionRef !== null && availableTargetRefs.length > 0) {
-      let unitBadgeIdx = 0;
       for (const targetRef of availableTargetRefs) {
         const target = catalog.targetSelections[targetRef];
         if (target?.targetUnitId) {
-          const relInfo = effectiveBattleRelationMap.get(target.targetUnitId);
-          const badge = relInfo?.badge || NUMBER_BADGES[unitBadgeIdx] || `[${unitBadgeIdx + 1}]`;
-          unitBadgeIdx++;
+          // 対象の一覧には番号がないので、番号のない印にする
           markers.set(target.targetUnitId, {
-            badge,
+            badge: "",
             isSelected: selectedTargetRef === targetRef,
           });
         }
@@ -952,9 +1038,18 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   ]);
 
   const selectedAction = selectedActionRef !== null ? catalog.actions[selectedActionRef] : null;
+  const matchedPattern = finalMatchedPatternIndex !== null ? patterns[finalMatchedPatternIndex] : undefined;
+  const emptyChoice = selectedAction && describeEmptyChoice?.(
+    selectedAction.actionId,
+    catalog.costPayments?.[matchedPattern?.costPaymentRef ?? -1],
+    catalog.cardSelections?.[matchedPattern?.keyCardSelectionRef ?? -1]?.cardIds
+  );
   const selectedKey = selectedKeyRef !== null ? catalog.cardSelections[selectedKeyRef] : null;
   const selectedCost = selectedCostRef !== null ? catalog.costPayments[selectedCostRef] : null;
   const selectedTarget = selectedTargetRef !== null ? catalog.targetSelections[selectedTargetRef] : null;
+
+  // 狭い画面では、対象の欄が下に隠れる。決める前に必ず見える所にも、同じ知らせを出す
+  const notice = emptyChoice || (selectedAction && describeSelfDamage?.(selectedAction.actionId, selectedTarget?.targetRequestId));
 
   const needsKeySelection = availableKeyRefs.length > 1 && selectedKeyRef === null;
   const needsCostSelection = availableCostRefs.length > 1 && selectedCostRef === null;
@@ -968,7 +1063,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       return "キーカードを選択してください";
     }
     if (needsCostSelection) {
-      return "コストの支払い方法を選択してください";
+      return hasKeyUnit ? "キーユニットを選択してください" : "コストの支払い方法を選択してください";
     }
     if (needsTargetSelection) {
       return "対象（ターゲット）を選択してください";
@@ -977,7 +1072,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       return "設定完了：決定ボタンまたはEnterで送信できます";
     }
     return "";
-  }, [selectedActionRef, needsKeySelection, needsCostSelection, needsTargetSelection, finalMatchedPatternIndex]);
+  }, [selectedActionRef, needsKeySelection, needsCostSelection, hasKeyUnit, needsTargetSelection, finalMatchedPatternIndex]);
 
   const handleActionSubmit = (autoPass: boolean = false) => {
     if (finalMatchedPatternIndex === null || finalMatchedPatternIndex === -1) return;
@@ -1041,10 +1136,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       }
 
       if (e.key === "Enter") {
-        const isEffectOrZoneTop =
-          request.source?.type === "EFFECT_RESOLUTION" || request.source?.type === "ZONE_TOP_SELECTION";
-
-        if (!isEffectOrZoneTop) {
+        if (!isChoiceLayout) {
           // ACTION_REQUEST
           if (finalMatchedPatternIndex !== null && finalMatchedPatternIndex !== -1) {
             const isImmediate = selectedAction?.speed === "immediate";
@@ -1062,7 +1154,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
             }
           }
         } else {
-          // EFFECT_RESOLUTION / ZONE_TOP_SELECTION
+          // 選択肢を並べて1つ選ぶ画面
           const isBlockAssignment = isBlockAssignmentRequest(request);
           if (isBlockAssignment) {
             if (selectedBlockPatternRef !== null) {
@@ -1105,8 +1197,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     onSubmit,
   ]);
 
-  // EFFECT_RESOLUTION / ZONE_TOP_SELECTION 時の UI
-  if (request.source?.type === "EFFECT_RESOLUTION" || request.source?.type === "ZONE_TOP_SELECTION") {
+  // 選択肢を並べて1つ選ぶ画面（効果の途中の選択、墓地の一番上、知らない種類の判断）
+  if (isChoiceLayout) {
     const isZoneTopSelection = request.source?.type === "ZONE_TOP_SELECTION";
     const isBlockAssignment = isBlockAssignmentRequest(request);
     const isCardSelection = (catalog.effectSelections || []).some(
@@ -1126,16 +1218,45 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         ? buildUnitSetSelectionModel(request)
         : null;
     const isUnitSetSelection = Boolean(unitSetModel?.isUnitSetSelection);
+    const isUnitOrder = isUnitOrderRequest(request);
+    // アタックとブロックは、専用の見出しと並べ方で分かるので、効果の文は出さない
+    const isBattleSelection = isBlockAssignment || (isUnitSetSelection && request.source.type === "EFFECT_RESOLUTION" && !request.source.unitChoice);
+    const isRequestSelection = isRequestChoice(request);
+    const isTrumpSelection = isUnitSelection && [...unitNumberMap.keys()].length > 0 && [...unitNumberMap.keys()].every((id) => trumpUnits.has(id));
 
-    const headerTitle = isZoneTopSelection
-      ? "墓地TOPを選択"
-      : isBlockAssignment
-      ? "ブロッカー指定"
-      : isUnitSelection
-      ? "対象ユニットを選択"
-      : "効果を選択";
+    const headerTitle =
+      decisionKind.title ??
+      (isBlockAssignment
+        ? "ブロッカー指定"
+        : isTrumpSelection
+        ? "切札を選択"
+        : isRequestSelection
+        ? "リクエストを選択"
+        : isUnitOrder
+        ? "並べる順番を選択"
+        : isOneUnitRequest(request)
+        ? "1体を選択"
+        : cardSearchOf(request)
+        ? "見る領域を選択"
+        : isUnitSetSelection
+        ? isBattleSelection ? "アタッカーを選択" : "ユニットを選択"
+        : isUnitSelection
+        ? "対象ユニットを選択"
+        : "効果を選択");
+    // 「Player A の1体を選択」だと、A の場の1体に読める。両方の場から選ぶことがある
+    const headerParticle = headerTitle === "1体を選択" ? " が" : " の";
 
-    const guideLabel = isUnitSelection
+    // 手札から2枚以上を選ぶなら、組の一覧でなく、1枚ずつ選ぶ。答えは、選んだ組の番号のまま
+    const cardOptions = isCardSelection ? humanReadableEffectPatterns.map((hp, ref) => ({ ref, cardIds: hp.selectedValues })) : [];
+    const pickableHand = findPickableHand(request, cardOptions);
+
+    const guideLabel = cardSearchOf(request)
+      ? "見る領域:"
+      : isTrumpSelection
+      ? "切札を選択（盤面をタップまたは下記から選択）:"
+      : isRequestSelection
+      ? "ステージのリクエスト:"
+      : isUnitSelection && !isOneUnitRequest(request)
       ? "対象ユニットを選択（盤面をタップまたは下記から選択）:"
       : "選択肢（盤面をタップまたは下記から選択）:";
 
@@ -1150,10 +1271,10 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         >
           <div>
             <span className="inline-block rounded bg-zinc-950 text-white px-1.5 py-0.2 text-[10px] font-mono font-black uppercase tracking-wider">
-              {isZoneTopSelection ? "ZONE TOP SELECTION" : "EFFECT SELECTION"}
+              {decisionKind.badge}
             </span>
             <h2 className="text-sm font-bold text-zinc-950 mt-0.5 tracking-wide">
-              {request.playerId === "p1" ? "Player A" : "Player B"} の{headerTitle}
+              {request.playerId === "p1" ? "Player A" : "Player B"}{headerParticle}{headerTitle}
             </h2>
           </div>
 
@@ -1175,6 +1296,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           data-testid="decision-panel-scroll-body"
           className="flex-1 min-h-0 overflow-y-auto lg:max-h-[46vh] pr-1"
         >
+          {!isBattleSelection && <EffectChoiceNote request={request} />}
+          {isUnitOrder && <UnitOrderProgress request={request} />}
           {isBlockAssignment ? (
             <BlockAssignmentEditor
               request={request}
@@ -1201,6 +1324,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
               onExactPatternRefChange={setSelectedEffectPatternRef}
               lastBoardUnitClick={lastBoardUnitClick}
             />
+          ) : pickableHand ? (
+            <HandCardPicker key={request.decisionId} cards={pickableHand} options={cardOptions} selectedRef={selectedEffectPatternRef} onChange={setSelectedEffectPatternRef} />
           ) : (
             <div className="space-y-2">
               <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500">
@@ -1249,10 +1374,16 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         >
           {!isBlockAssignment && selectedEffectPatternRef !== null && (
             <div className="pb-1.5 mb-1.5 border-b border-zinc-200 flex items-center justify-between gap-2">
-              <div className="text-xs text-zinc-600 font-mono truncate">
+              <div className="min-w-0 max-h-16 lg:max-h-24 overflow-y-auto text-xs text-zinc-600 font-mono">
                 選択中:{" "}
                 <span className="font-bold text-zinc-950">
-                  <RichCardText text={humanReadableEffectPatterns[selectedEffectPatternRef]?.label || ""} />
+                  {/* 長ければ、選んだものの間で折り返す */}
+                  {(humanReadableEffectPatterns[selectedEffectPatternRef]?.label || "").split(" + ").map((part, i) => (
+                    <React.Fragment key={i}>
+                      {i > 0 && " + "}
+                      <span className="inline-block"><RichCardText text={part} /></span>
+                    </React.Fragment>
+                  ))}
                 </span>
               </div>
               <button
@@ -1278,6 +1409,14 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     );
   }
 
+  // 手札を2枚以上捨てるだけのコスト（DD）も、1枚ずつ選ぶ
+  const costOptions = availableCostRefs.map((ref) => ({ ref, cardIds: catalog.costPayments[ref].discardedCardIds ?? [] }));
+  const isOnlyDiscard = availableCostRefs.every((ref) => {
+    const { drivenBulwarkUnitIds, sacrificedUnitIds, drivenKeyUnitId } = catalog.costPayments[ref];
+    return !drivenBulwarkUnitIds?.length && !sacrificedUnitIds?.length && !drivenKeyUnitId;
+  });
+  const pickableCostHand = isOnlyDiscard ? findPickableHand(request, costOptions) : undefined;
+
   return (
     <div
       data-testid="decision-panel"
@@ -1291,14 +1430,14 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         <div>
           <div className="flex items-center gap-1.5 font-mono">
             <span className="inline-block rounded bg-zinc-100 border border-zinc-300 px-1.5 py-0.2 text-[10px] font-bold uppercase tracking-wider text-zinc-700">
-              DECISION
+              {decisionKind.badge}
             </span>
             <span className="inline-block rounded bg-zinc-50 border border-zinc-200 text-zinc-500 px-1.5 py-0.2 text-[10px] font-bold">
               未リクエスト
             </span>
           </div>
           <h2 className="text-sm font-bold text-zinc-950 mt-0.5 tracking-wide">
-            {request.playerId === "p1" ? "Player A" : "Player B"} の行動選択
+            {request.playerId === "p1" ? "Player A" : "Player B"} の{decisionKind.title}
           </h2>
         </div>
 
@@ -1367,11 +1506,11 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
                   <span className="text-zinc-500">Cost:</span>
                   {selectedCost ? (
                     <span className="font-bold text-zinc-950 bg-white border border-zinc-300 px-1 py-0.5 rounded">
-                      <RichCardText text={selectedCost.summary} />
+                      <RichCardText text={formatCostSummary(selectedCost, request)} />
                     </span>
                   ) : availableCostRefs.length === 1 ? (
                     <span className="font-bold text-zinc-950 bg-white border border-zinc-300 px-1 py-0.5 rounded">
-                      <RichCardText text={catalog.costPayments[availableCostRefs[0]]?.summary || "自動選択"} />
+                      <RichCardText text={formatCostSummary(catalog.costPayments[availableCostRefs[0]], request) || "自動選択"} />
                     </span>
                   ) : (
                     <span className="font-bold text-amber-700 bg-amber-50 border border-amber-300 px-1.5 py-0.5 rounded">
@@ -1387,11 +1526,11 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
                   <span className="text-zinc-500">Target:</span>
                   {selectedTarget ? (
                     <span className="font-bold text-zinc-950 bg-white border border-zinc-300 px-1 py-0.5 rounded">
-                      <RichCardText text={selectedTarget.displayName} />
+                      <RichCardText text={stageText(selectedTarget.displayName)} />
                     </span>
                   ) : availableTargetRefs.length === 1 ? (
                     <span className="font-bold text-zinc-950 bg-white border border-zinc-300 px-1 py-0.5 rounded">
-                      <RichCardText text={catalog.targetSelections[availableTargetRefs[0]]?.displayName || "自動選択"} />
+                      <RichCardText text={stageText(catalog.targetSelections[availableTargetRefs[0]]?.displayName || "自動選択")} />
                     </span>
                   ) : (
                     <span className="font-bold text-amber-700 bg-amber-50 border border-amber-300 px-1.5 py-0.5 rounded">
@@ -1416,6 +1555,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
             )}
           </div>
         )}
+
+        {selectedActionRef === null && <RequiredFirstNote request={request} />}
 
         {/* ステップ1: アクション選択 */}
         <div>
@@ -1491,6 +1632,9 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
                   }`}
                 >
                   <div className="font-bold text-xs font-serif">{act.actionName || act.actionId}</div>
+                  {actionTypeLabel(act.actionId) && (
+                    <div className={`text-[10px] mt-0.5 font-bold ${isSelected ? "text-zinc-200" : "text-zinc-500"}`}>{actionTypeLabel(act.actionId)}</div>
+                  )}
                   <div className={`text-[11px] mt-0.5 font-mono ${isSelected ? "text-zinc-200" : "text-zinc-600"}`}>
                     {act.timing ? `[${act.timing}]` : ""} {act.cost ? `Cost: ${act.cost}` : ""}
                   </div>
@@ -1505,7 +1649,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500">
-                2. キーカード（任意）
+                2. キーカード{isKeyOptional ? "（任意）" : ""}
                 {needsKeySelection && (
                   <span className="text-amber-700 font-bold ml-1.5">[要選択]</span>
                 )}
@@ -1666,32 +1810,36 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         {selectedActionRef !== null && availableCostRefs.length > 0 && (
           <div>
             <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500 mb-1">
-              3. コスト支払い
+              3. {hasKeyUnit ? "キーユニット（ドライブしてコストを払う）" : "コスト支払い"}
               {needsCostSelection && (
                 <span className="text-amber-700 font-bold ml-1.5">[要選択]</span>
               )}
             </label>
-            <div className="grid grid-cols-2 gap-1.5">
-              {availableCostRefs.map((costRef) => {
-                const costSel = catalog.costPayments[costRef];
-                const isSelected = selectedCostRef === costRef;
-                return (
-                  <button
-                    key={costRef}
-                    onClick={() => handleSelectCost(costRef)}
-                    className={`rounded border p-1 sm:p-1.5 text-left transition ${
-                      isSelected
-                        ? "border-zinc-950 bg-zinc-950 text-white shadow ring-1 ring-zinc-950"
-                        : "border-zinc-300 bg-white text-zinc-900 hover:border-zinc-500 hover:bg-zinc-50"
-                    }`}
-                  >
-                    <div className="font-mono font-bold text-xs">
-                      <RichCardText text={costSel ? formatCostPaymentDisplay(costSel, request, battleRelationMap) : ""} />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            {pickableCostHand ? (
+              <HandCardPicker key={`${request.decisionId}-${costPickRound}`} cards={pickableCostHand} options={costOptions} selectedRef={selectedCostRef} onChange={handleSelectCost} />
+            ) : (
+              <div className="grid grid-cols-2 gap-1.5">
+                {availableCostRefs.map((costRef) => {
+                  const costSel = catalog.costPayments[costRef];
+                  const isSelected = selectedCostRef === costRef;
+                  return (
+                    <button
+                      key={costRef}
+                      onClick={() => handleSelectCost(costRef)}
+                      className={`rounded border p-1 sm:p-1.5 text-left transition ${
+                        isSelected
+                          ? "border-zinc-950 bg-zinc-950 text-white shadow ring-1 ring-zinc-950"
+                          : "border-zinc-300 bg-white text-zinc-900 hover:border-zinc-500 hover:bg-zinc-50"
+                      }`}
+                    >
+                      <div className="font-mono font-bold text-xs">
+                        <RichCardText text={costSel ? formatCostPaymentDisplay(costSel, request, battleRelationMap) : ""} />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -1708,6 +1856,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
               {availableTargetRefs.map((targetRef) => {
                 const target = catalog.targetSelections[targetRef];
                 const isSelected = selectedTargetRef === targetRef;
+                const selfDamage = selectedAction && describeSelfDamage?.(selectedAction.actionId, target?.targetRequestId);
                 return (
                   <button
                     key={targetRef}
@@ -1727,7 +1876,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
                   >
                     <div className="flex items-center justify-between w-full">
                       <span className="font-bold text-xs leading-snug">
-                        <RichCardText text={target?.primaryLabel || target?.displayName || ""} />
+                        <RichCardText text={stageText(target?.primaryLabel || target?.displayName || "")} />
                       </span>
                       {isSelected && (
                         <span className="text-[9px] font-mono font-bold px-1 rounded bg-zinc-950 text-white shrink-0 ml-1">
@@ -1741,9 +1890,10 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
                           isSelected ? "text-zinc-700 font-medium" : "text-zinc-500"
                         }`}
                       >
-                        <RichCardText text={target.secondaryLabel} />
+                        <RichCardText text={stageText(target.secondaryLabel)} />
                       </span>
                     )}
+                    {selfDamage && <span className="text-[10px] font-bold leading-tight mt-0.5">{selfDamage}</span>}
                   </button>
                 );
               })}
@@ -1757,6 +1907,11 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         data-testid="decision-panel-sticky-footer"
         className="shrink-0 sticky bottom-0 z-10 bg-white pt-1.5 mt-1.5 border-t border-zinc-200"
       >
+        {notice && (
+          <p role="status" className="mb-1.5 px-2 py-1.5 rounded border border-amber-300 bg-amber-50 text-[11px] font-bold text-amber-950 leading-snug">
+            {notice}
+          </p>
+        )}
         <div className="pb-1.5 mb-1.5 border-b border-zinc-200 flex flex-col sm:flex-row gap-1.5">
           {selectedAction?.speed === "immediate" ? (
             <button

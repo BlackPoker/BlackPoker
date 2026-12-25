@@ -1,5 +1,6 @@
 import type { EffectInterpreter } from "./EffectInterpreter";
 import { ActionDefinition } from "../../domain/rules/RulePackage";
+import { iterateZoneCards } from "../../domain/rules/PlayerZones";
 import { getOpponentPlayerKey, findUnitOwnerPlayerKey, resolveEffectPlayerKey } from "./playerUtils";
 import {
   isSoldierType,
@@ -11,14 +12,15 @@ import {
   matchesUnitCondition,
   resolveComponentForUnit,
 } from "./characterUtils";
-import { CommandHandler, finalizeRequestKeyCards, cancelStageRequest } from "./CommandRegistry";
+import { CommandContext, CommandHandler, finalizeRequestKeyCards, cancelStageRequest } from "./CommandRegistry";
 import { validateCompleteOrder, validatePartialOrder } from "./OrderSelectionValidator";
 import { findPhysicalCardInGrave, removePhysicalCardFromGrave, isCardLike, isDirectCard, hasUnitWrapperProperty } from "./graveCardUtils";
-import { moveUnitToGraveyard, moveUnitToHand, resolveUniqueFieldUnitById } from "./unitMovementUtils";
+import { announceUnitsMovedToGrave, moveUnitToGraveyard, moveUnitToHand, resolveUniqueFieldUnitById } from "./unitMovementUtils";
+import { getRequestKeyCards } from "./keyCardUtils";
 import { GraveTopCoordinator } from "./GraveTopCoordinator";
 import { TargetSelection } from "../../domain/decision/DecisionCatalog";
 import { ActionTargetService } from "./ActionTargetService";
-import { CharacterTransformService } from "./CharacterTransformService";
+import { CharacterTransformOptions, CharacterTransformService } from "./CharacterTransformService";
 import { ZoneCardResolver } from "./ZoneCardResolver";
 
 
@@ -29,6 +31,9 @@ import { calculateDamageJudge, applyDamageJudgeResult, cleanupTransientBattleSta
 import { isCardInGameZones, isSamePrintedCard, isCanonicalPrintedCard, isJokerCard, rankToValue } from "./cardUtils";
 import { deriveRuntimeShuffleSeed, shuffleDeterministic } from "../random/DeterministicShuffle";
 import { SeededRandom } from "../random/RandomSource";
+import { createUnitId } from "./unitIds";
+import { announceHandDiscard } from "./handDiscard";
+import { findRequestKeyUnit } from "./keyUnitUtils";
 
 
 /**
@@ -81,9 +86,8 @@ export function createFogHandler(
       }
     }
 
-    const cardIdPart = keyCards.length > 0 ? `-${keyCards.map((c) => c.id).join("_")}` : "";
     const newFog = {
-      fogId: `fog-${context.playerKey}-${component}${cardIdPart}-${context.state.stateVersion || 1}`,
+      fogId: createUnitId(context.state, context.playerKey, "fog"),
       componentId: component,
       card: keyCards[0], // 互換性のため代表カード
       cards: keyCards,   // 複数キーカード
@@ -101,26 +105,25 @@ export function createFogHandler(
  * SSOT: labels / kind はコンポーネント定義（ComponentDefinition）を正とします。
  */
 export function buildFieldUnitFromComponent(params: {
+  /** 対戦の中で作るときは、createUnitId で作って必ず渡す（省けるのは、試験でユニットを1つだけ作るとき） */
+  unitId?: string;
   componentId: string;
   playerKey: string;
   card?: any;
   face?: "up" | "down" | string;
   state?: "charge" | "drive" | string;
   components?: readonly any[];
-  stateVersion?: number;
   turnCount?: number;
-  disambiguator?: string | number;
 }): any {
   const {
     componentId,
     playerKey,
+    unitId = `unit-${playerKey}-${componentId}`,
     card,
     face = "up",
     state = "charge",
     components,
-    stateVersion = 1,
     turnCount = 1,
-    disambiguator,
   } = params;
 
   // コンポーネント定義から kind, labels を動的に解決
@@ -129,10 +132,6 @@ export function buildFieldUnitFromComponent(params: {
   // labels は Component Definition を SSOT とする
   const rawLabels = compDef?.properties?.labels || compDef?.display?.labels;
   const labels = Array.isArray(rawLabels) ? [...rawLabels] : ["攻撃", "防御"];
-
-  const cardIdPart = card?.id ? `-${card.id}` : "";
-  const disamPart = disambiguator !== undefined ? `-${disambiguator}` : "";
-  const unitId = `unit-${playerKey}-${componentId}${cardIdPart}${disamPart}-${stateVersion}`;
 
   return {
     unitId,
@@ -176,8 +175,8 @@ export function summonUnitHandler(effectInterpreter?: EffectInterpreter): Comman
       unitCard = context.keyCard;
     } else if (context.keyCards && context.keyCards.length > 0) {
       unitCard = context.keyCards[0];
-    } else if (context.currentRequest?.keyCards && context.currentRequest.keyCards.length > 0) {
-      unitCard = context.currentRequest.keyCards[0];
+    } else if (context.currentRequest) {
+      unitCard = getRequestKeyCards(context.currentRequest)[0];
     }
 
     // card が指定されているにもかかわらずカードが解決できない場合は、cards: [] の空ユニット生成を阻止
@@ -203,19 +202,19 @@ export function summonUnitHandler(effectInterpreter?: EffectInterpreter): Comman
     }
 
     const newUnit = buildFieldUnitFromComponent({
+      unitId: createUnitId(context.state, context.playerKey),
       componentId: targetComponent,
       playerKey: context.playerKey,
       card: unitCard,
       face: face || "up",
       state: state || "charge",
       components: context.components,
-      stateVersion: context.state.stateVersion || 1,
       turnCount: context.state.turnCount ?? 1,
     });
 
     // 召喚元ゾーンの特定 (canonical fromZone: currentRequest.keyCards に存在する場合のみ "request"、それ以外は "hand")
     let fromZone: string = "hand";
-    if (context.currentRequest?.keyCards?.some((c: any) => c.id === unitCard?.id)) {
+    if (context.currentRequest && getRequestKeyCards(context.currentRequest).some((c: any) => c.id === unitCard?.id)) {
       fromZone = "request";
     }
 
@@ -339,15 +338,14 @@ export function deployTopCardsAsUnitsHandler(effectInterpreter: EffectInterprete
       if (!card) break;
 
       const newUnit = buildFieldUnitFromComponent({
+        unitId: createUnitId(context.state, targetPlayerKey),
         componentId: component,
         playerKey: targetPlayerKey,
         card,
         face,
         state,
         components: context.components,
-        stateVersion: context.state.stateVersion || 1,
         turnCount: context.state.turnCount ?? 1,
-        disambiguator: i,
       });
 
       targetPlayer.field.push(newUnit);
@@ -375,7 +373,7 @@ export function deployTopCardsAsUnitsHandler(effectInterpreter: EffectInterprete
 }
 
 /**
- * deploySelectedCardsAsUnits: 効果で選択されたカード（例: 墓地物理カード）を
+ * deploySelectedCardsAsUnits: 効果で選択されたカード（墓地かライフの物理カード）を
  * 指定コンポーネント（character.soldier 等）のユニットとしてフィールドへ配置する。
  */
 export function deploySelectedCardsAsUnitsHandler(effectInterpreter: EffectInterpreter): CommandHandler {
@@ -418,7 +416,7 @@ export function deploySelectedCardsAsUnitsHandler(effectInterpreter: EffectInter
     }
 
     const fromZone = args.fromZone || "grave";
-    if (fromZone !== "grave") {
+    if (fromZone !== "grave" && fromZone !== "life") {
       throw new Error(`deploySelectedCardsAsUnits: 未対応の fromZone です: '${fromZone}'`);
     }
 
@@ -429,8 +427,8 @@ export function deploySelectedCardsAsUnitsHandler(effectInterpreter: EffectInter
     if (!Array.isArray(targetPlayer.field)) {
       throw new Error("deploySelectedCardsAsUnits: 対象プレイヤーのフィールド領域が不正です (field missing or not array)");
     }
-    if (!Array.isArray(targetPlayer.grave)) {
-      throw new Error("deploySelectedCardsAsUnits: 対象プレイヤーの墓地領域が不正です (grave missing or not array)");
+    if (!Array.isArray(targetPlayer[fromZone])) {
+      throw new Error(`deploySelectedCardsAsUnits: 対象プレイヤーの領域が不正です (${fromZone} missing or not array)`);
     }
 
     const rawSelection = context.selections?.[selectionId];
@@ -459,15 +457,16 @@ export function deploySelectedCardsAsUnitsHandler(effectInterpreter: EffectInter
       return;
     }
 
-    // 存在確認およびコンポーネント解決・事前検証 (全カードが墓地に実在し、Unit Condition を満たすことを確認)
-    // 墓地操作（removeCardFromGrave）前に全件検証し、失敗時は墓地を一切変更しない (all-or-nothing fail-closed)
+    // 存在確認およびコンポーネント解決・事前検証 (全カードが出す前の場所に実在し、Unit Condition を満たすことを確認)
+    // 札を抜く前に全件検証し、失敗時は何も変更しない (all-or-nothing fail-closed)
     const deploymentPlans: { card: any; compDef: any }[] = [];
     for (const cardId of selectedCardIds) {
-      const location = findPhysicalCardInGrave(targetPlayer.grave, cardId);
-      if (!location) {
-        throw new Error(`deploySelectedCardsAsUnits: 選択されたカード (${cardId}) が墓地に存在しません (stale selection fail-closed)`);
+      const card = fromZone === "grave"
+        ? findPhysicalCardInGrave(targetPlayer.grave, cardId)?.card
+        : ZoneCardResolver.resolveCanonicalCardById(targetPlayer.life, cardId, "life");
+      if (!card) {
+        throw new Error(`deploySelectedCardsAsUnits: 選択されたカード (${cardId}) が${fromZone === "life" ? "ライフ" : "墓地"}に存在しません (stale selection fail-closed)`);
       }
-      const card = location.card;
       let targetCompDef: any;
       if (explicitCompDef !== undefined) {
         targetCompDef = explicitCompDef;
@@ -501,34 +500,29 @@ export function deploySelectedCardsAsUnitsHandler(effectInterpreter: EffectInter
     for (let i = 0; i < deploymentPlans.length; i++) {
       const { card, compDef: unitCompDef } = deploymentPlans[i];
       const cardId = card.id;
-      const removedCard = GraveTopCoordinator.removeCardFromGrave(
-        targetPlayer,
-        cardId,
-        context.state,
-        targetPlayerKey,
-        context.logRecorder
-      );
+      const removedCard = fromZone === "grave"
+        ? GraveTopCoordinator.removeCardFromGrave(targetPlayer, cardId, context.state, targetPlayerKey, context.logRecorder)
+        : ZoneCardResolver.removeCanonicalCardById(targetPlayer.life, cardId, "life");
 
       const newUnit = buildFieldUnitFromComponent({
+        unitId: createUnitId(context.state, targetPlayerKey),
         componentId: unitCompDef.id,
         playerKey: targetPlayerKey,
         card: removedCard,
         face,
         state,
         components: context.components,
-        stateVersion: context.state.stateVersion || 1,
         turnCount: context.state.turnCount ?? 1,
-        disambiguator: i,
       });
 
       targetPlayer.field.push(newUnit);
 
-      // cardMoved イベントを発行 (from: grave, to: field)
+      // cardMoved イベントを発行 (from: grave か life, to: field)
       const event = {
         type: "cardMoved",
         payload: {
           card: removedCard,
-          fromZone: "grave",
+          fromZone,
           toZone: "field",
           playerKey: targetPlayerKey,
           targetUnitId: newUnit.unitId,
@@ -656,7 +650,10 @@ export function removeFogHandler(): CommandHandler {
 export function moveToGraveyardHandler(effectInterpreter: EffectInterpreter): CommandHandler {
   return (args, context) => {
     const { target, resultId } = args;
-    const targetUnit = target === "target" ? context.targetComponent : null;
+    if (target !== "target") {
+      throw new Error(`moveToGraveyard: 未対応の target です: ${JSON.stringify(target)} (fail-closed)`);
+    }
+    const targetUnit = context.targetComponent;
     if (!targetUnit) {
       if (resultId && typeof resultId === "string") {
         if (!context.results) context.results = {};
@@ -730,6 +727,7 @@ export function moveToGraveyardHandler(effectInterpreter: EffectInterpreter): Co
         effectInterpreter.dispatchEvent(event, context);
       }
     }
+    announceUnitsMovedToGrave([targetUnit], ownerPlayerKey, effectInterpreter, context);
   };
 }
 
@@ -793,19 +791,20 @@ export function drawFromLifeHandler(
 }
 
 /**
- * discardCards: 指定されたカード群（手札等）を墓地へ送る
+ * discardCards: 指定されたカード群（手札等。all なら手札全部）を墓地へ送る。resultId を書くと、1枚でも捨てたかを残す
  */
 export function discardCardsHandler(
   expressionEvaluator: ExpressionEvaluator,
   effectInterpreter: EffectInterpreter
 ): CommandHandler {
   return (args, context) => {
-    const { player: targetPlayer = "self", cards, cause = "action" } = args;
+    const { player: targetPlayer = "self", cards, cause = "action", resultId } = args;
+    if (resultId) (context.results ??= {})[resultId] = false;
     const playerKey = resolveEffectPlayerKey(targetPlayer, context);
     const player = context.state.players[playerKey];
     if (!player || !Array.isArray(player.hand)) return;
 
-    const resolvedCardIds: string[] = expressionEvaluator.resolveBindingValue(cards, context) || [];
+    const resolvedCardIds: string[] = cards === "all" ? player.hand.map((c: any) => c.id) : expressionEvaluator.resolveBindingValue(cards, context) || [];
     // Rule 5.4.4: 選択結果が空配列 [] (例: 空手札での選択スキップ) の場合は正常 No-op
     if (Array.isArray(resolvedCardIds) && resolvedCardIds.length === 0) {
       return;
@@ -858,14 +857,11 @@ export function discardCardsHandler(
         },
         context
       );
-      GraveTopCoordinator.addCardToGrave(
-        player,
-        card,
-        context.state,
-        playerKey,
-        context.logRecorder
-      );
     }
+    // 同時に墓地へ移す（2枚以上なら、持ち主が一番上を選ぶ）
+    GraveTopCoordinator.addCardsBatchToGrave(player, discarded, context.state, playerKey, context.logRecorder);
+    announceHandDiscard(effectInterpreter, context, playerKey, discarded.length, { type: "effect", actionId: context.currentAction?.id });
+    if (resultId) context.results![resultId] = true;
   };
 }
 
@@ -873,12 +869,13 @@ export function discardCardsHandler(
  * setAllUnitState: 指定領域のすべてのユニットの状態 (state: charge / drive) を一括更新
  */
 export function setAllUnitStateHandler(
-  expressionEvaluator: ExpressionEvaluator,
+  abilityEvaluator: AbilityEvaluator,
   effectInterpreter: EffectInterpreter
 ): CommandHandler {
   return (args, context) => {
     const { relation = "self", zone = "field", componentType = "character", state: targetState } = args;
     if (!targetState) return;
+    if (abilityEvaluator.isStateChangePrevented(targetState, context)) return;
 
     let targetPlayerKey = context.playerKey;
     if (relation === "opponent") {
@@ -924,12 +921,32 @@ export function setAllUnitStateHandler(
 }
 
 /**
- * takeUntilLegacyCard: Joker,A,J,Q,Kが出るまでライフをめくる
+ * takeUntilLegacyCard: Joker,A,J,Q,Kが出るまでライフをめくる (1枚ずつ移し、1枚ごとに cardMoved イベントを発行)
  */
-export function takeUntilLegacyCardHandler(): CommandHandler {
+export function takeUntilLegacyCardHandler(effectInterpreter?: EffectInterpreter): CommandHandler {
   return (args, context) => {
     const player = context.state.players[context.playerKey];
     if (!player) throw new Error(`プレイヤーが見つかりません: ${context.playerKey}`);
+
+    const notifyMoved = (card: any, toZone: "grave" | "hand") =>
+      effectInterpreter?.dispatchEvent(
+        {
+          type: "cardMoved",
+          payload: {
+            card,
+            fromZone: "life",
+            toZone,
+            playerKey: context.playerKey,
+            cause: {
+              type: "effect",
+              command: "takeUntilLegacyCard",
+              actionId: context.currentAction?.id || context.currentRequest?.actionId,
+              requestId: context.currentRequest?.id,
+            },
+          },
+        },
+        context
+      );
 
     const legacyRanks = ["Joker", "A", "J", "Q", "K"];
 
@@ -951,40 +968,12 @@ export function takeUntilLegacyCardHandler(): CommandHandler {
       if (legacyRanks.includes(card.rank)) {
         // Joker,A,J,Q,K が出たら手札に加えて終了
         player.hand.push(card);
+        notifyMoved(card, "hand");
         break;
       } else {
         // 違えば墓地に送る
         const unit = {
-          unitId: (() => {
-            const existing = new Set<string>();
-            const players = context.state?.players || {};
-            for (const pKey of Object.keys(players)) {
-              const p = players[pKey];
-              if (!p) continue;
-              for (const u of p.field || []) {
-                if (u && typeof u.unitId === "string") existing.add(u.unitId);
-              }
-              for (const u of p.grave || []) {
-                if (u && typeof u.unitId === "string") existing.add(u.unitId);
-              }
-              for (const u of p.trumps || []) {
-                if (u && typeof u.unitId === "string") existing.add(u.unitId);
-              }
-            }
-            const requestId =
-              context.currentRequest?.id ||
-              (context.currentRequest as any)?.requestId ||
-              `seq-${context.state?.nextRequestSeq ?? 0}`;
-            const stateVer = context.state?.stateVersion ?? context.state?.version ?? 1;
-            const baseId = `unit-grave-${context.playerKey}-${requestId}-v${stateVer}-${card.id}`;
-            let candidate = baseId;
-            let dup = 2;
-            while (existing.has(candidate)) {
-              candidate = `${baseId}#${dup}`;
-              dup++;
-            }
-            return candidate;
-          })(),
+          unitId: createUnitId(context.state, context.playerKey),
           kind: "一般兵",
           cards: [card],
           labels: []
@@ -996,6 +985,7 @@ export function takeUntilLegacyCardHandler(): CommandHandler {
           context.playerKey,
           context.logRecorder
         );
+        notifyMoved(card, "grave");
       }
     }
   };
@@ -1010,35 +1000,31 @@ export function dealDamageHandler(
   effectInterpreter: EffectInterpreter
 ): CommandHandler {
   return (args, context) => {
-    const { target, amount } = args;
+    const { target, amount, times = 1 } = args;
     const player = context.state.players[context.playerKey];
     if (!player) throw new Error(`プレイヤーが見つかりません: ${context.playerKey}`);
 
-    // 対象プレイヤーのキーを解決
-    let targetPlayerKey = "";
-    if (target) {
-      const resolvedTarget = expressionEvaluator.resolveBindingValue(target, context);
-      if (typeof resolvedTarget === "string") {
-        if (resolvedTarget === "targetPlayer" && context.targetPlayerKey) {
-          targetPlayerKey = context.targetPlayerKey;
-        } else if (context.state.players?.[resolvedTarget]) {
-          targetPlayerKey = resolvedTarget;
-        }
-      }
+    // 対象プレイヤーのキーを解決（知らない言葉や書き忘れを、対戦相手と読まない）
+    const resolvedTarget = expressionEvaluator.resolveBindingValue(target, context);
+    if (typeof resolvedTarget !== "string" || resolvedTarget === "") {
+      throw new Error(`dealDamage: target のプレイヤーが決まりません: ${JSON.stringify(target)} (fail-closed)`);
     }
-    if (!targetPlayerKey) {
-      targetPlayerKey = context.targetPlayerKey || (context.playerKey === "p1" ? "p2" : "p1");
-    }
+    const targetPlayerKey = resolveEffectPlayerKey(resolvedTarget, context);
 
     const damageContext = { ...context, targetPlayerKey };
 
-    // 要塞などのダメージ無効化常在能力の適用チェック
-    if (abilityEvaluator.shouldPreventDamage(damageContext)) {
-      return;
-    }
+    // 要塞など、効果のダメージを受けない能力。効果を発揮する直前に決めたもの（resolveRequest）を使う
+    const { currentRequest } = context;
+    const isPrevented = currentRequest
+      ? currentRequest.damagePreventedFor?.includes(targetPlayerKey)
+      : abilityEvaluator.shouldPreventDamage(damageContext);
+    if (isPrevented) return;
 
-    const resolvedAmount = expressionEvaluator.resolveBindingValue(amount, damageContext);
-    if (typeof resolvedAmount !== "number" || resolvedAmount <= 0) {
+    const resolvedAmount = expressionEvaluator.resolveBindingValue(amount, damageContext) * times;
+    if (typeof resolvedAmount !== "number" || Number.isNaN(resolvedAmount)) {
+      throw new Error(`dealDamage: amount が数ではありません: ${JSON.stringify(amount)} (fail-closed)`);
+    }
+    if (resolvedAmount <= 0) {
       return;
     }
 
@@ -1077,7 +1063,8 @@ export function dealDamageHandler(
 }
 
 /**
- * cancelRequest: 指定されたリクエストをキャンセルし、ステージから即座に取り除く
+ * cancelRequest: 指定されたリクエスト（対象、または selectRequest で選んだもの）をキャンセルし、ステージから即座に取り除く。
+ * 選ぶものがなかったとき（null）は、何もしない
  */
 export function cancelRequestHandler(
   expressionEvaluator: ExpressionEvaluator,
@@ -1085,7 +1072,9 @@ export function cancelRequestHandler(
 ): CommandHandler {
   return (args, context) => {
     const { target } = args;
-    const requestId = expressionEvaluator.resolveBindingValue(target, context);
+    const value = expressionEvaluator.resolveBindingValue(target, context);
+    if (value === null) return;
+    const requestId = typeof value === "object" ? value.targetRequestId : value;
     if (!requestId) {
       throw new Error("キャンセル対象のリクエストIDが解決できません。");
     }
@@ -1673,6 +1662,8 @@ function resolveMoveSourceZone(player: any, zones: readonly string[], cardRef: a
 /**
  * moveCard: カードのゾーン間移動
  * from に配列を指定すると、選択したカードがあるゾーンから移動します (例: パック開封の [pack, rare])。
+ * ライフへ移すときは、position で一番上か一番下か（省くと一番下）を決めます (例: 先読み)。
+ * fromPosition: top と書くと、カードを選ばずに、ライフの一番上の1枚を動かします。なければ何もしません (例: 援軍の残りの1枚)。
  */
 export function moveCardHandler(effectInterpreter?: EffectInterpreter): CommandHandler {
   return (args, context) => {
@@ -1684,6 +1675,10 @@ export function moveCardHandler(effectInterpreter?: EffectInterpreter): CommandH
     if (!player) throw new Error(`プレイヤーが見つかりません: ${playerKey}`);
 
     let cardToMove = resolveSelectionCard(args.card ?? args.target, context.selections);
+    if (args.fromPosition === "top" && args.from === "life" && cardToMove === undefined) {
+      cardToMove = player.life?.[0];
+      if (!cardToMove) return;
+    }
 
     let fromZone = args.from;
     if (Array.isArray(fromZone)) {
@@ -1813,7 +1808,8 @@ export function moveCardHandler(effectInterpreter?: EffectInterpreter): CommandH
       throw new Error(`moveCard: 未対応の移動先ゾーンです (${toZone})`);
     }
 
-    destCards.push(actualCard);
+    if (toZone === "life" && args.position === "top") destCards.unshift(actualCard);
+    else destCards.push(actualCard);
     if (toZone === "pack" && player.pack) {
       player.pack.count = player.pack.cards?.length ?? 0;
     }
@@ -1827,6 +1823,7 @@ export function moveCardHandler(effectInterpreter?: EffectInterpreter): CommandH
             fromZone,
             toZone,
             playerKey,
+            ...(toZone === "life" && args.position && { lifePosition: args.position }),
             cause: {
               type: "effect",
               actionId: context.currentAction?.id || context.currentRequest?.actionId,
@@ -1903,44 +1900,14 @@ export function revealCardHandler(effectInterpreter?: EffectInterpreter): Comman
         throw new Error(`revealCard: 公開対象のカードIDが不正です (fail-closed)`);
       }
       actualCard = ZoneCardResolver.resolveCanonicalCardById(player.life, cardId, "life");
-    } else if (typeof cardToReveal === "string") {
-      if (player) {
-        // Generic zone resolver for known zones (life, pack, rare, hand, grave)
-        const inPack = Array.isArray(player.pack?.cards) ? player.pack.cards.find((c: any) => c?.id === cardToReveal) : undefined;
-        const inRare = Array.isArray(player.rareCards) ? player.rareCards.find((c: any) => c?.id === cardToReveal) : undefined;
-        const inHand = Array.isArray(player.hand) ? player.hand.find((c: any) => c?.id === cardToReveal) : undefined;
-        const inLife = Array.isArray(player.life) ? player.life.find((c: any) => c?.id === cardToReveal) : undefined;
-        let inGraveLoc: any = undefined;
-        if (!inPack && !inRare && !inHand && !inLife && Array.isArray(player.grave) && typeof cardId === "string" && cardId) {
-          inGraveLoc = findPhysicalCardInGrave(player.grave, cardId);
-        }
-
-        actualCard = inPack || inRare || inHand || inLife || inGraveLoc?.card || { id: cardToReveal };
-        if (!detectedSourceZone) {
-          if (inLife) detectedSourceZone = "life";
-          else if (inPack) detectedSourceZone = "pack";
-          else if (inRare) detectedSourceZone = "rare";
-          else if (inHand) detectedSourceZone = "hand";
-          else if (inGraveLoc) detectedSourceZone = "grave";
-        }
-      }
-    } else if (typeof cardToReveal === "object" && cardToReveal !== null) {
-      if (!detectedSourceZone && player) {
-        if (Array.isArray(player.life) && player.life.some((c: any) => c?.id === cardToReveal.id)) {
-          detectedSourceZone = "life";
-        } else if (Array.isArray(player.pack?.cards) && player.pack.cards.some((c: any) => c?.id === cardToReveal.id)) {
-          detectedSourceZone = "pack";
-        } else if (Array.isArray(player.rareCards) && player.rareCards.some((c: any) => c?.id === cardToReveal.id)) {
-          detectedSourceZone = "rare";
-        } else if (Array.isArray(player.hand) && player.hand.some((c: any) => c?.id === cardToReveal.id)) {
-          detectedSourceZone = "hand";
-        } else if (Array.isArray(player.grave) && typeof cardId === "string" && cardId) {
-          const inGraveLoc = findPhysicalCardInGrave(player.grave, cardId);
-          if (inGraveLoc) {
-            detectedSourceZone = "grave";
-            actualCard = inGraveLoc.card;
-          }
-        }
+    } else if (player) {
+      // 場所の指定がなければ、全部の置き場から探す
+      const found = [...iterateZoneCards(player)].find(({ card }) => card.id === cardId);
+      if (found) {
+        actualCard = found.card;
+        detectedSourceZone = detectedSourceZone || found.zone.yaml;
+      } else if (typeof cardToReveal === "string") {
+        actualCard = { id: cardToReveal };
       }
     }
 
@@ -1981,37 +1948,37 @@ export function shuffleZoneHandler(effectInterpreter?: EffectInterpreter): Comma
       throw new Error(`shuffleZone: プレイヤー '${playerKey}' のライフ配列が存在しません`);
     }
 
-    const matchSeed = context.matchSeed;
-    if (matchSeed === undefined || typeof matchSeed !== "number" || isNaN(matchSeed)) {
-      throw new Error("shuffleZone: matchSeed is required for deterministic shuffle but was undefined. Fallback is prohibited.");
-    }
-
-    // 決定論的シャッフルカウンタの更新
-    const counter = (context.state.runtimeShuffleCount = (context.state.runtimeShuffleCount || 0) + 1);
-    const shuffleSeed = deriveRuntimeShuffleSeed(matchSeed, counter);
-    const rng = new SeededRandom(shuffleSeed);
-
-    player.life = shuffleDeterministic(player.life, rng);
-
-    if (effectInterpreter) {
-      effectInterpreter.dispatchEvent(
-        {
-          type: "zoneShuffled",
-          payload: {
-            playerKey,
-            zone: "life",
-            cardCount: player.life.length,
-            cause: {
-              type: "effect",
-              actionId: context.currentAction?.id || context.currentRequest?.actionId,
-              requestId: context.currentRequest?.id,
-            },
-          },
-        },
-        context
-      );
-    }
+    shuffleZoneCards(playerKey, "life", context, effectInterpreter);
   };
+}
+
+/** ライフかパックを、対戦のシード値から決まる順にシャッフルする。パックを開けたかどうかは変えない */
+export function shuffleZoneCards(playerKey: string, zone: "life" | "pack", context: CommandContext, effectInterpreter?: EffectInterpreter): void {
+  const { state, matchSeed } = context;
+  if (typeof matchSeed !== "number" || isNaN(matchSeed)) {
+    throw new Error("shuffleZone: matchSeed is required for deterministic shuffle but was undefined. Fallback is prohibited.");
+  }
+
+  // 決定論的シャッフルカウンタの更新
+  const counter = (state.runtimeShuffleCount = (state.runtimeShuffleCount || 0) + 1);
+  const rng = new SeededRandom(deriveRuntimeShuffleSeed(matchSeed, counter));
+  const player = state.players[playerKey];
+  const cards = shuffleDeterministic<any>(zone === "life" ? player.life : player.pack.cards, rng);
+  if (zone === "life") player.life = cards;
+  else player.pack.cards = cards;
+
+  effectInterpreter?.dispatchEvent(
+    {
+      type: "zoneShuffled",
+      payload: {
+        playerKey,
+        zone,
+        cardCount: cards.length,
+        cause: { type: "effect", actionId: context.currentAction?.id || context.currentRequest?.actionId, requestId: context.currentRequest?.id },
+      },
+    },
+    context
+  );
 }
 
 /**
@@ -2109,6 +2076,7 @@ export function moveUnitCardsToZoneTopHandler(
             card,
             fromZone: "field",
             toZone: "life",
+            lifePosition: "top",
             playerKey: ownerPlayerKey,
           },
         };
@@ -2230,10 +2198,10 @@ export function moveRequestKeyCardsToHandHandler(
       throw new Error("moveRequestKeyCardsToHand: request.keyCards が未定義です (fail-closed)");
     }
 
-    const keyCards: any[] = request.keyCards;
-    if (!Array.isArray(keyCards)) {
+    if (!Array.isArray(request.keyCards)) {
       throw new Error("moveRequestKeyCardsToHand: request.keyCards が配列ではありません (fail-closed)");
     }
+    const keyCards: any[] = getRequestKeyCards(request);
 
     if (keyCards.length === 0) {
       return;
@@ -2372,9 +2340,7 @@ export function matchRequestKeyCardsHandler(
       sourceCard =
         context.keyCard ||
         (Array.isArray(context.keyCards) && context.keyCards.length > 0 ? context.keyCards[0] : undefined) ||
-        (Array.isArray(context.currentRequest?.keyCards) && context.currentRequest.keyCards.length > 0
-          ? context.currentRequest.keyCards[0]
-          : undefined);
+        (context.currentRequest ? getRequestKeyCards(context.currentRequest)[0] : undefined);
     } else {
       throw new Error(
         `matchRequestKeyCards: 未知または解決できない card binding です: ${JSON.stringify(card)}`
@@ -2513,7 +2479,9 @@ export function transformCharacterHandler(
   return (args, context) => {
     const { target, destination, state, clearReceivedEffects, clearBattleRole } = args;
 
-    let targetUnit = context.targetComponent;
+    let targetUnit = target === "keyUnit" ? findRequestKeyUnit(context) : context.targetComponent;
+    // 通常のアクションでは、解決するまでに、キーユニットが場を離れたり、もう変わったりしていることがある。そのときは何もしない
+    if (target === "keyUnit" && (!targetUnit || getCharacterType(targetUnit, context.components) === destination)) return;
     if (!targetUnit && target) {
       const resolvedTargetId = expressionEvaluator.resolveBindingValue(target, context);
       if (resolvedTargetId) {
@@ -2547,63 +2515,66 @@ export function transformCharacterHandler(
       }
     }
 
-    const transformResult = CharacterTransformService.transformCharacter({
+    transformUnit(
       targetUnit,
-      state: context.state,
-      components: context.components || [],
-      options: {
+      {
         destination: destination ? expressionEvaluator.resolveBindingValue(destination, context) : "opposite",
         state: requestedState,
         clearReceivedEffects: clearReceivedEffects !== undefined ? Boolean(clearReceivedEffects) : true,
         clearBattleRole: clearBattleRole !== undefined ? Boolean(clearBattleRole) : true,
       },
-    });
-
-    // Section 10: oldState != selectedState の場合だけ unitStateChanged を 1 回発行
-    if (transformResult.stateChanged && effectInterpreter) {
-      const stateEvent = {
-        type: "unitStateChanged",
-        payload: {
-          unitId: transformResult.sourceUnitId,
-          fromState: transformResult.oldState,
-          toState: transformResult.selectedState,
-          playerKey: transformResult.ownerKey, // actual owner
-          cause: {
-            type: "effect",
-            command: "transformCharacter",
-            actionId: context.currentAction?.id || context.currentRequest?.actionId,
-            requestId: context.currentRequest?.id,
-          },
-        },
-      };
-      effectInterpreter.dispatchEvent(stateEvent, context);
-    }
-
-    const logRecorder =
-      context.logRecorder || (effectInterpreter as any)?.registry?.logRecorder;
-    if (logRecorder) {
-      logRecorder.record({
-        type: "unit.transformed",
-        stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
-        playerId: transformResult.ownerKey,
-        sourceUnitId: transformResult.sourceUnitId,
-        sourceComponentId: transformResult.sourceComponentId,
-        sourceCharacterType: transformResult.sourceCharacterType,
-        results: transformResult.results.map((r) => ({
-          unitId: r.unitId,
-          componentId: r.componentId,
-          characterType: r.characterType,
-          cardIds: r.cardIds,
-          face: r.face,
-          state: r.state,
-        })),
-        cause: {
-          actionId: context.currentAction?.id || context.currentRequest?.actionId,
-          requestId: context.currentRequest?.id,
-        },
-      });
-    }
+      "transformCharacter",
+      context,
+      effectInterpreter
+    );
   };
+}
+
+/** キャラクター1体の形態を変え、向きが変わったことと、変わったことを知らせる */
+export function transformUnit(
+  targetUnit: any,
+  options: CharacterTransformOptions,
+  command: string,
+  context: CommandContext,
+  effectInterpreter?: EffectInterpreter
+): void {
+  const result = CharacterTransformService.transformCharacter({
+    targetUnit,
+    state: context.state,
+    components: context.components || [],
+    options,
+  });
+  const cause = {
+    actionId: context.currentAction?.id || context.currentRequest?.actionId,
+    requestId: context.currentRequest?.id,
+  };
+
+  // Section 10: oldState != selectedState の場合だけ unitStateChanged を 1 回発行
+  if (result.stateChanged && effectInterpreter) {
+    const stateEvent = {
+      type: "unitStateChanged",
+      payload: {
+        unitId: result.sourceUnitId,
+        fromState: result.oldState,
+        toState: result.selectedState,
+        playerKey: result.ownerKey, // actual owner
+        cause: { type: "effect", command, ...cause },
+      },
+    };
+    effectInterpreter.dispatchEvent(stateEvent, context);
+  }
+
+  const logRecorder = context.logRecorder || (effectInterpreter as any)?.registry?.logRecorder;
+  logRecorder?.record({
+    type: "unit.transformed",
+    stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
+    playerId: result.ownerKey,
+    sourceUnitId: result.sourceUnitId,
+    sourceComponentId: result.sourceComponentId,
+    sourceCharacterType: result.sourceCharacterType,
+    results: result.results.map(({ unitId, componentId, characterType, cardIds, face, state }) => ({ unitId, componentId, characterType, cardIds, face, state })),
+    cause,
+  });
 }
 
 /**
@@ -2646,6 +2617,8 @@ export function moveMatchingUnitsToGraveyardHandler(
           matches = isSoldierType(unit, components);
         } else if (componentType === "bulwark" || componentType === "character.bulwark") {
           matches = isBulwarkType(unit, components);
+        } else if (componentType === "character") {
+          matches = isCharacterComponent(unit, components);
         } else if (componentType) {
           matches = unit.componentId === componentType;
         }
@@ -2699,6 +2672,7 @@ export function moveMatchingUnitsToGraveyardHandler(
         effectInterpreter,
         context
       );
+      announceUnitsMovedToGrave(unitsToRemove, pKey, effectInterpreter, context);
     }
   };
 }
@@ -2935,15 +2909,14 @@ export function recruitUnitsFromLifeHandler(
         const componentId = targetCompDef?.id || "character.soldier";
 
         const soldierUnit = buildFieldUnitFromComponent({
+          unitId: createUnitId(context.state, context.playerKey),
           componentId,
           playerKey: context.playerKey,
           card,
           face: "up",
           state: "drive",
           components: context.components,
-          stateVersion: context.state.stateVersion || 1,
           turnCount: context.state.turnCount ?? 1,
-          disambiguator: i,
         });
         player.field.push(soldierUnit);
         if (effectInterpreter) {

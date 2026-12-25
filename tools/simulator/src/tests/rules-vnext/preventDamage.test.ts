@@ -32,7 +32,7 @@ describe("AbilityEvaluator preventDamage Definition-Driven Integration Tests (Ph
             },
           ],
           fog: [],
-          trump: [],
+          trumps: [],
           grave: [],
         },
         p2: {
@@ -47,7 +47,7 @@ describe("AbilityEvaluator preventDamage Definition-Driven Integration Tests (Ph
             },
           ],
           fog: [],
-          trump: [],
+          trumps: [],
           grave: [],
         },
       },
@@ -60,7 +60,7 @@ describe("AbilityEvaluator preventDamage Definition-Driven Integration Tests (Ph
     const abilityEvaluator = new AbilityEvaluator();
     const state = createBaseState();
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-shield",
       componentId: "trump.testShield",
       face: "up",
@@ -111,7 +111,7 @@ describe("AbilityEvaluator preventDamage Definition-Driven Integration Tests (Ph
     const abilityEvaluator = new AbilityEvaluator();
     const state = createBaseState();
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       face: "up",
@@ -135,7 +135,7 @@ describe("AbilityEvaluator preventDamage Definition-Driven Integration Tests (Ph
     const abilityEvaluator = new AbilityEvaluator();
     const state = createBaseState();
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       face: "up",
@@ -159,7 +159,7 @@ describe("AbilityEvaluator preventDamage Definition-Driven Integration Tests (Ph
     const abilityEvaluator = new AbilityEvaluator();
     const state = createBaseState();
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       face: "down", // 裏向き
@@ -185,7 +185,7 @@ describe("AbilityEvaluator preventDamage Definition-Driven Integration Tests (Ph
 
     state.players.p2.field = []; // キャラクターなし
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       face: "up",
@@ -209,7 +209,7 @@ describe("AbilityEvaluator preventDamage Definition-Driven Integration Tests (Ph
     const abilityEvaluator = new AbilityEvaluator();
     const state = createBaseState();
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       face: "up",
@@ -233,7 +233,7 @@ describe("AbilityEvaluator preventDamage Definition-Driven Integration Tests (Ph
     const abilityEvaluator = new AbilityEvaluator();
     const state = createBaseState();
 
-    state.players.p2.trump.push({
+    state.players.p2.trumps.push({
       id: "trump-fortress-p2",
       componentId: "trump.fortress",
       face: "up",
@@ -253,7 +253,7 @@ describe("AbilityEvaluator preventDamage Definition-Driven Integration Tests (Ph
     expect(prevented).toBe(false);
   });
 
-  it("Test H: Supports player.trump array", () => {
+  it("Test H: 前の名前 player.trump に置いた切札は読まない（#719 To-Be 1：置き場の名前は trumps だけ）", () => {
     const abilityEvaluator = new AbilityEvaluator();
     const state = createBaseState();
 
@@ -277,7 +277,7 @@ describe("AbilityEvaluator preventDamage Definition-Driven Integration Tests (Ph
     };
 
     const prevented = abilityEvaluator.shouldPreventDamage(context);
-    expect(prevented).toBe(true);
+    expect(prevented).toBe(false);
   });
 
   it("Test I: Supports player.trumps array", () => {
@@ -292,7 +292,6 @@ describe("AbilityEvaluator preventDamage Definition-Driven Integration Tests (Ph
         zone: "trump",
       },
     ];
-    delete state.players.p2.trump;
 
     const context: CommandContext = {
       state,

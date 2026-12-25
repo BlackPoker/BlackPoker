@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
 import { CommandRegistry, CommandContext } from "../../engine/rules/CommandRegistry";
 import { TurnManager } from "../../engine/rules/TurnManager";
+import * as playerActions from "../../engine/rules/playerActions";
 import { TriggerProcessingCoordinator } from "../../engine/rules/TriggerProcessingCoordinator";
 import { RulePackage, RequestBuffer } from "../../domain/rules/RulePackage";
 import * as path from "path";
@@ -12,6 +13,10 @@ describe("Trigger Resolver and Request Buffer Integration Tests (Phase 14.4)", (
   beforeAll(async () => {
     const rulesDir = path.resolve(__dirname, "../../data/rules-vnext");
     rulePackage = await loadRulePackageFromDirectory(rulesDir);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("should trigger nextGeneration when a legacy card goes field -> grave and put it in requestBuffer without double execution (A)", () => {
@@ -256,7 +261,10 @@ describe("Trigger Resolver and Request Buffer Integration Tests (Phase 14.4)", (
     expect(requestBuffer.requests[0].controller).toBe("p1");
   });
 
-  it("should enforce 6-D-9 rule to discard later triggered main actions and keep in history within the same resolveTriggers call (F, G, H)", () => {
+  // 公式ルール（source/core/core.rst「誘発アクション処理」[5-D-6]・[5-D-7]・[5-D-9]）：
+  // 「タイミングがメインの場合…ステージに空きがあるかを判定します」「ステージが埋まっている場合、…メインのリクエストを破棄します」
+  // 破棄するのは、誘発したときではなく、ステージに乗せるとき（#722）
+  it("should discard the later main action when the stage is occupied, and keep it in history (F, G, H)", () => {
     const state = {
       players: {
         p1: {
@@ -295,13 +303,13 @@ describe("Trigger Resolver and Request Buffer Integration Tests (Phase 14.4)", (
       {
         id: "action.block",
         name: "ブロック",
-        request: { timing: "block" },
+        request: { speed: "normal", timing: "block" },
         triggerCondition: { event: "mockEvent" }
       },
       {
         id: "action.damageJudge",
         name: "ダメージ判定",
-        request: { timing: "damageJudge" },
+        request: { speed: "normal", timing: "damageJudge" },
         triggerCondition: { event: "mockEvent" }
       }
     ];
@@ -316,24 +324,28 @@ describe("Trigger Resolver and Request Buffer Integration Tests (Phase 14.4)", (
       payload: {}
     };
 
+    // 1人だけが、この2つを持っている
+    vi.spyOn(playerActions, "getPlayerActions").mockImplementation((playerKey) => (playerKey === "p1" ? (mockActions as any) : []));
     registry.dispatchEvent(event, mockContext);
 
     // 検証：
     const requestBuffer = state.requestBuffer as RequestBuffer;
-    // F. 最初の1件だけがバッファに積まれる
-    expect(requestBuffer.requests.length).toBe(1);
-    expect(requestBuffer.requests[0].actionId).toBe("action.block");
+    // F. 2件とも誘発し、最初の1件だけがステージに乗る
+    expect(requestBuffer.requests.map((r) => r.actionId)).toEqual(["action.block", "action.damageJudge"]);
+    new TriggerProcessingCoordinator().processPendingTriggers(state, rulePackage, registry);
+    expect(state.stage.requests.map((r: any) => r.actionId)).toEqual(["action.block"]);
+    expect(requestBuffer.requests).toEqual([]);
 
-    // G. 後続のメインアクションは 6-D-9 で破棄され discarded として history に残る
-    expect(requestBuffer.history.length).toBe(2);
-    expect(requestBuffer.history[0].actionId).toBe("action.block");
-    expect(requestBuffer.history[0].status).toBe("triggered");
-
-    expect(requestBuffer.history[1].actionId).toBe("action.damageJudge");
-    expect(requestBuffer.history[1].status).toBe("discarded");
+    // G. 後続のメインアクションは破棄され discarded として history に残る
+    expect(requestBuffer.history.map((h) => [h.actionId, h.status])).toEqual([
+      ["action.block", "triggered"],
+      ["action.damageJudge", "triggered"],
+      ["action.block", "movedToStage"],
+      ["action.damageJudge", "discarded"],
+    ]);
 
     // H. 破棄理由が確認できる
-    expect(requestBuffer.history[1].reason).toContain("6-D-9");
+    expect(requestBuffer.history[3].reason).toContain("5-D-9");
   });
 
   it("should NOT trigger action.block when action.attack is cancelled (I)", () => {

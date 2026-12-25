@@ -57,7 +57,7 @@ describe("Decision Feature Schema v2 - End-to-End GameState Observation Privacy 
             },
           ],
           fog: [],
-          trump: [],
+          trumps: [],
           grave: [],
           pack: {
             count: 3,
@@ -99,7 +99,7 @@ describe("Decision Feature Schema v2 - End-to-End GameState Observation Privacy 
               bindings: { target: "bw-p2-1", amount: 1 },
             },
           ],
-          trump: [
+          trumps: [
             {
               unitId: "trump-p2-1",
               kind: "trump",
@@ -268,7 +268,7 @@ describe("Decision Feature Schema v2 - End-to-End GameState Observation Privacy 
 
       // State A: ランク K (value 13)
       // State B: ランク 2 (value 2)
-      stateB.players.p2.trump[0].cards = [
+      stateB.players.p2.trumps[0].cards = [
         { id: "trump-c-alt", suit: "C", rank: "2", value: 2 },
       ];
 

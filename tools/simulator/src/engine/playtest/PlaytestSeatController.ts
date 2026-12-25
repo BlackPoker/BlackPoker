@@ -23,7 +23,8 @@ export type PlaytestPolicyId =
   | "gen9-r4-v72b"
   | "gen9-cost-v73b"
   | "gen9-r4-v72c"
-  | "gen9-cost-v73c";
+  | "gen9-cost-v73c"
+  | "extra-student";
 
 /**
  * UI表示用メタデータ
@@ -36,6 +37,8 @@ export interface PlaytestPolicyOption {
   readonly requiresSeed?: boolean;
   /** 対応レギュレーションID一覧 (未指定の場合は全環境対応) */
   readonly supportedRegulationIds?: readonly string[];
+  /** 対応する形式を選んだら、初めからこの AI を選んでおく */
+  readonly isInitialChoice?: boolean;
   /** 進化AI詳細メタデータ (UI表示用) */
   readonly evolutionDetails?: {
     readonly generation: string;
@@ -45,6 +48,9 @@ export interface PlaytestPolicyOption {
     readonly disclaimer: string;
   };
 }
+
+/** 画面を開いたときに選んである AI */
+export const DEFAULT_PLAYTEST_POLICY_ID: PlaytestPolicyId = "playtestConservative";
 
 export const PLAYTEST_POLICY_OPTIONS: readonly PlaytestPolicyOption[] = [
   {
@@ -177,7 +183,35 @@ export const PLAYTEST_POLICY_OPTIONS: readonly PlaytestPolicyOption[] = [
       disclaimer: "※コスト支払い特徴量と最新のブロック・兵士温存改善を統合した最新AIです。",
     },
   },
+  {
+    id: "extra-student",
+    label: "エクストラの練習相手（試作）",
+    description:
+      "動作確認と練習の相手。この形式の自分どうしの対戦の、勝ち負けから育てた AI。先攻なら、最初のターンに勝つこともあります。人が相手のときの強さは測っていません。",
+    supportedRegulationIds: ["mast-extra"],
+    isInitialChoice: true,
+  },
 ];
+
+/** その形式で使える AI か */
+export function isPolicyForRegulation(policyId: PlaytestPolicyId, regulationId: string | null): boolean {
+  const supported = PLAYTEST_POLICY_OPTIONS.find((option) => option.id === policyId)?.supportedRegulationIds;
+  return !supported || (regulationId !== null && supported.includes(regulationId));
+}
+
+/** 形式を選び直したあとの AI。その形式に、初めから選んでおく AI があれば、それにする。なければ、選んでいた AI のまま */
+export function choosePolicyForRegulation(current: PlaytestPolicyId, regulationId: string | null): PlaytestPolicyId {
+  const initial = PLAYTEST_POLICY_OPTIONS.filter((option) => option.isInitialChoice);
+  const own = initial.find((option) => regulationId !== null && option.supportedRegulationIds?.includes(regulationId));
+  if (own) return own.id;
+  // ほかの形式のために選んであった AI は、持ち越さない
+  return initial.some((option) => option.id === current) ? DEFAULT_PLAYTEST_POLICY_ID : current;
+}
+
+/** 別の画面（形式は from）で選んだ AI を、形式が to の画面で受け取る。同じ形式ならそのまま、違えば、形式を選び直したときと同じに決める */
+export function receivePolicy(policyId: PlaytestPolicyId, from: string | null, to: string | null): PlaytestPolicyId {
+  return from === to ? policyId : choosePolicyForRegulation(policyId, to);
+}
 
 /**
  * 各席（p1, p2）のコントローラー定義

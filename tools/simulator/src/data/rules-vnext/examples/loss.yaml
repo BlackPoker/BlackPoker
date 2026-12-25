@@ -1,0 +1,62 @@
+components:
+  - id: trump.d5
+    name: 喪失
+    ruby: そうしつ
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: diamond
+        rank: "5"
+      face: up
+
+    text:
+      ability: 全てのプレイヤーはチャージアクションの効果でキャラクターをチャージ状態にすることができない。
+
+    actions:
+      - action.lethargy
+
+    abilities:
+      - preventStateChange:
+          actionId: action.charge
+          state: charge
+
+actions:
+  - id: action.lethargy
+    name: 虚脱
+    ruby: きょだつ
+    type: magic
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: quick
+
+    key:
+      id: key
+      condition:
+        card:
+          suit: diamond
+          rank: "A..K"
+          zone: hand
+
+    targets:
+      - id: target
+        type: unit
+        condition:
+          componentType: character
+          state: drive
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.d5
+
+    text:
+      effect: 対象のキャラクターを墓地に移す。
+
+    effect:
+      - moveToGraveyard:
+          target: target

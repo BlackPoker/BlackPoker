@@ -1,4 +1,7 @@
 import { RulePackage, ComponentDefinition } from "../../../domain/rules/RulePackage";
+import { iterateZoneCards } from "../../../domain/rules/PlayerZones";
+import { cardRefText, formatOfficialSuitSymbol } from "../../rules/cardUtils";
+import { matchesEachCondition } from "../../rules/characterUtils";
 
 export interface PresetValidationResult {
   valid: boolean;
@@ -133,6 +136,15 @@ export function validateUnitAgainstComponentDefinition(
       }
     }
 
+    // 全部同じスート（装備兵）、カードごとに違う条件（2枚組の兵士）
+    if (cardCond.sameSuit && new Set(unitCards.map((c) => normalizeSuit(c.suit))).size > 1) {
+      errors.push(`${pKey}ユニット ${unitLabel} (${compDef.id}) のカードは、全部同じスートである必要があります`);
+    }
+    if (cardCond.each && !matchesEachCondition(unitCards, cardCond.each)) {
+      const wanted = cardCond.each.map((c: any) => `${formatOfficialSuitSymbol(normalizeSuit(c.suit))}${String(c.rank).replace("..", "〜")}`).join(" と ");
+      errors.push(`${pKey}ユニット ${unitLabel} (${compDef.id}) のカードは、${wanted} を1枚ずつにする必要があります`);
+    }
+
     // ランク検証
     if (cardCond.rank) {
       const rankRange = String(cardCond.rank);
@@ -236,7 +248,7 @@ export function validatePlaytestPreset(
       const maxAllowed = getMaxAllowedCardCount(card.suit, card.rank);
       if (maxAllowed === 0) {
         errors.push(
-          `プレイヤー ${pKey} のレギュレーション "${state.regulationId || "unknown"}" ではカード ${card.suit}${card.rank} は使用できません`
+          `プレイヤー ${pKey} のレギュレーション "${state.regulationId || "unknown"}" ではカード ${cardRefText(card)} は使用できません`
         );
         return;
       }
@@ -245,7 +257,7 @@ export function validatePlaytestPreset(
       if (existing) {
         if (existing.count >= maxAllowed) {
           errors.push(
-            `プレイヤー ${pKey} 内でカード ${card.suit}${card.rank} が重複しています (${existing.firstZone} と ${zone})`
+            `プレイヤー ${pKey} 内でカード ${cardRefText(card)} が重複しています (${existing.firstZone} と ${zone})`
           );
         } else {
           existing.count += 1;
@@ -255,33 +267,8 @@ export function validatePlaytestPreset(
       }
     };
 
-    if (Array.isArray(player.life)) {
-      player.life.forEach((c: any) => checkCardUnique(c, "life"));
-    }
-    if (Array.isArray(player.hand)) {
-      player.hand.forEach((c: any) => checkCardUnique(c, "hand"));
-    }
-    if (Array.isArray(player.field)) {
-      player.field.forEach((u: any) => {
-        if (Array.isArray(u.cards)) {
-          u.cards.forEach((c: any) => checkCardUnique(c, `field unit ${u.unitId}`));
-        }
-      });
-    }
-    if (Array.isArray(player.fog)) {
-      player.fog.forEach((f: any) => checkCardUnique(f.card, "fog"));
-    }
-    if (Array.isArray(player.grave)) {
-      player.grave.forEach((g: any) => {
-        if (Array.isArray(g.cards)) {
-          g.cards.forEach((c: any) => checkCardUnique(c, "grave"));
-        } else if (g.suit) {
-          checkCardUnique(g, "grave");
-        }
-      });
-    }
-    if (player.pack && Array.isArray(player.pack.cards)) {
-      player.pack.cards.forEach((c: any) => checkCardUnique(c, "pack"));
+    for (const { card, zone, entry } of iterateZoneCards(player)) {
+      checkCardUnique(card, zone.key === "field" ? `field unit ${entry.unitId}` : zone.yaml);
     }
 
     // 4. Field ユニットの検証

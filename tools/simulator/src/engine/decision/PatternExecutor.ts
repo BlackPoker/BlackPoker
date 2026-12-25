@@ -8,6 +8,8 @@ import { ActionRequestValidator } from "../rules/ActionRequestValidator";
 import { ActionCostEvaluator } from "../rules/ActionCostEvaluator";
 import { resolveKeyCardSourceZone, getKeyCardsFromSource } from "../rules/keyCardUtils";
 import { PatternInstantiationError } from "../../domain/decision/PatternInstantiationError";
+import { revealUnitIds } from "./hiddenNames";
+import { findPlacedUnit } from "../rules/unitLookup";
 
 /**
  * 選択された LegalPattern の検証、復元、および ActionRequest の構築を行うクラス。
@@ -80,13 +82,15 @@ export class PatternExecutor {
 
   /**
    * LegalPattern から ActionRequest を構築してステージに積載します（解決は行いません）。
+   * placement に "none" を渡すと、ステージに積まずに返します（コアフロー[4]だけを行う）。
    */
   static createRequestFromPattern(
     pattern: LegalPattern,
     request: DecisionRequest,
     state: any,
     rulePackage: RulePackage,
-    registry: CommandRegistry
+    registry: CommandRegistry,
+    placement?: "none"
   ): { actionRequest: ActionRequest; context: CommandContext } {
     const catalog = request.catalog;
 
@@ -117,29 +121,30 @@ export class PatternExecutor {
       }
     }
 
+    // キーユニットの復元（自分の場のユニットなので、ID は元のまま）
+    const keyUnitId = pattern.keyUnitSelectionRef !== undefined
+      ? catalog.unitSelections[pattern.keyUnitSelectionRef]?.unitIds[0]
+      : undefined;
+    const keyUnit = keyUnitId && state.players?.[request.playerId]?.field?.find((u: any) => u.unitId === keyUnitId);
+
     // コスト支払いの復元
     const costPayment = pattern.costPaymentRef !== undefined
       ? catalog.costPayments[pattern.costPaymentRef]
       : undefined;
 
-    // 対象の復元
+    // 対象の復元（見えないユニットの名前は、盤面が変わる前に、ここで元の ID に戻す）
     let targetComponent: any = undefined;
     let targetPlayerKey: string | undefined = undefined;
     let targetRequest: any = undefined;
     const targetSel = pattern.targetSelectionRef !== undefined
-      ? catalog.targetSelections[pattern.targetSelectionRef]
+      ? revealUnitIds(catalog.targetSelections[pattern.targetSelectionRef], state)
       : undefined;
 
     if (targetSel) {
       if (targetSel.targetType === "unit" && targetSel.targetUnitId) {
-        for (const [pKey, p] of Object.entries<any>(state.players || {})) {
-          const u = p.field?.find((unit: any) => unit.unitId === targetSel.targetUnitId);
-          if (u) {
-            targetComponent = u;
-            targetPlayerKey = pKey;
-            break;
-          }
-        }
+        const placed = findPlacedUnit(state, targetSel.targetUnitId);
+        targetComponent = placed?.unit;
+        targetPlayerKey = placed?.ownerKey;
       } else if (targetSel.targetType === "player" && targetSel.targetPlayerKey) {
         targetPlayerKey = targetSel.targetPlayerKey;
       } else if (targetSel.targetType === "request" && targetSel.targetRequestId) {
@@ -154,6 +159,7 @@ export class PatternExecutor {
       playerKey: request.playerId,
       keyCards,
       keyCard: keyCards.length === 1 ? keyCards[0] : undefined,
+      keyUnit,
       targetComponent,
       targetPlayerKey,
       targetRequest,
@@ -173,11 +179,13 @@ export class PatternExecutor {
       throw new Error(`選択されたコストを支払うことができません: ${costPayment.summary}`);
     }
 
-    // リクエストの生成とコスト支払い
+    // リクエストの生成とコスト支払い（sourcePatternId はエンジンの中の記録なので、元の ID で残す）
+    const sourcePatternId = revealUnitIds(pattern.patternId, state);
     const actionRequest = registry.createRequest(actionDef, context, {
       selectedCostPayment: costPayment,
-      sourcePatternId: pattern.patternId,
+      sourcePatternId,
       decisionId: request.decisionId,
+      placement,
     });
 
 

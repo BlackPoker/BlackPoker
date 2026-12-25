@@ -1,21 +1,42 @@
 import { DecisionRequest, BlockAssignmentStreamProvider } from "../../domain/decision/DecisionRequest.js";
 import { DecisionCatalog, ActionSelection, CardSelection, UnitSelection, CostPayment, TargetSelection, EffectSelection, UnitAssignment, OrderSelection } from "../../domain/decision/DecisionCatalog";
 import { LegalPattern } from "../../domain/decision/LegalPattern";
-import { PlayerKey, DecisionSource, RULE_SYSTEM_CHANCE } from "../../domain/decision/DecisionSource";
+import { PlayerKey, DecisionSource, RULE_SYSTEM_CHANCE, CardSearch, LifePosition, UnitChoice } from "../../domain/decision/DecisionSource";
 import { RulePackage, ActionDefinition, ComponentDefinition, ActionRequest } from "../../domain/rules/RulePackage";
 import { ObservationFactory } from "./ObservationFactory";
+import { hideUnitIds } from "./hiddenNames";
 import { CostPaymentEnumerator } from "./CostPaymentEnumerator";
 import { TargetSelectionEnumerator } from "./TargetSelectionEnumerator";
-import { ActionRequestValidator } from "../rules/ActionRequestValidator";
+import { ActionRequestValidator, ValidationError } from "../rules/ActionRequestValidator";
 import { ActionActivationConditionEvaluator } from "../rules/ActionActivationConditionEvaluator";
 import { ActionCostEvaluator, InvalidActionCostError } from "../rules/ActionCostEvaluator";
 import { CommandContext } from "../rules/CommandRegistry";
-import { isSoldierType } from "../rules/characterUtils";
+import { getPlayerActions } from "../rules/playerActions";
+import { findPlacedUnit } from "../rules/unitLookup";
+import { listKeyUnits, nameKeyUnit } from "../rules/keyUnitUtils";
+import { listRequiredFirst } from "../rules/requiredActions";
+import { getUnitDisplayName, isSoldierType } from "../rules/characterUtils";
 import { formatSuitSymbol, matchesSuit, matchesRank, rankToValue, formatCardCodeShort, formatCardDisplay, normalizeSuit } from "../rules/cardUtils";
 import { validateOptionSelectionDefinition } from "../rules/OptionSelectionValidator";
 import { resolveKeyCardSourceZone, getKeyCardsFromSource } from "../rules/keyCardUtils";
 import { matchesKeyGroupConstraints } from "../rules/keyCardGroupUtils";
 
+
+/** 効果の途中の選択の依頼を作るときの、共通の指定。components は、観測に切札の名前などを入れるために渡す */
+interface EffectDecisionOptions {
+  stateVersion?: number;
+  matchId?: string;
+  decisionId?: string;
+  selectionId?: string;
+  components?: readonly ComponentDefinition[];
+  /** カードを選ばなくてもよい（初めの選択肢に「選ばない」を足す） */
+  optional?: boolean;
+  unitChoice?: UnitChoice;
+  lifePosition?: LifePosition;
+  search?: CardSearch;
+  /** 必ず選ぶユニット。選ばない組み合わせは作らない */
+  requiredUnitIds?: readonly string[];
+}
 
 export interface DecisionGenerationMetrics {
   actionCount: number;
@@ -48,11 +69,16 @@ export class LegalPatternGenerator {
     const matchId = options?.matchId ?? (state.matchId || "match-1");
     const decisionId = options?.decisionId ?? `dec-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-    const observation = ObservationFactory.createObservation(state, playerId);
+    const observation = ObservationFactory.createObservation(state, playerId, { components: rulePackage.components });
 
     // 1. タイミングとチャンスに基づく候補アクションの抽出
     const player = state.players?.[playerId];
-    const candidateActions = this.filterCandidateActions(rulePackage.actions, state, playerId);
+    const candidateActions = this.filterCandidateActions(
+      getPlayerActions(playerId, { state, actions: rulePackage.actions, components: rulePackage.components }),
+      state,
+      playerId,
+      rulePackage.components
+    );
 
     let totalKeyCards = 0;
     let totalCosts = 0;
@@ -61,6 +87,7 @@ export class LegalPatternGenerator {
     const rawPatterns: Array<{
       action: ActionDefinition;
       keyCards: any[];
+      keyUnit?: any;
       costPayment: CostPayment;
       targetSelection: TargetSelection;
     }> = [];
@@ -89,15 +116,15 @@ export class LegalPatternGenerator {
         throw err;
       }
 
+      const keyUnits = listKeyUnits(action, state, playerId, rulePackage.components);
+
       for (const keyCards of keyCardCombinations) {
         const keyCardSet = new Set<string>(keyCards.map((c) => c.id));
 
-        // 3. コスト支払い候補の列挙（キーカードは除外）
-        const costPayments = CostPaymentEnumerator.enumeratePayments(
-          effectiveCost,
-          player,
-          keyCardSet,
-          rulePackage.components
+        // 3. コスト支払い候補の列挙（キーカードは除外）。キーユニットを選ぶアクションは、キーユニットごとに並べる
+        const costPayments = (action.keyUnit ? keyUnits : [undefined]).flatMap((keyUnit) =>
+          CostPaymentEnumerator.enumeratePayments(effectiveCost, player, keyCardSet, rulePackage.components, keyUnit)
+            .map((costPayment) => ({ keyUnit, costPayment }))
         );
         totalCosts += costPayments.length;
 
@@ -112,7 +139,7 @@ export class LegalPatternGenerator {
         totalTargets += targetSelections.length;
 
         // 5. 直積の生成とバリデーション
-        for (const costPayment of costPayments) {
+        for (const { keyUnit, costPayment } of costPayments) {
           for (const targetSel of targetSelections) {
             // 対象コンポーネント/プレイヤー/リクエストの解決
             let targetComponent: any = undefined;
@@ -120,13 +147,7 @@ export class LegalPatternGenerator {
             let targetRequest: any = undefined;
 
             if (targetSel.targetType === "unit" && targetSel.targetUnitId) {
-              for (const p of Object.values<any>(state.players || {})) {
-                const u = p.field?.find((unit: any) => unit.unitId === targetSel.targetUnitId);
-                if (u) {
-                  targetComponent = u;
-                  break;
-                }
-              }
+              targetComponent = findPlacedUnit(state, targetSel.targetUnitId)?.unit;
             } else if (targetSel.targetType === "request" && targetSel.targetRequestId) {
               targetRequest = state.stage?.requests?.find(
                 (r: any) => r.id === targetSel.targetRequestId
@@ -138,6 +159,7 @@ export class LegalPatternGenerator {
               playerKey: playerId,
               keyCards,
               keyCard: keyCards.length === 1 ? keyCards[0] : undefined,
+              keyUnit,
               targetComponent,
               targetPlayerKey,
               targetRequest,
@@ -150,11 +172,13 @@ export class LegalPatternGenerator {
               rawPatterns.push({
                 action,
                 keyCards,
+                keyUnit,
                 costPayment,
                 targetSelection: targetSel,
               });
-            } catch {
-              // バリデーション不合格の組み合わせは安全に除外
+            } catch (e) {
+              // バリデーション不合格の組み合わせだけを除外する。ルールの書き間違いなどのエラーは、隠さずに止める
+              if (!(e instanceof ValidationError)) throw e;
             }
           }
         }
@@ -170,6 +194,7 @@ export class LegalPatternGenerator {
 
     const actionMap = new Map<string, number>();
     const cardMap = new Map<string, number>();
+    const unitMap = new Map<string, number>();
     const costMap = new Map<string, number>();
     const targetMap = new Map<string, number>();
 
@@ -206,8 +231,16 @@ export class LegalPatternGenerator {
       return ref;
     };
 
+    const getKeyUnitSelectionRef = (unit: any): number => {
+      if (unitMap.has(unit.unitId)) return unitMap.get(unit.unitId)!;
+      const ref = unitSelectionCatalog.length;
+      unitSelectionCatalog.push({ unitIds: [unit.unitId], displayNames: [nameKeyUnit(unit, player.field)] });
+      unitMap.set(unit.unitId, ref);
+      return ref;
+    };
+
     const getCostPaymentRef = (cost: CostPayment): number => {
-      const key = `${cost.discardedCardIds.join(",")}|${cost.drivenBulwarkUnitIds.join(",")}|${cost.sacrificedUnitIds?.join(",") || ""}|${cost.lifeCount}`;
+      const key = `${cost.discardedCardIds.join(",")}|${cost.drivenBulwarkUnitIds.join(",")}|${cost.sacrificedUnitIds?.join(",") || ""}|${cost.lifeCount}|${cost.drivenKeyUnitId ?? ""}`;
       if (costMap.has(key)) return costMap.get(key)!;
       const ref = costPaymentCatalog.length;
       costPaymentCatalog.push(cost);
@@ -233,38 +266,29 @@ export class LegalPatternGenerator {
 
       const keyStr = rp.keyCards.map((c) => c.id).join(",");
       const costStr = `${rp.costPayment.discardedCardIds.join(",")}-${rp.costPayment.drivenBulwarkUnitIds.join(",")}-${rp.costPayment.sacrificedUnitIds?.join(",") || ""}-${rp.costPayment.lifeCount}`;
-      const targetStr = rp.targetSelection.targetUnitId || rp.targetSelection.targetPlayerKey || rp.targetSelection.targetRequestId || "none";
-      const patternId = `pat-${rp.action.id}-${keyStr || "nokey"}-${costStr}-${targetStr}`;
+      // リクエストとユニットの対象には持ち主（targetPlayerKey）も入っているので、先にそれぞれの ID を見る。
+      // 持ち主を先に見ると、同じ人の2つのリクエストのどちらを対象にしても、同じ名前になってしまう
+      const targetStr = rp.targetSelection.targetUnitId || rp.targetSelection.targetRequestId || rp.targetSelection.targetPlayerKey || "none";
+      const patternId = `pat-${rp.action.id}-${[keyStr, rp.keyUnit?.unitId].filter(Boolean).join("-") || "nokey"}-${costStr}-${targetStr}`;
 
       return {
         patternId,
         kind: "ACTION" as const,
         actionSelectionRef: actionRef,
         keyCardSelectionRef: keyCardRef,
+        ...(rp.keyUnit && { keyUnitSelectionRef: getKeyUnitSelectionRef(rp.keyUnit) }),
         costPaymentRef: costRef,
         targetSelectionRef: targetRef,
       };
     });
 
-    // 安定ソート（AI・リプレイ・テスト再現性確保）
+    // 選択肢の並び：アクション ID の文字コード順。同じアクションの中は、上で作った順（キーカード → コスト → 対象。
+    // どれも、選ぶ人から見える手札・場・ステージの並び）のまま。
+    // 札やユニットの ID と、画面の文では並べない（見えない札の大小が、並びから読めてしまうため。#718）
+    const actionIdOf = (p: LegalPattern) => actionCatalog[p.actionSelectionRef!]?.actionId || "";
     patterns.sort((a, b) => {
-      const actA = actionCatalog[a.actionSelectionRef!]?.actionId || "";
-      const actB = actionCatalog[b.actionSelectionRef!]?.actionId || "";
-      if (actA !== actB) return actA.localeCompare(actB);
-
-      const keyA = a.keyCardSelectionRef !== undefined ? cardSelectionCatalog[a.keyCardSelectionRef]?.cardIds.join(",") : "";
-      const keyB = b.keyCardSelectionRef !== undefined ? cardSelectionCatalog[b.keyCardSelectionRef]?.cardIds.join(",") : "";
-      if (keyA !== keyB) return keyA.localeCompare(keyB);
-
-      const costA = a.costPaymentRef !== undefined ? costPaymentCatalog[a.costPaymentRef]?.summary || "" : "";
-      const costB = b.costPaymentRef !== undefined ? costPaymentCatalog[b.costPaymentRef]?.summary || "" : "";
-      if (costA !== costB) return costA.localeCompare(costB);
-
-      const tgtA = a.targetSelectionRef !== undefined ? targetSelectionCatalog[a.targetSelectionRef]?.displayName || "" : "";
-      const tgtB = b.targetSelectionRef !== undefined ? targetSelectionCatalog[b.targetSelectionRef]?.displayName || "" : "";
-      if (tgtA !== tgtB) return tgtA.localeCompare(tgtB);
-
-      return a.patternId.localeCompare(b.patternId);
+      const [idA, idB] = [actionIdOf(a), actionIdOf(b)];
+      return idA === idB ? 0 : idA < idB ? -1 : 1;
     });
 
     // PASS パターンの付与（第9.2版コアフロー[3]: ステージが空でない場合のみパス可能）
@@ -287,15 +311,19 @@ export class LegalPatternGenerator {
       orderSelections: Object.freeze([]),
     };
 
+    // 選べる一覧にアタックがある間、巨人のためにエンドが出ないことを、画面で説明するための印
+    const requiredFirst = listRequiredFirst({ state, playerKey: playerId, actions: rulePackage.actions, components: rulePackage.components })
+      .filter(({ actionId }) => actionMap.has(actionId));
     const source: DecisionSource = {
       type: "ACTION_REQUEST",
       playerId,
+      ...(requiredFirst.length > 0 && { requiredFirst }),
     };
 
     const endTime = typeof performance !== "undefined" ? performance.now() : Date.now();
     const elapsedMs = endTime - startTime;
 
-    const request: DecisionRequest = {
+    const request = this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       matchId,
       decisionId,
@@ -305,7 +333,7 @@ export class LegalPatternGenerator {
       observation,
       catalog,
       patterns: Object.freeze(patterns),
-    };
+    }, state);
 
     const metrics: DecisionGenerationMetrics = {
       actionCount: candidateActions.length,
@@ -320,9 +348,23 @@ export class LegalPatternGenerator {
   }
 
   /**
+   * 候補の一覧と手の名前から、選ぶ人に見えないユニットの ID を消す。
+   * 並べ替えの後に行うので、選択肢の番号は変わらない。元の ID に戻すのは PatternExecutor と CommandRegistry.resumeRequest。
+   */
+  private static hideUnseenUnits(request: DecisionRequest, state: any): DecisionRequest {
+    const { catalog, patterns } = request;
+    return { ...request, ...hideUnitIds({ catalog, patterns }, state, request.playerId) };
+  }
+
+  /**
    * 現在のタイミングとチャンスから候補となり得るアクションを抽出
    */
-  private static filterCandidateActions(actions: ActionDefinition[], state: any, playerId: PlayerKey): ActionDefinition[] {
+  private static filterCandidateActions(
+    actions: readonly ActionDefinition[],
+    state: any,
+    playerId: PlayerKey,
+    components: RulePackage["components"]
+  ): ActionDefinition[] {
     if (!playerId || playerId === RULE_SYSTEM_CHANCE || state.chancePlayer === RULE_SYSTEM_CHANCE) {
       return [];
     }
@@ -352,7 +394,7 @@ export class LegalPatternGenerator {
       if (action.activationCondition) {
         const condResult = ActionActivationConditionEvaluator.evaluate(
           action.activationCondition,
-          { state, playerKey: playerId }
+          { state, playerKey: playerId, components }
         );
         if (!condResult.isLegal) {
           return false;
@@ -369,8 +411,6 @@ export class LegalPatternGenerator {
         return isChancePlayer && isStageEmpty;
       } else if (timing === "damageJudge") {
         return isTurnPlayer && isChancePlayer && isStageEmpty;
-      } else if (timing === "always") {
-        return isChancePlayer;
       }
       return false;
     });
@@ -458,23 +498,35 @@ export class LegalPatternGenerator {
     sourceRequest: any,
     effectStepId: string,
     candidates: any[],
-    options?: { stateVersion?: number; matchId?: string; decisionId?: string; selectionId?: string }
+    options?: EffectDecisionOptions
   ): DecisionRequest {
     const stateVersion = options?.stateVersion ?? (state.stateVersion || 1);
     const matchId = options?.matchId ?? (state.matchId || "match-1");
     const decisionId = options?.decisionId ?? `dec-eff-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest });
+    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components: options?.components });
 
-    // 候補ユニット群から空集合を含む 2^N 通りの組み合わせ（全部分集合）を列挙
-    const powerSet = this.getPowerSet(candidates);
+    // 候補ユニット群から空集合を含む 2^N 通りの組み合わせ（全部分集合）を列挙。数の上限があれば、それより多い組み合わせは作らない
+    const { unitChoice } = options ?? {};
+    const needed = unitChoice ? unitChoice.min - unitChoice.chosenUnitIds.length - unitChoice.laterCount : 0;
+    const most = unitChoice?.max === undefined ? undefined : unitChoice.max - unitChoice.chosenUnitIds.length;
+    const subsets = most === undefined
+      ? this.getPowerSet(candidates)
+      : Array.from({ length: most + 1 }, (_, count) => this.getCombinations(candidates, count)).flat();
+    const { requiredUnitIds = [] } = options ?? {};
+    const powerSet = subsets.filter((subset) => subset.length >= needed && requiredUnitIds.every((id) => subset.some((u) => u.unitId === id)));
+    // 相手の場からも選べるとき（破砕士召喚の防壁）は、だれのものかを付ける。伏せたユニットは、盤面の番号だけ
+    const ownerOf = (u: any) => findPlacedUnit(state, u.unitId)?.ownerKey ?? playerId;
+    const nameOf = (u: any) => [`${ownerOf(u) === playerId ? "" : "相手の"}${getUnitDisplayName(u, state.players?.[ownerOf(u)]?.field ?? [])}`, ...(u.face === "down" ? [] : [(u.cards ?? []).map(formatCardDisplay).join("+")])].join(" ");
 
     const effectSelections: any[] = [];
     const patterns: LegalPattern[] = [];
 
     powerSet.forEach((subset, index) => {
       const selectedValues = subset.map((u) => u.unitId);
-      const summary = subset.length === 0
+      const summary = unitChoice
+        ? `${subset.length}体を選ぶ${subset.length > 0 ? `: ${subset.map(nameOf).join("、")}` : ""}`
+        : subset.length === 0
         ? "アタッカーなし (0体)"
         : `アタッカー: ${subset.map((u) => u.kind || u.unitId).join(", ")}`;
 
@@ -508,11 +560,13 @@ export class LegalPatternGenerator {
       type: "EFFECT_RESOLUTION",
       sourceRequestRef: sourceRequest.id,
       sourceActionId: sourceRequest.actionId,
+      ...(options?.unitChoice && { unitChoice: options.unitChoice }),
+      ...(requiredUnitIds.length > 0 && { requiredUnitIds }),
       effectStepId,
       playerId,
     };
 
-    return {
+    return this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       decisionId,
       stateVersion,
@@ -522,7 +576,7 @@ export class LegalPatternGenerator {
       catalog,
       patterns,
       observation,
-    };
+    }, state);
   }
 
   /**
@@ -534,13 +588,13 @@ export class LegalPatternGenerator {
     sourceRequest: any,
     effectStepId: string,
     candidates: TargetSelection[],
-    options?: { stateVersion?: number; matchId?: string; decisionId?: string; selectionId?: string }
+    options?: EffectDecisionOptions
   ): DecisionRequest {
     const stateVersion = options?.stateVersion ?? (state.stateVersion || 1);
     const matchId = options?.matchId ?? (state.matchId || "match-1");
     const decisionId = options?.decisionId ?? `dec-tgt-eff-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest });
+    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components: options?.components });
 
     const effectSelections: EffectSelection[] = [];
     const targetSelections: TargetSelection[] = [];
@@ -597,7 +651,7 @@ export class LegalPatternGenerator {
       playerId,
     };
 
-    return {
+    return this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       decisionId,
       stateVersion,
@@ -607,7 +661,7 @@ export class LegalPatternGenerator {
       catalog,
       patterns,
       observation,
-    };
+    }, state);
   }
 
   /**
@@ -620,16 +674,16 @@ export class LegalPatternGenerator {
     effectStepId: string,
     candidates: any[],
     requiredCount: number = 1,
-    options?: { stateVersion?: number; matchId?: string; decisionId?: string; selectionId?: string }
+    options?: EffectDecisionOptions
   ): DecisionRequest {
     const stateVersion = options?.stateVersion ?? (state.stateVersion || 1);
     const matchId = options?.matchId ?? (state.matchId || "match-1");
     const decisionId = options?.decisionId ?? `dec-card-eff-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest });
+    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components: options?.components });
 
     // candidates から requiredCount 枚の組み合わせ（k-combinations）を生成
-    const combos = this.getCombinations(candidates, Math.min(requiredCount, candidates.length));
+    const combos = [...(options?.optional ? [[]] : []), ...this.getCombinations(candidates, Math.min(requiredCount, candidates.length))];
 
     // レアカード置き場の候補は、ほかの領域の候補（同じ Joker など）と見分けられるように表示する
     const rareCardIds = new Set<string>(
@@ -645,11 +699,11 @@ export class LegalPatternGenerator {
         .map((c) => (rareCardIds.has(c.id) ? `レアカード ${formatCardDisplay(c)}` : formatCardDisplay(c)))
         .join(", ");
 
-      let summary = `カード選択 (${requiredCount}枚): [${cardNames}]`;
+      let summary = combo.length === 0 ? "選ばない" : `カード選択 (${combo.length}枚): [${cardNames}]`;
       if (options?.selectionId === "bulwarkCard" || sourceRequest?.actionId === "action.setBulwark" || sourceRequest?.action?.id === "action.setBulwark") {
         summary = `防壁カード選択: [${cardNames}]`;
       } else if (effectStepId === "discardDownTo" || options?.selectionId === "discardCards") {
-        summary = `手札破棄 (${requiredCount}枚): [${cardNames}]`;
+        summary = `手札破棄 (${combo.length}枚): [${cardNames}]`;
       }
 
 
@@ -699,7 +753,7 @@ export class LegalPatternGenerator {
       playerId,
     };
 
-    return {
+    return this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       decisionId,
       stateVersion,
@@ -709,7 +763,7 @@ export class LegalPatternGenerator {
       catalog,
       patterns,
       observation,
-    };
+    }, state);
   }
 
   /**
@@ -722,7 +776,7 @@ export class LegalPatternGenerator {
     sourceRequest: any,
     effectStepId: string,
     options: Array<{ value: string; label?: string }>,
-    extraOptions?: { stateVersion?: number; matchId?: string; decisionId?: string; selectionId?: string }
+    extraOptions?: EffectDecisionOptions
   ): DecisionRequest {
     const stateVersion = extraOptions?.stateVersion ?? (state.stateVersion || 1);
     const matchId = extraOptions?.matchId ?? (state.matchId || "match-1");
@@ -732,7 +786,7 @@ export class LegalPatternGenerator {
     const selectionId = extraOptions?.selectionId || effectStepId || "option";
     const validated = validateOptionSelectionDefinition({ id: selectionId, options });
 
-    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest });
+    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components: extraOptions?.components });
 
     const effectSelections: any[] = [];
     const patterns: LegalPattern[] = [];
@@ -773,9 +827,10 @@ export class LegalPatternGenerator {
       sourceActionId: sourceRequest.actionId,
       effectStepId,
       playerId,
+      ...(extraOptions?.search && { search: extraOptions.search }),
     };
 
-    return {
+    return this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       decisionId,
       stateVersion,
@@ -785,7 +840,7 @@ export class LegalPatternGenerator {
       catalog,
       patterns,
       observation,
-    };
+    }, state);
   }
 
   /**
@@ -798,13 +853,7 @@ export class LegalPatternGenerator {
     sourceRequest: any,
     effectStepId: string,
     candidates: any[],
-    options?: {
-      stateVersion?: number;
-      matchId?: string;
-      decisionId?: string;
-      selectionId?: string;
-      currentSelections?: Record<string, any>;
-    }
+    options?: EffectDecisionOptions & { currentSelections?: Record<string, any> }
   ): DecisionRequest {
     const stateVersion = options?.stateVersion ?? (state.stateVersion || 1);
     const matchId = options?.matchId ?? (state.matchId || "match-1");
@@ -815,7 +864,7 @@ export class LegalPatternGenerator {
       ? options!.currentSelections![selectionId]
       : [];
 
-    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest });
+    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components: options?.components });
 
     // 未決定の候補カード群
     const remainingCards = candidates.filter((c) => !partialOrder.includes(c.id));
@@ -855,11 +904,12 @@ export class LegalPatternGenerator {
       type: "EFFECT_RESOLUTION",
       sourceRequestRef: sourceRequest.id,
       sourceActionId: sourceRequest.actionId,
+      ...(options?.lifePosition && { lifePosition: options.lifePosition }),
       effectStepId,
       playerId,
     };
 
-    return {
+    return this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       decisionId,
       stateVersion,
@@ -869,7 +919,49 @@ export class LegalPatternGenerator {
       catalog,
       patterns,
       observation,
+    }, state);
+  }
+
+  /**
+   * 場のユニットを並べる順を、1体ずつ選ぶ DecisionRequest（selectUnitOrder）。まだ1体も選んでいなければ、並べ替えないことも選べる。
+   * 残りが1体になれば決まるので、選ぶのは多くても「数 - 1」回。
+   */
+  static generateUnitOrderDecision(
+    state: any,
+    playerId: PlayerKey,
+    sourceRequest: any,
+    effectStepId: string,
+    candidates: readonly any[],
+    options: { stateVersion: number; matchId?: string; partialOrder: readonly string[]; components?: readonly ComponentDefinition[] }
+  ): DecisionRequest {
+    const { stateVersion, matchId = "match-1", partialOrder, components } = options;
+    const field = state.players[playerId].field;
+    const nameOf = (id: string) => {
+      const unit = candidates.find((u) => u.unitId === id);
+      return [getUnitDisplayName(unit, field), (unit.cards ?? []).map(formatCardDisplay).join("+")].join(" ");
     };
+    const orderSelections: OrderSelection[] = [
+      ...(partialOrder.length === 0 ? [{ orderedIds: [], summary: "並べ替えない" }] : []),
+      ...candidates
+        .filter((u) => !partialOrder.includes(u.unitId))
+        .map((u) => [...partialOrder, u.unitId])
+        .map((orderedIds) => ({ orderedIds, summary: `${orderedIds.length}番目に ${nameOf(orderedIds[orderedIds.length - 1])}` })),
+    ];
+    return this.hideUnseenUnits({
+      protocolVersion: "1.0.0",
+      decisionId: `dec-uord-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      stateVersion,
+      matchId,
+      playerId,
+      source: { type: "EFFECT_RESOLUTION", sourceRequestRef: sourceRequest.id, sourceActionId: sourceRequest.actionId, effectStepId, playerId },
+      catalog: { actions: [], cardSelections: [], unitSelections: [], costPayments: [], targetSelections: [], effectSelections: [], orderSelections },
+      patterns: orderSelections.map(({ orderedIds }, i) => ({
+        patternId: `effect-unit-order-${i}-${orderedIds[orderedIds.length - 1] ?? "none"}`,
+        kind: "EFFECT_SELECTION" as const,
+        orderSelectionRef: i,
+      })),
+      observation: ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components }),
+    }, state);
   }
 
   /**
@@ -908,21 +1000,31 @@ export class LegalPatternGenerator {
    *
    * 空間計算量: O(A + B)（アタッカー数 A、ブロッカー数 B の線形。数百万手でも数 KB 程度）。
    * 共有可変参照を防ぐため、yield 時には各 assignment オブジェクトおよび配列を完全に複製して返します。
+   *
+   * @param from 何番目から並べるか。それより前は、並べずに、数だけ計算して飛ばす
    */
   public static *iterateBlockAssignments(
     attackers: readonly any[],
     candidateBlockers: readonly any[],
-    components: readonly ComponentDefinition[] = []
+    components: readonly ComponentDefinition[] = [],
+    from = 0
   ): Generator<UnitAssignment[], void, unknown> {
-    if (attackers.length === 0) {
-      yield [];
-      return;
-    }
-
     const currentAssignments: UnitAssignment[] = [];
     const usedBlockerIds = new Set<string>();
+    const count = LegalPatternGenerator.createBlockAssignmentCounter();
+    let skip = from;
 
     function* backtrack(attackerIndex: number): Generator<UnitAssignment[], void, unknown> {
+      if (skip > 0) {
+        const unused = candidateBlockers.filter((b) => !usedBlockerIds.has(b.unitId));
+        const soldiers = unused.filter((b) => isSoldierType(b, components)).length;
+        const total = count(attackers.length - attackerIndex, soldiers, unused.length - soldiers);
+        if (skip >= total) {
+          skip -= total;
+          return;
+        }
+      }
+
       if (attackerIndex === attackers.length) {
         yield currentAssignments.map((a) => ({
           sourceUnitId: a.sourceUnitId,
@@ -1011,20 +1113,8 @@ export class LegalPatternGenerator {
     components: readonly ComponentDefinition[] = []
   ): number {
     if (attackers.length === 0) return 1;
-    const soldiers = candidateBlockers.filter((b) => isSoldierType(b, components));
-    const nonSoldiers = candidateBlockers.length - soldiers.length;
-
-    if (nonSoldiers === 0) {
-      // 全員兵士の場合: 厳密に (A + 1)^S
-      return Math.pow(attackers.length + 1, soldiers.length);
-    }
-
-    // 非兵士が混在する場合、数え上げ（中間配列生成なし）
-    let count = 0;
-    for (const _ of this.iterateBlockAssignments(attackers, candidateBlockers, components)) {
-      count++;
-    }
-    return count;
+    const soldiers = candidateBlockers.filter((b) => isSoldierType(b, components)).length;
+    return this.createBlockAssignmentCounter()(attackers.length, soldiers, candidateBlockers.length - soldiers);
   }
 
   /**
@@ -1036,12 +1126,76 @@ export class LegalPatternGenerator {
     candidateBlockers: readonly any[],
     components: readonly ComponentDefinition[] = []
   ): UnitAssignment[] | undefined {
-    let curr = 0;
-    for (const a of this.iterateBlockAssignments(attackers, candidateBlockers, components)) {
-      if (curr === index) return a;
-      curr++;
-    }
+    if (!Number.isSafeInteger(index) || index < 0) return undefined;
+    for (const assignments of this.iterateBlockAssignments(attackers, candidateBlockers, components, index)) return assignments;
     return undefined;
+  }
+
+  /** n 個から k 個を選ぶ組み合わせの数 */
+  private static countCombinations(n: number, k: number): number {
+    return k === 0 ? 1 : (this.countCombinations(n - 1, k - 1) * n) / k;
+  }
+
+  /** 残りのアタッカー、兵士、兵士でないブロッカーの数から、その先の割り当ての数を、並べずに計算する関数を作る */
+  private static createBlockAssignmentCounter(): (rest: number, soldiers: number, others: number) => number {
+    const memo = new Map<string, number>();
+    const count = (rest: number, soldiers: number, others: number): number => {
+      if (rest === 0) return 1;
+      const key = `${rest},${soldiers},${others}`;
+      let total = memo.get(key);
+      if (total === undefined) {
+        total = others > 0 ? others * count(rest - 1, soldiers, others - 1) : 0;
+        for (let k = 0; k <= soldiers; k++) total += this.countCombinations(soldiers, k) * count(rest - 1, soldiers - k, others);
+        memo.set(key, total);
+      }
+      return total;
+    };
+    return count;
+  }
+
+  /**
+   * 割り当てが iterateBlockAssignments の何番目に出るかを、並べずに計算で求める。合法でない割り当ては undefined。
+   * 並び順：アタッカーごとに、0体 → 1体（候補の順）→ 兵士2体以上（少ない順。同じ数なら、組み合わせの順）。
+   */
+  private static indexOfBlockAssignment(
+    assignments: readonly UnitAssignment[],
+    attackers: readonly any[],
+    candidateBlockers: readonly any[],
+    components: readonly ComponentDefinition[]
+  ): number | undefined {
+    const count = this.createBlockAssignmentCounter();
+    const chosen = new Map(assignments.filter((a) => a.selectedUnitIds.length > 0).map((a) => [a.sourceUnitId, a.selectedUnitIds]));
+    let available = candidateBlockers.map((unit) => ({ id: unit.unitId, soldier: isSoldierType(unit, components) }));
+    let index = 0;
+    for (const [i, { unitId }] of attackers.entries()) {
+      const ids = chosen.get(unitId);
+      chosen.delete(unitId);
+      if (!ids) continue;
+      const rest = attackers.length - i - 1;
+      const picked = available.filter((b) => ids.includes(b.id));
+      if (picked.length !== ids.length) return undefined;
+      const soldiers = available.filter((b) => b.soldier), others = available.length - soldiers.length;
+      const size = picked.length;
+      // 0体と、先に並ぶ1体
+      index += count(rest, soldiers.length, others);
+      for (const b of size === 1 ? available.slice(0, available.indexOf(picked[0])) : available) {
+        index += b.soldier ? count(rest, soldiers.length - 1, others) : count(rest, soldiers.length, others - 1);
+      }
+      if (size > 1) {
+        if (picked.some((b) => !b.soldier)) return undefined;
+        for (let k = 2; k < size; k++) index += this.countCombinations(soldiers.length, k) * count(rest, soldiers.length - k, others);
+        // 同じ数の組み合わせのうち、先に並ぶもの
+        let before = 0, next = 0;
+        picked.forEach((b, n) => {
+          const at = soldiers.indexOf(b);
+          for (; next < at; next++) before += this.countCombinations(soldiers.length - next - 1, size - n - 1);
+          next = at + 1;
+        });
+        index += before * count(rest, soldiers.length - size, others);
+      }
+      available = available.filter((b) => !picked.includes(b));
+    }
+    return chosen.size > 0 ? undefined : index; // 残っていれば、アタッカーでないユニットが入っていた
   }
 
   /**
@@ -1068,6 +1222,7 @@ export class LegalPatternGenerator {
       attackerCount,
       iterateAssignments: () => this.iterateBlockAssignments(attackers, candidateBlockers, components),
       getAssignmentAt: (index: number) => this.getBlockAssignmentAt(index, attackers, candidateBlockers, components),
+      indexOfAssignment: (assignments: readonly UnitAssignment[]) => this.indexOfBlockAssignment(assignments, attackers, candidateBlockers, components),
       createSummary: (assignments: readonly UnitAssignment[]) =>
         this.createBlockAssignmentSummary(assignments, attackers, candidateBlockers),
       instantiatePatternAt: (index: number) => {
@@ -1114,7 +1269,7 @@ export class LegalPatternGenerator {
     const decisionId = `dec-eff-${sourceRequest.id}-${effectStepId}-${Date.now()}`;
     const stateVersion = state?.stateVersion ?? state?.version ?? 1;
     const matchId = state?.matchId ?? "match-local";
-    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest });
+    const observation = ObservationFactory.createObservation(state, playerId, { currentRequest: sourceRequest, components });
 
     const maxLimit = options?.maxFullPatternLimit ?? 256;
     const streamProvider = this.createBlockAssignmentStreamProvider(attackers, candidateBlockers, components);
@@ -1170,7 +1325,7 @@ export class LegalPatternGenerator {
     };
     this.latestBlockAssignmentMetrics = metrics;
 
-    const request: DecisionRequest = {
+    const request = this.hideUnseenUnits({
       protocolVersion: "1.0.0",
       decisionId,
       stateVersion,
@@ -1186,7 +1341,7 @@ export class LegalPatternGenerator {
         candidateBlockerUnitIds: candidateBlockers.map((u: any) => u.unitId ?? u.id ?? ""),
         patternCount: streamProvider.patternCount,
       },
-    };
+    }, state);
 
     return { request, metrics };
   }

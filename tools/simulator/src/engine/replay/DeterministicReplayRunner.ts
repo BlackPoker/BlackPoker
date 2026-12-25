@@ -16,6 +16,8 @@ import type {
   ReplayDifference,
 } from "./ReplayTypes";
 import { reconstructMatch } from "./ReplayReconstructionService";
+import { pickPreGameSelections } from "../regulation/PreGameCardKinds";
+import { upgradeDiagnosticData } from "./legacyDiagnosticData";
 
 
 /**
@@ -125,6 +127,8 @@ export function runDeterministicReplay(
   dependencies: {
     catalog: RegulationCatalog;
     fullRulePackage: RulePackage;
+    /** 作っている途中の形式（`?preview=` で始めた対戦）も再生してよいか */
+    allowUnimplemented?: boolean;
   }
 ): DeterministicReplayResultV1 {
   try {
@@ -136,14 +140,14 @@ export function runDeterministicReplay(
     const recon = reconstructMatch({
       environmentId: plan.environmentId,
       seed: plan.seed,
-      rareCardSelections: plan.rareCardSelections,
-      scenarioHandSelections: plan.scenarioHandSelections,
+      ...pickPreGameSelections(plan),
       transcript: plan.decisions,
       decisionCount: plan.decisions.length,
       trailingNormalization,
       catalog: dependencies.catalog,
       fullRulePackage: dependencies.fullRulePackage,
       expectedRulePackage: plan.sourceRulePackage,
+      allowUnimplemented: dependencies.allowUnimplemented,
     });
 
     if (recon.status === "DIVERGED") {
@@ -212,7 +216,7 @@ export function runDeterministicReplay(
 
     // Raw GameState 完全一致検証
     const actualRawState = JSON.parse(JSON.stringify(recon.session.state));
-    const stateDiff = findFirstDifference(plan.expected.rawState, actualRawState, "$");
+    const stateDiff = findFirstDifference(upgradeDiagnosticData(plan.expected.rawState), actualRawState, "$");
     if (stateDiff) {
       return {
         status: "DIVERGED",

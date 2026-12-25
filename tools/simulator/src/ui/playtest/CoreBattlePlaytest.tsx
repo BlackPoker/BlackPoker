@@ -15,15 +15,24 @@ import {
   startMatchAttempt,
   extractRegulationId,
 } from "../../engine/playtest/PlaytestEnvironmentController";
+import { SimulatorDeckProfile, SimulatorDeckProfileResolver } from "../../engine/regulation/SimulatorDeckProfileResolver";
+import { ComponentDefinition } from "../../domain/rules/RulePackage";
+import { RegulationRulePackageSelector } from "../../engine/regulation/RegulationRulePackageSelector";
 import {
-  SimulatorDeckProfileResolver,
-  CardOccurrenceSelection,
-} from "../../engine/regulation/SimulatorDeckProfileResolver";
+  isSelectionComplete,
+  pickPreGameSelections,
+  pickSeatSelections,
+  PreGameSelections,
+} from "../../engine/regulation/PreGameCardKinds";
+import { toPreGameSelectionProps } from "./preGameCardPanels";
 import {
   PlaytestMatchMode,
   PlaytestPolicyId,
   PLAYTEST_POLICY_OPTIONS,
+  DEFAULT_PLAYTEST_POLICY_ID,
   PlaytestSeatControllers,
+  choosePolicyForRegulation,
+  receivePolicy,
   createSeatControllers,
   isHumanSeat,
   normalizeHumanSeatForMode,
@@ -34,12 +43,17 @@ import {
 } from "../../engine/playtest/HumanVsPolicyController";
 import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/ViewerAwareGameEventFormatter";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
+import { describeEmptyChoice, describeSelfDamage } from "../../engine/session/playtest/EmptyChoice";
+import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { DecisionPolicy } from "../../engine/simulation/DecisionPolicy";
 import { GameStatusBar } from "../game/GameStatusBar";
 import { PlayerBoard } from "../game/PlayerBoard";
+import { hasTrumps } from "../game/TrumpPresenter";
 import { StagePanel } from "../game/StagePanel";
 import { MatchSetupScreen } from "./MatchSetupScreen";
 import { DecisionPanel, DecisionPanelDraftState } from "../decision/DecisionPanel";
+import { SetupSelectionPanel } from "../decision/SetupSelectionPanel";
+import { describeDecisionKind } from "../decision/decisionKinds";
 import { GameLog, LogEntry } from "../game/GameLog";
 import { PassAndPlayOverlay } from "../game/PassAndPlayOverlay";
 import { GameOverOverlay } from "../game/GameOverOverlay";
@@ -53,6 +67,7 @@ import { usePlaytestUserPreferences } from "../preferences/PlaytestUserPreferenc
 import { PlaytestSeedMode, generateAutoSeed, generateNextAutoSeed } from "./PlaytestSeed";
 import { PlayerObservationPresenter } from "../game/PlayerObservationPresenter";
 import { BattleRelationPresenter } from "../game/BattleRelationPresenter";
+import type { PlaytestPresentationEvent } from "../../engine/session/playtest/PlaytestPresentationEvent";
 import { ActionFeedbackComposer } from "../../engine/session/playtest/ActionFeedbackComposer";
 import { useActionFeedbackQueue } from "../game/useActionFeedbackQueue";
 import { ActionFeedbackFlash } from "../game/ActionFeedbackFlash";
@@ -79,7 +94,7 @@ import {
   selectAutoGraveTopCandidate,
   resolveCardDisplayName,
 } from "../../engine/playtest/GraveTopAutoSelector";
-import { formatCardDisplay } from "../../engine/rules/cardUtils";
+import { formatCardDisplay, toLogSuits } from "../../engine/rules/cardUtils";
 import { PlaytestFeedbackModal } from "./PlaytestFeedbackModal";
 import type { PlaytestHumanFeedbackEntryV1 } from "./PlaytestFeedbackTypes";
 import {
@@ -101,6 +116,7 @@ import {
 } from "../../engine/replay/ReplayReconstructionService";
 import { verifyDiagnosticReplayBundleV1 } from "./ReplayVerificationService";
 import { PlaytestPerspectiveResolver } from "./PlaytestPerspectiveResolver";
+import { judgeKeptAutoPass, type KeptAutoPass } from "./keepAutoPass";
 import {
   ScenarioBuilderModal,
   ScenarioStartOptions,
@@ -125,7 +141,7 @@ export type { PreparedMatch };
 
 /**
  * In-Game Undo 用の ReconstructMatchParams を構築します。
- * 成立済み ActiveMatch の SSOT (environmentId, seed, rareCardSelections, rulePackage) を確実に引き継ぎます。
+ * 成立済み ActiveMatch の SSOT (environmentId, seed, 対戦の前に選んだ札, rulePackage) を確実に引き継ぎます。
  */
 export interface BuildUndoReconstructParamsArgs {
   readonly activeMatch: ActiveMatchContext;
@@ -141,8 +157,7 @@ export function buildUndoReconstructParams(
   return {
     environmentId: args.activeMatch.environmentId,
     seed: args.activeMatch.seed,
-    rareCardSelections: args.activeMatch.rareCardSelections,
-    scenarioHandSelections: args.activeMatch.scenarioHandSelections,
+    ...pickPreGameSelections(args.activeMatch),
     transcript: args.targetTranscript,
     decisionCount: args.targetTranscript.length,
     catalog: args.catalog,
@@ -184,25 +199,58 @@ export const CoreBattlePlaytest: React.FC = () => {
   const [seedInput, setSeedInput] = useState<string>("42");
   const [pendingMatchMode, setPendingMatchMode] = useState<PlaytestMatchMode>("humanVsHuman");
   const [pendingHumanSeat, setPendingHumanSeat] = useState<"p1" | "p2">("p1");
-  const [pendingPolicyId, setPendingPolicyId] = useState<PlaytestPolicyId>("playtestConservative");
-  const [pendingRareCardSelections, setPendingRareCardSelections] = useState<{
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  }>({});
-  const [pendingScenarioHandSelections, setPendingScenarioHandSelections] = useState<{
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  }>({});
+  const [pendingPolicyId, setPendingPolicyId] = useState<PlaytestPolicyId>(DEFAULT_PLAYTEST_POLICY_ID);
+  const [pendingSelections, setPendingSelections] = useState<PreGameSelections>({});
 
-  const currentDeckProfile = useMemo(() => {
-    const regId = extractRegulationId(selectedEnvironmentId);
-    if (!regId) return undefined;
-    const reg = catalog.regulations.get(regId);
-    if (!reg) return undefined;
-    const frame = catalog.frames.get(reg.frameId);
-    if (!frame) return undefined;
-    return SimulatorDeckProfileResolver.resolveDeckProfile(frame, reg.id);
-  }, [catalog, selectedEnvironmentId]);
+  // 選択中の環境のデッキと、コンポーネント定義（対戦の前に札を選ぶ欄で使う）。始められない環境なら、そのわけ
+  const { currentDeckProfile, currentComponents, environmentError } = useMemo((): {
+    currentDeckProfile?: SimulatorDeckProfile;
+    currentComponents?: readonly ComponentDefinition[];
+    environmentError?: SetupNotice;
+  } => {
+    const reg = catalog.regulations.get(extractRegulationId(selectedEnvironmentId) ?? "");
+    const frame = reg && catalog.frames.get(reg.frameId);
+    const format = reg && catalog.formats.get(reg.formatId);
+    if (!reg || !frame || !format) return {};
+    try {
+      return {
+        currentDeckProfile: SimulatorDeckProfileResolver.resolveDeckProfile(frame, reg.id),
+        currentComponents: RegulationRulePackageSelector.selectRulePackage(fullRulePackage, format, reg, frame).components,
+      };
+    } catch (err: any) {
+      return {
+        environmentError: {
+          type: "TECHNICAL_ERROR",
+          title: "対戦環境の準備エラー",
+          message: `「${reg.name}」は、必要な定義がそろっていないため始められません。ほかの対戦環境を選んでください。`,
+          details: err.message,
+          environmentName: reg.name,
+        },
+      };
+    }
+  }, [catalog, fullRulePackage, selectedEnvironmentId]);
+
+  /** 初期盤面設定を開いた回数。開くたびに、後ろの対戦設定を作り直して、選びかけの札を消す */
+  const [scenarioBuilderVisits, setScenarioBuilderVisits] = useState(0);
+  // 対戦設定に見せる、確定済みの札。人どうしでは、初期盤面設定の中でも画面を渡すので、閉じたときに誰が画面を持っているか
+  // 分からない。まだ選ぶものがあると、先に入った札が「使用中」の印で相手に見えるので、見せずに、初めから選び直す
+  const setupSelections = useMemo((): PreGameSelections => {
+    if (scenarioBuilderVisits === 0 || pendingMatchMode !== "humanVsHuman") return pendingSelections;
+    const requirements = environmentOptions.find((opt) => opt.id === selectedEnvironmentId)?.setupRequirements;
+    return isSelectionComplete(pendingSelections, requirements) ? pendingSelections : {};
+  }, [scenarioBuilderVisits, pendingMatchMode, pendingSelections, environmentOptions, selectedEnvironmentId]);
+
+  // 初期盤面設定を開いて、選びかけの札が消えたか。もう一度選び始めるまで、対戦設定で知らせる
+  const isPickingRef = useRef(false);
+  const [hasLostPicks, setHasLostPicks] = useState(false);
+  const handlePickingChange = useCallback((isPicking: boolean) => {
+    isPickingRef.current = isPicking;
+    if (isPicking) setHasLostPicks(false);
+  }, []);
+  const clearSelections = useCallback(() => {
+    setPendingSelections({});
+    setHasLostPicks(false);
+  }, []);
 
   // Active 設定（現在進行中の対戦セッションの設定。未成立時は null）
   const [activeMatch, setActiveMatch] = useState<ActiveMatchContext | null>(null);
@@ -225,10 +273,15 @@ export const CoreBattlePlaytest: React.FC = () => {
   const decisionSeqRef = useRef<number>(1);
   const decisionTranscriptRef = useRef<PlaytestDecisionTranscriptEntryV1[]>([]);
 
+  // 「リクエスト＆PASS」の PASS のうち、選ぶ画面がはさまって、まだしていないもの
+  const keptAutoPassRef = useRef<KeptAutoPass | null>(null);
+
   // 墓地TOP自動選択の実行制御用 ref
   const autoGraveTopSubmittingRef = useRef<boolean>(false);
   const autoGraveTopConsecutiveCountRef = useRef<number>(0);
   const lastAutoGraveTopDecisionIdRef = useRef<string | null>(null);
+  // 自動選択の送信が終わった回数。送信の中で AI の手まで進み、次の自動選択が先に来ていたら、終わったときに見直す
+  const [autoGraveTopDoneCount, setAutoGraveTopDoneCount] = useState(0);
 
   // セットアップ結果通知（VALIDATION_ERROR | RULE_UNSPECIFIED | TERMINAL | TECHNICAL_ERROR）
   const [setupNotice, setSetupNotice] = useState<SetupNotice | null>(null);
@@ -253,6 +306,8 @@ export const CoreBattlePlaytest: React.FC = () => {
   const [gameState, setGameState] = useState<any>(null);
   const [currentStep, setCurrentStep] = useState<GameSessionStep | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
+  // 1人にだけ見せる文。logs に入れると、相手の画面、デバッグ、診断データにも渡ってしまうので、分けて持つ
+  const [privateLogDetails, setPrivateLogDetails] = useState<readonly { logId: string; viewer: PlayerKey; text: string }[]>([]);
   const [traces, setTraces] = useState<TraceEntry[]>([]);
 
   // Action Feedback Flash キュー & ハイライトターゲット状態
@@ -304,6 +359,13 @@ export const CoreBattlePlaytest: React.FC = () => {
   const [isReplayVerifyModalOpen, setIsReplayVerifyModalOpen] = useState(false);
   const [isReplayViewerOpen, setIsReplayViewerOpen] = useState(false);
   const [isScenarioBuilderOpen, setIsScenarioBuilderOpen] = useState(false);
+  const openScenarioBuilder = useCallback(() => {
+    setIsScenarioBuilderOpen(true);
+    setScenarioBuilderVisits((n) => n + 1);
+    // 印は、作り直した対戦設定がすぐ false に戻すので、更新関数の中では読まない
+    if (isPickingRef.current) setHasLostPicks(true);
+  }, []);
+  const [scenarioLoadWarning, setScenarioLoadWarning] = useState<string | null>(null);
   const [restoredScenarioDefinition, setRestoredScenarioDefinition] = useState<ScenarioDefinitionV1 | null>(null);
   const [replayViewerInitialBundle, setReplayViewerInitialBundle] = useState<unknown | null>(null);
   const [replayViewerInitialSource, setReplayViewerInitialSource] = useState<ReplayViewerSource | null>(null);
@@ -348,7 +410,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     setTraces((prev) => [...prev, entry]);
   }, []);
 
-  const addLog = useCallback((message: string, level: LogEntry["level"] = "info", state?: any) => {
+  const addLog = useCallback((message: string, level: LogEntry["level"] = "info", state?: any, privateDetail?: PlaytestPresentationEvent["privateDetail"]) => {
     const seq = seqRef.current;
     const stateVersion = state?.stateVersion ?? state?.version;
     const entry: LogEntry = {
@@ -360,22 +422,22 @@ export const CoreBattlePlaytest: React.FC = () => {
       stateVersion,
     };
     setLogs((prev) => [...prev, entry]);
+    if (privateDetail) setPrivateLogDetails((prev) => [...prev, { logId: entry.id, ...privateDetail }]);
   }, []);
 
-  // 対戦環境選択ハンドラ (環境変更時は未確定のレアカード・シナリオ手札選択をリセット)
+  // 対戦環境選択ハンドラ (環境変更時は、対戦の前に選んだ札をリセットし、その形式の AI に合わせる)
   const handleSelectEnvironment = useCallback((envId: string) => {
     setSelectedEnvironmentId(envId);
-    setPendingRareCardSelections({});
-    setPendingScenarioHandSelections({});
-  }, []);
+    setPendingPolicyId((current) => choosePolicyForRegulation(current, extractRegulationId(envId)));
+    clearSelections();
+  }, [clearSelections]);
 
-  // 対戦モード選択ハンドラ (humanVsAi への変更時は常に pendingHumanSeat を "p1" に正規化、レアカード・シナリオ手札選択リセット)
+  // 対戦モード選択ハンドラ (humanVsAi への変更時は常に pendingHumanSeat を "p1" に正規化、対戦の前に選んだ札をリセット)
   const handleSelectMatchMode = useCallback((mode: PlaytestMatchMode) => {
     setPendingMatchMode(mode);
     setPendingHumanSeat((current) => normalizeHumanSeatForMode(mode, current));
-    setPendingRareCardSelections({});
-    setPendingScenarioHandSelections({});
-  }, []);
+    clearSelections();
+  }, [clearSelections]);
 
   // 失敗時・開始時に直前のセッション状態を安全にリセット
   const resetMatchState = useCallback(() => {
@@ -390,6 +452,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     activeChallengeRef.current = null;
     decisionSeqRef.current = 1;
     decisionTranscriptRef.current = [];
+    keptAutoPassRef.current = null;
     autoGraveTopSubmittingRef.current = false;
     autoGraveTopConsecutiveCountRef.current = 0;
     lastAutoGraveTopDecisionIdRef.current = null;
@@ -436,10 +499,9 @@ export const CoreBattlePlaytest: React.FC = () => {
       setPendingHumanSeat(activePlaytestSettings.humanSeat);
       setPendingPolicyId(activePlaytestSettings.policyId);
     }
-    setPendingRareCardSelections({});
-    setPendingScenarioHandSelections({});
+    clearSelections();
     resetMatchState();
-  }, [activeMatch, activePlaytestSettings, resetMatchState]);
+  }, [activeMatch, activePlaytestSettings, clearSelections, resetMatchState]);
 
   // Challenge 実行中に AI 自動進行ループの各ステップ境界で停止を判定する Generic hook 生成
   const createChallengeStopHook = useCallback(() => {
@@ -490,6 +552,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       setIsAiProcessing(false);
       decisionSeqRef.current = 1;
       decisionTranscriptRef.current = [];
+      keptAutoPassRef.current = null;
 
       // READY match の確定コミット
       sessionRef.current = session;
@@ -499,8 +562,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         matchMode: mode,
         humanSeat,
         policyId,
-        rareCardSelections: newActiveMatch.rareCardSelections,
-        scenarioHandSelections: newActiveMatch.scenarioHandSelections,
+        ...pickPreGameSelections(newActiveMatch),
       });
 
       // Challenge の初期化 & 初期ステップ観測 (GameSession とは完全に分離)
@@ -592,7 +654,7 @@ export const CoreBattlePlaytest: React.FC = () => {
               rec.prevState
             );
             for (const ev of rec.generatedEvents) {
-              addLog(ev.message, ev.level, rec.nextState);
+              addLog(ev.message, ev.level, rec.nextState, ev.privateDetail);
               addTrace("STATE_TRANSITION", ev.message, rec.nextState);
             }
             if (rec.generatedEvents.length > 0) {
@@ -733,8 +795,8 @@ export const CoreBattlePlaytest: React.FC = () => {
         catalog,
         fullRulePackage,
         matchMode: mode,
-        rareCardSelections: pendingRareCardSelections,
-        scenarioHandSelections: pendingScenarioHandSelections,
+        // シナリオの共有 URL は AI の席の札も持つが、ふつうの対戦では使わず、画面の表示どおり自動で選ぶ
+        ...(mode === "humanVsAi" ? pickSeatSelections(pendingSelections, "p1") : pendingSelections),
         allowUnimplemented: isPreviewMode,
       });
 
@@ -794,9 +856,10 @@ export const CoreBattlePlaytest: React.FC = () => {
       pendingMatchMode,
       pendingHumanSeat,
       pendingPolicyId,
-      pendingRareCardSelections,
+      pendingSelections,
       catalog,
       fullRulePackage,
+      isPreviewMode,
       commitReadyMatch,
       addLog,
     ]
@@ -809,16 +872,14 @@ export const CoreBattlePlaytest: React.FC = () => {
       const effectiveHumanSeat = options?.humanSeat ?? pendingHumanSeat;
       const effectivePolicyId = options?.policyId ?? pendingPolicyId;
       const effectiveChallengeDef = options?.challengeDefinition ?? pendingChallengeDefinition;
-      const effectiveRareSelections = options?.rareCardSelections ?? pendingRareCardSelections;
+      const effectiveSelections = { ...pendingSelections, ...pickPreGameSelections(options) };
 
       setRestoredScenarioDefinition(definition);
       setPendingMatchMode(effectiveMode);
       setPendingHumanSeat(effectiveHumanSeat);
-      setPendingPolicyId(effectivePolicyId);
+      setPendingPolicyId(receivePolicy(effectivePolicyId, extractRegulationId(definition.environmentId), extractRegulationId(selectedEnvironmentId)));
       setPendingChallengeDefinition(effectiveChallengeDef);
-      if (options?.rareCardSelections) {
-        setPendingRareCardSelections(options.rareCardSelections);
-      }
+      setPendingSelections(effectiveSelections);
 
       const result = prepareScenarioMatchAttempt({
         definition,
@@ -827,7 +888,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         mode: effectiveMode,
         humanSeat: effectiveHumanSeat,
         policyId: effectivePolicyId,
-        rareCardSelections: effectiveRareSelections,
+        ...effectiveSelections,
         allowUnimplemented: isPreviewMode,
       });
 
@@ -854,8 +915,10 @@ export const CoreBattlePlaytest: React.FC = () => {
       pendingMatchMode,
       pendingHumanSeat,
       pendingPolicyId,
-      pendingRareCardSelections,
+      pendingSelections,
       pendingChallengeDefinition,
+      selectedEnvironmentId,
+      isPreviewMode,
       commitReadyMatch,
       addLog,
     ]
@@ -864,15 +927,14 @@ export const CoreBattlePlaytest: React.FC = () => {
   // ScenarioBuilderModal からの共有デリゲートハンドラ (mode/human/policy/challenge/rare を保持した共有URL生成)
   const handleShareScenarioFromModal = useCallback(
     async (options: ScenarioShareOptions) => {
-      const effectiveRareSelections = options.rareCardSelections ?? pendingRareCardSelections;
+      const effectiveSelections = { ...pendingSelections, ...pickPreGameSelections(options) };
       setRestoredScenarioDefinition(options.definition);
       setPendingMatchMode(options.mode);
       setPendingHumanSeat(options.humanSeat);
-      setPendingPolicyId(options.policyId);
+      // 場面の形式は、この画面の形式と違うことがある
+      setPendingPolicyId(receivePolicy(options.policyId, extractRegulationId(options.definition.environmentId), extractRegulationId(selectedEnvironmentId)));
       setPendingChallengeDefinition(options.challengeDefinition);
-      if (options.rareCardSelections) {
-        setPendingRareCardSelections(options.rareCardSelections);
-      }
+      setPendingSelections(effectiveSelections);
 
       const config: PlaytestShareConfigV1 = {
         version: 1,
@@ -881,7 +943,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         humanSeat: options.humanSeat,
         policyId: options.policyId,
         seedInput: String(options.definition.seed),
-        rareCardSelections: effectiveRareSelections,
+        ...effectiveSelections,
         scenarioDefinition: options.definition,
         challengeDefinition: options.challengeDefinition,
       };
@@ -899,7 +961,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       }
       return success;
     },
-    [catalog]
+    [catalog, pendingSelections, selectedEnvironmentId]
   );
 
   // Share URL 解析および初回マウント処理 (ライフサイクル中1回のみ実行)
@@ -921,13 +983,13 @@ export const CoreBattlePlaytest: React.FC = () => {
         setSeedMode("manual");
         setRestoredScenarioDefinition(bootstrap.definition);
         setPendingChallengeDefinition(bootstrap.config.challengeDefinition);
-        setIsScenarioBuilderOpen(true);
+        setPendingSelections(pickPreGameSelections(bootstrap.config));
+        openScenarioBuilder();
 
         if (bootstrap.warnings.length > 0) {
-          setShareNotice({
-            type: "warning",
-            message: `シナリオ共有URLの設定を読み込みました (${bootstrap.warnings.join(", ")})`,
-          });
+          const message = `シナリオ共有URLの設定を読み込みました (${bootstrap.warnings.join(", ")})`;
+          setShareNotice({ type: "warning", message });
+          setScenarioLoadWarning(message);
         } else {
           setShareNotice({
             type: "info",
@@ -945,11 +1007,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         setPendingPolicyId(bootstrap.config.policyId);
         setSeedInput(bootstrap.config.seedInput);
         setSeedMode("manual");
-        if (bootstrap.config.rareCardSelections) {
-          setPendingRareCardSelections(bootstrap.config.rareCardSelections);
-        } else {
-          setPendingRareCardSelections({});
-        }
+        setPendingSelections(pickPreGameSelections(bootstrap.config));
 
         if (bootstrap.warnings.length > 0) {
           setShareNotice({
@@ -1011,7 +1069,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         humanSeat: normalizeHumanSeatForMode(activePlaytestSettings.matchMode, activePlaytestSettings.humanSeat),
         policyId: activePlaytestSettings.policyId,
         seedInput: activeSeedStr,
-        rareCardSelections: activePlaytestSettings.rareCardSelections,
+        ...pickPreGameSelections(activePlaytestSettings),
         scenarioDefinition: activeMatch.isScenario ? activeMatch.scenarioDefinition : undefined,
         challengeDefinition: activeMatch.isScenario ? activeChallenge?.definition : undefined,
       };
@@ -1034,7 +1092,8 @@ export const CoreBattlePlaytest: React.FC = () => {
         humanSeat: normalizeHumanSeatForMode(pendingMatchMode, pendingHumanSeat),
         policyId: pendingPolicyId,
         seedInput: seedForUrl,
-        rareCardSelections: pendingRareCardSelections,
+        // 対戦設定に見せている札だけを入れる。初期盤面も入れるときは、その盤面のために選んだ札を入れる
+        ...(scenarioDefToShare ? pendingSelections : setupSelections),
         scenarioDefinition: scenarioDefToShare,
         challengeDefinition: scenarioDefToShare ? pendingChallengeDefinition : undefined,
       };
@@ -1070,7 +1129,8 @@ export const CoreBattlePlaytest: React.FC = () => {
     pendingMatchMode,
     pendingHumanSeat,
     pendingPolicyId,
-    pendingRareCardSelections,
+    pendingSelections,
+    setupSelections,
     pendingChallengeDefinition,
     seedMode,
     pendingAutoSeed,
@@ -1115,6 +1175,8 @@ export const CoreBattlePlaytest: React.FC = () => {
       setSheetMode("collapsed");
 
       const actorType = options?.actor ?? "human";
+      const keptAutoPass = keptAutoPassRef.current;
+      keptAutoPassRef.current = null;
 
       // 1. Human / AutoGraveTop の判断を提出
       let prevState = JSON.parse(JSON.stringify(session.state));
@@ -1139,7 +1201,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       const prevLogEventCount = session.logRecorder.getMatchLog().events.length;
       let nextStep = session.submitDecision(response);
       let nextState = JSON.parse(JSON.stringify(session.state));
-      const newCanonicalEvents = session.logRecorder.getMatchLog().events.slice(prevLogEventCount);
+      const matchEvents = session.logRecorder.getMatchLog().events;
 
       // 受理された意思決定を記録
       if (currentStep?.type === "WAITING_FOR_DECISION") {
@@ -1158,8 +1220,10 @@ export const CoreBattlePlaytest: React.FC = () => {
 
       // 墓地TOP自動選択時のアクションログ出力
       if (actorType === "autoGraveTop") {
-        const cardDisplay = options?.cardName ? ` [${options.cardName}]` : "";
-        addLog(`[AUTO_GRAVE_TOP] 墓地TOPにカード${cardDisplay} を自動選択しました`, "action", nextState);
+        const cardDisplay = options?.cardName ? ` [${toLogSuits(options.cardName)}]` : "";
+        const source = currentStep?.type === "WAITING_FOR_DECISION" ? currentStep.request.source : undefined;
+        const owner = source?.type === "ZONE_TOP_SELECTION" ? `${source.playerId === "p1" ? "Player A" : "Player B"} の` : "";
+        addLog(`[AUTO_GRAVE_TOP] ${owner}墓地TOPにカード${cardDisplay} を自動選択しました`, "action", nextState);
       }
 
       // State 遷移からイベントログを自動生成・蓄積 (Human vs AI では閲覧者視点で非公開情報秘匿)
@@ -1168,10 +1232,11 @@ export const CoreBattlePlaytest: React.FC = () => {
         prevState,
         nextState,
         viewer,
-        newCanonicalEvents
+        matchEvents.slice(prevLogEventCount),
+        matchEvents
       );
       for (const ev of generatedEvents) {
-        addLog(ev.message, ev.level, nextState);
+        addLog(ev.message, ev.level, nextState, ev.privateDetail);
         addTrace("STATE_TRANSITION", ev.message, nextState);
       }
       if (generatedEvents.length > 0) {
@@ -1207,9 +1272,21 @@ export const CoreBattlePlaytest: React.FC = () => {
         return;
       }
 
+      // コストや誘発で選ぶ画面がはさまったら、選び終わるまで PASS を残しておく。相手が何かをリクエストしたら、残さない
+      let isAutoPassDue = options?.autoPass ?? false;
+      const kept =
+        options?.autoPass && currentStep?.type === "WAITING_FOR_DECISION"
+          ? { playerId: currentStep.request.playerId, eventsFrom: prevLogEventCount }
+          : keptAutoPass;
+      if (kept) {
+        const verdict = judgeKeptAutoPass(kept, nextStep, matchEvents);
+        if (verdict === "keep") keptAutoPassRef.current = kept;
+        if (verdict === "pass") isAutoPassDue = true;
+      }
+
       // 「リクエスト＆PASS」が指定されており、次のステップが同一プレイヤーの判断要求（PASS可能）なら自動PASS (Human操作補助)
       if (
-        options?.autoPass &&
+        isAutoPassDue &&
         nextStep.type === "WAITING_FOR_DECISION" &&
         currentStep?.type === "WAITING_FOR_DECISION" &&
         nextStep.request.playerId === currentStep.request.playerId &&
@@ -1231,7 +1308,7 @@ export const CoreBattlePlaytest: React.FC = () => {
           const autoPassPrevLogCount = session.logRecorder.getMatchLog().events.length;
           nextStep = session.submitDecision(autoPassResponse);
           nextState = JSON.parse(JSON.stringify(session.state));
-          const autoPassNewCanonicalEvents = session.logRecorder.getMatchLog().events.slice(autoPassPrevLogCount);
+          const autoPassMatchEvents = session.logRecorder.getMatchLog().events;
 
           // 受理された AutoPass 意思決定を記録
           const entry = createDecisionTranscriptEntry(decisionSeqRef.current++, {
@@ -1262,10 +1339,11 @@ export const CoreBattlePlaytest: React.FC = () => {
             prevState,
             nextState,
             viewer,
-            autoPassNewCanonicalEvents
+            autoPassMatchEvents.slice(autoPassPrevLogCount),
+            autoPassMatchEvents
           );
           for (const ev of autoEvents) {
-            addLog(ev.message, ev.level, nextState);
+            addLog(ev.message, ev.level, nextState, ev.privateDetail);
             addTrace("STATE_TRANSITION", ev.message, nextState);
           }
           if (autoEvents.length > 0) {
@@ -1330,7 +1408,7 @@ export const CoreBattlePlaytest: React.FC = () => {
             rec.prevState
           );
           for (const ev of rec.generatedEvents) {
-            addLog(ev.message, ev.level, rec.nextState);
+            addLog(ev.message, ev.level, rec.nextState, ev.privateDetail);
             addTrace("STATE_TRANSITION", ev.message, rec.nextState);
           }
           if (rec.generatedEvents.length > 0) {
@@ -1525,6 +1603,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     setSelectedUnitIds([]);
     setUnitSelectionMarkers(new Map());
     setHighlightedRequestId(null);
+    keptAutoPassRef.current = null;
     autoGraveTopSubmittingRef.current = false;
     autoGraveTopConsecutiveCountRef.current = 0;
     lastAutoGraveTopDecisionIdRef.current = null;
@@ -1626,6 +1705,7 @@ export const CoreBattlePlaytest: React.FC = () => {
 
     // 連続実行回数ガード (最大10回などのフェイルセーフ)
     if (autoGraveTopConsecutiveCountRef.current >= 10) {
+      lastAutoGraveTopDecisionIdRef.current = currentStep.request.decisionId; // 同じ知らせを2回出さない
       console.warn("AutoGraveTop: 連続実行回数上限(10回)に達したため自動選択を中断しました。");
       addLog(
         "[AUTO_GRAVE_TOP_LIMIT] 墓地TOP自動選択の連続実行上限(10回)に達したため、自動進行を中断しました。",
@@ -1682,6 +1762,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         })
         .finally(() => {
           autoGraveTopSubmittingRef.current = false;
+          setAutoGraveTopDoneCount((n) => n + 1);
         });
     } catch (err: any) {
       autoGraveTopSubmittingRef.current = false;
@@ -1706,6 +1787,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     activeSeatControllers,
     isAiProcessing,
     isPassAndPlayWaiting,
+    autoGraveTopDoneCount,
     handleDecisionSubmit,
   ]);
 
@@ -1825,9 +1907,10 @@ export const CoreBattlePlaytest: React.FC = () => {
         currentBuildSha,
         catalog,
         fullRulePackage,
+        allowUnimplemented: isPreviewMode,
       });
     },
-    [currentBuildSha, catalog, fullRulePackage]
+    [currentBuildSha, catalog, fullRulePackage, isPreviewMode]
   );
 
   // UI 閲覧者視点 ID (bottomPlayerKey & topPlayerKey):
@@ -1846,8 +1929,16 @@ export const CoreBattlePlaytest: React.FC = () => {
   // 通常盤面表示用 Observation (常に uiViewerPlayerId 視点から生成し、AI の秘密情報を完全秘匿)
   const boardObservation = useMemo(() => {
     if (!gameState) return undefined;
-    return ObservationFactory.createObservation(gameState, uiViewerPlayerId);
-  }, [gameState, uiViewerPlayerId]);
+    return ObservationFactory.createObservation(gameState, uiViewerPlayerId, { components: activeMatch?.rulePackage.components });
+  }, [gameState, uiViewerPlayerId, activeMatch]);
+
+  const hasTrumpZone = hasTrumps(activeMatch?.rulePackage);
+
+  // ステージのリクエスト。対象のユニットの ID を、boardObservation と同じ名前にそろえる（見えないユニットの ID は出さない）
+  const stageRequests = useMemo(
+    () => stageRequestsFor(gameState, uiViewerPlayerId),
+    [gameState, uiViewerPlayerId]
+  );
 
   // 全プレイヤーの Fog (boardObservation 基準)
   const allPlayersFog = useMemo(() => {
@@ -1886,7 +1977,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     (activeMatchMode === "humanVsHuman" || currentStep.request.playerId === activeHumanSeat) &&
     !isAiProcessing;
 
-  // Immediate アクション実行後等の新しい Human EFFECT_RESOLUTION 判断要求時に Bottom Sheet を自動展開
+  // 選択肢から1つ選ぶ判断（効果の選択、墓地TOP、始める前の選択など）が来たら Bottom Sheet を自動展開
   const lastAutoOpenedDecisionIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -1894,8 +1985,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       !isDesktop &&
       isHumanTurnWaiting &&
       currentStep?.type === "WAITING_FOR_DECISION" &&
-      (currentStep.request.source?.type === "EFFECT_RESOLUTION" ||
-        currentStep.request.source?.type === "ZONE_TOP_SELECTION")
+      describeDecisionKind(currentStep.request).layout === "choice"
     ) {
       if (lastAutoOpenedDecisionIdRef.current !== currentStep.request.decisionId) {
         lastAutoOpenedDecisionIdRef.current = currentStep.request.decisionId;
@@ -1998,7 +2088,16 @@ export const CoreBattlePlaytest: React.FC = () => {
   const p2ViewModel = bottomPlayerKey === "p2" ? bottomViewModel : topViewModel;
 
   // DecisionPanel のコンテンツ生成 (人間待機中のみ表示し、AI Step の patterns は非表示)
-  const decisionPanelContent = isHumanTurnWaiting ? (
+  const decisionPanelContent = isHumanTurnWaiting && currentStep.request.source?.type === "SETUP_SELECTION" ? (
+    <SetupSelectionPanel
+      key={currentStep.request.decisionId}
+      request={currentStep.request}
+      onSubmit={handleDecisionSubmit}
+      onUndo={handleUndo}
+      canUndo={canUndo}
+      disabled={isModalOpen}
+    />
+  ) : isHumanTurnWaiting ? (
     <DecisionPanel
       key={currentStep.request.decisionId}
       request={currentStep.request}
@@ -2012,6 +2111,8 @@ export const CoreBattlePlaytest: React.FC = () => {
       onUndo={handleUndo}
       canUndo={canUndo}
       disabled={isModalOpen}
+      describeEmptyChoice={(actionId, payment, keyCardIds) => describeEmptyChoice(actionId, gameState, currentStep.request.playerId, payment, keyCardIds)}
+      describeSelfDamage={(actionId, targetRequestId) => describeSelfDamage(actionId, targetRequestId, gameState)}
     />
 
   ) : isAiProcessing ? (
@@ -2020,6 +2121,11 @@ export const CoreBattlePlaytest: React.FC = () => {
       <div className="text-[10px] text-zinc-500 mt-1">AI が手番・効果の判断を行っています</div>
     </div>
   ) : null;
+
+  // 画面を次の人に渡すまで、盤面・選択肢・デバッグを描かない。ぼかして重ねるだけでは、次の人の手札の色が透けて見え、DOM にも残る
+  const isHandingOver = activeMatchMode === "humanVsHuman" && isPassAndPlayWaiting;
+  // 今見ている人の分だけ。次の人に渡すまでは、だれの分も出さない
+  const visibleLogDetails = new Map(isHandingOver ? [] : privateLogDetails.filter((d) => d.viewer === uiViewerPlayerId).map((d) => [d.logId, d.text] as const));
 
   const isFontEnlarged = userPreferences.fontScale === "130%" || userPreferences.fontScale === "150%";
   const lockDesktopHeight = Boolean(activeMatch) && !isFontEnlarged;
@@ -2201,6 +2307,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       {!activeMatch ? (
         <main className="flex-1 p-3 sm:p-6 max-w-4xl mx-auto w-full flex flex-col justify-center">
           <MatchSetupScreen
+            key={scenarioBuilderVisits}
             environmentOptions={environmentOptions}
             selectedEnvironmentId={selectedEnvironmentId}
             onSelectEnvironment={handleSelectEnvironment}
@@ -2213,22 +2320,23 @@ export const CoreBattlePlaytest: React.FC = () => {
             pendingAutoSeed={pendingAutoSeed}
             seedInput={seedInput}
             onSeedInputChange={setSeedInput}
+            environmentError={environmentError}
             setupNotice={setupNotice}
             shareNotice={shareNotice}
             presetValidationErrors={presetValidationErrors}
             deckProfile={currentDeckProfile}
-            confirmedScenarioHandSelections={pendingScenarioHandSelections}
-            onConfirmScenarioHandSelections={setPendingScenarioHandSelections}
-            onResetScenarioHandSelections={() => setPendingScenarioHandSelections({})}
-            confirmedRareCardSelections={pendingRareCardSelections}
-            onConfirmRareCardSelections={setPendingRareCardSelections}
-            onResetRareCardSelections={() => setPendingRareCardSelections({})}
+            components={currentComponents}
+            {...toPreGameSelectionProps(setupSelections, setPendingSelections)}
             onStartMatch={() => startNewGame()}
             onOpenReplayVerify={() => setIsReplayVerifyModalOpen(true)}
-            onOpenScenarioBuilder={() => setIsScenarioBuilderOpen(true)}
+            onOpenScenarioBuilder={openScenarioBuilder}
             onCopyShareUrl={handleCopyShareUrl}
+            onPickingChange={handlePickingChange}
+            hasLostPicks={hasLostPicks}
           />
         </main>
+      ) : isHandingOver ? (
+        <main data-testid="playtest-active-main" className="flex-1" />
       ) : (
         /* 2ペインメインエリア: 左 7/12 (盤面), 右 5/12 (操作/ログ) - 1920px環境を有効活用する max-w-[1840px] & 左右独立スクロール */
         <main
@@ -2316,6 +2424,7 @@ export const CoreBattlePlaytest: React.FC = () => {
                 chancePlayer={gameState.chancePlayer}
                 focusPlayer={gameState.focusPlayer}
                 turnCount={gameState.turnCount}
+                openingPlayer={gameState.pendingOpening?.remaining[0]}
                 players={gameState.players}
                 latestEventMessage={latestEventMessage}
               />
@@ -2380,6 +2489,7 @@ export const CoreBattlePlaytest: React.FC = () => {
             {topViewModel && gameState?.players?.[topPlayerKey] && (
               <PlayerBoard
                 playerKey={topPlayerKey}
+                hasTrumpZone={hasTrumpZone}
                 viewModel={topViewModel}
                 position="top"
                 allPlayersFog={allPlayersFog}
@@ -2392,10 +2502,11 @@ export const CoreBattlePlaytest: React.FC = () => {
             {/* 中央 STAGE パネル */}
             {gameState && (
               <StagePanel
-                requests={gameState?.stage?.requests || []}
+                requests={stageRequests}
                 highlightedRequestId={highlightedRequestId}
                 battleRelationMap={battleRelationMap}
                 viewerPlayerId={bottomPlayerKey}
+                waitingRequest={waitingRequestFor(sessionRef.current, bottomPlayerKey)}
               />
             )}
 
@@ -2403,6 +2514,7 @@ export const CoreBattlePlaytest: React.FC = () => {
             {bottomViewModel && gameState?.players?.[bottomPlayerKey] && (
               <PlayerBoard
                 playerKey={bottomPlayerKey}
+                hasTrumpZone={hasTrumpZone}
                 viewModel={bottomViewModel}
                 position="bottom"
                 allPlayersFog={allPlayersFog}
@@ -2523,7 +2635,7 @@ export const CoreBattlePlaytest: React.FC = () => {
                   </div>
                 )
               ) : (
-                <GameLog logs={logs} />
+                <GameLog logs={logs} privateDetails={visibleLogDetails} />
               )}
             </div>
           </div>
@@ -2536,7 +2648,7 @@ export const CoreBattlePlaytest: React.FC = () => {
          ========================================================================= */}
 
       {/* 1. 画面下部固定 Mobile Decision Dock (人間待機中のみ表示) */}
-      {isHumanTurnWaiting && currentStep?.type === "WAITING_FOR_DECISION" && (
+      {isHumanTurnWaiting && !isHandingOver && currentStep?.type === "WAITING_FOR_DECISION" && (
         <MobileDecisionDock
           request={currentStep.request}
           onOpenSheet={() => setSheetMode("half")}
@@ -2548,27 +2660,20 @@ export const CoreBattlePlaytest: React.FC = () => {
       )}
 
       {/* 2. Mobile Decision Bottom Sheet */}
-      {!isDesktop && (
+      {!isDesktop && !isHandingOver && (
         <MobileBottomSheet
           mode={sheetMode}
           onModeChange={setSheetMode}
           onClose={() => setSheetMode("collapsed")}
           title={
             currentStep?.type === "WAITING_FOR_DECISION"
-              ? `${currentStep.request.playerId === "p1" ? "Player A" : "Player B"} の${
-                  currentStep.request.source.type === "ZONE_TOP_SELECTION"
-                    ? "墓地TOP選択"
-                    : currentStep.request.source.type === "EFFECT_RESOLUTION"
-                    ? "効果・対象選択"
-                    : "行動選択"
-                }`
+              ? `${currentStep.request.playerId === "p1" ? "Player A" : "Player B"} の${describeDecisionKind(currentStep.request).sheetTitle}`
               : "行動選択"
           }
           persistentContent={
             <MobileVisibleHandStrip
               handCards={
                 currentStep?.type === "WAITING_FOR_DECISION" &&
-                !isPassAndPlayWaiting &&
                 (currentStep.request.playerId === "p1" ? p1ViewModel : p2ViewModel)?.isViewer
                   ? (currentStep.request.playerId === "p1" ? p1ViewModel : p2ViewModel)?.handCards
                   : undefined
@@ -2621,7 +2726,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         feedbackCount={feedbacks.length}
         onOpenReplayVerify={() => setIsReplayVerifyModalOpen(true)}
         onOpenReplayViewer={() => handleOpenCurrentReplay()}
-        onOpenScenarioBuilder={() => setIsScenarioBuilderOpen(true)}
+        onOpenScenarioBuilder={openScenarioBuilder}
         fontScale={userPreferences.fontScale}
         onSelectFontScale={(scale) => updateUserPreferences({ fontScale: scale })}
         onResetFontScale={() => updateUserPreferences({ fontScale: "100%" })}
@@ -2644,14 +2749,14 @@ export const CoreBattlePlaytest: React.FC = () => {
               </button>
             </div>
             <div className="flex-1 overflow-hidden flex flex-col min-h-0">
-              <GameLog logs={logs} />
+              <GameLog logs={logs} privateDetails={visibleLogDetails} />
             </div>
           </div>
         </div>
       )}
 
       {/* 5. デバッグモーダル */}
-      {showMobileDebugModal && (
+      {showMobileDebugModal && !isHandingOver && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 animate-fade-in">
           <div className="w-full max-w-lg bg-white rounded-xl border border-zinc-300 shadow-2xl p-3 flex flex-col max-h-[90vh]">
             <div className="flex items-center justify-between border-b border-zinc-200 pb-2 mb-2">
@@ -2684,10 +2789,11 @@ export const CoreBattlePlaytest: React.FC = () => {
       )}
 
       {/* Pass-and-Play 交代オーバーレイ (Human vs Human のみ) */}
-      {activeMatchMode === "humanVsHuman" && isPassAndPlayWaiting && !showReturnToSetupConfirmation && (
+      {isHandingOver && !showReturnToSetupConfirmation && (
         <PassAndPlayOverlay
           targetPlayerKey={pendingPlayerKey}
           targetPlayerName={pendingPlayerKey === "p1" ? "Player A" : "Player B"}
+          isBeforeStart={Boolean(gameState?.pendingOpening)}
           onReady={handlePassAndPlayReady}
           onReturnToSetup={handleRequestReturnToSetup}
         />
@@ -2778,6 +2884,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         catalog={catalog}
         fullRulePackage={fullRulePackage}
         currentBuildSha={currentBuildSha}
+        allowUnimplemented={isPreviewMode}
         initialBundle={replayViewerInitialBundle}
         initialSource={replayViewerInitialSource ?? undefined}
       />
@@ -2785,7 +2892,11 @@ export const CoreBattlePlaytest: React.FC = () => {
       {/* 8. Scenario Builder モーダル */}
       <ScenarioBuilderModal
         isOpen={isScenarioBuilderOpen}
-        onClose={() => setIsScenarioBuilderOpen(false)}
+        onClose={() => {
+          setIsScenarioBuilderOpen(false);
+          setScenarioLoadWarning(null);
+        }}
+        loadWarning={scenarioLoadWarning ?? undefined}
         catalog={catalog}
         fullRulePackage={fullRulePackage}
         onStartScenario={handleStartScenario}
@@ -2795,7 +2906,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         initialMode={pendingMatchMode}
         initialPolicyId={pendingPolicyId}
         initialChallengeDefinition={pendingChallengeDefinition}
-        initialRareCardSelections={pendingRareCardSelections}
+        initialRareCardSelections={pendingSelections.rareCardSelections}
       />
     </div>
 

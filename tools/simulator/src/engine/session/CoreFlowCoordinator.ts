@@ -6,6 +6,7 @@ import { CommandRegistry, CommandContext } from "../rules/CommandRegistry";
 import { ValidationError } from "../rules/ActionRequestValidator";
 import { PatternExecutor } from "../decision/PatternExecutor";
 import { PassTracker } from "./PassTracker";
+import { pushRequestToStage } from "../rules/requestBufferUtils";
 
 export type CoreFlowEvent =
   | {
@@ -17,6 +18,12 @@ export type CoreFlowEvent =
       readonly type: "ALL_PASSED";
       readonly playerId: PlayerKey;
       readonly nextChancePlayerId: ChanceHolder;
+    }
+  | {
+      /** コストやキーカードで、何かが誘発した。リクエストは、まだ解決もステージへの追加もしていない */
+      readonly type: "REQUEST_HELD";
+      readonly playerId: PlayerKey;
+      readonly actionRequest: ActionRequest;
     }
   | {
       readonly type: "NORMAL_ACTION_QUEUED";
@@ -150,18 +157,20 @@ export class CoreFlowCoordinator {
       throw new Error(`アクション定義が見つかりません: ${actionSelection.actionId}`);
     }
 
-    const isImmediate = actionDef.request?.speed === "immediate";
+    // [4] リクエストの生成とコストの支払い
+    const { actionRequest } = PatternExecutor.createRequestFromPattern(pattern, request, state, rulePackage, registry, "none");
 
-    // リクエストの生成とステージへの積載（[4], [9]）
-    const { actionRequest, context } = PatternExecutor.createRequestFromPattern(
-      pattern,
-      request,
-      state,
-      rulePackage,
-      registry
-    );
+    // [5] コストやキーカードで誘発したものが先。その後で GameSession が performRequest を呼ぶ
+    if (state.requestBuffer?.requests?.length) return { type: "REQUEST_HELD", playerId, actionRequest };
+    return this.performRequest(actionRequest, state, rulePackage, registry);
+  }
 
-    if (isImmediate) {
+  /** 直接リクエストされたアクションを、即時なら解決し、通常ならステージに積みます（コアフロー[6]・[7]・[9]）。 */
+  static performRequest(actionRequest: ActionRequest, state: any, rulePackage: RulePackage, registry: CommandRegistry): CoreFlowEvent {
+    const playerId = actionRequest.controller as PlayerKey;
+
+    if (actionRequest.action?.request?.speed === "immediate") {
+      const context: CommandContext = { state, playerKey: playerId, actions: rulePackage.actions, components: rulePackage.components };
       // [7] 即時アクション: stage を経由せず直接解決。チャンスは現在のプレイヤーが維持
       const resolveResult = registry.resolveRequest(actionRequest, context);
       if (resolveResult.type === "WAITING_FOR_DECISION") {
@@ -180,7 +189,8 @@ export class CoreFlowCoordinator {
         actionRequest,
       };
     } else {
-      // [9] 通常アクション: stage に残す（未解決）。チャンスは現在のプレイヤーが維持
+      // [9] 通常アクション: stage に積む（未解決）。チャンスは現在のプレイヤーが維持
+      pushRequestToStage(state, actionRequest, registry.logRecorder);
       return {
         type: "NORMAL_ACTION_QUEUED",
         playerId,

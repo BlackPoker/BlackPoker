@@ -111,6 +111,7 @@ components:
     unitCondition:
       cards:
         minCount: 2
+        sameSuit: true
       face: up
 
     properties:

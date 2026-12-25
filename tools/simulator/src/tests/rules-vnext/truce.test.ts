@@ -35,7 +35,7 @@ describe("BP-SIM-REG-5.0-E-PRO-TRUCE: Pro Action Truce (停戦) Specification & 
   // 1. Official Rule SSOT & Schema Contracts (Sections 3, 8, 9)
   // =========================================================================
   describe("1. Official Rule SSOT & Schema Contracts (Sections 3, 8, 9)", () => {
-    it("1.1: Truce action definition conforms exactly to v9.1.2 Section 7.3.1.4.9", () => {
+    it("1.1: Truce action definition conforms exactly to v9.2 Section 7.3.1.4.9", () => {
       expect(truceAction).toBeDefined();
       expect(truceAction.id).toBe("action.truce");
       expect(truceAction.name).toBe("停戦");
@@ -78,7 +78,7 @@ describe("BP-SIM-REG-5.0-E-PRO-TRUCE: Pro Action Truce (停戦) Specification & 
       });
 
       // Effect: cancelRequest -> cleanupBattleState
-      expect(truceAction.text?.effect).toBe("対象のリクエストを無効にし、対象のリクエストをステージから取り除く。");
+      expect(truceAction.text?.effect).toBe("対象のリクエストを無効にする。");
       expect(truceAction.effect).toHaveLength(2);
       const effects = truceAction.effect as any[];
       expect(effects[0].cancelRequest).toEqual({
@@ -102,9 +102,9 @@ describe("BP-SIM-REG-5.0-E-PRO-TRUCE: Pro Action Truce (停戦) Specification & 
       expect(proFormat.actions).toContain("action.truce");
       expect(proFormat.actions).toHaveLength(31);
 
-      // Full RulePackage action count: 43 (includes action.changeTarget and action.reverse)
-      expect(rulePackage.actions).toHaveLength(43);
-      expect(proRulePackage.actions).toHaveLength(43);
+      // Full RulePackage action count: 98 (includes action.changeTarget, action.reverse, and the 4 trump operations (#734) and the 6 actions of the trumps ♠4, ♠5, ♢A, ♢5 (#736) and the 8 actions of ♠2, ♡3, ♢3, ♣4 (#739) and the 9 actions of ♠7, ♡7, ♢9, ♣5, ♣7, ♣8 (#741) and the 3 actions of ♠3, ♡8, ♢8 (#743) and the 16 actions of ♠J, ♡J, ♢J, ♣J (#746) and the 3 actions of ♠K, ♡K (#748) and the 4 cancelling actions of ♢4, ♡4, ♣10, ♢J and the 2 actions of ♡2, ♡5 (#757) of the extra frame, act-frame.yaml)
+      expect(rulePackage.actions).toHaveLength(98);
+      expect(proRulePackage.actions).toHaveLength(98);
     });
   });
 

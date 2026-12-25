@@ -20,7 +20,7 @@ import {
 import { PlaytestPolicyFactory } from "./PlaytestPolicyFactory";
 import { GameSession, GameSessionStep } from "../session/GameSession";
 import { DecisionPolicy } from "../simulation/DecisionPolicy";
-import { CardOccurrenceSelection } from "../regulation/RareCardSelectionService";
+import { pickScenarioSelections, PreGameSelections } from "../regulation/PreGameCardKinds";
 
 /**
  * 確定コミット待ちの準備済み対戦コンテキスト
@@ -39,17 +39,13 @@ export interface PreparedMatch {
   readonly isAutoSeedRotate?: boolean;
 }
 
-export interface PrepareScenarioMatchParams {
+export interface PrepareScenarioMatchParams extends PreGameSelections {
   readonly definition: ScenarioDefinitionV1;
   readonly catalog: RegulationCatalog;
   readonly fullRulePackage: RulePackage;
   readonly mode: PlaytestMatchMode;
   readonly humanSeat: "p1" | "p2";
   readonly policyId: PlaytestPolicyId;
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
   readonly allowUnimplemented?: boolean;
 }
 
@@ -91,8 +87,9 @@ export function prepareScenarioMatchAttempt(
   }
 
   // 1. Prepare: Scenario コンパイル
+  const selections = pickScenarioSelections(params);
   const outcome = ScenarioCompiler.compile(definition, catalog, fullRulePackage, {
-    rareCardSelections: params.rareCardSelections,
+    ...selections,
     allowUnimplemented: params.allowUnimplemented,
   });
   if (outcome.type !== "READY") {
@@ -149,7 +146,7 @@ export function prepareScenarioMatchAttempt(
     regulationId: regId ?? undefined,
     seed: canonicalDefinition.seed,
     rulePackage: outcome.rulePackage,
-    rareCardSelections: params.rareCardSelections,
+    ...selections,
     isScenario: true,
     scenarioDefinition: canonicalDefinition,
   };

@@ -7,12 +7,16 @@ import {
   evaluateUnitTargetCondition,
   evaluateRequestTargetCondition,
   evaluatePlayerTargetCondition,
+  resolveTargetType,
 } from "./targetConditionUtils";
+import { findPlacedUnit } from "./unitLookup";
 import { ActionActivationConditionEvaluator } from "./ActionActivationConditionEvaluator";
 import { ActionCostEvaluator, InvalidActionCostError } from "./ActionCostEvaluator";
 import { resolveKeyCardSourceZone, validateKeyCardsInSource, resolveCanonicalKeyCardsInSource } from "./keyCardUtils";
 import { isActiveStageRequest } from "./ActionTargetService";
+import { listKeyUnits } from "./keyUnitUtils";
 import { matchesKeyGroupConstraints } from "./keyCardGroupUtils";
+import { listRequiredFirst } from "./requiredActions";
 
 /**
  * バリデーションエラーを表すカスタム例外クラス
@@ -72,12 +76,39 @@ function getPermutations(arr: number[]): number[][] {
   return result;
 }
 
+/** カードが、アクションの key の条件に合うかを確かめる。合わなければ、その理由を返す。枚数と、カードがどこにあるかは見ない */
+export function findKeyConditionProblem(keyDef: any, cards: readonly any[]): string | undefined {
+  if (keyDef.conditions && Array.isArray(keyDef.conditions)) {
+    if (!matchConditions([...cards], keyDef.conditions)) return "キーカードが要求される複数条件を満たしていません。";
+  } else if (keyDef.condition?.card) {
+    const cond = keyDef.condition.card;
+    if (!cards.every((card) => matchesSuit(card.suit, cond.suit) && matchesRank(card.rank, card.value || 0, cond.rank))) {
+      return "キーカードが要求される条件を満たしていません。";
+    }
+  }
+
+  // キーカードグループ制約 (sameSuit, sameRank 等)
+  const groupCheck = matchesKeyGroupConstraints(cards, keyDef);
+  return groupCheck.isValid ? undefined : groupCheck.reason || "キーカードの組み合わせ条件を満たしていません。";
+}
+
 /**
  * リクエスト時のキーカード条件・対象条件を検証するバリデータークラス。
  */
 export class ActionRequestValidator {
   private expressionEvaluator = new ExpressionEvaluator();
   private costEvaluator = new ActionCostEvaluator();
+
+  /** 今、対象もキーカードもなしで、直接リクエストできるか */
+  private canRequest(actionId: string, { state, playerKey, actions, components }: CommandContext): boolean {
+    try {
+      this.validateActionRequest(actions?.find((a) => a.id === actionId), { state, playerKey, actions, components });
+      return true;
+    } catch (e) {
+      if (!(e instanceof ValidationError)) throw e;
+      return false;
+    }
+  }
 
   /**
    * アクションリクエストを事前検証します。不正な場合は ValidationError をスローします。
@@ -135,6 +166,14 @@ export class ActionRequestValidator {
       );
       if (!condResult.isLegal) {
         throw new ValidationError(condResult.reason || "起動条件を満たしていません。");
+      }
+    }
+
+    // 0.1.05 先にリクエストしなければならないアクション（巨人がいるときの、エンドの前のアタック）。それをリクエストできないときは、待たない
+    if (!isTriggered) {
+      const required = listRequiredFirst(context, action.id).find(({ actionId }) => this.canRequest(actionId, context));
+      if (required) {
+        throw new ValidationError(`'${action.id}' より先に、'${required.actionId}' をリクエストしなければなりません（ユニット: ${required.unitIds.join(", ")}）。`);
       }
     }
 
@@ -222,28 +261,15 @@ export class ActionRequestValidator {
       canonicalKeyCards = resolveCanonicalKeyCardsInSource(player, sourceZone, actualCards);
 
       // 条件の検証 (Caller 提供プロパティではなく State 上の canonicalKeyCards を使用)
-      if (keyDef.conditions && Array.isArray(keyDef.conditions)) {
-        if (!matchConditions(canonicalKeyCards, keyDef.conditions)) {
-          throw new ValidationError("キーカードが要求される複数条件を満たしていません。");
-        }
-      } else if (keyDef.condition) {
-        const cond = keyDef.condition.card;
-        if (cond) {
-          for (const card of canonicalKeyCards) {
-            if (!card) {
-              throw new ValidationError("キーカードが存在しません。");
-            }
-            if (!matchesSuit(card.suit, cond.suit) || !matchesRank(card.rank, card.value || 0, cond.rank)) {
-              throw new ValidationError("キーカードが要求される条件を満たしていません。");
-            }
-          }
-        }
-      }
+      const problem = findKeyConditionProblem(keyDef, canonicalKeyCards);
+      if (problem) throw new ValidationError(problem);
+    }
 
-      // キーカードグループ制約 (sameSuit, sameRank 等) の検証 (canonicalKeyCards を使用)
-      const groupCheck = matchesKeyGroupConstraints(canonicalKeyCards, keyDef);
-      if (!groupCheck.isValid) {
-        throw new ValidationError(groupCheck.reason || "キーカードの組み合わせ条件を満たしていません。");
+    // 1.5. キーユニット (keyUnit) のバリデーション
+    if (action.keyUnit) {
+      const candidates = listKeyUnits(action, context.state, context.playerKey, context.components);
+      if (!candidates.some((unit) => unit.unitId === context.keyUnit?.unitId)) {
+        throw new ValidationError("キーユニットが要求される条件を満たしていません。");
       }
     }
 
@@ -253,10 +279,7 @@ export class ActionRequestValidator {
     if (!context.triggered && action.targets && Array.isArray(action.targets)) {
       for (const targetDef of action.targets) {
         const cond = targetDef.condition;
-        let targetType = targetDef.type || (cond ? cond.type : undefined);
-        if (!targetType && (cond?.component || cond?.componentType || targetDef.id === "target")) {
-          targetType = "unit";
-        }
+        const targetType = resolveTargetType(targetDef);
 
         if (targetType === "player") {
           if (!cond) continue;
@@ -278,6 +301,7 @@ export class ActionRequestValidator {
           }
           const res = evaluateRequestTargetCondition(targetReq, cond, {
             currentRequestId: context.currentRequest?.id,
+            actions: context.actions,
           });
           if (!res.isValid) {
             throw new ValidationError(res.detail || "ターゲットリクエストの条件が不適合です。");
@@ -339,15 +363,7 @@ export class ActionRequestValidator {
               }
             }
 
-            let unitOwnerKey: string | undefined;
-            if (context.state?.players) {
-              for (const [pKey, p] of Object.entries<any>(context.state.players)) {
-                if (p.field?.some((u: any) => u.unitId === context.targetComponent.unitId)) {
-                  unitOwnerKey = pKey;
-                  break;
-                }
-              }
-            }
+            const placed = findPlacedUnit(context.state, context.targetComponent.unitId);
 
             const keyCardForTarget =
               canonicalKeyCards.length > 0
@@ -358,7 +374,9 @@ export class ActionRequestValidator {
               components: context.components,
               keyCard: keyCardForTarget,
               playerKey: context.playerKey,
-              unitOwnerKey,
+              unitOwnerKey: placed?.ownerKey,
+              unitZone: placed?.zone,
+              actionId: action.id,
             });
             if (!res.isValid) {
               throw new ValidationError(res.detail || "ターゲットユニットの条件が不適合です。");

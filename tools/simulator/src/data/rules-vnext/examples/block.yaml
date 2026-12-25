@@ -8,17 +8,17 @@ actions:
       trigger: triggered
       speed: normal
       timing: main
-      controller: nonTurnPlayer
-      definitionOwner: nonTurnPlayer
 
     triggerCondition:
       event: actionResolved
       condition:
+        turnRelation:
+          relation: nonTurnPlayer
         actionId: action.attack
-        sourceController: opponent
         hasAttacker: true
 
     text:
+      trigger: 非ターンプレイヤーであり、かつ、アタックアクションが解決した時にアタッカーが1体以上いる場合、誘発する。
       effect: アタッカー毎にそれをブロックするキャラクター(ブロッカー)を指定する。
 
     effect:

@@ -1,4 +1,5 @@
 import { isCanonicalPrintedCard } from "./cardUtils";
+import { findPlayerZone } from "../../domain/rules/PlayerZones";
 
 export interface ZoneCardValidationOptions {
   readonly requireCanonical?: boolean;
@@ -16,27 +17,6 @@ export interface ZoneCardValidationOptions {
  */
 export class ZoneCardResolver {
   /**
-   * ゾーンカードの表示名（エラーメッセージ用）を解決します。
-   */
-  private static getZoneDisplayName(zoneName: string): string {
-    switch (zoneName) {
-      case "life":
-        return "ライフ";
-      case "hand":
-        return "手札";
-      case "grave":
-        return "墓地";
-      case "pack":
-        return "パック";
-      case "rare":
-      case "rareCards":
-        return "レアカード置き場";
-      default:
-        return zoneName;
-    }
-  }
-
-  /**
    * 指定ゾーンの物理カード配列を検証・列挙します。
    * 不正なエントリ、Unit wrapper、空ID、重複ID、非Canonicalカードが含まれる場合は fail-closed で例外を送出します。
    */
@@ -50,7 +30,7 @@ export class ZoneCardResolver {
     }
 
     const requireCanonical = options?.requireCanonical ?? true;
-    const displayName = this.getZoneDisplayName(zoneName);
+    const displayName = findPlayerZone(zoneName)?.label ?? zoneName;
     const seenIds = new Set<string>();
     const result: any[] = [];
 
@@ -92,7 +72,7 @@ export class ZoneCardResolver {
     zoneName: string = "zone",
     options?: ZoneCardValidationOptions
   ): any {
-    const displayName = this.getZoneDisplayName(zoneName);
+    const displayName = findPlayerZone(zoneName)?.label ?? zoneName;
     if (typeof cardId !== "string" || cardId.trim() === "") {
       throw new Error(`ZoneCardResolver: 解決対象カードIDが空または不正です (fail-closed)`);
     }
@@ -128,7 +108,7 @@ export class ZoneCardResolver {
     zoneName: string = "zone",
     options?: ZoneCardValidationOptions
   ): any {
-    const displayName = this.getZoneDisplayName(zoneName);
+    const displayName = findPlayerZone(zoneName)?.label ?? zoneName;
     if (typeof cardId !== "string" || cardId.trim() === "") {
       throw new Error(`ZoneCardResolver: 除去対象カードIDが空または不正です (fail-closed)`);
     }
