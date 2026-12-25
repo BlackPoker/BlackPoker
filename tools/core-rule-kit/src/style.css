@@ -6,6 +6,25 @@
   unicode-range: U+2660, U+2663, U+2665-2666;
 }
 
+/* 文の中のカード。色と字体は、Simulator と同じ。 */
+.pip {
+  font-family: "Times New Roman", "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-weight: 700;
+  font-variant-numeric: lining-nums;
+  white-space: nowrap;
+}
+.pip i {
+  position: relative;
+  top: -0.04em;
+  margin-right: 0.04em;
+  font-family: "BlackPoker Suit", sans-serif;
+  font-style: normal;
+  font-weight: 400;
+}
+.pip.red i {
+  color: #a22041;
+}
+
 :root {
   font-family: "BlackPoker Suit", "Barlow", "Yu Gothic", Meiryo, sans-serif;
   color: #20211e;
@@ -17,6 +36,8 @@
 }
 body {
   margin: 0;
+  /* 「ー」や小さい「ャ」が、行の始めに来ないようにする。 */
+  line-break: strict;
 }
 a {
   color: inherit;
@@ -177,14 +198,16 @@ button:disabled {
   height: 62%;
   padding: 10px;
   background: #faf9f4;
-  border: 2px solid #333;
+  border: 3px solid #1c6b48;
   box-shadow: 4px 6px #161714;
   border-radius: 9px;
-  font: bold 2rem "BlackPoker Suit", Georgia;
+  font-size: 2.4rem;
+  line-height: 1.2;
   color: #222;
   transform: rotate(-13deg);
 }
 .playing.front {
+  border-color: #46438c;
   left: 48%;
   top: 18%;
   transform: rotate(11deg);
@@ -226,6 +249,32 @@ button:disabled {
 .guide h2 {
   font-size: 1.25rem;
 }
+.numbered {
+  counter-reset: step;
+  list-style: none;
+  padding: 0;
+}
+.numbered > li {
+  counter-increment: step;
+}
+.numbered h2 {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5em;
+  margin-bottom: 0.4em;
+  font-size: 1.25rem;
+}
+.numbered h2::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  background: #31483c;
+  color: #fff;
+  font-size: 0.95em;
+}
 .flow,
 aside {
   padding: 1rem;
@@ -235,8 +284,7 @@ aside {
 aside {
   margin: 1.5rem 0;
 }
-.filters,
-.markers {
+.filters {
   display: flex;
   gap: 1rem;
   flex-wrap: wrap;
@@ -255,28 +303,6 @@ aside {
 .controls {
   margin: 1rem 0;
   gap: 0.5rem;
-}
-.markers > div {
-  display: grid;
-  min-width: 5rem;
-  background: #f1f1eb;
-  padding: 0.35rem 0.8rem;
-}
-.board {
-  background: #282925;
-  color: white;
-  padding: 1rem;
-  margin: 1rem 0;
-}
-.board ol {
-  margin: 0.4rem 0;
-  padding-left: 2rem;
-}
-.board li {
-  padding: 0.3rem;
-}
-.board p {
-  margin: 0;
 }
 .snapshot {
   max-width: 800px;
@@ -317,14 +343,17 @@ footer {
   header {
     gap: 0.35rem;
   }
+  /* スマートフォンでも、メニューを1行に収める。 */
   nav {
-    gap: 0.8rem;
+    flex-wrap: nowrap;
+    gap: clamp(0.35rem, 2.2vw, 0.8rem);
+    white-space: nowrap;
+  }
+  nav a {
+    font-size: clamp(0.76rem, 3.7vw, 0.9rem);
   }
   .controls button {
     padding: 0.55rem 0.7rem;
-  }
-  .markers {
-    gap: 0.3rem;
   }
   .tiles {
     grid-template-columns: 1fr;
@@ -338,4 +367,58 @@ footer {
 }
 .playing.back {
   left: 23%;
+}
+@media (max-width: 430px) {
+  .playing {
+    padding: 6px;
+  }
+  .playing.front {
+    left: 52%;
+  }
+  .playing small {
+    font-size: 0.62rem;
+  }
+}
+/* 動く盤面のあるページは、開いてすぐ中身が見えるように、上を詰める。 */
+main:has(case-player) {
+  padding-top: 1.2rem;
+}
+@media (max-width: 600px) {
+  main:has(case-player) {
+    padding: 0.4rem 0.75rem 2rem;
+  }
+  body:has(case-player) header {
+    padding: 0.3rem 0.75rem;
+    gap: 0 1rem;
+  }
+}
+/* 高さが足りないスマートフォンでは、上のメニューを1行にする。 */
+@media (max-width: 600px) and (max-height: 620px), (max-height: 500px) {
+  body:has(case-player) header {
+    flex-wrap: nowrap;
+    padding: 0.2rem 0.75rem;
+    gap: 0.6rem;
+  }
+  body:has(case-player) header nav {
+    flex-wrap: nowrap;
+    gap: clamp(0.35rem, 2.2vw, 1.25rem);
+    white-space: nowrap;
+  }
+  body:has(case-player) header .brand img {
+    width: 24px;
+    height: 24px;
+  }
+  main:has(case-player) {
+    padding-top: 0.4rem;
+  }
+}
+@media (max-width: 600px) and (max-height: 620px) {
+  body:has(case-player) header .brand {
+    flex: none;
+    width: 24px;
+    overflow: hidden;
+  }
+  body:has(case-player) header nav a {
+    font-size: clamp(0.76rem, 3.7vw, 0.9rem);
+  }
 }

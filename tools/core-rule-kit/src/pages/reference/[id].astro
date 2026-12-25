@@ -1,40 +1,53 @@
 ---
 import Layout from "../../layouts/Layout.astro";
 import Player from "../../components/Player.astro";
+import Scene from "../../components/Scene.astro";
+import TurnOrder from "../../components/TurnOrder.astro";
+import { rich } from "../../lib/rich";
+import { frames } from "../../lib/table.mjs";
 import {
   cases,
   base,
-  rules,
+  actionList,
   core,
+  field,
   casePath,
   kits,
-  version,
 } from "../../lib/catalog";
 export function getStaticPaths() {
   return cases.map((c) => ({ params: { id: c.id }, props: { c } }));
 }
 const { c } = Astro.props;
+const { steps, battle } = c;
+const all = frames(c);
 const kit = kits.find((k) => k.id === c.kit)!;
 ---
 
 <Layout title={c.title}
-  ><a href={base + "reference/"}>← ケース一覧</a><p class:list={["eyebrow",c.battle && "combat-category"]}>
-    {c.category} / CASE STUDY
-  </p><h1 class:list={[c.battle && "combat-title"]}>{c.title}</h1>
-  {c.battle ? <details class="combat-intro"><summary>教材の目的と初期配置</summary><p>{c.goal}</p><p>{c.setup}</p></details>
-    : <><p>{c.goal}</p><h2>始める前に</h2><p>{c.setup}</p></>}<Player steps={c.steps} battle={c.battle} /><aside>{c.note}</aside><h2>適用条件と根拠</h2><p
+  ><p class="top"><a href={base + "reference/"}>← ケース一覧</a><small>{c.category} / CASE STUDY</small></p><h1>{c.title}</h1>
+  <Player c={c} captions={steps.map((s) => s.heading)} parts={[{ name: c.title, at: 0, text: c.goal }]}>
+    <details data-more open><summary>この場面のくわしい説明</summary>
+      {steps.map((s, i) => <article class="snapshot" data-panel hidden={i > 0}>
+        <h2><small>{i + 1}/{steps.length}</small> <span set:html={rich(s.heading)} /></h2>
+        <Scene step={s} frame={all[i]} cards={c.table.cards} />
+        <dl>
+          <dt>手元の操作</dt><dd set:html={rich(s.move)} />
+          <dt>理由</dt><dd set:html={rich(s.reason)} />
+          <dt>場の様子</dt><dd set:html={rich(s.cards)} />
+          {battle && s.combatPhase === "result" && <><dt>判定</dt><dd>{battle.map((pair) => <p set:html={rich(pair.result)} />)}</dd></>}
+        </dl>
+      </article>)}
+    </details>
+    <details><summary>始める前の場面と条件</summary><p set:html={rich(c.setup)} /><p>図のカードの置き場所は、<a href={field}>公式の配置図</a>と同じです（この例で使わない場所は省いています）。</p></details>
+  </Player>{c.id === "turn" && <><h2>札が動く順番</h2><TurnOrder /></>}<aside set:html={rich(c.note)} /><h2>適用条件と根拠</h2><p
   >
-    照合済みルール 第{c.verifiedRule}版 · {c.formats.join("／")} · {c.frame}
-  </p>{
-    c.verifiedRule !== version.target_ver && (
-      <p>現在のルール版との差分は未確認です。</p>
-    )
-  }<p>
+    {c.formats.join("／")} · {c.frame}
+  </p><p>
     <a href={base + "compatibility/#" + kit.id}
       >物理キットとの対応 · {kit.status}</a>
   </p><div class="links">
     <a href={core + "#coreflowsec"}>公式コアフロー ↗</a><a
-      href={rules + "actionlist/html/all.html"}
+      href={actionList}
       >アクション定義 ({c.actions.join("・")}) ↗</a>
   </div><h2>関連ケース</h2><div class="links">
     {
@@ -46,12 +59,23 @@ const kit = kits.find((k) => k.id === c.kit)!;
 >
 
 <style>
-  .combat-intro {padding:.25rem 0; margin-bottom:.5rem;}
-  @media(max-width:600px) {
-    .combat-category {display:none;}
-    .combat-title {font-size:1.45rem;margin:.35rem 0;}
-    :global(main:has(.combat-title)) {padding:.5rem .55rem 2rem;}
-    :global(body:has(.combat-player) main > a:first-child) {font-size:.8rem;}
-    :global(body:has(.combat-player) header) {padding:.35rem .7rem;}
+  /* 盤面・短い文・ボタンが、1画面に入るようにする。 */
+  .top { display: flex; align-items: baseline; gap: 1.2rem; margin-bottom: .4rem; }
+  h1 { font-size: clamp(1.4rem, 4vw, 2.4rem); margin-bottom: .3em; }
+  summary { font-weight: bold; }
+  .snapshot { margin-top: .6rem; padding: .9rem 1rem; border-color: #bdc6bb; border-radius: .5rem; }
+  .snapshot h2 { margin: 0 0 .6rem; font-size: 1.2rem; }
+  .snapshot dl { grid-template-columns: 5.4em minmax(0, 1fr); gap: .45rem .7rem; margin: 0; line-height: 1.6; }
+  .snapshot dt { color: #31483c; font-size: .9rem; font-weight: bold; }
+  .snapshot dd p { margin: 0; }
+  @media (max-width: 600px) {
+    /* 一覧へは、上の「調べる」から戻れる。 */
+    .top { display: none; }
+    h1 { margin: .2rem 0; }
+  }
+  @media (max-height: 500px) {
+    .top { display: none; }
+    h1 { margin: 0 0 .2rem; font-size: 1.15rem; }
+    :global(case-player) { --rest: 94px; }
   }
 </style>

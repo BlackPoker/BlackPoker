@@ -1,6 +1,6 @@
 import { CommandContext } from "./CommandRegistry";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
-import { ActionDefinition, ActiveComponentCondition, RequestBuffer, TriggeredActionRequest, TriggerMatch } from "../../domain/rules/RulePackage";
+import { ActionDefinition, RequestBuffer, TriggeredActionRequest, TriggerMatch } from "../../domain/rules/RulePackage";
 import { ActionActivationConditionEvaluator } from "./ActionActivationConditionEvaluator";
 import { getPlayerActions } from "./playerActions";
 import { getOpponentPlayerKey, getPlayerKeysInTurnOrder } from "./playerUtils";
@@ -33,6 +33,13 @@ export class TriggerResolver {
    * 公式ルール（source/core/core.rst「誘発チェック」）:
    * 「誘発条件に該当した場合、そのアクションのオーナーをコントローラーとして、リクエストが誘発されます。」
    * ターンプレイヤーから順に、その人のアクションの一覧を見る。条件に合えば、その人がコントローラーになる。
+   *
+   * 出来事が起きたときに見るのは、だれが・何を・どこからどこへ、のような、その出来事のことだけ。
+   * 今の置き場の条件（activeComponent）があるアクションは、保留（held）で積み、誘発チェックの始めに confirmHeld でもう一度見る。
+   * 効果の途中で、切札が裏になることがあるため（リセットで捨てた手札では、裏になった「内乱」の「暴動」は誘発しない）。
+   *
+   * 出来事が起きたときに条件に合わないもの（伏せた「内乱」など）は、保留にもしない。リクエストの番号を使うと、番号の飛び方から、
+   * 伏せた切札が何かが相手に分かるため。出来事の後、同じ効果の中で切札が表になるアクションは、公式にはない。
    */
   resolveTriggers(event: unknown, context: CommandContext): void {
     const state = context.state;
@@ -43,7 +50,7 @@ export class TriggerResolver {
     for (const controller of getPlayerKeysInTurnOrder(state)) {
       for (const action of getPlayerActions(controller, context)) {
         for (const match of this.findTriggerMatches(action, event, context, controller)) {
-          this.enqueue(match, event, context, controller);
+          if (this.isActive(action, controller, context)) this.enqueue(match, event, context, controller);
         }
       }
     }
@@ -61,22 +68,10 @@ export class TriggerResolver {
   ): void {
     const state = context.state;
     const requestBuffer = state.requestBuffer as RequestBuffer;
-    const logRecorder = context.logRecorder;
     const action = match.action;
 
     state.nextRequestSeq = (state.nextRequestSeq || 0) + 1;
     const seq = state.nextRequestSeq;
-
-    if (logRecorder) {
-      logRecorder.record({
-        type: "trigger.detected",
-        stateVersion: state.stateVersion ?? state.version ?? 1,
-        actionRef: action.id,
-        controller,
-        definitionOwner: controller,
-        causedByEvent: event,
-      });
-    }
 
     const req: TriggeredActionRequest = {
       id: `req-trg-${seq}`,
@@ -89,26 +84,36 @@ export class TriggerResolver {
       sourceEvent: event,
       definitionOwner: controller,
       triggerBindings: match.bindings,
+      ...(action.triggerCondition?.condition?.activeComponent && { held: true as const }),
     };
 
     requestBuffer.requests.push(req);
-    requestBuffer.history.push({
-      actionId: action.id,
-      status: "triggered",
-      sourceEvent: event
-    });
+    if (!req.held) this.recordTriggered(req, context);
+  }
 
-    if (logRecorder) {
-      logRecorder.record({
-        type: "requestBuffer.enqueued",
-        stateVersion: state.stateVersion ?? state.version ?? 1,
-        actionRef: action.id,
-        controller,
-        definitionOwner: controller,
-      });
+  /**
+   * 誘発チェックの始め（[5-1]）に、保留の誘発を決めます。今の置き場の条件に合えば誘発したものとして残し、合わなければ取り除きます。
+   * 決まった後で切札が裏になっても、取り除きません。
+   */
+  confirmHeld(context: CommandContext): void {
+    const requests = (context.state.requestBuffer as RequestBuffer | undefined)?.requests ?? [];
+    for (const req of requests.filter((r) => r.held)) {
+      if (this.isActive(req.action, req.controller, context)) {
+        delete req.held;
+        this.recordTriggered(req, context);
+      } else {
+        requests.splice(requests.indexOf(req), 1);
+      }
     }
+  }
 
-    console.log(`[TRIGGER] ${action.name || action.id} が誘発しました (ID: ${req.id}, コントローラー: ${controller})`);
+  /** 誘発したことを、記録と履歴に残します */
+  private recordTriggered({ id, action, controller, sourceEvent }: TriggeredActionRequest, { state, logRecorder }: CommandContext): void {
+    const common = { stateVersion: state.stateVersion ?? state.version ?? 1, actionRef: action.id, controller, definitionOwner: controller };
+    logRecorder?.record({ type: "trigger.detected", ...common, causedByEvent: sourceEvent });
+    (state.requestBuffer as RequestBuffer).history.push({ actionId: action.id, status: "triggered", sourceEvent });
+    logRecorder?.record({ type: "requestBuffer.enqueued", ...common });
+    console.log(`[TRIGGER] ${action.name || action.id} が誘発しました (ID: ${id}, コントローラー: ${controller})`);
   }
 
   /**
@@ -233,13 +238,6 @@ export class TriggerResolver {
             if (cardOwner !== expectedOwner) return false;
           }
         }
-
-        // activeComponent 条件の評価
-        if (cond.condition.activeComponent) {
-          if (!this.evaluateActiveComponent(cond.condition.activeComponent, controller, context)) {
-            return false;
-          }
-        }
       }
       return true;
     }
@@ -280,13 +278,6 @@ export class TriggerResolver {
           }
 
           if (!isSourceMatch) return false;
-        }
-
-        // activeComponent 条件の評価
-        if (cond.condition.activeComponent) {
-          if (!this.evaluateActiveComponent(cond.condition.activeComponent, controller, context)) {
-            return false;
-          }
         }
 
         // hasAttacker の検証
@@ -339,7 +330,9 @@ export class TriggerResolver {
     return true;
   }
 
-  private evaluateActiveComponent(activeComponent: ActiveComponentCondition, controller: string, { state, components }: CommandContext): boolean {
-    return ActionActivationConditionEvaluator.evaluate({ activeComponent }, { state, playerKey: controller as PlayerKey, components }).isLegal;
+  /** 今の置き場の条件（activeComponent）に合うか。条件がなければ、合う */
+  private isActive(action: ActionDefinition, controller: string, { state, components }: CommandContext): boolean {
+    const activeComponent = action.triggerCondition?.condition?.activeComponent;
+    return !activeComponent || ActionActivationConditionEvaluator.evaluate({ activeComponent }, { state, playerKey: controller as PlayerKey, components }).isLegal;
   }
 }

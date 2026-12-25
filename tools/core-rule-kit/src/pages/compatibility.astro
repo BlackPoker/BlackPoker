@@ -8,7 +8,7 @@ import { version, kits } from "../lib/catalog";
     公式ルールとWeb教材
   </h2><p>
     このWebは公式ルール{version.ver} ({version.lastupdate})
-    に対応するビルドです。各教材には個別に照合したルール版を表示します。
+    に対応するビルドです。
   </p><h2>物理キットとの対応</h2>{
     kits.map((k) => (
       <article class="panel" id={k.id}>
@@ -19,7 +19,7 @@ import { version, kits } from "../lib/catalog";
               <dt>製品版数</dt>
               <dd>{k.version ?? "未確認"}</dd>
               <dt>対象ルール版</dt>
-              <dd>{k.rule ?? "未確認"}</dd>
+              <dd>{k.rule ? `第${k.rule}版` : "未確認"}</dd>
               <dt>対応状況</dt>
               <dd>{k.status}</dd>
             </>

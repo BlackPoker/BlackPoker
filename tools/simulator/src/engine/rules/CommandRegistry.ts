@@ -1261,6 +1261,7 @@ export class CommandRegistry {
    * リクエストバッファから次のリクエストを1件取り出し、ステージ（state.stage.requests）へ移送します。
    */
   moveNextBufferedRequestToStage(context: CommandContext): ActionRequest | undefined {
+    this.triggerResolver.confirmHeld(context);
     return this.requestBufferProcessor.moveNextToStage(context);
   }
 

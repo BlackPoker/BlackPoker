@@ -35,7 +35,7 @@ describe("BP-SIM-REG-5.0-E-PRO-TRUCE: Pro Action Truce (停戦) Specification & 
   // 1. Official Rule SSOT & Schema Contracts (Sections 3, 8, 9)
   // =========================================================================
   describe("1. Official Rule SSOT & Schema Contracts (Sections 3, 8, 9)", () => {
-    it("1.1: Truce action definition conforms exactly to v9.1.2 Section 7.3.1.4.9", () => {
+    it("1.1: Truce action definition conforms exactly to v9.2 Section 7.3.1.4.9", () => {
       expect(truceAction).toBeDefined();
       expect(truceAction.id).toBe("action.truce");
       expect(truceAction.name).toBe("停戦");
@@ -78,7 +78,7 @@ describe("BP-SIM-REG-5.0-E-PRO-TRUCE: Pro Action Truce (停戦) Specification & 
       });
 
       // Effect: cancelRequest -> cleanupBattleState
-      expect(truceAction.text?.effect).toBe("対象のリクエストを無効にし、対象のリクエストをステージから取り除く。");
+      expect(truceAction.text?.effect).toBe("対象のリクエストを無効にする。");
       expect(truceAction.effect).toHaveLength(2);
       const effects = truceAction.effect as any[];
       expect(effects[0].cancelRequest).toEqual({

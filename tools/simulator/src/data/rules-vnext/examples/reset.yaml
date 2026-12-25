@@ -36,15 +36,11 @@ actions:
 
     text:
       effect: |-
-        1. 全ての防壁と兵士を墓地に移す。
-        2. 全ての切札を裏切札にする。
-        3. 対戦相手は手札を2枚捨ててもよい。2枚捨てた場合、あなたの裏切札にある♣8を墓地に移す。
+        1. 対戦相手は手札を2枚捨ててもよい。対戦相手が2枚捨てた場合、自分の切札にある♣8を墓地に移す。
+        2. 全ての防壁と兵士を墓地に移す。
+        3. 全ての切札を裏切札にする。
 
     effect:
-      - moveMatchingUnitsToGraveyard:
-          componentType: character
-      - setAllTrumpFace:
-          face: down
       - selectCards:
           id: discarded
           player: opponent
@@ -60,7 +56,11 @@ actions:
           equals: true
           then:
             - moveMatchingTrumpsToGrave:
-                face: down
                 card:
                   suit: club
                   rank: "8"
+      - moveMatchingUnitsToGraveyard:
+          componentType: character
+      # 自分の「内乱」もここで裏になる。1で捨てた手札の「暴動」は、この後の誘発チェックで見るので、誘発しない（公式の「よくある質問」）
+      - setAllTrumpFace:
+          face: down
