@@ -146,7 +146,7 @@ export class TriggerProcessingCoordinator {
         break;
       }
 
-      // [5-1] 「自分の表切札に「内乱」があり」のような条件は、出来事が起きたときではなく、ここで見る
+      // [5-1] 「自分の表切札に「内乱」があり」のような条件は、ここでもう一度見る（効果の途中で裏になっていれば、誘発しない）
       registry.triggerResolver.confirmHeld({ state, playerKey: state.turnPlayer, components: rulePackage.components, logRecorder: registry.logRecorder });
 
       // 1. 最優先候補を peek（バッファはまだ破壊しない）

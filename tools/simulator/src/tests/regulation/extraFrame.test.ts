@@ -3,6 +3,7 @@
  */
 import * as path from "path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { loadOfficialDefinitions } from "../../cli/support/officialYamlParity";
 import { RulePackage } from "../../domain/rules/RulePackage";
 import { RegulationCatalog } from "../../domain/regulation/RegulationDefinition";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
@@ -74,5 +75,28 @@ describe("エクストラフレーム", () => {
       loadRulePackageForBrowser(), browser.formats.get("mast")!, browser.regulations.get("mast-extra")!, browser.frames.get("extra")!
     );
     expect(pkg.components.map((c) => c.id).sort()).toEqual(select().components.map((c) => c.id).sort());
+  });
+});
+
+// officialYamlParity.test.ts は、カードやコストなどの定義だけを比べて、文は比べない
+describe("エクストラのアクションと切札は、公式の文をそのまま持つ (#757)", () => {
+  const { act, actFrame }: any = loadOfficialDefinitions();
+  const itemsOf = (file: any, list: string, items: string): any[] => file[list].flatMap((g: any) => g[items].map((x: any) => ({ ...x, group: g.type })));
+  const same = (text: unknown) => String(text ?? "").replace(/\s+/g, "");
+  const { actions, components } = loadRulePackageForBrowser();
+  const textOf = (id: string): any => ([...actions, ...components].find((x) => x.id === id) as any)?.text;
+
+  it("アクションの効果。無効化の3つ（カウンター、停戦、罠カウンター）も。ほかの基本のアクションの文は、短くまとめてあるので比べない", () => {
+    const compared = [...itemsOf(act, "actList", "acts"), ...itemsOf(actFrame, "actList", "acts")]
+      .filter((a) => a.group.startsWith("切札") || ["counter", "truce", "trapCounter"].includes(a.actId));
+    expect(compared.filter((a) => same(a.actEffect) !== same(textOf(`action.${a.actId}`)?.effect)).map((a) => a.actId)).toEqual([]);
+    expect(compared).toHaveLength(57 + 3);
+  });
+
+  it("切札の能力。裏切札は、能力がない", () => {
+    const ids: Record<string, string> = { sA: "revolution", c9: "fortress" };
+    const trumps = itemsOf(actFrame, "trumpList", "trumps");
+    expect(trumps.filter((t) => same(t.trumpAbility) !== same(textOf(`trump.${ids[t.trumpId] ?? t.trumpId}`)?.ability ?? "なし")).map((t) => t.trumpId)).toEqual([]);
+    expect(trumps).toHaveLength(30 + 2); // 裏切札と、未割当の切札
   });
 });
