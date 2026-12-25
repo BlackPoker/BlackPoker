@@ -38,7 +38,7 @@ graph TD
     end
 
     subgraph "③ CI/CD (GitHub Actions)"
-        Trigger["refresh_docs.yaml<br>日次cron / 手動"] --> BuildAL["ActionListコンテナビルド"]
+        Trigger["refresh_docs.yaml<br>日次cron / キットの変更 / 手動"] --> BuildAL["ActionListコンテナビルド"]
         BuildAL --> CopyAuto["auto/*.rstをsource/にコピー"]
         CopyAuto --> BuildDoc["ルールブックコンテナビルド"]
         BuildDoc --> Deploy["gh-pagesブランチにデプロイ"]
@@ -183,7 +183,7 @@ graph TD
 
 | ワークフロー | トリガー | 処理概要 |
 |---|---|---|
-| `refresh_docs.yaml` | 日次cron / 手動 | ①ActionListコンテナビルド→②auto/RST取込→③Sphinxビルド→④gh-pagesデプロイ |
+| `refresh_docs.yaml` | 日次cron / `develop` へのキットの変更のpush / 手動 | ①ActionListコンテナビルド→②auto/RST取込→③Sphinxビルド→④gh-pagesデプロイ |
 
 ---
 
