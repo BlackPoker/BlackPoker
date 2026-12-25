@@ -1,7 +1,10 @@
 ---
 import Layout from "../../layouts/Layout.astro";
 import { cases, casePath } from "../../lib/catalog";
-const categories = [...new Set(cases.map((c) => c.category))];
+import { rich } from "../../lib/rich";
+// 短い教材から順に並べる。
+const list = [...cases].sort((a, b) => a.steps.length - b.steps.length);
+const categories = [...new Set(list.map((c) => c.category))];
 ---
 
 <Layout title="ケースを調べる"
@@ -24,7 +27,7 @@ const categories = [...new Set(cases.map((c) => c.category))];
   </div><p id="count" aria-live="polite">{cases.length}件</p>
   <div class="tiles">
     {
-      cases.map((c) => (
+      list.map((c) => (
         <a
           data-category={c.category}
           data-search={[c.title, c.goal, c.category, ...c.actions].join(" ")}
@@ -35,7 +38,7 @@ const categories = [...new Set(cases.map((c) => c.category))];
               {c.category} · {c.steps.length}ステップ
             </small>
             <h2>{c.title} ↗</h2>
-            <p>{c.goal}</p>
+            <p set:html={rich(c.goal)} />
           </>
         </a>
       ))

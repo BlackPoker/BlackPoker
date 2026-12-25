@@ -1,0 +1,110 @@
+---
+import frameSource from "../../../actionlist/original/frame.yaml?raw";
+import { actionList, acts, casePath, rules } from "../lib/catalog";
+import { entryDeck, shortKey } from "../lib/actions.mjs";
+import { rich } from "../lib/rich";
+import Words from "./Words.astro";
+
+/** 公式のアクションリストを見ながら遊ぶための、始め方と読み方。見本、使うカード、手札から引く表は、公式のデータから作る。 */
+/** マークと数字を分けて、字体をそろえる。 */
+const card = (key: string) => rich(key.replace(/^([♠♥♦♣])(?=[A\d])/, "$1 "));
+const sample = acts.find(({ name }) => name === "アップ")!;
+/** 手札にあっても、公式のデータにキーカードの欄がないもの。 */
+const keys: Record<string, string> = { setBulwark: "どれでも", attack: "カード不要", end: "カード不要" };
+const direct = acts.filter(({ style }) => style.startsWith("直接")).map((act) => ({ ...act, key: keys[act.id] ?? shortKey(act.key) })).sort((a, b) => Number(a.key === "カード不要") - Number(b.key === "カード不要"));
+const groups = [
+  { time: "クイック", text: "割り込むときにも使える" },
+  { time: "メイン", text: "自分のターンで、ステージが空のときだけ" },
+].map((group) => ({ ...group, list: direct.filter(({ style }) => style.endsWith(group.time)) }));
+const parts = [["start", "対戦の始め方", "始め方"], ["my-turn", "自分のターンにすること", "自分のターン"], ["read", "アクションリストの読み方", "読み方"], ["by-card", "手札のカードで、できること", "できること"]];
+const auto = acts.filter(({ style }) => style.startsWith("誘発")).map(({ name }) => name);
+---
+<section id="action-list">
+  <h2>アクションリストを見ながら遊ぶ</h2>
+  <p><strong>トランプ（1人1組）と、アクションリストと、このページがあれば、遊べます。</strong>アクションリストは、入門用の「ライト」で起こせるアクションを全部のせた、公式の一覧です。</p>
+  <div class="get">
+    <a class="button" href={rules + "actionlist/pdf/blackpoker-lite-2up.pdf"}>印刷する<small>PDF・A4両面1枚</small></a>
+    <a class="button second" href={actionList}>スマホで見る<small>公式のページ</small></a>
+  </div>
+
+  <p class="jump">{parts.map(([id, , short]) => <a href={"#" + id}>{short}</a>)}</p>
+
+  <h3 id="start">{parts[0][1]}</h3>
+  <p>はじめてなら、16枚だけを使う「エントリー16」がおすすめです。2人とも、自分のトランプから、同じ16枚を選びます。</p>
+  <p class="deck">{entryDeck(frameSource).map(({ suit, ranks }) => <span>{ranks.map((rank) => <span set:html={rich(suit + rank)} />)}</span>)}</p>
+  <ol class="start">
+    <li>それぞれ、16枚を混ぜ、裏向きに重ねて「ライフ」（山札）にします。上から7枚引いて、手札にします。</li>
+    <li>それぞれ、ライフの上の1枚を裏向きで「防壁」に、次の1枚を表向きで「兵士」にして、場に出します。</li>
+    <li>2人とも、ライフの上を1枚めくります。数字の大きい人が先攻です（Aは1、Jは11、Qは12、Kは13。同じなら、もう1枚めくる）。めくったカードは、墓地（捨て札置き場）に置きます。</li>
+    <li>先攻の人が、ライフから1枚引いて、自分のターンを始めます。</li>
+  </ol>
+  <p><strong>ライフが0枚になった人の負けです。</strong></p>
+  <p class="fine">ライフは自分の右、その手前が墓地です。兵士は前の列に置きます。防壁は後ろの列に、ライフの側から詰めます。アップなどを置く「フォグ」は、自分の左です。<a href={rules + "auto/framelist.html#frame-entry16"}>公式の配置図 ↗</a></p>
+
+  <h3 id="my-turn">{parts[1][1]}</h3>
+  <ol class="start">
+    <li>アクションを、1つずつ起こします。払えるかぎり、いくつでも起こせます。<strong>防壁設置とアタックは、1ターンに1回までです。</strong></li>
+    <li>起こした人から順に、割り込むか「パス」と言うかを決めます。続けて2人ともパスしたら、最後に出した1件だけを解決（実行）します。残りがあれば、ターンの人から、もう一度決めます。<br />即時のアクションは、待たずにすぐ解決します。<a href="#top">割り込みの動き ↑</a></li>
+    <li>相手のライフは、「アタック」で兵士に攻撃させて減らします。<a href={casePath("attack")}>攻撃の動き →</a></li>
+    <li>することがなくなったら、「エンド」を起こします。相手のターンに替わり、相手のカードが縦に戻って（チャージ）、相手が2枚引きます（ドロー）。</li>
+  </ol>
+
+  <h3 id="read">{parts[2][1]}</h3>
+  <p>手札を見ながら、1から順に見ます。そのアクションに書いていない項目は、飛ばします。</p>
+  <div class="read">
+    <div class="paper">
+      <div class="head"><b>■ {sample.name}<small> ({sample.type})</small></b><span><i>2</i>@{sample.style} | <i>3</i>${sample.cost}</span></div>
+      <div class="key"><i>1</i><i>4</i>★ <span set:html={card(sample.key)} /></div>
+      <div><small>（対象）</small><i>5</i>{sample.target}</div>
+      <div><small>（効果）</small><i>6</i>{sample.effect}</div>
+    </div>
+    <ol class="steps">
+      <li><b>★ 使うカード（キーカード）</b>手札に、合うカードがあるか。</li>
+      <li><b>@ 種類</b>今、起こせるか。<a href="#kinds">種類の見方 ↑</a><br />（起動条件）があれば、それも守ります。（対象）に選べるものがなければ、起こせません。</li>
+      <li><b>$ 払うもの</b>「アップします」と言って、先に払います。「$BBL」なら、Bを2回とLを1回です。<span class="cost"><span><b>D</b>★とは別の手札を1枚捨てる</span><span><b>B</b>縦向きの防壁1体を、横向きにする</span><span><b>L</b>1点ダメージ（ライフの上の1枚を墓地へ）</span></span></li>
+      <li><b>★ を出す</b>使うカードを、場の横に斜めに置きます（<a href="#without-kit">置き方 ↓</a>）。キットがあれば、ステージマットに置きます。</li>
+      <li><b>対象</b>どの兵士に使うか、などを選びます。</li>
+      <li><b>効果</b>解決するときに、書いてあるとおりにします。使い終わった★のカードは、墓地へ移します。場やフォグに置いたカードは、そのままです。</li>
+    </ol>
+  </div>
+
+  <h3 id="by-card">{parts[3][1]}</h3>
+  {groups.map(({ time, text, list }) => <div class="group" data-time={time}>
+    <h4>{time}<small>{text}</small></h4>
+    <ul>{list.map(({ name, ruby, key }) => <li><span set:html={card(key)} />{name}{ruby && <small>{ruby}</small>}</li>)}</ul>
+  </div>)}
+  <p class="fine">カウンターで打ち消せるカードには、決まりがあります。使う前に、アクションリストで確かめてください。</p>
+  <p class="fine">{auto.join("・")}は、条件を満たすと自動で起こります（誘発）。</p>
+  <details><summary>アクションリストに出てくる言葉</summary><Words list={["キーカード", "キャラクター", "兵士", "防壁", "サイズ", "ライフ", "ダメージ", "墓地", "チャージ／ドライブ", "フォグ", "リクエスト", "ステージ", "解決", "誘発"]} /></details>
+</section>
+<style>
+  section { margin-top: 2.5rem; scroll-margin-top: 1rem; }
+  h2 { font-size: 1.25rem; text-wrap: balance; word-break: auto-phrase; } h3 { margin: 1.7rem 0 .4rem; font-size: 1.1rem; }
+  p { max-width: 60ch; margin: .3rem 0 .7rem; text-wrap: pretty; }
+  .get { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .get a { display: grid; flex: 1 1 8rem; max-width: 16rem; text-align: center; line-height: 1.35; } .get small { font-size: .78rem; font-weight: normal; letter-spacing: 0; }
+  .second { background: #fff; color: #242522; }
+  .jump { display: flex; flex-wrap: wrap; gap: .3rem clamp(.7rem, 4vw, 1.4rem); margin-top: .9rem; font-size: .95rem; } .jump a { padding: .3rem 0; }
+  h3 { scroll-margin-top: .8rem; }
+  .deck { max-width: 23rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem .9rem; } .deck > span { display: flex; gap: .25rem; }
+  .deck > span > :global(span) { padding: .1rem .3rem; border: 1px solid #bdc6bb; border-radius: .25rem; background: #fff; }
+  ol { display: grid; gap: .5rem; max-width: 60ch; margin: 0; padding: 0; list-style: none; counter-reset: n; }
+  ol > li { position: relative; padding-left: 2.1rem; line-height: 1.55; counter-increment: n; text-wrap: pretty; word-break: auto-phrase; }
+  ol > li::before { content: counter(n); position: absolute; left: 0; top: .05rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #31483c; color: #fff; font-size: .9rem; font-weight: bold; }
+  .steps > li::before, .paper i { background: #a8560a; }
+  .steps > li > b { display: block; } li a, .fine a { white-space: nowrap; }
+  .cost { display: flex; flex-wrap: wrap; gap: .3rem .5rem; margin-top: .25rem; } .cost > span { padding: .1rem .5rem; border: 1px solid #bdc6bb; border-radius: .3rem; background: #fff; font-size: .9rem; } .cost b { margin-right: .4em; }
+  .read { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .9rem 1.6rem; align-items: start; max-width: 60rem; }
+  /* 印刷した紙に見えるように、公式の PDF と同じ線と並びにする。 */
+  .paper { padding: .7rem .8rem; border: 1px solid #cfcfc8; background: #fff; box-shadow: 0 2px 8px #0002; color: #111; font-size: .92rem; line-height: 1.6; }
+  .paper > div + div:not(.key) { padding: .25rem 0; border-top: 1px solid #333; } .paper div > small { display: block; font-size: .85rem; }
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; padding-top: .3rem; border-top: 3px solid #111; font-weight: bold; } .head > span { font-size: .85rem; } .head b { font-size: 1.05rem; } .head b small { font-size: .8rem; }
+  .key { padding-bottom: .25rem; font-weight: bold; }
+  .paper i { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; margin-right: .25em; border-radius: 50%; color: #fff; font-size: .82rem; font-style: normal; font-weight: bold; line-height: 1; }
+  .group { max-width: 40rem; margin: .5rem 0 .8rem; border: 1px solid #bdc6bb; border-radius: .5rem; overflow: hidden; background: #fff; }
+  h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .7em; margin: 0; padding: .35rem .7rem; background: #1c6b48; color: #fff; font-size: 1.05rem; } h4 small { font-size: .85rem; font-weight: normal; letter-spacing: 0; }
+  [data-time="クイック"] h4 { background: #a8560a; }
+  ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.8rem, 1fr)); margin: 0; padding: 0; list-style: none; }
+  ul > li { min-width: 0; padding: .4rem .1rem; outline: .5px solid #dfe3dc; text-align: center; font-size: .95rem; line-height: 1.45; } ul > li > span { display: block; font-size: 1.05rem; font-weight: bold; } ul small { display: block; color: #55605a; font-size: .7rem; letter-spacing: 0; line-height: 1.2; }
+  .fine { font-size: .9rem; }
+</style>

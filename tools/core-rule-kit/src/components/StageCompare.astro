@@ -1,0 +1,105 @@
+---
+import { base, rules } from "../lib/catalog";
+import { rich } from "../lib/rich";
+
+// 2つの図は同じ場面。回転は、②が①、③が②の方を向く角度。①は対象がないので、傾けるだけ。
+const requests = [
+  { no: "①", card: "♠5", by: "A", text: "Aが♠5で兵士召喚をリクエスト（対象なし）", bare: [146, 284, 40], badge: [112, 250], kit: 130 },
+  { no: "②", card: "♣7", by: "B", text: "Bが♣7でカウンターをリクエスト（対象は①）", bare: [254, 102, 210], badge: [290, 70], kit: 211 },
+  { no: "③", card: "♣9", by: "A", text: "Aが♣9でカウンターをリクエスト（対象は②）", bare: [146, 360, 23], badge: [112, 338], kit: 306 },
+] as const;
+const last = requests.length - 1;
+const etc = rules + "common/common-etc.html";
+---
+<section id="without-kit">
+  <h2>キットがないときの置き方</h2>
+  <p>キットは、流れを見えるようにする補助の道具です。なくても、トランプだけで遊べます。2つの図は同じ場面で、ステージにあるキーカードの置き方だけが違います。フォグは、このターンだけ効果が続くカードを置く所です。</p>
+  <div class="pair">
+    <figure>
+      <svg viewBox="0 0 400 430" role="img" aria-labelledby="bare-title bare-desc">
+        <title id="bare-title">キットがないときの置き方</title>
+        <desc id="bare-desc">Aのフォグと場の間に、①と③のキーカードが斜めのまま縦に並ぶ。Bのフォグと場の間に、②のキーカードが斜めに置かれている。②は①の方へ、③は②の方へ傾いている。</desc>
+        <rect class="table" width="400" height="430" />
+        <text x="95" y="22">奥 · B</text><text x="305" y="416">手前 · A</text>
+        <g class="zone">
+          <rect x="20" y="34" width="150" height="136" rx="10" /><rect x="312" y="34" width="68" height="136" rx="10" />
+          <rect x="20" y="256" width="68" height="136" rx="10" /><rect x="230" y="256" width="150" height="136" rx="10" />
+        </g>
+        <text x="95" y="107">場</text><text x="346" y="107">フォグ</text>
+        <text x="54" y="329">フォグ</text><text x="305" y="329">場</text>
+        {requests.map(({ card, by, bare: [x, y, turn] }, i) => (
+          <g class:list={["card", i === last && "next"]} data-by={by} transform={`translate(${x} ${y}) rotate(${turn})`}>
+            <rect x="-21" y="-29" width="42" height="58" rx="4" /><text y="7" transform={by === "B" ? "rotate(180)" : undefined}><tspan class="suit">{card[0]}</tspan>{card.slice(1)}</text>
+          </g>
+        ))}
+        <marker id="aim-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 z" /></marker>
+        <path class="aim" d="M233 142 L173 243" marker-end="url(#aim-head)" />
+        <path class="aim" d="M181 352 Q226 290 251 146" marker-end="url(#aim-head)" />
+        {requests.map(({ no, badge: [x, y] }) => <text class="no" x={x} y={y}>{no}</text>)}
+        <text class="note" x="146" y="412">次に解決</text>
+      </svg>
+      <figcaption><strong>キットがないとき</strong>斜めに置く。図は、自分のフォグと場の間に置いた例。矢印は対象を指しています。</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 400 430" role="img" aria-labelledby="kit-title kit-desc">
+        <title id="kit-title">キットがあるときの置き方</title>
+        <desc id="kit-desc">中央のステージマットに、①、②、③のキーカードが「下」から「上」へ順に並ぶ。③が次に解決するリクエスト。</desc>
+        <rect class="table" width="400" height="430" />
+        <text x="95" y="22">奥 · B</text><text x="305" y="416">手前 · A</text>
+        <g class="zone">
+          <rect x="20" y="34" width="262" height="90" rx="10" /><rect x="312" y="34" width="68" height="90" rx="10" />
+          <rect x="20" y="302" width="68" height="90" rx="10" /><rect x="118" y="302" width="262" height="90" rx="10" />
+        </g>
+        <text x="151" y="84">場</text><text x="346" y="84">フォグ</text>
+        <text x="54" y="352">フォグ</text><text x="249" y="352">場</text>
+        <image href={base + "kit/mat.svg"} x="14" y="172.5" width="372" height="81" />
+        {requests.map(({ card, by, kit }, i) => (
+          <g class:list={["card", i === last && "next"]} data-by={by} transform={`translate(${kit} 213)`}>
+            <rect x="-21" y="-29" width="42" height="58" rx="4" /><text y="7"><tspan class="suit">{card[0]}</tspan>{card.slice(1)}</text>
+          </g>
+        ))}
+        {requests.map(({ no, kit }) => <text class="no" x={kit} y="162">{no}</text>)}
+        <text class="note" x="306" y="276">次に解決</text>
+      </svg>
+      <figcaption><strong>キットがあるとき</strong>中央のステージマットに、左の「下」から右の「上」へ順に並べる。ターンなどの札は省いています。</figcaption>
+    </figure>
+  </div>
+  <ul class="scene">{requests.map(({ no, text }) => <li set:html={no + " " + rich(text)} />)}</ul>
+  <p>どちらの置き方でも、全員がパスするたびに、最後に積んだものから1件ずつ解決します。③で②が無効になり、次に全員がパスすると①を解決します。チャージなどの即時アクションは、ステージに積まず、すぐに解決します。</p>
+  <h3>キットがないときの注意</h3>
+  <ul>
+    <li>場のカードと見分けられるように、斜めに置きます。フォグのカードとも見分けられるようにします。</li>
+    <li>対象があるときは、その方向に傾けるのがおすすめです。ただし、傾きは対象の指定の代わりになりません。対象は必ず指定します。</li>
+    <li>フォグと場の間に置くことと、2件以上を斜めのまま、積んだ順に自分に近い側へ並べることは、実際の対戦での一例です。ルールの決まりではありません。</li>
+    <li>アタックやエンドのように、キーカードがないリクエストもあります。置いたカードだけで、ステージの全部が分かるとは限りません。</li>
+  </ul>
+  <div class="links">
+    <a href={etc + "#id7"}>公式ルール「ステージの置き方」 ↗</a>
+    <a href={etc + "#set-stage"}>公式ルールの図 ↗</a>
+    <a href={rules + "common/common-action.html#table-speed-compare"}>「通常」と「即時」の違い ↗</a>
+  </div>
+</section>
+<style>
+  section { margin-top: 2.5rem; scroll-margin-top: 1rem; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1.25rem; max-width: 900px; }
+  figure { margin: 0; }
+  svg { display: block; width: 100%; height: auto; border: 1px solid #bdc6bb; border-radius: .4rem; }
+  svg text { font-size: 15px; font-weight: bold; text-anchor: middle; fill: #23352b; }
+  .table { fill: #dce2da; }
+  .zone { fill: none; stroke: #5d6f63; stroke-dasharray: 5 4; }
+  /* 動く図と同じく、Aは緑、Bは紫の枠。次に解決する1件は、橙の枠を足す。 */
+  .card rect { fill: #fff; stroke: #1c6b48; stroke-width: 2.5; }
+  .card[data-by="B"] rect { stroke: #46438c; }
+  .card text { font: bold 21px "Times New Roman", "Yu Mincho", "Hiragino Mincho ProN", serif; fill: #151515; }
+  .card .suit { font-family: "BlackPoker Suit"; font-weight: 400; }
+  .card.next rect { outline: 3.5px solid #d98200; outline-offset: 1px; border-radius: 4px; }
+  .aim { fill: none; stroke: #31483c; stroke-width: 2; }
+  marker path { fill: #31483c; }
+  svg .no { font-size: 20px; }
+  svg .note { fill: #71460d; }
+  figcaption { padding: .5rem 0; font-size: .92rem; }
+  figcaption strong { display: block; }
+  .scene { list-style: none; padding: 0; }
+  ul { max-width: 72ch; padding-left: 1.4rem; }
+  li { margin: .3rem 0; }
+</style>

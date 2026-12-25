@@ -1,3 +1,5 @@
+import { tableErrors } from "./table.mjs";
+
 function requireValue(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -76,5 +78,7 @@ export function validate(cases, kits) {
           s.stagePlayers.every(player => ["A", "B"].includes(player)), "ステージのプレイヤー");
       }
     }
+    const errors = tableErrors(c);
+    check(!errors.length, errors.join("、"));
   }
 }
