@@ -52,7 +52,7 @@ const etc = rules + "common/common-etc.html";
         </g>
         <text x="151" y="84">場</text><text x="346" y="84">フォグ</text>
         <text x="54" y="352">フォグ</text><text x="249" y="352">場</text>
-        <image href={base + "kit/mat.png"} x="14" y="172.5" width="372" height="81" />
+        <image href={base + "kit/mat.svg"} x="14" y="172.5" width="372" height="81" />
         {requests.map(({ card, by, kit }, i) => (
           <g class:list={["card", i === last && "next"]} data-by={by} transform={`translate(${kit} 213)`}>
             <rect x="-21" y="-29" width="42" height="58" rx="4" /><text y="7"><tspan class="suit">{card[0]}</tspan>{card.slice(1)}</text>

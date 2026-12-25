@@ -31,7 +31,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
         <span class="zone" data-owner={owner} data-zone={zone} data-text={zone + owner}>{now.text[zone + owner]}</span>
       </>)}
     </>)}
-    <img class="mat" src={kit + "mat.png"} alt="" data-key="mat" />
+    <img class="mat" src={kit + "mat.svg"} alt="" data-key="mat" />
     <span class="lane" data-key="lane-main" /><span class="lane" data-key="lane-quick" /><span class="lane" data-key="lane-over" /><span class="lane" data-key="lane-no" />
     <span class="system" data-key="system"><b>ルールシステム</b></span>
     <div class="piece focus" data-key="focus"><svg viewBox="0 0 18.742 35.278"><path d="M9.371 0 18.742 17.791H13.637V35.278H5.105V17.791H0z" /></svg>フォーカス</div>
