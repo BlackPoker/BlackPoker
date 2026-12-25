@@ -24,6 +24,7 @@ export type PlaytestPolicyId =
   | "gen9-cost-v73b"
   | "gen9-r4-v72c"
   | "gen9-cost-v73c"
+  | "pack-student"
   | "extra-student";
 
 /**
@@ -182,6 +183,13 @@ export const PLAYTEST_POLICY_OPTIONS: readonly PlaytestPolicyOption[] = [
       humanPerformance: "Playtest推奨",
       disclaimer: "※コスト支払い特徴量と最新のブロック・兵士温存改善を統合した最新AIです。",
     },
+  },
+  {
+    id: "pack-student",
+    label: "対戦で育てた AI",
+    description:
+      "AI どうしの対戦の、勝ち負けから育てた AI。v7.3c に1,000試合で793勝しました。人が相手のときの強さは測っていません。",
+    supportedRegulationIds: ["standard-pack"],
   },
   {
     id: "extra-student",
