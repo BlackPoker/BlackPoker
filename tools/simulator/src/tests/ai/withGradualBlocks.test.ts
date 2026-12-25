@@ -58,8 +58,8 @@ function attacked(a: number, s: number, b: number) {
   return { ...board, request: waiting(board.session) };
 }
 
-describe("エクストラの練習相手のブロック", () => {
-  it("約109万通りあっても、少しだけ比べて決め、そのとおりにブロックする", () => {
+describe("対戦で育てた AI のブロック", () => {
+  it.each([["extra-student", "mast-extra"], ["pack-student", "standard-pack"]] as const)("%s：約109万通りあっても、少しだけ比べて決め、そのとおりにブロックする", (policyId, regulationId) => {
     const { session, request, foe } = attacked(7, 6, 1);
     const stream = request.blockAssignmentStream!;
     expect(stream.patternCount).toBe(8 ** 6 + 7 * 7 ** 6);
@@ -69,7 +69,7 @@ describe("エクストラの練習相手のブロック", () => {
       if (++compared > 5000) throw new Error("比べすぎ");
       return encode(...args);
     });
-    const response = PlaytestPolicyFactory.createPolicy("extra-student", 1, "p2", "mast-extra").choose(request);
+    const response = PlaytestPolicyFactory.createPolicy(policyId, 1, "p2", regulationId).choose(request);
     spy.mockRestore();
     expect(compared).toBeGreaterThan(0);
     const assignments = stream.getAssignmentAt(response.selectedPatternRef)!;
