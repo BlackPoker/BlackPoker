@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Player from "../components/Player.astro";
+import ActionList from "../components/ActionList.astro";
 import Kinds from "../components/Kinds.astro";
 import Relation from "../components/Relation.astro";
 import StageCompare from "../components/StageCompare.astro";
@@ -86,7 +87,7 @@ const parts = story.chapters.map(({ name, text }, i) => ({ name, text, at: story
 ---
 
 <Layout title="使ってみる"
-  ><h1>使ってみる</h1><Player c={story} captions={story.steps.map((s) => s.caption)} parts={parts}>
+  ><h1 id="top">使ってみる</h1><Player c={story} captions={story.steps.map((s) => s.caption)} parts={parts}>
     <p>「再生する」を押すと動き、まとまりごとに止まります。<strong>手前がA、奥がBです。</strong>止まったら、2人で同じように手元のカードを動かしてみましょう。</p>
     <h2>文で読む</h2>
     <ol class="numbered">
@@ -109,7 +110,7 @@ const parts = story.chapters.map(({ name, text }, i) => ({ name, text, at: story
       }
     </ol>
     <p class="fine">カードの置き場所は、<a href={field}>公式の配置図</a>と同じです（この例で使わない場所は省いています）。キットがなくても、<a href="#without-kit">トランプだけの置き方</a>で遊べます。</p>
-  </Player><Relation part={story.chapters.findIndex(({ name }) => name === "3つの札の動き")} /><Kinds /><h2>次に見る</h2><p><strong>実際に遊ぶときは、<a href={base + "hand/"}>手札から探す</a>を開いておくと便利です。</strong>手札のカードを押すと、そのカードでできることが出ます。</p><div class="links">
+  </Player><Relation part={story.chapters.findIndex(({ name }) => name === "3つの札の動き")} /><Kinds /><ActionList /><h2>次に見る</h2><div class="links">
     <a href={casePath("chain")}>割り込みが3件重なったとき →</a>
     <a href={casePath("attack")}>攻撃してみる →</a>
     <a href={base + "reference/"}>ほかの例 →</a>

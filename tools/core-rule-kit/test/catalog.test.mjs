@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { frames, tableErrors } from "../src/lib/table.mjs";
 import { validate } from "../src/lib/validate.mjs";
-import { actions, CARDS, costText, keyCards } from "../src/lib/actions.mjs";
+import { actions, entryDeck, shortKey } from "../src/lib/actions.mjs";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const cases = readdirSync(new URL("../src/data/cases/", import.meta.url)).map(
@@ -185,12 +185,14 @@ test("使ってみる：盤面に食い違いがなく、1本の対戦として�
 });
 
 const types = read("../src/data/kinds.json");
-const official = (short = read("../src/data/actions.json")) => actions(readFileSync(new URL("../../actionlist/original/act.yaml", import.meta.url), "utf8"), short).list;
+const original = (name) => readFileSync(new URL("../../actionlist/original/" + name, import.meta.url), "utf8");
+const official = actions(original("act.yaml"));
+const rst = (file) => readFileSync(new URL("../../../source/" + file, import.meta.url), "utf8");
 test("アクションの種類：公式の種類のとおりに動き、どこから見ても場面がそろう", () => {
   assert.deepEqual(tableErrors(types), []);
   assert.deepEqual(types.chapters.map(({ name }) => name), ["直接", "誘発", "通常", "即時", "クイック", "メイン"]);
   // 例にするアクションの、公式の種類（トリガー-スピード-タイミング）に、その名前がある。
-  types.chapters.forEach(({ name, example }, i) => assert.equal(official().find((act) => act.name === example).style.split("-")[i >> 1], name, example));
+  types.chapters.forEach(({ name, example }, i) => assert.equal(official.find((act) => act.name === example).style.split("-")[i >> 1], name, example));
   assert.ok(types.steps.every((s) => s.caption.trim() && s.caption.length <= 33) && types.chapters.every(({ text, title }) => text.length <= 60 && title.length <= 14));
   const all = frames(types), of = (chapter) => types.steps.map((s, n) => ({ ...s, n })).filter((s) => s.chapter === chapter), flow = (chapter) => of(chapter).filter((s) => !s.sum).map((s) => [s.turn, s.chance, s.focus, ...s.stage].join(" "));
   // どのまとまりも、前から続けずに、新しい場面で始まる。
@@ -212,10 +214,10 @@ test("アクションの種類：公式の種類のとおりに動き、どこ�
   types.steps.forEach((s, n) => {
     const act = s.say && s.stage.length > (types.steps[n - 1].stage.length) ? s.stage[0] : s.say && s.instant;
     if (!act) return;
-    const { style, cost } = official().find(({ name }) => name === act), before = types.steps[n - 1], paid = frames(types)[n].beats.filter(({ note }) => note?.startsWith("コスト：")).length;
+    const { style, cost } = official.find(({ name }) => name === act), before = types.steps[n - 1], paid = frames(types)[n].beats.filter(({ note }) => note?.startsWith("コスト：")).length;
     assert.ok(style.startsWith("直接"), act);
     if (style.endsWith("メイン")) assert.ok(s.turn === s.say.by && !before.stage.length, act);
-    assert.equal(paid, cost.split("＋").length, act);
+    assert.equal(paid, new Set(cost).size, act);
   });
   // 場面を替えたら、前の場面の札は残らず、ライフも始めの枚数に戻る。
   for (const n of types.steps.keys()) if (types.steps[n].scene) {
@@ -233,7 +235,6 @@ test("アクションの種類：公式の種類のとおりに動き、どこ�
 
 test("始めのやり取り：公式ルールの会話と同じ順に重なり、後から出したほうから実行する", () => {
   const talk = story.steps.filter((s) => s.talk), all = frames(story), ids = ["up", "down", "stop", "stop-2", "hero"];
-  const rst = (file) => readFileSync(new URL("../../../source/" + file, import.meta.url), "utf8");
   // 画面に引いた文と会話が、公式ルールに今もあるか。変わったら、図と文を見直す。
   const quote = readFileSync(new URL("../src/pages/quick-start.astro", import.meta.url), "utf8").match(/const quote = "([^"]+)"/)[1];
   assert.ok(rst("appendix/design-notes.rst").includes(quote), quote);
@@ -248,27 +249,39 @@ test("始めのやり取り：公式ルールの会話と同じ順に重なり�
   assert.ok(all.slice(8).every((f) => !f.board["data-talk"] && !f.text.reply));
 });
 
-test("手札から探す：公式のアクションリストから、カードごとにできることが出る", () => {
-  const source = readFileSync(new URL("../../actionlist/original/act.yaml", import.meta.url), "utf8"), short = read("../src/data/actions.json"), { list, total } = actions(source, short);
-  assert.ok(list.length < total && list.every(({ group }) => group !== "odd"), "キーカードの書き方が読めないアクションがあります（src/lib/actions.mjs の keyCards）");
-  // 短い説明は手で書くので、公式の文が変わったら見直す。見直すまで、画面には公式の文が出る。
-  assert.deepEqual(list.filter(({ fresh }) => !fresh).map(({ id, name, stamp }) => `${name}：src/data/actions.json の "${id}" の text を見直し、for を "${stamp}" にします`), []);
-  assert.deepEqual(Object.keys(short).filter((id) => !list.some((act) => act.id === id)), [], "公式のライトの一覧から外れたアクションです。src/data/actions.json から消します");
-  // 公式の文、注、強さや速攻のどれが変わっても、古い短い説明は画面に出ない。
-  for (const [from, to, stale] of [["1ターンに1回までこのアクションを", "1ターンに2回までこのアクションを", "attack setBulwark"], ["      actName: アップ\n", "      actName: アップ\n      actNote: ※カウンターの対象にならない。\n", "up"], ["速攻(キーカードにAが含まれる場合のみ)", "速攻", "attack mountSoldier"]]) {
-    assert.ok(source.includes(from), from);
-    const changed = actions(source.replaceAll(from, to), short).list.filter(({ fresh }) => !fresh);
-    assert.deepEqual(changed.map(({ id }) => id).sort().join(" "), stale);
-    assert.ok(changed.every(({ id, text }) => text !== short[id].text));
-  }
-  const names = (card) => list.filter(({ cards }) => cards?.includes(card)).map(({ name }) => name).join(" ");
-  for (const [card, want] of Object.entries({
-    "♥4": "防壁設置 兵士召喚 装備 アップ 防壁破壊", "♠A": "防壁設置 エース召喚 装備 ダウン 投擲", "♦10": "防壁設置 兵士召喚 装備 ツイスト 防壁破壊",
-    "♣K": "防壁設置 英雄召喚 装備 投擲", Joker: "防壁設置 サーチ",
-  })) assert.equal(names(card), want, card);
-  assert.ok(CARDS.every((card) => names(card)) && CARDS.length === 53);
-  assert.deepEqual([costText("BBL"), costText("D"), costText()], ["防壁2体を横向きに＋1点ダメージを受ける", "ほかの手札を1枚捨てる", ""]);
-  assert.deepEqual([keyCards("♡A〜10")?.cards.length, keyCards("♡A〜K と ♢A〜K")?.pair, keyCards("♠A〜10 を 2枚"), keyCards("A と J")], [10, { "♥": "♦", "♦": "♥" }, undefined, undefined]);
+test("アクションリストの読み方：公式のデータと手順のとおり", () => {
+  const direct = official.filter(({ style }) => style.startsWith("直接"));
+  // 手札から引く表は、キーカードの欄から作る。欄がないものは、ActionList.astro の keys に書いてある。
+  assert.deepEqual(direct.filter(({ key }) => !key).map(({ id }) => id), ["end", "attack", "setBulwark"], "キーカードの欄がないアクションが変わりました。src/components/ActionList.astro の keys を見直します");
+  assert.deepEqual(direct.filter(({ key }) => key && !/^(Joker|[♠♥♦♣]＋[♠♥♦♣]|[♠♥♦♣]?(A|10|[2-9JQK])(〜(A|10|[2-9JQK]))?)$/.test(shortKey(key))).map(({ name, key }) => name + "：" + key), [], "キーカードの書き方が変わりました。src/lib/actions.mjs の shortKey を見直します");
+  assert.deepEqual([...new Set(official.flatMap(({ cost }) => [...cost]))].sort(), ["B", "D", "L"], "コストの種類が変わりました。src/components/ActionList.astro の説明を見直します");
+  assert.deepEqual(["アップ", "防壁破壊", "サーチ"].map((name) => shortKey(official.find((act) => act.name === name).key)), ["♥A〜10", "♥＋♦", "Joker"]);
+  const deck = entryDeck(original("frame.yaml")).flatMap(({ suit, ranks }) => ranks.map((rank) => suit + rank));
+  assert.equal(new Set(deck).size, 16); assert.ok(deck.every((card) => /^[♠♥♦♣](A|10|[2-9JQK])$/.test(card)), deck.join());
+  // 数字が限られた2枚組は、縮めて落とさない。
+  assert.equal(shortKey("♥A〜10 と ♦A〜10"), "♥A〜10＋♦A〜10");
+  assert.equal(official.find(({ name }) => name === "アップ").cost, "D", "読み方の見本（アップ）のコストが変わりました。src/components/ActionList.astro の見本を見直します");
+  // 始め方、進め方、読み方の文は手で書いたので、もとの公式の文が変わったら、見直す。続きの文は、順番も確かめるので、つなげて比べる。
+  const act = original("act.yaml"), once = "actActCond: プレイヤーは、1ターンに1回までこのアクションを起こすことができる。";
+  for (const [text, blocks] of [
+    [original("frame.yaml").split("frameId: entry16")[1].split("- name:")[0], [`start: |-
+      #. デッキをシャッフルする。
+      #. デッキをライフとし、配置図の場所に伏せておく。
+      #. ライフの一番上のカード7枚引き手札とする。
+      #. :numref:\`common_gamestart_preset\` に従ってプリセットする。
+      #. :numref:\`common_gamestart_first\` に従って先攻プレイヤーを決定する。
+      #. :numref:\`common_gamestart_start\` に従ってゲームを開始する。
+
+`]],
+    [rst("common/common.rst"), ["#. ライフの一番上のカードを裏向きにして「防壁」として場に出す。\n#. 続けてライフの次のカードを表向きにして「兵士」として場に出す。", "#. 両者ライフの一番上のカードを表向きにする。\n#. 数字の大きいプレイヤーが先攻(数値は :numref:`cardrank` を参照)。\n#. 同じ数値の場合、さらにライフの一番上をめくって同様に比較。\n#. 表にしたカードはすべて墓地に移す。\n", "#. 先攻プレイヤーはライフから1枚引いて手札に加える。\n#. 先攻プレイヤーがターンとチャンスを持ち、そのプレイヤーにフォーカスを設定してゲームが開始される", "| A      | 1          |", "| J      | 11         |", "| Q      | 12         |", "| K      | 13         |", "1点につき、ライフが1枚減ります。"]],
+    [rst("common/common-action.rst"), ["手順でアクションをリクエストすることができます。\n\n #. 起こすアクションを対戦相手に伝える。\n #. アクションに応じたコストを支払う。\n #. アクションにキーカード条件があれば、条件に合ったカードを手札から出し、キーカードとする。\n #. アクションにキーユニット条件があれば、条件に合ったユニットを指定し、キーユニットとする。\n #. 対象の指定が必要な場合、対象を指定する。\n\n", "記載されていない項目は無視して構いません。", "「メイン」は自分のターンかつステージが空のときに起こせます。\n    「クイック」はいつでも起こすことができます。", "| B (Bulwark)         | 防壁をドライブする                       |", "| L (Life)            | 1点ダメージを受ける                      |", "| D (Discard)         | 手札を1枚捨てる                          |", "全員がパスすると、ステージ上の最後のリクエストを1件解決します。", "リクエストはステージに積まれず、すぐに解決されます。", "リクエストしたプレイヤーがチャンスを持ちます。そのプレイヤーがパスすると、相手にチャンスが移動します。", "チャンスとフォーカスを現在のターンプレイヤーに設定します。\nステージにリクエストが残っている場合、次の1件を解決する前に改めて全員に応答の機会があり、全員のパスが必要です。", "「対象」項目がある場合、記載された条件を満たした対象を指定できなければ、", "キーカードを墓地に移します。\nただし、次の場合はキーカードを墓地に移しません。\n\n  * 効果の中でキーカードを場などのゾーンに出した場合  \n  * 効果の中でキーカードを手札に戻した場合  \n\n", "勝敗はライフを確認し0枚の場合そのプレイヤーは敗北となります。"]],
+    [rst("common/common-etc.rst"), ["防壁を置く際は、ライフ側に寄せて配置してください。", "ステージ上にあるリクエストのキーカードは傾けて置いてください。"]],
+    [rst("core/core.rst"), ["チャンスを持っている間は何度でもリクエストすることができます。"]],
+    [act, ["手札からカード1枚を防壁として", "自分のターンを終了し、対戦相手にターンを渡す。", "actKey: ♣A〜10\n      actTarget: キーカードが1枚または2枚のリクエスト\n", "・対象リクエストのキーカードが1枚かつこのリクエストのキーカードの数字が対象リクエストのキーカードの数字以上\n        ・対象リクエストのキーカードが2枚\n", "自分の場にいるキャラクターを全てチャージ状態にする。", "ライフの一番上からカードを2枚引き、手札に加える。", "charSize: ユニットカードの数字\n", "charSize: ユニットカードがJなら11,Qなら12,Kなら13\n", "charSize: '1'\n", "charSize: ユニットカードの数字の合計\n"]],
+  ]) for (const block of blocks) assert.ok(text.includes(block), "公式の文が変わりました。src/components/ActionList.astro と src/lib/words.ts を見直します：" + block);
+  // 「1ターンに1回まで」なのは、防壁設置とアタックだけ。
+  const limited = act.split("actName: ").slice(1).filter((part) => part.includes(once)).map((part) => part.split("\n")[0].trim()).filter((name) => official.some((one) => one.name === name));
+  assert.deepEqual(limited, ["アタック", "防壁設置"], "回数の決まりが変わりました。src/components/ActionList.astro を見直します");
 });
 
 test("動きの順番：1つずつ動かすと、どの手順も最後の盤面になる", () => {

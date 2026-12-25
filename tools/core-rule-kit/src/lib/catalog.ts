@@ -1,5 +1,7 @@
 import kits from "../data/kits.json";
 import version from "../../../actionlist/original/version.json";
+import actSource from "../../../actionlist/original/act.yaml?raw";
+import { actions } from "./actions.mjs";
 import { validate } from "./validate.mjs";
 import { tableErrors } from "./table.mjs";
 import guide from "../data/guide.json";
@@ -79,27 +81,6 @@ export interface Case {
   steps: Step[];
   battle?: BattlePair[];
 }
-/** 「手札から探す」の1項目。src/lib/actions.mjs が、公式のアクションリストから作る。 */
-export interface Act {
-  id: string;
-  name: string;
-  ruby: string;
-  /** キーカードに使えるカード */
-  cards?: string[];
-  /** 2枚使うときの、選んだマークごとの、もう1枚のマーク */
-  pair?: Record<string, string>;
-  /** どの組に出すか */
-  group: "main" | "quick" | "pair" | "odd" | "free" | "auto";
-  instant: boolean;
-  cost: string;
-  /** 短い説明が、今の公式の文と合っているか。合わないときは、text に公式の文を入れる。 */
-  fresh: boolean;
-  text: string;
-  /** 公式の文。欄の名前と中身 */
-  official: [string, string][];
-  style: string;
-  stamp: string;
-}
 export type Attributes = Record<string, string>;
 /** 手順の中の1つの動き。set は変える物と属性（空なら全部）、text は変える文字、note は at に付ける吹き出し。 */
 export interface Beat {
@@ -145,6 +126,8 @@ export const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 export const rules = base.slice(0, -"core-rule-kit/".length);
 export const casePath = (id: string) => base + "reference/" + id + "/";
 export const core = rules + "core/core.html";
+/** 公式のアクションリストの、入門用のライトのアクション。 */
+export const acts = actions(actSource);
 /** 公式のアクションリスト。入門用のライトだけに絞って開く。 */
 export const actionList = rules + "actionlist/html/all.html?format=" + encodeURIComponent("ライト");
 /** 公式の配置図。盤面の置き場所は、これに合わせている。 */

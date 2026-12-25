@@ -1,9 +1,6 @@
 ---
-import source from "../../../actionlist/original/act.yaml?raw";
-import short from "../data/actions.json";
 import Player from "./Player.astro";
-import { actionList, base, kinds } from "../lib/catalog";
-import { actions } from "../lib/actions.mjs";
+import { acts, kinds } from "../lib/catalog";
 
 /** アクションの種類の見方。順番は、公式のアクションリスト（トリガー、スピード、タイミング）と、src/data/kinds.json の chapters と同じ。lanes は、マットに置ける所（下、上）。 */
 const groups: { ask: string; when?: string; pair: { lanes?: number; flow?: "stage" | "straight"; text: string; more?: string; like: string }[] }[] = [
@@ -20,10 +17,9 @@ const groups: { ask: string; when?: string; pair: { lanes?: number; flow?: "stag
     { lanes: 1, text: "自分のターンで、ステージが空のときだけ。ステージに置くなら、いつも一番下。", like: "兵士召喚、アタック、エンド" },
   ] },
 ];
-const { list } = actions(source, short);
 /** 終わりの「つまり」。図と同じ文を使う。 */
 const sums = kinds.steps.filter((s) => s.sum).map((s) => s.caption.replace("アクションです。", "。"));
-const parts = kinds.chapters.map(({ name, title, text, example }, i) => ({ name, title, text, ask: groups[i >> 1].ask + (groups[i >> 1].when ?? ""), at: kinds.steps.findIndex((s) => s.chapter === i), eg: { name: example!, style: list.find((act) => act.name === example)!.style } }));
+const parts = kinds.chapters.map(({ name, title, text, example }, i) => ({ name, title, text, ask: groups[i >> 1].ask + (groups[i >> 1].when ?? ""), at: kinds.steps.findIndex((s) => s.chapter === i), eg: { name: example!, style: acts.find((act) => act.name === example)!.style } }));
 ---
 <section id="kinds">
   <h2>アクションの種類の見方</h2>
@@ -50,7 +46,7 @@ const parts = kinds.chapters.map(({ name, title, text, example }, i) => ({ name,
         <button data-watch hidden aria-label={kinds.chapters[2 * g + k].name + "を、動きで見る"}>▶ 動きで見る</button>
       </div>)}
     </div>)}
-    <p class="fine">種類は、<a href={base + "hand/"}>手札から探す</a>（「公式の文」を開いた「種類」）か、公式の<a href={actionList}>アクションリスト</a>で確かめられます。</p>
+    <p class="fine">どのアクションがどの種類かは、<a href="#action-list">アクションリスト</a>に書いてあります。</p>
   </Player>
 </section>
 <style>
