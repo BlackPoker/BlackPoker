@@ -29,6 +29,8 @@ export interface ResolvingContextSnapshotData {
   readonly targetRequest?: any;
   readonly targetPlayerKey?: string;
   readonly selections?: Record<string, any>;
+  /** 前の命令の結果（ifResult が見る）。この項目のない前の版の保存では、なかったことになる */
+  readonly results?: Record<string, any>;
   readonly sourceEvent?: any;
   readonly currentActionId?: string;
   readonly currentRequestId?: string;
@@ -47,6 +49,9 @@ export interface GameSessionSnapshotSessionData {
   readonly matchStartedRecorded: boolean;
   readonly lastRecordedTurnPlayer?: string;
   readonly pendingDirectFocusPlayer?: string;
+  /** コストで誘発したものの処理を待っている、直接リクエスト（action は除く。復元のときに引き直す） */
+  readonly heldRequest?: any;
+  readonly winLoseCheckDue?: boolean;
 }
 
 /**

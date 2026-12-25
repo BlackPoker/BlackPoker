@@ -1,5 +1,5 @@
 import { PlayerKey } from "../../domain/decision/DecisionSource";
-import { PlayerObservation, PlayerObservationView, PackView } from "../../domain/decision/PlayerObservation";
+import { PlayerObservation, PlayerObservationView, PackView, UnitView } from "../../domain/decision/PlayerObservation";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 
 export interface PlayerBoardViewModel {
@@ -9,6 +9,8 @@ export interface PlayerBoardViewModel {
   readonly isTurnPlayer: boolean;
   readonly isChancePlayer: boolean;
   readonly isFocusPlayer: boolean;
+  /** ゲームが始まる前（エクストラの始め方）だけ。まだターンもチャンスもないので、上の3つの代わりに出す */
+  readonly openingOrder?: "先攻" | "後攻";
   // Life 表示（自分: "15", 相手: 10以上なら "10以上", 9以下なら "9"）
   readonly lifeDisplay: string;
   readonly lifeCount?: number;
@@ -17,6 +19,8 @@ export interface PlayerBoardViewModel {
   readonly handCards: readonly any[];
   // Field
   readonly fieldUnits: readonly any[];
+  // 切札（相手の裏切札は、観測の時点で中身が隠してある）
+  readonly trumps?: readonly UnitView[];
   // Fog
   readonly fog: readonly any[];
   // Grave
@@ -47,9 +51,11 @@ export class PlayerObservationPresenter {
     // Observation がない場合は Core の ObservationFactory を用いて安全に生成 (fail-closed)
     const effectiveObservation = observation || (state ? ObservationFactory.createObservation(state, viewerPlayerId) : undefined);
 
-    const isTurnPlayer = effectiveObservation?.turnPlayerId === playerKey;
-    const isChancePlayer = effectiveObservation?.chancePlayerId === playerKey;
-    const isFocusPlayer = effectiveObservation?.focusPlayerId === playerKey;
+    const isFirstPlayer = effectiveObservation?.turnPlayerId === playerKey;
+    const openingOrder = state?.pendingOpening ? (isFirstPlayer ? "先攻" : "後攻") : undefined;
+    const isTurnPlayer = !openingOrder && isFirstPlayer;
+    const isChancePlayer = !openingOrder && effectiveObservation?.chancePlayerId === playerKey;
+    const isFocusPlayer = !openingOrder && effectiveObservation?.focusPlayerId === playerKey;
 
     // Observation 内のプレイヤー情報を取得
     const obsPlayer: PlayerObservationView | undefined = effectiveObservation?.players?.find(
@@ -87,11 +93,13 @@ export class PlayerObservationPresenter {
       isTurnPlayer,
       isChancePlayer,
       isFocusPlayer,
+      openingOrder,
       lifeDisplay: obsPlayer.lifeDisplay,
       lifeCount: obsPlayer.lifeCount,
       handCount: obsPlayer.handCount,
       handCards: obsPlayer.handCards,
       fieldUnits: obsPlayer.field,
+      trumps: obsPlayer.trumps,
       fog: obsPlayer.fog,
       graveCount: obsPlayer.graveCount,
       graveTopCard: obsPlayer.graveTopCard,

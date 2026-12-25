@@ -16,6 +16,8 @@ import { AbilityEvaluator } from "../rules/AbilityEvaluator";
 import { findPhysicalCardInGrave } from "../rules/graveCardUtils";
 import { resolveKeyCardVisibilityOnRequest } from "../rules/keyCardUtils";
 import { rankToValue } from "../rules/cardUtils";
+import { resolveTrumpComponent } from "../rules/trumpUtils";
+import { hiddenName, hideUnitIdsInObservation } from "./hiddenNames";
 
 const abilityEvaluator = new AbilityEvaluator();
 
@@ -55,13 +57,13 @@ export class ObservationFactory {
 
         // 2. 手札カードの処理（自分は KNOWN、相手は HIDDEN）
         const handCards = Array.isArray(p.hand)
-          ? p.hand.map((c: any) => (isViewer ? this.mapCard(c, true) : this.hideCard(c)))
+          ? p.hand.map((c: any, i: number) => (isViewer ? this.mapCard(c, true) : this.hideCard(c, hiddenName(pKey, "hand", i))))
           : [];
         const handCount = Array.isArray(p.hand) ? p.hand.length : 0;
 
         // 3. フィールドユニットの処理（自分の裏向き防壁は KNOWN、相手の裏向き防壁は HIDDEN）
         const field: UnitView[] = Array.isArray(p.field)
-          ? p.field.map((u: any) => this.mapUnit(u, isViewer, state, options?.components))
+          ? p.field.map((u: any, i: number) => this.mapUnit(u, hiddenName(pKey, "field", i), isViewer, state, options?.components))
           : [];
 
         // 4. フォグの処理（全フォグは公開情報、ownerPlayerId を付与）
@@ -77,8 +79,12 @@ export class ObservationFactory {
           : [];
 
         // 5. 切札の処理
-        const trumps: UnitView[] = Array.isArray(p.trumps || p.trump)
-          ? (p.trumps || p.trump).map((t: any) => this.mapUnit(t, isViewer, state, options?.components))
+        const trumps: UnitView[] = Array.isArray(p.trumps)
+          ? p.trumps.map((t: any, i: number) => ({
+              ...this.mapUnit(t, hiddenName(pKey, "trumps", i), isViewer, state, options?.components),
+              ...this.trumpKind(t, options?.components),
+              currentSize: undefined, // 切札にサイズはない
+            }))
           : [];
 
         // 6. 墓地の処理
@@ -197,7 +203,7 @@ export class ObservationFactory {
       }
     }
 
-    return {
+    const observation: PlayerObservation = {
       viewerPlayerId,
       turnPlayerId: state?.turnPlayer,
       chancePlayerId: state?.chancePlayer,
@@ -209,6 +215,7 @@ export class ObservationFactory {
       effectSourceRequest,
       recentEvents: [],
     };
+    return hideUnitIdsInObservation(observation, state);
   }
 
   /**
@@ -295,16 +302,27 @@ export class ObservationFactory {
     return this.mapKnownCard(card, faceUp);
   }
 
-  private static hideCard(card: any): CardView {
+  /** 見えない札。name は、持ち主・置き場・並びの番号だけで作った名前（本当の ID からはマークと数字が読めるので、渡さない） */
+  private static hideCard(card: any, name: string): CardView {
     return {
       visibility: "HIDDEN",
-      opaqueCardId: card?.id ? `hidden-${card.id}` : undefined,
+      opaqueCardId: card?.id ? name : undefined,
       faceUp: false,
     };
   }
 
+  /** 切札の種類・名前・ラベル。ユニットに書いてあっても使わず、表裏とカードから決める。裏向きなら、だれが見ても同じ */
+  private static trumpKind(unit: any, components?: readonly any[]): Pick<UnitView, "kind" | "componentId" | "labels"> {
+    const component = resolveTrumpComponent(unit, components);
+    if (!component && unit.face !== "down") {
+      return { kind: unit.kind || unit.name || "切札", componentId: unit.componentId, labels: unit.labels || [] };
+    }
+    return { kind: component?.name ?? "切札", componentId: component?.id, labels: component?.properties?.labels ?? [] };
+  }
+
   private static mapUnit(
     unit: any,
+    hiddenUnitName: string,
     isViewerOwner: boolean = false,
     state?: any,
     components?: readonly any[]
@@ -313,11 +331,11 @@ export class ObservationFactory {
     const isBulwark = unit.componentId === "character.bulwark" || unit.kind === "防壁";
 
     const cards: CardView[] = Array.isArray(unit.cards)
-      ? unit.cards.map((c: any) => {
+      ? unit.cards.map((c: any, i: number) => {
           if (isFaceDown) {
             // 自分の裏向き防壁: KNOWN だが faceUp: false
             // 相手の裏向き防壁: HIDDEN
-            return isViewerOwner ? this.mapCard(c, false) : this.hideCard(c);
+            return isViewerOwner ? this.mapCard(c, false) : this.hideCard(c, `${hiddenUnitName}-${i}`);
           } else {
             return this.mapCard(c, true);
           }
@@ -330,15 +348,20 @@ export class ObservationFactory {
     const currentSize = !shouldHideSize && state
       ? abilityEvaluator.calculateUnitSize(unit, state, components)
       : undefined;
+    // 相手が伏せたユニットは、防壁のほかは何か分からない（種類・部品の名前・ラベルを出さない）
+    const isUnknown = !isViewerOwner && isFaceDown && !isBulwark;
+    // ラベルはスートで決まるので、相手が伏せたユニットには書かない（中身が分かってしまう）
+    const grantedLabels = !isViewerOwner && isFaceDown ? [] : abilityEvaluator.findGrantedLabels(unit, state, components);
 
     return {
       unitId: unit.unitId || "",
-      kind: unit.kind || unit.componentId || "ユニット",
-      componentId: unit.componentId,
+      kind: isUnknown ? "裏向きのユニット" : unit.kind || unit.componentId || "ユニット",
+      componentId: isUnknown ? undefined : unit.componentId,
       state: unit.state || "charge",
       face: unit.face || "up",
       cards,
-      labels: unit.labels || [],
+      labels: isUnknown ? [] : unit.labels || [],
+      ...(grantedLabels.length > 0 && { grantedLabels }),
       currentSize,
       battle: unit.battle
         ? {
@@ -407,6 +430,7 @@ export class ObservationFactory {
       definitionOwner: req.definitionOwner,
       keyCards: requestKeyCards,
       target: requestTarget,
+      ...(req.requestedBy && { requestedByActionId: req.requestedBy.actionId }),
     };
   }
 }

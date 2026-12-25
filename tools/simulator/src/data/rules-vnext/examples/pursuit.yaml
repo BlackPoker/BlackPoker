@@ -1,0 +1,54 @@
+components:
+  - id: trump.h5
+    name: 追撃
+    ruby: ついげき
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: heart
+        rank: "5"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.pursuit
+
+actions:
+  - id: action.pursuit
+    name: 追撃
+    ruby: ついげき
+    type: magic
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: main
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.h5
+
+    text:
+      effect: |-
+        1. 自分の場にいる兵士を全てチャージ状態にする。
+        2. アタックアクションをリクエストする。このアタックは、「1ターンに1回まで」に数えない。
+        3. 自分の切札にある♡5を裏向きにする。
+
+    effect:
+      - setAllUnitState:
+          relation: self
+          componentType: soldier
+          state: charge
+      - requestAction:
+          action: action.attack
+      - setMatchingTrumpFace:
+          card:
+            suit: heart
+            rank: "5"
+          face: down

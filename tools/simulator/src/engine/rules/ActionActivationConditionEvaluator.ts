@@ -1,6 +1,10 @@
-import { ActionActivationCondition } from "../../domain/rules/RulePackage";
+import { findPlayerZone, getZoneEntries } from "../../domain/rules/PlayerZones";
+import { ActionActivationCondition, ActiveComponentCondition, ComponentDefinition } from "../../domain/rules/RulePackage";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import { getOpponentPlayerKey } from "./playerUtils";
+import { resolveTrumpComponent } from "./trumpUtils";
+
+const OPERATORS: readonly string[] = ["all", "any", "turnRelation", "zoneState", "zoneCount", "activeComponent"];
 
 export interface EvaluationResult {
   readonly isLegal: boolean;
@@ -18,6 +22,8 @@ export class ActionActivationConditionEvaluator {
     context: {
       readonly state: any;
       readonly playerKey: PlayerKey;
+      /** activeComponent だけが使う。渡さなければ、どの切札にも当てはまらない */
+      readonly components?: readonly ComponentDefinition[];
     }
   ): EvaluationResult {
     if (!condition) {
@@ -29,10 +35,7 @@ export class ActionActivationConditionEvaluator {
       return { isLegal: false, reason: "起動条件オペレータが指定されていません" };
     }
 
-    // サポートする condition operator: all, any, turnRelation, zoneState, zoneCount
-    const unsupportedKeys = conditionKeys.filter(
-      (k) => k !== "all" && k !== "any" && k !== "turnRelation" && k !== "zoneState" && k !== "zoneCount"
-    );
+    const unsupportedKeys = conditionKeys.filter((k) => !OPERATORS.includes(k));
     if (unsupportedKeys.length > 0) {
       return {
         isLegal: false,
@@ -40,7 +43,7 @@ export class ActionActivationConditionEvaluator {
       };
     }
 
-    if (!condition.all && !condition.any && !condition.turnRelation && !condition.zoneState && !condition.zoneCount) {
+    if (Object.values(condition).every((value) => !value)) {
       return { isLegal: false, reason: "対応可能な起動条件オペレータが存在しません" };
     }
 
@@ -97,7 +100,28 @@ export class ActionActivationConditionEvaluator {
       }
     }
 
+    if (condition.activeComponent && !this.hasActiveComponent(condition.activeComponent, context)) {
+      return { isLegal: false, reason: `起動条件不適合: 条件の切札などがありません (${condition.activeComponent.component})` };
+    }
+
     return { isLegal: true };
+  }
+
+  private static hasActiveComponent(
+    active: ActiveComponentCondition,
+    { state, playerKey, components }: { readonly state: any; readonly playerKey: PlayerKey; readonly components?: readonly ComponentDefinition[] }
+  ): boolean {
+    const owner = state.players?.[active.relation === "self" ? playerKey : getOpponentPlayerKey(playerKey, state)];
+    const zone = findPlayerZone(active.zone ?? "trump");
+    if (!owner || !zone) return false;
+
+    const wanted = active.component ?? active.componentId;
+    return getZoneEntries(owner, zone).some((unit: any) => {
+      if (unit.face !== (active.face ?? "up")) return false;
+      if (!wanted) return true;
+      const id = zone.key === "trumps" ? resolveTrumpComponent(unit, components)?.id : undefined;
+      return (id ?? unit.componentId) === wanted || unit.id === wanted;
+    });
   }
 
   private static evaluateTurnRelation(
@@ -336,8 +360,11 @@ export class ActionActivationConditionEvaluator {
       if (Array.isArray(player.fog)) {
         cardCount = player.fog.length;
       }
-    } else if (Array.isArray(player[zone])) {
-      cardCount = player[zone].length;
+    } else {
+      const entries = player[findPlayerZone(zone)?.key ?? zone];
+      if (Array.isArray(entries)) {
+        cardCount = entries.length;
+      }
     }
 
     if (cardCount === undefined) {

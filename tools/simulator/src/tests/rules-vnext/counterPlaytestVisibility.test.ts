@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { resumeTwist } from "./twistChoice";
 import * as path from "path";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
 import { RulePackage } from "../../domain/rules/RulePackage";
@@ -271,12 +272,13 @@ describe("Phase 21B.8.2.1: Counter Playtest Visibility and Target Condition Test
     expect(isCardInPlayerGrave(state.players.p2, "key-counter-5")).toBe(true);
 
     // 後から targetReq は正常に解決可能
-    registry.resolveTopRequest({
+    const twistResult = registry.resolveTopRequest({
       state,
       playerKey: "p1",
       actions: playtestRulePackage.actions,
       components: playtestRulePackage.components,
     });
+    resumeTwist(registry, twistResult, "drive");
     expect(state.stage.requests.length).toBe(0);
     expect(targetReq.status).toBe("resolved");
     expect(isCardInPlayerGrave(state.players.p1, "key-target-7")).toBe(true);

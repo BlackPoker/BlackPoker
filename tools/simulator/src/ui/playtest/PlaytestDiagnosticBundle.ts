@@ -18,7 +18,7 @@ import {
 import { GameSessionStep } from "../../engine/session/GameSession";
 import type { PlaytestDecisionTranscriptEntryV1 } from "./PlaytestDecisionTranscript";
 import type { PlaytestHumanFeedbackEntryV1 } from "./PlaytestFeedbackTypes";
-import type { CardOccurrenceSelection } from "../../engine/regulation/SimulatorDeckProfileResolver";
+import { pickPreGameSelections, type PreGameSelections } from "../../engine/regulation/PreGameCardKinds";
 
 export type { PlaytestDecisionTranscriptEntryV1 };
 
@@ -26,18 +26,10 @@ export type { PlaytestDecisionTranscriptEntryV1 };
  * 現在進行中の対戦のコミット済みアクティブ設定。
  * UI上のPending設定（次戦用）と厳格に分離する。
  */
-export interface ActivePlaytestSettings {
+export interface ActivePlaytestSettings extends PreGameSelections {
   readonly matchMode: PlaytestMatchMode;
   readonly humanSeat?: "p1" | "p2";
   readonly policyId?: PlaytestPolicyId;
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
-  readonly scenarioHandSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
 }
 
 /**
@@ -54,7 +46,7 @@ export interface PlaytestDiagnosticBundleV1 {
     readonly ref: string;
   };
 
-  readonly match: {
+  readonly match: PreGameSelections & {
     readonly matchId?: string;
     readonly environmentId: string;
     readonly environmentName: string;
@@ -75,16 +67,6 @@ export interface PlaytestDiagnosticBundleV1 {
       readonly genomeId?: string;
       readonly schemaVersion?: number;
       readonly fullDnaDigest?: string;
-    };
-
-    readonly rareCardSelections?: {
-      readonly p1?: readonly CardOccurrenceSelection[];
-      readonly p2?: readonly CardOccurrenceSelection[];
-    };
-
-    readonly scenarioHandSelections?: {
-      readonly p1?: readonly CardOccurrenceSelection[];
-      readonly p2?: readonly CardOccurrenceSelection[];
     };
 
     readonly seatControllers: unknown;
@@ -293,8 +275,8 @@ export function buildPlaytestDiagnosticBundleV1(
             }
           : undefined,
 
-      rareCardSelections: params.activePlaytestSettings?.rareCardSelections ?? params.activeMatch?.rareCardSelections,
-      scenarioHandSelections: params.activePlaytestSettings?.scenarioHandSelections ?? params.activeMatch?.scenarioHandSelections,
+      ...pickPreGameSelections(params.activeMatch),
+      ...pickPreGameSelections(params.activePlaytestSettings),
 
       seatControllers: params.seatControllers
         ? {

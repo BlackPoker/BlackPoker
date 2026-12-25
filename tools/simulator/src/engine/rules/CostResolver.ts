@@ -3,7 +3,15 @@ import { CostSymbol, parseCost } from "./CostParser";
 import { CostPayment } from "../../domain/decision/DecisionCatalog";
 import { GraveTopCoordinator } from "./GraveTopCoordinator";
 import { isCharacterComponent, isBulwarkType } from "./characterUtils";
-import { moveUnitToGraveyard } from "./unitMovementUtils";
+import { moveUnitsToGraveyard } from "./unitMovementUtils";
+import { createUnitId } from "./unitIds";
+import { announceHandDiscard } from "./handDiscard";
+
+/** コスト C を払うキーユニット。自分の場にいて、チャージ状態のものだけ */
+function findPayableKeyUnit(context: CommandContext): any {
+  const unitId = context.keyUnit?.unitId;
+  return context.state?.players?.[context.playerKey]?.field?.find((u: any) => unitId && u.unitId === unitId && u.state === "charge");
+}
 
 /**
  * 新YAML DSLにおけるアクションコスト（D, L, Bなど）の判定・支払いを担当するクラス。
@@ -73,12 +81,14 @@ export class CostResolver {
     let requiredB = 0;
     let requiredL = 0;
     let requiredS = 0;
+    let requiredC = 0;
 
     for (const sym of symbols) {
       if (sym === "D") requiredD++;
       else if (sym === "B") requiredB++;
       else if (sym === "L") requiredL++;
       else if (sym === "S") requiredS++;
+      else if (sym === "C") requiredC++;
     }
 
     const actualD = discarded.length;
@@ -90,7 +100,8 @@ export class CostResolver {
       actualD === requiredD &&
       actualB === requiredB &&
       actualL === requiredL &&
-      actualS === requiredS
+      actualS === requiredS &&
+      (costPayment.drivenKeyUnitId ? 1 : 0) === requiredC
     );
   }
 
@@ -173,6 +184,9 @@ export class CostResolver {
       }
     }
 
+    // 5. キーユニットのチャージ状態確認
+    if (costPayment.drivenKeyUnitId && findPayableKeyUnit(context)?.unitId !== costPayment.drivenKeyUnitId) return false;
+
     return true;
   }
 
@@ -183,43 +197,61 @@ export class CostResolver {
     const player = context.state.players[context.playerKey];
     if (!player) throw new Error(`プレイヤーが見つかりません: ${context.playerKey}`);
 
-    // 1. 指定された手札カードを捨てる
-    if (costPayment.discardedCardIds && costPayment.discardedCardIds.length > 0) {
-      for (let i = 0; i < costPayment.discardedCardIds.length; i++) {
-        const cardId = costPayment.discardedCardIds[i];
+    const takeLife = (): any[] =>
+      Array.from({ length: costPayment.lifeCount ?? 0 }, () => {
+        if (!player.life || player.life.length === 0) {
+          throw new Error("コストLを支払うためのライフが不足しています。");
+        }
+        return player.life.shift();
+      });
+    const moveToGrave = (cards: any[]) =>
+      GraveTopCoordinator.addUnitsBatchToGrave(
+        player,
+        cards.map((card) => ({
+          unitId: createUnitId(context.state, context.playerKey),
+          kind: "コスト",
+          cards: [card],
+          labels: [],
+        })),
+        context.state,
+        context.playerKey,
+        context.logRecorder
+      );
+    const announceMoved = (cards: any[], fromZone: "hand" | "life", symbol: CostSymbol) => {
+      for (const card of cards) {
+        effectInterpreter.dispatchEvent(
+          {
+            type: "cardMoved",
+            payload: {
+              card,
+              fromZone,
+              toZone: "grave",
+              playerKey: context.playerKey,
+              cause: { type: "cost", symbol },
+            },
+          },
+          context
+        );
+      }
+    };
+
+    // 1. 指定された手札カードを捨てる。ライフも払うなら（DL）、その札も一緒に移す。
+    // コストの2枚は同時に墓地へ行き、払った人が一番上を選ぶ（もりくまの回答、2026-12-24。common-etc.rst「墓地の一番上のカードの扱い」）
+    const discardedIds = costPayment.discardedCardIds ?? [];
+    let paidLife: any[] | undefined;
+    if (discardedIds.length > 0) {
+      const discarded = discardedIds.map((cardId) => {
         const index = player.hand.findIndex((c: any) => c.id === cardId);
         if (index === -1) {
           throw new Error(`コストとして指定された手札カードが見つかりません: ${cardId}`);
         }
-        const [costCard] = player.hand.splice(index, 1);
-
-        const stateVersion = context.state?.stateVersion ?? context.state?.version ?? 1;
-        const graveUnit = {
-          unitId: `unit-cost-${context.playerKey}-${costCard.id || cardId}-${stateVersion}-${i}`,
-          kind: "コスト",
-          cards: [costCard],
-          labels: [],
-        };
-        GraveTopCoordinator.addUnitToGrave(
-          player,
-          graveUnit,
-          context.state,
-          context.playerKey,
-          context.logRecorder
-        );
-
-        const event = {
-          type: "cardMoved",
-          payload: {
-            card: costCard,
-            fromZone: "hand",
-            toZone: "grave",
-            playerKey: context.playerKey,
-            cause: { type: "cost", symbol: "D" },
-          },
-        };
-        effectInterpreter.dispatchEvent(event, context);
-      }
+        return player.hand.splice(index, 1)[0];
+      });
+      paidLife = takeLife();
+      moveToGrave([...discarded, ...paidLife]);
+      announceMoved(discarded, "hand", "D");
+      // コスト DD の2枚は、同時に捨てた1回として数える（同じ回答）
+      announceHandDiscard(effectInterpreter, context, context.playerKey, discarded.length, { type: "cost" });
     }
 
     // 2. 指定された防壁をドライブする
@@ -253,45 +285,17 @@ export class CostResolver {
       }
     }
 
-    // 3. ライフを消費する
-    if (costPayment.lifeCount > 0) {
-      for (let i = 0; i < costPayment.lifeCount; i++) {
-        if (!player.life || player.life.length === 0) {
-          throw new Error("コストLを支払うためのライフが不足しています。");
-        }
-        const costCard = player.life.shift();
-        const cardIdPart = costCard?.id ? `-${costCard.id}` : "";
-        const graveUnit = {
-          unitId: `unit-cost-${context.playerKey}${cardIdPart}-${context.state.stateVersion || 1}-${i}`,
-          kind: "コスト",
-          cards: [costCard],
-          labels: [],
-        };
-        GraveTopCoordinator.addUnitToGrave(
-          player,
-          graveUnit,
-          context.state,
-          context.playerKey,
-          context.logRecorder
-        );
-
-        const event = {
-          type: "cardMoved",
-          payload: {
-            card: costCard,
-            fromZone: "life",
-            toZone: "grave",
-            playerKey: context.playerKey,
-            cause: { type: "cost", symbol: "L" },
-          },
-        };
-        effectInterpreter.dispatchEvent(event, context);
-      }
+    // 3. ライフを消費する（手札と一緒に移したときは、もう移っている）
+    if (!paidLife) {
+      paidLife = takeLife();
+      moveToGrave(paidLife);
     }
+    announceMoved(paidLife, "life", "L");
 
-    // 4. 指定されたキャラクターを生贄に捧げる（墓地へ移動）
-    if (costPayment.sacrificedUnitIds && costPayment.sacrificedUnitIds.length > 0) {
-      for (const unitId of costPayment.sacrificedUnitIds) {
+    // 4. 指定されたキャラクターを生贄に捧げる（2体以上なら同時に墓地へ移り、一番上を選ぶ）
+    const sacrificedIds = costPayment.sacrificedUnitIds ?? [];
+    if (sacrificedIds.length > 0) {
+      const units = sacrificedIds.map((unitId) => {
         const unit = player.field?.find((u: any) => u.unitId === unitId);
         if (!unit) {
           throw new Error(`コストとして指定されたキャラクターが見つかりません: ${unitId}`);
@@ -299,18 +303,36 @@ export class CostResolver {
         if (!isCharacterComponent(unit, context.components)) {
           throw new Error(`コストとして指定されたユニットはキャラクターではありません: ${unitId}`);
         }
-        moveUnitToGraveyard(
-          unit,
-          context.playerKey,
-          context.state,
-          effectInterpreter,
-          context,
-          { cause: { type: "cost", symbol: "S" } }
-        );
-      }
+        return unit;
+      });
+      moveUnitsToGraveyard(units, context.playerKey, context.state, effectInterpreter, context, {
+        cause: { type: "cost", symbol: "S" },
+      });
     }
 
+    // 5. キーユニットをドライブする
+    if (costPayment.drivenKeyUnitId) {
+      const keyUnit = findPayableKeyUnit(context);
+      if (keyUnit?.unitId !== costPayment.drivenKeyUnitId) {
+        throw new Error(`コストCを支払うキーユニットが、場にチャージ状態でいません: ${costPayment.drivenKeyUnitId}`);
+      }
+      keyUnit.state = "drive";
+      effectInterpreter.dispatchEvent(
+        {
+          type: "unitStateChanged",
+          payload: {
+            unitId: keyUnit.unitId,
+            fromState: "charge",
+            toState: "drive",
+            playerKey: context.playerKey,
+            cause: { type: "cost", symbol: "C" },
+          },
+        },
+        context
+      );
+    }
   }
+
   /**
    * プレイヤーが指定されたコスト文字列を支払うことが可能か判定します。
    */
@@ -336,12 +358,14 @@ export class CostResolver {
     let requiredL = 0;
     let requiredB = 0;
     let requiredS = 0;
+    let requiredC = 0;
 
     for (const sym of symbols) {
       if (sym === "D") requiredD++;
       else if (sym === "L") requiredL++;
       else if (sym === "B") requiredB++;
       else if (sym === "S") requiredS++;
+      else if (sym === "C") requiredC++;
     }
 
     // 1. D (Discard) 手札リソース検証
@@ -371,143 +395,44 @@ export class CostResolver {
     ) : [];
     if (characters.length < requiredS) return false;
 
+    // 5. C (CharacterDrive) キーユニットの検証。キーユニットは1体なので、2つは払えない
+    if (requiredC > (findPayableKeyUnit(context) ? 1 : 0)) return false;
+
     return true;
   }
 
   /**
-   * 実際に指定されたコストを支払います。
-   * コスト文字列をパースし、CostSymbolごとに順次状態変更とイベント発行を実行します。
+   * 支払い方を選ばずに、指定されたコストを支払います（手札・防壁・キャラクターは、並びの前から使う）。
    */
   pay(cost: string, context: CommandContext, effectInterpreter: any): void {
-    const symbols = parseCost(cost);
-    for (const sym of symbols) {
-      this.paySingleSymbol(sym, context, effectInterpreter);
-    }
-  }
-
-  /**
-   * 個々のコストシンボルに基づいて状態変更とイベント発行を実行します。
-   */
-  private paySingleSymbol(sym: CostSymbol, context: CommandContext, effectInterpreter: any): void {
     const player = context.state.players[context.playerKey];
     if (!player) throw new Error(`プレイヤーが見つかりません: ${context.playerKey}`);
 
-    if (sym === "D") {
-      // 手札からキーカード以外のカードを1枚捨てる
-      const keyCardIds = new Set<string>();
-      if (context.keyCard) keyCardIds.add(context.keyCard.id);
-      if (context.keyCards) {
-        context.keyCards.forEach((card) => keyCardIds.add(card.id));
-      }
+    const symbols = parseCost(cost);
+    const count = (sym: CostSymbol) => symbols.filter((s) => s === sym).length;
+    const take = (sym: CostSymbol, from: any[], name: string): any[] => {
+      if (from.length < count(sym)) throw new Error(`コスト${sym}を支払うための${name}が不足しています。`);
+      return from.slice(0, count(sym));
+    };
+    const keyCardIds = new Set([context.keyCard, ...(context.keyCards ?? [])].map((card) => card?.id));
+    const field: any[] = player.field ?? [];
 
-      const costCardIndex = player.hand.findIndex((card: any) => !keyCardIds.has(card.id));
-      if (costCardIndex === -1) {
-        throw new Error("コストDを支払うための手札が不足しています。");
-      }
-
-      const [costCard] = player.hand.splice(costCardIndex, 1);
-
-      const graveUnit = {
-        unitId: `unit-cost-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        kind: "コスト",
-        cards: [costCard],
-        labels: [],
-      };
-      GraveTopCoordinator.addUnitToGrave(
-        player,
-        graveUnit,
-        context.state,
-        context.playerKey,
-        context.logRecorder
-      );
-
-      // イベント発行
-      const event = {
-        type: "cardMoved",
-        payload: {
-          card: costCard,
-          fromZone: "hand",
-          toZone: "grave",
-          playerKey: context.playerKey,
-        },
-      };
-      effectInterpreter.dispatchEvent(event, context);
-    } else if (sym === "L") {
-      // ライフの上から1枚を墓地へ送る
-      if (!player.life || player.life.length === 0) {
-        throw new Error("コストLを支払うためのライフが不足しています。");
-      }
-
-      const costCard = player.life.shift();
-      const graveUnit = {
-        unitId: `unit-cost-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        kind: "コスト",
-        cards: [costCard],
-        labels: [],
-      };
-      GraveTopCoordinator.addUnitToGrave(
-        player,
-        graveUnit,
-        context.state,
-        context.playerKey,
-        context.logRecorder
-      );
-
-      // イベント発行
-      const event = {
-        type: "cardMoved",
-        payload: {
-          card: costCard,
-          fromZone: "life",
-          toZone: "grave",
-          playerKey: context.playerKey,
-        },
-      };
-      effectInterpreter.dispatchEvent(event, context);
-    } else if (sym === "B") {
-      // チャージ状態の防壁1体をドライブ状態にする
-      const bulwark = player.field.find(
-        (u: any) =>
-          isBulwarkType(u, context.components) &&
-          u.state === "charge"
-      );
-
-      if (!bulwark) {
-        throw new Error("コストBを支払うためのチャージ状態の防壁が不足しています。");
-      }
-
-      const oldState = bulwark.state;
-      bulwark.state = "drive";
-
-      // イベント発行 (unitStateChanged)
-      const event = {
-        type: "unitStateChanged",
-        payload: {
-          unitId: bulwark.unitId,
-          fromState: oldState,
-          toState: "drive",
-          playerKey: context.playerKey,
-          cause: { type: "cost", symbol: "B" },
-        },
-      };
-      effectInterpreter.dispatchEvent(event, context);
-    } else if (sym === "S") {
-      // フィールド上のキャラクター1体を生贄に捧げる
-      const charIndex = player.field?.findIndex(
-        (u: any) => isCharacterComponent(u, context.components)
-      );
-      if (charIndex === undefined || charIndex === -1) {
-        throw new Error("コストSを支払うためのキャラクターが不足しています。");
-      }
-      const unit = player.field[charIndex];
-      moveUnitToGraveyard(
-        unit,
-        context.playerKey,
-        context.state,
-        effectInterpreter,
-        context,
-        { cause: { type: "cost", symbol: "S" } }
-      );
-    }
+    this.paySelection(
+      {
+        discardedCardIds: take("D", (player.hand ?? []).filter((c: any) => !keyCardIds.has(c.id)), "手札").map((c) => c.id),
+        drivenBulwarkUnitIds: take(
+          "B",
+          field.filter((u) => isBulwarkType(u, context.components) && u.state === "charge"),
+          "チャージ状態の防壁"
+        ).map((u) => u.unitId),
+        lifeCount: count("L"),
+        sacrificedUnitIds: take("S", field.filter((u) => isCharacterComponent(u, context.components)), "キャラクター").map(
+          (u) => u.unitId
+        ),
+        ...(count("C") > 0 && { drivenKeyUnitId: context.keyUnit?.unitId }),
+      },
+      context,
+      effectInterpreter
+    );
   }
 }

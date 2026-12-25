@@ -2,6 +2,7 @@ import React from "react";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { DecisionResponse } from "../../domain/decision/DecisionResponse";
 import { SheetMode } from "../game/MobileBottomSheet";
+import { describeDecisionKind } from "./decisionKinds";
 
 export interface MobileDecisionDockProps {
   readonly request: DecisionRequest | null;
@@ -26,16 +27,10 @@ export const MobileDecisionDock: React.FC<MobileDecisionDockProps> = ({
     return null;
   }
 
-  const isZoneTopSelection = request.source.type === "ZONE_TOP_SELECTION";
-  const isEffectResolution = request.source.type === "EFFECT_RESOLUTION" || isZoneTopSelection;
+  const decisionKind = describeDecisionKind(request);
   const playerPrefix = request.playerId === "p1" ? "P1" : "P2";
 
-  let decisionLabel = playerPrefix;
-  if (isZoneTopSelection) {
-    decisionLabel = `${playerPrefix} 墓地TOP`;
-  } else if (isEffectResolution) {
-    decisionLabel = `${playerPrefix} 効果選択`;
-  }
+  const decisionLabel = decisionKind.dockLabel ? `${playerPrefix} ${decisionKind.dockLabel}` : playerPrefix;
 
   // PASS パターンの検索（UI独自判定ではなく、request.patterns内のkind === "PASS"のみ使用）
   const passPatternIndex = request.patterns.findIndex((p) => p.kind === "PASS");
@@ -71,7 +66,7 @@ export const MobileDecisionDock: React.FC<MobileDecisionDockProps> = ({
           </div>
 
           <span className="text-zinc-500 text-[10px] shrink-0 whitespace-nowrap">
-            {isZoneTopSelection ? "ZONE TOP" : isEffectResolution ? "EFFECT" : `${request.patterns.length}択`}
+            {decisionKind.dockBadge ?? `${request.patterns.length}択`}
           </span>
         </div>
 
@@ -110,11 +105,7 @@ export const MobileDecisionDock: React.FC<MobileDecisionDockProps> = ({
             }`}
           >
             <span>
-              {isEffectResolution
-                ? "効果・割当てを選択"
-                : isSheetOpen
-                ? "選択中..."
-                : "行動を選ぶ"}
+              {decisionKind.dockButton ?? (isSheetOpen ? "選択中..." : "行動を選ぶ")}
             </span>
           </button>
         </div>

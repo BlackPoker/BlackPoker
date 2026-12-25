@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { ExpressionEvaluator } from "../../engine/rules/ExpressionEvaluator";
+import { AbilityEvaluator } from "../../engine/rules/AbilityEvaluator";
 import { CommandContext } from "../../engine/rules/CommandRegistry";
 import { isSoldierType, isBulwarkType } from "../../engine/rules/characterUtils";
 import { setAllUnitStateHandler } from "../../engine/rules/commandHandlers";
@@ -85,7 +86,7 @@ describe("作業3A-1: 式評価・共通兵士判定テスト", () => {
       const mockInterpreter: any = {
         dispatchEvent: vi.fn(),
       };
-      const handler = setAllUnitStateHandler(new ExpressionEvaluator(), mockInterpreter);
+      const handler = setAllUnitStateHandler(new AbilityEvaluator(), mockInterpreter);
 
       const state: any = {
         players: {

@@ -35,7 +35,8 @@ describe("Work 5-7A R1: 独立レビュー向け検証", () => {
   let outData: any = {};
 
   afterAll(() => {
-    const outPath = path.resolve(__dirname, "../../../evidence/audit_verification_r1_out.json");
+    const outPath = path.resolve(__dirname, "../../../.artifacts/test-evidence/audit_verification_r1_out.json");
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, JSON.stringify(outData, null, 2), "utf-8");
   });
 

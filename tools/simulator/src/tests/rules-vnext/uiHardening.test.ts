@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { chooseTwistState } from "./twistChoice";
 import * as path from "path";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
 import { RulePackage } from "../../domain/rules/RulePackage";
@@ -92,7 +93,7 @@ describe("Phase 21B.2: UI/UX Hardening & Bug Fix Tests", () => {
   });
 
   describe("P0-4: ツイストのStage積載と2人連続PASSによる解決フロー", () => {
-    it("ツイストがStageに積まれ、PASS/PASSで正常解決されてユニット状態がトグルされること", () => {
+    it("ツイストがStageに積まれ、PASS/PASSで正常解決されて、選んだ状態になること", () => {
       const state = createCoreBattlePresetState();
       const session = new GameSession(state, rulePackage);
 
@@ -156,6 +157,8 @@ describe("Phase 21B.2: UI/UX Hardening & Bug Fix Tests", () => {
         stateVersion: req3.stateVersion,
         selectedPatternRef: passBIdx,
       });
+
+      chooseTwistState(session, "drive");
 
       // ツイストが解決され、Stage から取り除かれ history に入る
       expect(session.state.stage.requests.length).toBe(0);

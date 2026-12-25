@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { chooseTwistState } from "./twistChoice";
 import * as path from "path";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
 import { RulePackage } from "../../domain/rules/RulePackage";
@@ -49,7 +50,7 @@ describe("Turn Cycle, Charge & Draw Integration Tests (Phase 21A)", () => {
             },
           ],
           fog: [],
-          trump: [],
+          trumps: [],
           grave: [],
         },
         p2: {
@@ -82,7 +83,7 @@ describe("Turn Cycle, Charge & Draw Integration Tests (Phase 21A)", () => {
             },
           ],
           fog: [],
-          trump: [],
+          trumps: [],
           grave: [],
         },
       },
@@ -395,6 +396,8 @@ describe("Turn Cycle, Charge & Draw Integration Tests (Phase 21A)", () => {
       selectedPatternRef: passQuickP2,
     });
 
+    step = chooseTwistState(session, "charge");
+
     // Twist 解決後: soldier-p1 が drive -> charge に切り替わり、Stage には Draw のみ残る
     expect(state.players.p1.field[0].state).toBe("charge");
     expect(state.stage.requests.length).toBe(1);
@@ -473,7 +476,7 @@ describe("Turn Cycle, Charge & Draw Integration Tests (Phase 21A)", () => {
       { id: "l1-5", suit: "S", rank: "6", value: 6 },
     ];
 
-    state.players.p1.trump.push({
+    state.players.p1.trumps.push({
       id: "trump-rev-p1",
       componentId: "trump.revolution",
       face: "up",

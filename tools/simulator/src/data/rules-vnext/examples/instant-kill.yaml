@@ -1,0 +1,60 @@
+components:
+  - id: trump.s7
+    name: 瞬殺
+    ruby: しゅんさつ
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: spade
+        rank: "7"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.instantKill
+
+actions:
+  - id: action.instantKill
+    name: 瞬殺
+    ruby: しゅんさつ
+    type: magic
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: quick
+
+    targets:
+      - id: target
+        type: unit
+        condition:
+          characterType: soldier
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.s7
+
+    text:
+      effect: 自分の場にいる兵士を1体以上任意の数だけ墓地に移す。この方法で墓地に移した兵士のサイズの合計値が対象の兵士のサイズ以上の場合、対象の兵士を墓地に移す。
+
+    effect:
+      - selectUnits:
+          id: soldiers
+          condition:
+            characterType: soldier
+          min: 1
+          askAtOnce: 8
+      - moveSelectedUnitsToGraveyard:
+          units: selection.soldiers
+      # 自分の場に兵士がいなければ1体も移せないので、サイズが0の兵士（魔術士）も墓地に移さない
+      - if:
+          condition: movedUnits.count >= 1 && movedUnits.totalSize >= target.size
+          then:
+            - moveToGraveyard:
+                target: target

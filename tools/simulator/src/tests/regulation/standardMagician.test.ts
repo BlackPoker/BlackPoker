@@ -972,7 +972,7 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
     const stateTrumpMagician = {
       players: {
         p1: {
-          trump: [
+          trumps: [
             { unitId: "m-trump", componentId: "character.magician", face: "up" },
           ],
           field: [

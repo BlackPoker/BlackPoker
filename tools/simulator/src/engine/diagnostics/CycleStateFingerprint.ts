@@ -1,26 +1,26 @@
 import { CYCLE_STATE_FINGERPRINT_VERSION } from "../../domain/ai/OfficialBaselineDiagnosticsTypes";
 
 /**
- * 周期診断専用の論理ゲーム状態フィンガープリント生成器 (Cycle State Fingerprint v1)。
+ * 周期診断専用の論理ゲーム状態フィンガープリント生成器 (Cycle State Fingerprint v2)。
  *
  * 【設計原則】
  * 1. 単調増加カウンタの排除:
- *    stateVersion, nextRequestSeq, sequence, runtime decisionId, runtime requestId 等の
+ *    stateVersion, nextRequestSeq, nextUnitSeq, sequence, runtime decisionId, runtime requestId 等の
  *    毎ステップ無条件に増加するメタデータを除外し、ゲーム盤面および未解決リクエストの実質的再帰を検知する。
  * 2. 解決順序・ゲームプレイ配列順の完全保持:
  *    Stage（LIFO 解決順）および Request Buffer（キュー順）の配列順序を厳格に保持する。
  *    順序をソート等で破壊してはならず、単調カウンタである sequence プロパティのみを除外する。
  * 3. 意味論的差分の厳密な検知:
- *    turnPlayer, chancePlayer, turnCount, turnUsage, players (Life, Hand, Field, Fog, Grave, Trumps),
+ *    turnPlayer, chancePlayer, turnCount, turnUsage, players (Life, Hand, Field, Fog, Grave, Trumps, Pack, Rare Cards),
  *    Stage requests, Request Buffer requests の差異は確実にフィンガープリントへ反映する。
  * 4. 決定論的 64-bit FNV-1a ハッシュ:
- *    キー順序を正規化した canonical JSON に対し、"csf1-<16-hex>" 形式を算出する。
+ *    キー順序を正規化した canonical JSON に対し、"csf2-<16-hex>" 形式を算出する。
  */
 export class CycleStateFingerprint {
   public static readonly VERSION = CYCLE_STATE_FINGERPRINT_VERSION;
 
   /**
-   * 与えられた GameState から Cycle State Fingerprint 文字列 (例: "csf1-0123456789abcdef") を算出
+   * 与えられた GameState から Cycle State Fingerprint 文字列 (例: "csf2-0123456789abcdef") を算出
    */
   public static compute(state: any): string {
     if (!state) {
@@ -103,6 +103,7 @@ export class CycleStateFingerprint {
           p.fog.forEach((f: any) => {
             registerId(f?.fogId, "fog");
             registerId(f?.card?.id, "card");
+            if (Array.isArray(f?.cards)) f.cards.forEach((c: any) => registerId(c?.id, "card"));
           });
         }
         if (p.graveTopCardId) {
@@ -121,14 +122,21 @@ export class CycleStateFingerprint {
             }
           });
         }
-        const trumps = p.trumps || p.trump;
-        if (Array.isArray(trumps)) {
-          trumps.forEach((t: any) => {
+        if (Array.isArray(p.trumps)) {
+          p.trumps.forEach((t: any) => {
             registerId(t?.unitId, "unit");
             if (Array.isArray(t?.cards)) {
               t.cards.forEach((c: any) => registerId(c?.id, "card"));
             }
           });
+        }
+
+        // Pack / Rare Cards
+        if (Array.isArray(p.pack?.cards)) {
+          p.pack.cards.forEach((c: any) => registerId(c?.id, "card"));
+        }
+        if (Array.isArray(p.rareCards)) {
+          p.rareCards.forEach((c: any) => registerId(c?.id, "card"));
         }
       }
     }
@@ -197,9 +205,19 @@ export class CycleStateFingerprint {
         fogId: resolveId(f.fogId),
         componentId: f.componentId,
         card: normalizeCard(f.card),
+        cards: Array.isArray(f.cards) ? normalizeCardList(f.cards) : undefined,
         bindings: f.bindings ? this.canonicalizeReferences(f.bindings, resolveId) : undefined,
       }));
     };
+
+    const normalizePack = (pack: any): any =>
+      pack
+        ? {
+            count: pack.count ?? (Array.isArray(pack.cards) ? pack.cards.length : 0),
+            opened: Boolean(pack.opened),
+            cards: normalizeCardList(pack.cards),
+          }
+        : undefined;
 
     const normalizeCardOrUnitList = (list: any): any => {
       if (!Array.isArray(list)) return [];
@@ -267,7 +285,7 @@ export class CycleStateFingerprint {
     };
 
     // 3. Assemble Logical Cycle Container
-    // ※ stateVersion, nextRequestSeq, sequence, timestamp, history, matchLog は完全に除外
+    // ※ stateVersion, nextRequestSeq, nextUnitSeq, sequence, timestamp, history, matchLog は完全に除外
     const logical: Record<string, any> = {
       presetId: state.presetId,
       turnCount: state.turnCount ?? 1,
@@ -293,7 +311,9 @@ export class CycleStateFingerprint {
           fog: normalizeFogList(p.fog),
           grave: normalizeCardOrUnitList(p.grave),
           graveTopCardId: p.graveTopCardId ? resolveId(p.graveTopCardId) : undefined,
-          trumps: normalizeUnitList(p.trumps || p.trump),
+          trumps: normalizeUnitList(p.trumps),
+          pack: normalizePack(p.pack),
+          rareCards: p.rareCards ? normalizeCardList(p.rareCards) : undefined,
         };
       }
       logical.players = players;

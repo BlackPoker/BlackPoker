@@ -40,6 +40,25 @@ import {
   recruitUnitsFromLifeHandler,
   playBlackjackHandler,
 } from "./commandHandlers";
+import {
+  moveMatchingTrumpsToGraveHandler,
+  moveTrumpToGraveHandler,
+  setAllTrumpFaceHandler,
+  setMatchingTrumpFaceHandler,
+  setTrumpFaceHandler,
+  checkActiveComponentHandler,
+  moveCardToTrumpHandler,
+  summonUnitWithTrumpHandler,
+} from "./trumpCommandHandlers";
+import { searchCardHandler } from "./cardSearchHandlers";
+import { checkActionTargetHandler, requestActionHandler } from "./effectRequestHandlers";
+import { moveMatchingUnitsToLifeHandler, moveSelectedUnitsToLifeHandler } from "./lifeReturnHandlers";
+import { moveSelectedUnitsToGraveyardHandler, reorderUnitsHandler, transformSelectedUnitsHandler } from "./unitSelectionHandlers";
+import { describeTargetUnit } from "./trumpUtils";
+import { findPlacedUnit } from "./unitLookup";
+import { describeTargetForLog } from "../log/targetUnitLog";
+import { pushRequestToStage } from "./requestBufferUtils";
+import { resolveTargetType } from "./targetConditionUtils";
 import { ComponentDefinition, ActionDefinition, EffectCommand, ActionRequest, ActionRequestTarget } from "../../domain/rules/RulePackage";
 import { CostResolver } from "./CostResolver";
 import { TriggerResolver } from "./TriggerResolver";
@@ -52,6 +71,7 @@ import {
   CANCELLED_REQUEST_KEY_CARD_FINALIZATION_STEP_ID,
 } from "../session/GameSession";
 import { LegalPatternGenerator } from "../decision/LegalPatternGenerator";
+import { revealUnitIds } from "../decision/hiddenNames";
 import { isCardInGameZones } from "./cardUtils";
 import { MatchLogRecorder, normalizeCardLocation } from "../log/MatchLogRecorder";
 import { validateTargetsAtResolution } from "./ResolutionTargetValidator";
@@ -59,12 +79,23 @@ import { GraveTopCoordinator } from "./GraveTopCoordinator";
 import { isDirectCard } from "./graveCardUtils";
 import { EffectPathCodec } from "./EffectPathCodec";
 import {
+  getRequestKeyCards,
   resolveKeyCardSourceZone,
   removeKeyCardsFromSource,
   resolveKeyCardVisibilityOnRequest,
   resolveCanonicalKeyCardsInSource,
   KeyCardSourceZone,
 } from "./keyCardUtils";
+
+/**
+ * 払ったコストの、ステージの欄に出す文。相手にも見えるので、手札を2枚以上捨てたときと、ライフも一緒に払ったときは、捨てた札の名前を書かない
+ * （墓地で相手に見えるのは、払った人が選ぶ一番上の1枚だけ。source/common/public-level.csv。この文を作るときは、まだ選んでいない）。
+ */
+function toPublicCostSummary(payment?: CostPayment): string | undefined {
+  const discarded = payment?.discardedCardIds?.length ?? 0;
+  const isPublic = discarded === 0 || (discarded === 1 && !payment?.lifeCount);
+  return isPublic ? payment?.summary : payment?.summary?.replace(/\$D \([^)]*\)/, () => `$D (手札${discarded}枚 破棄)`);
+}
 
 export interface CreateRequestOptions {
   readonly selectedCostPayment?: CostPayment;
@@ -83,7 +114,8 @@ export function finalizeRequestKeyCards(
   context: CommandContext,
   effectInterpreter?: EffectInterpreter
 ): { requiresDecision: boolean; movedCount: number } {
-  if (!request.keyCards || request.keyCards.length === 0) {
+  const requestKeyCards = getRequestKeyCards(request);
+  if (requestKeyCards.length === 0) {
     return { requiresDecision: false, movedCount: 0 };
   }
   const player = context.state.players?.[request.controller];
@@ -94,7 +126,7 @@ export function finalizeRequestKeyCards(
   // 1. 残存キーカードの特定と重複・妥当性検証（状態変更前に全件検証し部分移動を防止）
   const seenIds = new Set<string>();
   const remainingKeyCards: any[] = [];
-  for (const keyCard of request.keyCards) {
+  for (const keyCard of requestKeyCards) {
     if (!isDirectCard(keyCard)) {
       throw new Error(`finalizeRequestKeyCards: 不正なキーカードが含まれています (requestId=${request.id})`);
     }
@@ -226,6 +258,7 @@ export interface CommandContext {
   playerKey: string; // 実行するプレイヤー ("p1" | "p2")
   keyCard?: any; // キーカード情報
   keyCards?: any[]; // 複数キーカード情報
+  keyUnit?: any; // リクエストするときに選んだキーユニット（解決するときは currentRequest.keyUnitId から引く）
   targetComponent?: any; // 対象となったコンポーネント/ユニット
   targetUnitId?: string; // 対象となったユニットID
   targetPlayerKey?: string; // 対象となったプレイヤー情報
@@ -293,6 +326,13 @@ export class CommandRegistry {
    */
   register(name: string, handler: CommandHandler) {
     this.handlers.set(name, handler);
+  }
+
+  /**
+   * 登録されている命令の名前（BP言語の仕様書とのずれを調べる試験で使う）
+   */
+  getCommandNames(): string[] {
+    return [...this.handlers.keys()];
   }
 
   /**
@@ -376,8 +416,7 @@ export class CommandRegistry {
     context.state.turnUsage[context.playerKey][action.id] =
       (context.state.turnUsage[context.playerKey][action.id] || 0) + 1;
 
-    context.state.nextRequestSeq = (context.state.nextRequestSeq || 0) + 1;
-    const seq = context.state.nextRequestSeq;
+    const seq = this.takeNextSequence(context.state);
 
     // 4. Canonical キーカードの元ゾーンからの取り除き & イベント発行（Requestに付属）
     if (player && canonicalKeyCards.length > 0) {
@@ -417,7 +456,42 @@ export class CommandRegistry {
       }
     }
 
+    return this.issueRequest(action, context, seq, canonicalKeyCards, options);
+  }
 
+  private takeNextSequence(state: any): number {
+    return (state.nextRequestSeq = (state.nextRequestSeq || 0) + 1);
+  }
+
+  /**
+   * 効果の中で、別のアクションをリクエストする（修繕の「装備」、追撃の「アタック」）。
+   * コストを払わず、手番・チャンス・起動条件も見ない。使った回数にも数えない（回数は、直接のリクエストを受ける createRequest だけが数える）。
+   * リクエストした後は、直接リクエストしたものと同じ（ステージに積まれ、無効にもされる）。
+   * キーカードは、コントローラーの墓地から出す。キーカードのないアクションなら undefined。アクションとキーカードと対象（context.targetComponent）が合うことは、呼ぶ側で確かめておく。
+   */
+  requestFromEffect(action: ActionDefinition, keyCard: any | undefined, context: CommandContext): ActionRequest {
+    const { state, playerKey, targetComponent, currentAction, currentRequest } = context;
+    const seq = this.takeNextSequence(state);
+    const card = keyCard && GraveTopCoordinator.removeCardFromGrave(state.players[playerKey], keyCard.id, state, playerKey, context.logRecorder || this.logRecorder);
+    if (card) this.dispatchEvent({ type: "cardMoved", payload: { card, fromZone: "grave", toZone: "request", playerKey, requestId: `req-${seq}` } }, context);
+    const keyCards = card ? [card] : [];
+    return this.issueRequest(
+      action,
+      { ...context, targetComponent: action.targets?.length ? targetComponent : undefined, targetRequest: undefined, targetPlayerKey: undefined, keyCard: card, keyCards, keyUnit: undefined },
+      seq,
+      keyCards,
+      { requestedBy: { actionId: currentAction!.id, requestId: currentRequest!.id } }
+    );
+  }
+
+  /** リクエストを作り、記録し、通常ならステージに積む。コストとキーカードの移動は、もう済んでいる */
+  private issueRequest(
+    action: ActionDefinition,
+    context: CommandContext,
+    seq: number,
+    canonicalKeyCards: any[],
+    options?: CreateRequestOptions & Pick<ActionRequest, "requestedBy">
+  ): ActionRequest {
     // 5. 型安全なターゲット情報の構築
     // 【補足: 複数Target対応範囲】
     // 現在完成しているのは「targetDefinitionId付きActionRequestのResolution-time validation」です。
@@ -429,9 +503,11 @@ export class CommandRegistry {
     let targets: ActionRequestTarget[] | undefined = undefined;
     if (context.targetRequest || context.targetComponent || context.targetPlayerKey) {
       targets = [];
+      const placedTarget = findPlacedUnit(context.state, context.targetComponent?.unitId);
+      const unitNames = placedTarget ? describeTargetUnit(placedTarget, context.components) : context.targetComponent;
       if (action.targets && Array.isArray(action.targets)) {
         for (const tDef of action.targets) {
-          const tType = tDef.type || (tDef.condition ? tDef.condition.type : undefined);
+          const tType = resolveTargetType(tDef);
           if (tType === "request" && context.targetRequest) {
             targets.push({
               type: "request",
@@ -448,19 +524,12 @@ export class CommandRegistry {
               targetDefinitionId: tDef.id,
               id: tDef.id,
             } as any);
-          } else if (
-            (tType === "unit" ||
-              tDef.condition?.component ||
-              tDef.condition?.componentType ||
-              tDef.condition?.characterType ||
-              tDef.type === "unit") &&
-            context.targetComponent
-          ) {
+          } else if (tType === "unit" && context.targetComponent) {
             targets.push({
               type: "unit",
               unitId: context.targetComponent.unitId,
-              kind: context.targetComponent.kind || "ユニット",
-              componentId: context.targetComponent.componentId,
+              kind: unitNames.kind || "ユニット",
+              componentId: unitNames.componentId,
               targetDefinitionId: tDef.id,
               id: tDef.id,
             });
@@ -471,8 +540,8 @@ export class CommandRegistry {
           targets.push({
             type: "unit",
             unitId: context.targetComponent.unitId,
-            kind: context.targetComponent.kind || "ユニット",
-            componentId: context.targetComponent.componentId,
+            kind: unitNames.kind || "ユニット",
+            componentId: unitNames.componentId,
           });
         } else if (context.targetPlayerKey) {
           targets.push({
@@ -500,14 +569,16 @@ export class CommandRegistry {
       actionId: action.id,
       controller: context.playerKey,
       keyCards: canonicalKeyCards,
+      ...(action.keyUnit && { keyUnitId: context.keyUnit.unitId }),
       targets,
-      cost: action.cost,
+      cost: options?.requestedBy ? undefined : action.cost,
       selectedCostPayment: options?.selectedCostPayment,
-      paidCostSummary: options?.selectedCostPayment?.summary,
+      paidCostSummary: toPublicCostSummary(options?.selectedCostPayment),
       sourcePatternId: options?.sourcePatternId,
       status: "pending",
       sequence: seq,
       action,
+      ...(options?.requestedBy && { requestedBy: options.requestedBy }),
       uncounterable: action.uncounterable === true ? true : undefined,
     };
 
@@ -525,29 +596,23 @@ export class CommandRegistry {
         decisionId: options?.decisionId,
         sourcePatternId: options?.sourcePatternId,
         keyCardIds: canonicalKeyCards.map((c: any) => c.id).filter(Boolean),
+        ...(request.keyUnitId && { keyUnitId: request.keyUnitId }),
         targetRefs: targets,
+        targetUnit: describeTargetForLog(targets, context.state, context.components),
+        ...(request.requestedBy && { requestedBy: request.requestedBy }),
       });
     }
+
+    // 6.5. 「自分がエンドアクションをリクエストした時」などの誘発。即時の誘発は、このリクエストがステージに乗るより先に解決する
+    this.dispatchEvent(
+      { type: "actionRequested", payload: { actionId: action.id, playerKey: context.playerKey, requestId: request.id } },
+      context
+    );
 
     // 7. ステージに積載（即時アクションまたは明示的 none の場合は積載しない）
     const shouldPlaceOnStage = options?.placement !== "none" && !isImmediate;
     if (shouldPlaceOnStage) {
-      if (!context.state.stage.requests) context.state.stage.requests = [];
-      const depthBefore = context.state.stage.requests.length;
-      context.state.stage.requests.push(request);
-      const depthAfter = context.state.stage.requests.length;
-
-      if (logRecorder) {
-        logRecorder.record({
-          type: "stage.pushed",
-          stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
-          requestId: request.id,
-          actionRef: action.id,
-          depthBefore,
-          depthAfter,
-          topRequestId: request.id,
-        });
-      }
+      pushRequestToStage(context.state, request, logRecorder);
     }
 
     return request;
@@ -649,6 +714,7 @@ export class CommandRegistry {
         {
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
+          components: context.components,
         }
       );
       return {
@@ -713,6 +779,16 @@ export class CommandRegistry {
       });
     }
 
+    // 即時の誘発は stage を通らないので、requestBuffer の履歴にも解決したことを残す
+    if (request.source === "requestBuffer" && request.action?.request?.speed === "immediate") {
+      context.state.requestBuffer?.history?.push({
+        actionId: request.actionId,
+        status: "resolvedImmediately",
+        reason: `immediate triggered action resolved directly as ${request.id}`,
+        sourceEvent: request.sourceEvent,
+      });
+    }
+
     // 6. アクション解決イベントの発行
     const resolveEvent = {
       type: "actionResolved",
@@ -737,7 +813,7 @@ export class CommandRegistry {
 
   /**
    * 単一のアクションリクエストを解決する共通プリミティブ。
-   * stage 上の通常アクション・直接即時アクションの双方から共通利用されます。
+   * stage 上の通常アクション・直接即時アクション・即時の誘発のすべてから共通利用されます。
    */
   resolveRequest(
     request: ActionRequest,
@@ -780,6 +856,7 @@ export class CommandRegistry {
           {
             stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
             matchId: context.state.matchId,
+            components: context.components,
           }
         );
         return {
@@ -831,17 +908,15 @@ export class CommandRegistry {
       }
       let resolveContext: CommandContext = context;
       if (action.effect) {
+        const requestKeyCards = getRequestKeyCards(request, action);
+        // 誘発のリクエストは、呼び出し元の context のキーカードを引き継がない
+        const useContextKeyCards = requestKeyCards.length === 0 && !request.triggered;
         resolveContext = {
           ...context,
           results: context.results,
           playerKey: request.controller,
-          keyCards: request.keyCards && request.keyCards.length > 0 ? request.keyCards : context.keyCards,
-          keyCard:
-            request.keyCards && request.keyCards.length === 1
-              ? request.keyCards[0]
-              : request.keyCards && request.keyCards.length > 0
-              ? request.keyCards[0]
-              : context.keyCard,
+          keyCards: useContextKeyCards ? context.keyCards : requestKeyCards,
+          keyCard: useContextKeyCards ? context.keyCard : requestKeyCards[0],
           targetComponent: targetValidation.targetComponent,
           targetRequest: targetValidation.targetRequest,
           targetPlayerKey: targetValidation.targetPlayerKey,
@@ -850,6 +925,9 @@ export class CommandRegistry {
           sourceEvent: request.sourceEvent,
           logRecorder,
         };
+
+        const damagePreventedFor = this.abilityEvaluator.findDamagePreventedPlayers(resolveContext);
+        if (damagePreventedFor.length > 0) request.damagePreventedFor = damagePreventedFor;
 
         const execResult = this.effectInterpreter.executeEffectsWithInterruption(
           action.effect,
@@ -873,6 +951,7 @@ export class CommandRegistry {
               {
                 stateVersion: context.state.stateVersion,
                 matchId: context.state.matchId,
+                components: context.components,
               }
             );
 
@@ -973,6 +1052,7 @@ export class CommandRegistry {
           {
             stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
             matchId: context.state.matchId,
+            components: context.components,
           }
         );
         return {
@@ -1007,6 +1087,7 @@ export class CommandRegistry {
           {
             stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
             matchId: context.state.matchId,
+            components: context.components,
           }
         );
         return {
@@ -1030,6 +1111,12 @@ export class CommandRegistry {
       );
     }
 
+    // 選んだものに見えないユニットの名前があれば、盤面が変わる前に元の ID に戻す
+    ({ selectedValues, assignments, targetSelection } = revealUnitIds(
+      { selectedValues, assignments, targetSelection },
+      context.state
+    ));
+
     // continuation.selectionId を正として汎用バインド (zoneTopSelectionはselectionsを汚染しない)
     let selections = context.selections;
     if (continuation.effectStepId !== "zoneTopSelection") {
@@ -1050,7 +1137,6 @@ export class CommandRegistry {
       };
     }
 
-    const player = context.state.players?.[request.controller];
     let targetComponent = context.targetComponent;
     let targetRequest = context.targetRequest;
     let targetPlayerKey = context.targetPlayerKey;
@@ -1058,16 +1144,7 @@ export class CommandRegistry {
     if (request.targets && request.targets.length > 0) {
       for (const t of request.targets) {
         if (t.type === "unit") {
-          if (!targetComponent) {
-            let found: any = player?.field ? player.field.find((u: any) => u.unitId === t.unitId) : undefined;
-            if (!found && context.state.players) {
-              for (const p of Object.values<any>(context.state.players)) {
-                found = p?.field ? p.field.find((u: any) => u.unitId === t.unitId) : undefined;
-                if (found) break;
-              }
-            }
-            targetComponent = found || t;
-          }
+          targetComponent ??= findPlacedUnit(context.state, t.unitId)?.unit ?? t;
         } else if (t.type === "player") {
           if (!targetPlayerKey) {
             targetPlayerKey = (t as any).targetPlayerKey || (t as any).playerId || (t as any).playerKey;
@@ -1088,12 +1165,13 @@ export class CommandRegistry {
       context.results = {};
     }
 
+    const requestKeyCards = getRequestKeyCards(request, action);
     const resolveContext: CommandContext = {
       ...context,
       results: context.results,
       playerKey: request.controller,
-      keyCards: request.keyCards,
-      keyCard: request.keyCards && request.keyCards.length === 1 ? request.keyCards[0] : undefined,
+      keyCards: requestKeyCards,
+      keyCard: requestKeyCards.length === 1 ? requestKeyCards[0] : undefined,
       targetComponent,
       targetRequest,
       targetPlayerKey,
@@ -1106,7 +1184,12 @@ export class CommandRegistry {
     const isResumingSameStep =
       continuation.effectStepId === "zoneTopSelection" ||
       continuation.effectStepId === "selectUnitCardOrder" ||
+      continuation.effectStepId === "selectUnits" ||
+      continuation.effectStepId === "selectUnitOrder" ||
+      continuation.effectStepId === "moveSelectedUnitsToLife" ||
+      continuation.effectStepId === "moveMatchingUnitsToLife" ||
       continuation.effectStepId === "recruitUnitsFromLife" ||
+      continuation.effectStepId === "searchCard" ||
       continuation.effectStepId === "playBlackjack";
     const startPath: readonly number[] = isResumingSameStep
       ? (continuation.effectPath ?? [0])
@@ -1133,6 +1216,7 @@ export class CommandRegistry {
           {
             stateVersion: context.state.stateVersion,
             matchId: context.state.matchId,
+            components: context.components,
           }
         );
 
@@ -1177,6 +1261,7 @@ export class CommandRegistry {
    * リクエストバッファから次のリクエストを1件取り出し、ステージ（state.stage.requests）へ移送します。
    */
   moveNextBufferedRequestToStage(context: CommandContext): ActionRequest | undefined {
+    this.triggerResolver.confirmHeld(context);
     return this.requestBufferProcessor.moveNextToStage(context);
   }
 
@@ -1224,9 +1309,11 @@ export class CommandRegistry {
         execResult.candidates || [],
         execResult.requiredCount ?? 1,
         {
+          optional: execResult.optional,
           selectionId: execResult.selectionId,
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
+          components: context.components,
         }
       );
     } else if (execResult.selectionType === "option") {
@@ -1240,6 +1327,8 @@ export class CommandRegistry {
           selectionId: execResult.selectionId,
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
+          search: execResult.search,
+          components: context.components,
         }
       );
     } else if (execResult.selectionType === "order") {
@@ -1254,6 +1343,22 @@ export class CommandRegistry {
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
           currentSelections: context.selections,
+          lifePosition: execResult.lifePosition,
+          components: context.components,
+        }
+      );
+    } else if (execResult.selectionType === "unitOrder") {
+      return LegalPatternGenerator.generateUnitOrderDecision(
+        context.state,
+        decisionPlayerId,
+        request,
+        execResult.effectStepId,
+        execResult.candidates,
+        {
+          stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
+          matchId: context.state.matchId,
+          partialOrder: context.selections?.[execResult.selectionId] ?? [],
+          components: context.components,
         }
       );
     } else if (execResult.selectionType === "target") {
@@ -1267,8 +1372,11 @@ export class CommandRegistry {
           selectionId: execResult.selectionId,
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
+          components: context.components,
         }
       );
+    } else if (execResult.selectionType !== undefined && execResult.selectionType !== "unit") {
+      throw new Error(`未対応の選択の種類です: ${execResult.selectionType} (fail-closed)`);
     } else {
       return LegalPatternGenerator.generateEffectSelectionDecision(
         context.state,
@@ -1277,9 +1385,12 @@ export class CommandRegistry {
         execResult.effectStepId,
         execResult.candidates,
         {
+          unitChoice: execResult.unitChoice,
+          requiredUnitIds: execResult.requiredUnitIds,
           selectionId: execResult.selectionId,
           stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
           matchId: context.state.matchId,
+          components: context.components,
         }
       );
     }
@@ -1340,6 +1451,7 @@ export class CommandRegistry {
               details: p.cause.details,
             }
           : undefined,
+        ...(p.lifePosition && { lifePosition: p.lifePosition }),
       });
     }
     if (logRecorder && event?.type === "cardRevealed" && event.payload?.card?.id) {
@@ -1377,6 +1489,18 @@ export class CommandRegistry {
         cause: p.cause,
       });
     }
+    if (logRecorder && event?.type === "zoneSearched") {
+      const { playerKey, zone, card, found, cause } = event.payload;
+      logRecorder.record({
+        type: "zone.searched",
+        stateVersion: context?.state?.stateVersion ?? context?.state?.version ?? 1,
+        playerId: playerKey,
+        zone,
+        card,
+        found,
+        cause,
+      });
+    }
     for (const l of this.eventListeners) {
       l(event);
     }
@@ -1398,10 +1522,19 @@ export class CommandRegistry {
    */
   private registerDefaults() {
     this.register("createFog", createFogHandler(this.expressionEvaluator, this.effectInterpreter));
+    this.register("setTrumpFace", setTrumpFaceHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter));
+    this.register("setAllTrumpFace", setAllTrumpFaceHandler(this.abilityEvaluator, this.effectInterpreter));
+    this.register("setMatchingTrumpFace", setMatchingTrumpFaceHandler(this.abilityEvaluator, this.effectInterpreter));
+    this.register("moveTrumpToGrave", moveTrumpToGraveHandler(this.expressionEvaluator, this.effectInterpreter));
+    this.register("moveMatchingTrumpsToGrave", moveMatchingTrumpsToGraveHandler(this.effectInterpreter));
+    this.register("checkActiveComponent", checkActiveComponentHandler());
+    this.register("moveCardToTrump", moveCardToTrumpHandler(this.effectInterpreter));
+    this.register("searchCard", searchCardHandler(this.effectInterpreter));
+    this.register("summonUnitWithTrump", summonUnitWithTrumpHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("summonUnit", summonUnitHandler(this.effectInterpreter));
     this.register("removeFog", removeFogHandler());
     this.register("moveToGraveyard", moveToGraveyardHandler(this.effectInterpreter));
-    this.register("takeUntilLegacyCard", takeUntilLegacyCardHandler());
+    this.register("takeUntilLegacyCard", takeUntilLegacyCardHandler(this.effectInterpreter));
     this.register("dealDamage", dealDamageHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter));
     this.register("cancelRequest", cancelRequestHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("cleanupBattleState", cleanupBattleStateHandler());
@@ -1414,7 +1547,7 @@ export class CommandRegistry {
     this.register("judgeDamage", judgeDamageHandler(this.abilityEvaluator, this.effectInterpreter));
     this.register("drawFromLife", drawFromLifeHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("drawCards", drawFromLifeHandler(this.expressionEvaluator, this.effectInterpreter));
-    this.register("setAllUnitState", setAllUnitStateHandler(this.expressionEvaluator, this.effectInterpreter));
+    this.register("setAllUnitState", setAllUnitStateHandler(this.abilityEvaluator, this.effectInterpreter));
     this.register("discardCards", discardCardsHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("mountUnit", mountUnitHandler(this.effectInterpreter));
     this.register("moveCard", moveCardHandler(this.effectInterpreter));
@@ -1430,6 +1563,19 @@ export class CommandRegistry {
     this.register("replaceRequestTarget", replaceRequestTargetHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("setUnitState", setUnitStateHandler(this.expressionEvaluator, this.effectInterpreter));
     this.register("transformCharacter", transformCharacterHandler(this.expressionEvaluator, this.effectInterpreter));
+    this.register("transformSelectedUnits", transformSelectedUnitsHandler(this.expressionEvaluator, this.effectInterpreter));
+    this.register("reorderUnits", reorderUnitsHandler(this.expressionEvaluator));
+    this.register("moveSelectedUnitsToLife", moveSelectedUnitsToLifeHandler(this.expressionEvaluator, this.effectInterpreter));
+    this.register(
+      "moveMatchingUnitsToLife",
+      moveMatchingUnitsToLifeHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter)
+    );
+    this.register("checkActionTarget", checkActionTargetHandler());
+    this.register("requestAction", requestActionHandler(this, this.expressionEvaluator));
+    this.register(
+      "moveSelectedUnitsToGraveyard",
+      moveSelectedUnitsToGraveyardHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter)
+    );
     this.register(
       "moveMatchingUnitsToGraveyard",
       moveMatchingUnitsToGraveyardHandler(this.expressionEvaluator, this.abilityEvaluator, this.effectInterpreter)

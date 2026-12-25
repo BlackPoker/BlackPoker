@@ -83,6 +83,7 @@ describe("BP-SIM-PRO-STRATEGY-PHASE-4: Pro + Strategy Publication E2E Acceptance
         "official:pro-rarePack",
         "official:pro-strategy",
         "official:mast-strategy",
+        "official:mast-extra",
       ]);
     });
   });

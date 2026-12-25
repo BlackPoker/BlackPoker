@@ -1496,10 +1496,11 @@ describe("action.unsummons (帰還) & Generic Character Hand-Return Foundation [
     expect(step.type).toBe("WAITING_FOR_DECISION");
     expect(step.request.playerId).toBe("p1");
 
+    // 選択肢は場の並びの順なので（#718）、対象の兵士を指定して選ぶ
     const unsummonsIdx = step.request.patterns.findIndex((p: any) => {
       if (p.actionSelectionRef === undefined) return false;
       const act = step.request.catalog.actions[p.actionSelectionRef];
-      return act?.actionId === "action.unsummons";
+      return act?.actionId === "action.unsummons" && step.request.catalog.targetSelections[p.targetSelectionRef].targetUnitId === "my-soldier";
     });
     expect(unsummonsIdx).toBeGreaterThanOrEqual(0);
 

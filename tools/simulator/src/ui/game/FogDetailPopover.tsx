@@ -1,21 +1,16 @@
 import React from "react";
 import { RichCardText } from "../common/RichCardText";
+import { FOG_GROUP_TARGETS } from "../../domain/rules/FogTargets";
+import { cardsText, describeFog, fogCards } from "./TrumpPresenter";
 
 export interface FogDetailPopoverProps {
   playerKey: string;
   playerName: string;
   fogs: readonly any[];
   unitNumberMap?: Map<string, { badge: string; label: string }>;
+  /** 見ている人のフォグか。省くと、見ている人のフォグとして出す */
+  isViewer?: boolean;
   onClose: () => void;
-}
-
-function formatCardCodeDisplay(code?: string): string {
-  if (!code) return "";
-  return code
-    .replace(/S/g, "♠")
-    .replace(/H/g, "♥")
-    .replace(/D/g, "♦")
-    .replace(/C/g, "♣");
 }
 
 export const FogDetailPopover: React.FC<FogDetailPopoverProps> = ({
@@ -23,6 +18,7 @@ export const FogDetailPopover: React.FC<FogDetailPopoverProps> = ({
   playerName,
   fogs,
   unitNumberMap,
+  isViewer = true,
   onClose,
 }) => {
   return (
@@ -51,14 +47,17 @@ export const FogDetailPopover: React.FC<FogDetailPopoverProps> = ({
             </div>
           ) : (
             fogs.map((f, idx) => {
-              const amount = f.bindings?.amount || 0;
-              const isUp = amount > 0;
-              const cardCode = f.card?.code || (f.card?.suit && f.card?.rank ? `${f.card.suit}${f.card.rank}` : "");
-              const formattedCard = formatCardCodeDisplay(cardCode);
+              const amount: number | undefined = f.bindings?.amount; // サイズを変えないフォグ（クローズ）にはない
+              const isUp = (amount ?? 0) > 0;
+              const name = describeFog(f)?.name ?? (isUp ? "アップ" : "ダウン");
+              const formattedCard = cardsText(fogCards(f));
               const targetUnitId = f.bindings?.target;
               const targetUnitInfo = targetUnitId ? unitNumberMap?.get(targetUnitId) : undefined;
-              const targetLabel = targetUnitInfo ? targetUnitInfo.label : (targetUnitId ? `#${targetUnitId.slice(-4)}` : "未指定");
               const ownerName = f.ownerPlayerId === "p1" ? "Player A" : (f.ownerPlayerId === "p2" ? "Player B" : f.ownerPlayerId || playerName);
+              // 「自分の兵士全て」の自分は、フォグの持ち主。相手のフォグでは、見ている人のことに読めないように、持ち主の名前で書く
+              const groupLabel = FOG_GROUP_TARGETS.get(targetUnitId)?.replace(/^自分の/, isViewer ? "自分の" : `${ownerName} の`);
+              const missingLabel = !targetUnitId ? "未指定" : unitNumberMap ? "場を離れたユニット" : `#${targetUnitId.slice(-4)}`;
+              const targetLabel = groupLabel ?? targetUnitInfo?.label ?? missingLabel;
 
               return (
                 <div
@@ -67,16 +66,18 @@ export const FogDetailPopover: React.FC<FogDetailPopoverProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs flex items-center gap-1">
-                      <span>{isUp ? "↑ アップ" : "↓ ダウン"}</span>
+                      <span>{`${amount === undefined ? "" : isUp ? "↑ " : "↓ "}${name}`}</span>
                       {formattedCard && (
                         <span className="bg-white px-1 py-0.2 rounded text-[10px] border border-zinc-300 text-zinc-950 font-bold">
                           <RichCardText text={formattedCard} />
                         </span>
                       )}
                     </span>
-                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-zinc-950 text-white">
-                      SIZE {amount >= 0 ? `+${amount}` : amount}
-                    </span>
+                    {amount !== undefined && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-zinc-950 text-white">
+                        SIZE {amount >= 0 ? `+${amount}` : amount}
+                      </span>
+                    )}
                   </div>
 
                   <div className="text-[10px] text-zinc-600 grid grid-cols-2 gap-2 pt-1 border-t border-zinc-200">

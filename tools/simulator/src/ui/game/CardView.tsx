@@ -85,7 +85,7 @@ export const CardView: React.FC<CardViewProps> = ({
           ? "border-zinc-950 bg-zinc-950 text-white ring-2 ring-zinc-950 shadow"
           : "border-zinc-400 bg-white text-zinc-950 shadow-sm hover:border-zinc-700"
       } ${selectable || onClick ? "cursor-pointer active:scale-95" : ""} font-bold select-none transition-all ${sizeClasses} ${className}`}
-      title={`${card.suit || ""}${card.rank || ""} (id: ${card.id || ""})`}
+      title={`${isJoker ? "★J" : `${card.suit || ""}${card.rank || ""}`} (id: ${card.id || ""})`}
       aria-label={`${suitSymbol}${displayRank}`}
       role={onClick ? "button" : undefined}
     >

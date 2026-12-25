@@ -72,13 +72,13 @@ export function isGameStartDrawLifeExhausted(
  * ユニット形式（unitId, cards, kind）および生カード形式（id, suit, rank, value）の
  * 双方と互換性を持つ決定論的な墓地エンティティを生成します。
  */
-export function moveDiscardedCardsToGrave(player: any, cards: readonly any[]): void {
+export function moveDiscardedCardsToGrave(player: any, cards: readonly any[], playerKey: string): void {
   if (!Array.isArray(player.grave)) {
     player.grave = [];
   }
-  for (const c of cards) {
+  cards.forEach((c, index) => {
     player.grave.push({
-      unitId: `unit-first-draw-${c.id}`,
+      unitId: `unit-first-draw-${playerKey}-${index}`,
       id: c.id,
       suit: c.suit,
       rank: c.rank,
@@ -88,7 +88,7 @@ export function moveDiscardedCardsToGrave(player: any, cards: readonly any[]): v
       labels: [],
     });
     player.graveTopCardId = c.id;
-  }
+  });
 }
 
 /**
@@ -113,8 +113,8 @@ export function executeFirstPlayerDetermination(
 
   while (true) {
     if (p1.life.length === 0 && p2.life.length === 0) {
-      moveDiscardedCardsToGrave(p1, p1Discarded);
-      moveDiscardedCardsToGrave(p2, p2Discarded);
+      moveDiscardedCardsToGrave(p1, p1Discarded, "p1");
+      moveDiscardedCardsToGrave(p2, p2Discarded, "p2");
       return {
         success: false,
         reasonCode: "FIRST_PLAYER_DETERMINATION_LIFE_EXHAUSTED",
@@ -125,8 +125,8 @@ export function executeFirstPlayerDetermination(
       };
     }
     if (p1.life.length === 0) {
-      moveDiscardedCardsToGrave(p1, p1Discarded);
-      moveDiscardedCardsToGrave(p2, p2Discarded);
+      moveDiscardedCardsToGrave(p1, p1Discarded, "p1");
+      moveDiscardedCardsToGrave(p2, p2Discarded, "p2");
       return {
         success: false,
         reasonCode: "FIRST_PLAYER_DETERMINATION_LIFE_EXHAUSTED",
@@ -137,8 +137,8 @@ export function executeFirstPlayerDetermination(
       };
     }
     if (p2.life.length === 0) {
-      moveDiscardedCardsToGrave(p1, p1Discarded);
-      moveDiscardedCardsToGrave(p2, p2Discarded);
+      moveDiscardedCardsToGrave(p1, p1Discarded, "p1");
+      moveDiscardedCardsToGrave(p2, p2Discarded, "p2");
       return {
         success: false,
         reasonCode: "FIRST_PLAYER_DETERMINATION_LIFE_EXHAUSTED",
@@ -160,8 +160,8 @@ export function executeFirstPlayerDetermination(
 
     if (p1Val > p2Val) {
       rounds.push({ round: roundCount, p1Card, p2Card, result: "p1" });
-      moveDiscardedCardsToGrave(p1, p1Discarded);
-      moveDiscardedCardsToGrave(p2, p2Discarded);
+      moveDiscardedCardsToGrave(p1, p1Discarded, "p1");
+      moveDiscardedCardsToGrave(p2, p2Discarded, "p2");
       return {
         success: true,
         firstPlayer: "p1",
@@ -170,8 +170,8 @@ export function executeFirstPlayerDetermination(
       };
     } else if (p2Val > p1Val) {
       rounds.push({ round: roundCount, p1Card, p2Card, result: "p2" });
-      moveDiscardedCardsToGrave(p1, p1Discarded);
-      moveDiscardedCardsToGrave(p2, p2Discarded);
+      moveDiscardedCardsToGrave(p1, p1Discarded, "p1");
+      moveDiscardedCardsToGrave(p2, p2Discarded, "p2");
       return {
         success: true,
         firstPlayer: "p2",

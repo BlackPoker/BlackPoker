@@ -1,7 +1,11 @@
 /**
- * 決定論的 Logical State Hash 生成ユーティリティ (State Hash v2)。
+ * 決定論的 Logical State Hash 生成ユーティリティ (State Hash v3)。
  * ゲームの進行に影響する論理状態のみを抽出し、オブジェクトキーの順序や実行時タイムスタンプ・ランタイムIDに依存しない
  * 安定した fingerprint (State Hash) を算出します。
+ *
+ * v3 で足したもの (#718):
+ * 1. パック・レアカード置き場・フォグの2枚目のカード
+ * 2. nextUnitSeq (ユニットとフォグの発番シーケンス)
  *
  * v2.2 補修点:
  * 1. ActionRequestTarget 正式構造 (unit / request / player) への完全適合
@@ -21,10 +25,10 @@ export interface StateHashResult {
 }
 
 export class StateHasher {
-  public static readonly VERSION = 2;
+  public static readonly VERSION = 3;
 
   /**
-   * 与えられた GameState から論理状態のハッシュ文字列 (例: "sh2-0123456789abcdef") を算出
+   * 与えられた GameState から論理状態のハッシュ文字列 (例: "sh3-0123456789abcdef") を算出
    */
   static hash(state: any): string {
     return this.computeHash(state).stateHash;
@@ -139,6 +143,7 @@ export class StateHasher {
           p.fog.forEach((f: any) => {
             registerId(f?.fogId, "fog");
             registerId(f?.card?.id, "card");
+            if (Array.isArray(f?.cards)) f.cards.forEach((c: any) => registerId(c?.id, "card"));
             if (f?.bindings) {
               registerDynamicIdsRecursively(f.bindings);
             }
@@ -164,14 +169,21 @@ export class StateHasher {
         }
 
         // Trumps
-        const trumps = p.trumps || p.trump;
-        if (Array.isArray(trumps)) {
-          trumps.forEach((t: any) => {
+        if (Array.isArray(p.trumps)) {
+          p.trumps.forEach((t: any) => {
             registerId(t?.unitId, "unit");
             if (Array.isArray(t?.cards)) {
               t.cards.forEach((c: any) => registerId(c?.id, "card"));
             }
           });
+        }
+
+        // Pack / Rare Cards
+        if (Array.isArray(p.pack?.cards)) {
+          p.pack.cards.forEach((c: any) => registerId(c?.id, "card"));
+        }
+        if (Array.isArray(p.rareCards)) {
+          p.rareCards.forEach((c: any) => registerId(c?.id, "card"));
         }
       }
     }
@@ -283,9 +295,19 @@ export class StateHasher {
         fogId: resolveId(f.fogId),
         componentId: f.componentId,
         card: normalizeCard(f.card),
+        cards: Array.isArray(f.cards) ? normalizeCardList(f.cards) : undefined,
         bindings: f.bindings ? this.canonicalizeRuntimeReferences(f.bindings, resolveId) : undefined,
       }));
     };
+
+    const normalizePack = (pack: any): any =>
+      pack
+        ? {
+            count: pack.count ?? (Array.isArray(pack.cards) ? pack.cards.length : 0),
+            opened: Boolean(pack.opened),
+            cards: normalizeCardList(pack.cards),
+          }
+        : undefined;
 
     const normalizeCardOrUnitList = (list: any): any => {
       if (!Array.isArray(list)) return [];
@@ -364,8 +386,12 @@ export class StateHasher {
       focusPlayer: state.focusPlayer,
       stateVersion: state.stateVersion ?? 0,
       nextRequestSeq: state.nextRequestSeq !== undefined ? Number(state.nextRequestSeq) : undefined,
+      nextUnitSeq: state.nextUnitSeq !== undefined ? Number(state.nextUnitSeq) : undefined,
       turnUsage: normalizeTurnUsage(state.turnUsage),
     };
+
+    // 始まる前の、表にする順。始まった後はないので、始まった後の Hash は変わらない
+    if (state.pendingOpening) logical.pendingOpening = state.pendingOpening;
 
     // 1. Players (※ player.name は表示用のため Hash から除外)
     if (state.players && typeof state.players === "object") {
@@ -383,7 +409,9 @@ export class StateHasher {
           fog: normalizeFogList(p.fog),
           grave: normalizeCardOrUnitList(p.grave),
           graveTopCardId: p.graveTopCardId ? resolveId(p.graveTopCardId) : undefined,
-          trumps: normalizeUnitList(p.trumps || p.trump),
+          trumps: normalizeUnitList(p.trumps),
+          pack: normalizePack(p.pack),
+          rareCards: p.rareCards ? normalizeCardList(p.rareCards) : undefined,
         };
 
       }
@@ -415,6 +443,7 @@ export class StateHasher {
           sequence: r.sequence,
           definitionOwner: r.definitionOwner,
           keyCards,
+          ...(r.keyUnitId && { keyUnitId: resolveId(r.keyUnitId) }),
           targets,
           cost: r.cost,
           selectedCostPayment: normalizeCostPayment(r.selectedCostPayment),

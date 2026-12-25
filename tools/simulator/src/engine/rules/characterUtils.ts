@@ -263,6 +263,8 @@ export function hasHaste(unit: any, components: readonly ComponentDefinition[] =
  *      - expectedRank === "Joker": isJokerCard(card)
  *      - その他: matchesRank(card.rank, card.value, expectedRank)
  *    - cards.suit: スート条件 (構成カード全枚数が合致することを要求)
+ *    - cards.each: カード1枚ごとに違う条件 (例: リアニメーターの「♠J と ♡2〜10」)。枚数も同じで、1枚ずつ別の条件に当てはまること。並びは問わない
+ *    - cards.sameSuit: 全部同じスート (例: 装備兵の「同じスートを2枚以上」)
  */
 export function matchesUnitCondition(
   component: ComponentDefinition,
@@ -315,42 +317,47 @@ export function matchesUnitCondition(
       return false;
     }
 
-    // rank 条件
-    if (cardCond.rank !== undefined) {
-      if (cardCount === 0) return false;
-      for (const c of cards) {
-        if (!c) return false;
-        const expectedRank = String(cardCond.rank);
-        if (expectedRank.toLowerCase() === "joker") {
-          if (!isJokerCard(c)) {
-            return false;
-          }
-        } else {
-          if (isJokerCard(c)) {
-            // Joker は 2..10, J..K, A など通常ランクには合致しない
-            return false;
-          }
-          const cRank = c.rank !== undefined ? String(c.rank) : "";
-          const cVal = c.value !== undefined ? c.value : rankToValue(cRank);
-          if (!matchesRank(cRank, cVal, expectedRank)) {
-            return false;
-          }
-        }
-      }
+    // rank・suit 条件（全部のカードに同じ条件）
+    if (cardCond.rank !== undefined || cardCond.suit !== undefined) {
+      if (cardCount === 0 || !cards.every((c) => matchesCardCondition(c, cardCond))) return false;
     }
 
-    // suit 条件
-    if (cardCond.suit !== undefined) {
-      if (cardCount === 0) return false;
-      for (const c of cards) {
-        if (!c || !matchesSuit(c.suit, cardCond.suit)) {
-          return false;
-        }
-      }
-    }
+    if (cardCond.sameSuit && !cards.every((c) => c && matchesSuit(c.suit, cards[0].suit))) return false;
+    if (cardCond.each && !matchesEachCondition(cards, cardCond.each)) return false;
   }
 
   return true;
+}
+
+/** カード1枚が、数字（rank）とスート（suit）の条件に当てはまるか */
+function matchesCardCondition(card: any, { rank, suit }: { readonly rank?: unknown; readonly suit?: any }): boolean {
+  if (!card) return false;
+  if (suit !== undefined && !matchesSuit(card.suit, suit)) return false;
+  if (rank === undefined) return true;
+  const expectedRank = String(rank);
+  if (expectedRank.toLowerCase() === "joker") return isJokerCard(card);
+  // Joker は 2..10, J..K, A など通常ランクには合致しない
+  if (isJokerCard(card)) return false;
+  const cRank = card.rank !== undefined ? String(card.rank) : "";
+  return matchesRank(cRank, card.value !== undefined ? card.value : rankToValue(cRank), expectedRank);
+}
+
+/** カードを1枚ずつ、別々の条件に割り当てられるか */
+export function matchesEachCondition(cards: readonly any[], conditions: readonly any[]): boolean {
+  if (cards.length !== conditions.length) return false;
+  if (cards.length === 0) return true;
+  const [first, ...rest] = conditions;
+  return cards.some((card, i) => matchesCardCondition(card, first) && matchesEachCondition(cards.filter((_, j) => j !== i), rest));
+}
+
+/**
+ * 当てはまる定義の全部。`unitCondition.otherwise` のもの（未割当の切札）は、ほかに当てはまるものがないときだけ返す。
+ * 1つの定義だけを見る `matchesUnitCondition` では、ほかの定義に当てはまるかが分からない。何のユニットかを決めるときは、こちらを使う。
+ */
+export function findMatchingComponents(components: readonly ComponentDefinition[], params: Parameters<typeof matchesUnitCondition>[1]): ComponentDefinition[] {
+  const matching = components.filter((component) => matchesUnitCondition(component, params));
+  const own = matching.filter((component) => !component.unitCondition?.otherwise);
+  return own.length > 0 ? own : matching;
 }
 
 /**
@@ -374,9 +381,7 @@ export function resolveComponentForUnit(params: {
     throw new Error("resolveComponentForUnit: コンポーネント定義一覧が空または無効です (fail-closed)");
   }
 
-  const matching = components.filter((comp) =>
-    matchesUnitCondition(comp, { cards, face, zone, componentType })
-  );
+  const matching = findMatchingComponents(components, { cards, face, zone, componentType });
 
   if (matching.length === 0) {
     const cardSummary = cards.map((c) => `${c?.suit || ""}${c?.rank || ""}`).join(", ");

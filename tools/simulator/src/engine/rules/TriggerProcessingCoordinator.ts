@@ -1,14 +1,19 @@
 import { CommandContext, CommandRegistry } from "./CommandRegistry";
-import { ActionRequest, RequestBuffer, RulePackage, TriggeredActionRequest } from "../../domain/rules/RulePackage";
+import { ActionRequest, RequestBuffer, RulePackage, TriggeredActionRequest, TriggerGroup } from "../../domain/rules/RulePackage";
 import { ActionRequestValidator } from "./ActionRequestValidator";
-import { EffectInterpreter, NonInterruptibleEffectExecutionError } from "./EffectInterpreter";
 import { CostResolver } from "./CostResolver";
+import { getRequestKeyCards } from "./keyCardUtils";
+import { discardIfStageIsOccupied, isMainTiming, pushRequestToStage } from "./requestBufferUtils";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
+import type { DecisionRequest } from "../../domain/decision/DecisionRequest";
+import type { EffectContinuation } from "../session/GameSession";
 
+/** 即時誘発の解決が、プレイヤーの選択を待って止まっている状態。続きは CommandRegistry.resumeRequest で進める */
 export interface InterruptedImmediateResolution {
   readonly request: ActionRequest;
   readonly context: CommandContext;
-  readonly completedEffectPath?: readonly number[];
+  readonly decisionRequest: DecisionRequest;
+  readonly continuation: EffectContinuation;
 }
 
 export interface TriggerProcessingResult {
@@ -18,59 +23,60 @@ export interface TriggerProcessingResult {
   readonly interruptedImmediateResolution?: InterruptedImmediateResolution;
 }
 
+/** 誘発したリクエストの、処理の組（[5-5]・[5-6]・[5-10]・[5-11] のどれを、だれの分として行うか） */
+function groupOf({ action, controller }: TriggeredActionRequest): TriggerGroup {
+  return {
+    speed: action.request?.speed === "immediate" ? "immediate" : "normal",
+    controller,
+    timing: isMainTiming(action) ? "main" : "quick",
+  };
+}
+
 /**
- * 公式ルール9.4.1に従い、リクエストバッファ内の誘発リクエストを優先度順に処理するコーディネーター。
- * 
- * 処理順序（公式ルール9.4.1）:
- * 1. speed: "immediate" (即時) → speed: "normal" (通常)
- * 2. controller: turnPlayer からターン順
- * 3. timing: "main" (メイン) → "quick" (クイック)
+ * 組を調べる順番（source/core/triggerflow.puml）。current は、今処理している組（なければ、誘発チェックの始め）。
+ * 今のプレイヤーの分を全部終えてから、次のプレイヤーへ移る。全員を見終わったら、ターンプレイヤーに戻って残りを見て、
+ * そのスピードがなくなったら、もう一方のスピードに移る。
+ */
+function listGroups(turnPlayer: string, allPlayerIds: readonly string[], current?: TriggerGroup): TriggerGroup[] {
+  const start = Math.max(allPlayerIds.indexOf(turnPlayer), 0);
+  const players = [...allPlayerIds.slice(start), ...allPlayerIds.slice(0, start)];
+  const groups = (speed: TriggerGroup["speed"], controllers: readonly string[]) =>
+    controllers.flatMap((controller) => (["main", "quick"] as const).map((timing) => ({ speed, controller, timing })));
+
+  if (!current) return [...groups("immediate", players), ...groups("normal", players)];
+  const { speed, controller } = current;
+  return [
+    current,
+    ...groups(speed, players.slice(Math.max(players.indexOf(controller), 0))), // [5-4]・[5-9] のくり返しと、その後の人
+    ...groups(speed, players), // [5-3]・[5-8] に戻る
+    ...groups(speed === "immediate" ? "normal" : "immediate", players),
+  ];
+}
+
+/**
+ * 公式の誘発チェック（source/core/core.rst）に従い、リクエストバッファ内の誘発リクエストを順番に処理するコーディネーター。
  */
 export class TriggerProcessingCoordinator {
   private validator = new ActionRequestValidator();
   private costResolver = new CostResolver();
 
   /**
-   * ターン順における各プレイヤーの優先度インデックスを計算
-   */
-  private static getPlayerPriorityIndex(playerId: PlayerKey, turnPlayer: PlayerKey, allPlayerIds: PlayerKey[]): number {
-    const turnIndex = allPlayerIds.indexOf(turnPlayer);
-    const playerIndex = allPlayerIds.indexOf(playerId);
-    if (turnIndex === -1 || playerIndex === -1) return 0;
-    return (playerIndex - turnIndex + allPlayerIds.length) % allPlayerIds.length;
-  }
-
-  /**
-   * 公式ルール9.4.1に基づく誘発リクエストの比較・ソート関数
+   * 誘発リクエストを処理する順に並べる比較関数。current は、今処理している組。
+   * 同じ組の中は、誘発した順（[5-D-2] では対象プレイヤーが選ぶが、Simulator はまだ聞かない）。
    */
   static compareRequests(
     a: TriggeredActionRequest,
     b: TriggeredActionRequest,
     turnPlayer: PlayerKey,
-    allPlayerIds: PlayerKey[]
+    allPlayerIds: PlayerKey[],
+    current?: TriggerGroup
   ): number {
-    // 1. スピード: immediate (0) < normal (1)
-    const speedA = a.action.request?.speed === "immediate" ? 0 : 1;
-    const speedB = b.action.request?.speed === "immediate" ? 0 : 1;
-    if (speedA !== speedB) return speedA - speedB;
-
-    // 2. プレイヤー順: turnPlayer からターン順
-    const pA = this.getPlayerPriorityIndex(a.controller as PlayerKey, turnPlayer, allPlayerIds);
-    const pB = this.getPlayerPriorityIndex(b.controller as PlayerKey, turnPlayer, allPlayerIds);
-    if (pA !== pB) return pA - pB;
-
-    // 3. タイミング: main (0) < quick (1) < others (2)
-    const getTimingPriority = (timing?: string) => {
-      if (timing === "main" || timing === "block" || timing === "damageJudge") return 0;
-      if (timing === "quick") return 1;
-      return 2;
+    const groups = listGroups(turnPlayer, allPlayerIds, current);
+    const rank = (request: TriggeredActionRequest) => {
+      const own = groupOf(request);
+      return groups.findIndex((g) => g.speed === own.speed && g.controller === own.controller && g.timing === own.timing);
     };
-    const timingA = getTimingPriority(a.action.request?.timing);
-    const timingB = getTimingPriority(b.action.request?.timing);
-    if (timingA !== timingB) return timingA - timingB;
-
-    // 4. 連番 / 登録順 (FIFO安定性)
-    return (a.sequence || 0) - (b.sequence || 0);
+    return rank(a) - rank(b) || (a.sequence || 0) - (b.sequence || 0);
   }
 
   /**
@@ -86,7 +92,7 @@ export class TriggerProcessingCoordinator {
 
     // 元配列を変更しないようシャローコピーしてソート
     const sorted = [...requestBuffer.requests].sort((a, b) =>
-      TriggerProcessingCoordinator.compareRequests(a, b, turnPlayer, allPlayerIds)
+      TriggerProcessingCoordinator.compareRequests(a, b, turnPlayer, allPlayerIds, requestBuffer.current)
     );
 
     return sorted[0];
@@ -113,10 +119,12 @@ export class TriggerProcessingCoordinator {
   }
 
   /**
-   * リクエストバッファ内の全誘発リクエストを公式ルール9.4.1順序で処理します。
+   * リクエストバッファ内の全誘発リクエストを、公式の誘発チェックの順番で処理します。
    * validation 成功確認後に buffer 削除 & sequence 確定 & stage 積載/即時解決を行い、
    * validation 失敗時は buffer や sequence を破壊しません。
-   * - immediate: stage を経由せず直接解決
+   * - immediate: stage を経由せず、ほかのアクションと同じ resolveRequest で解決（コアフロー[5-D-4]）。
+   *   効果の途中で選択が必要になったら interruptedImmediateResolution を返して止まる。
+   *   残りの誘発リクエストはバッファに残り、続きが解決した後の次の呼び出しで、今の組（requestBuffer.current）から処理する
    * - normal: stage へ積載 (未解決)
    *
    * options.isGameFinished を渡すと、即時誘発を1件解決するごとに勝敗を確認し（コアフロー[5-D-5]）、
@@ -138,9 +146,13 @@ export class TriggerProcessingCoordinator {
         break;
       }
 
+      // [5-1] 「自分の表切札に「内乱」があり」のような条件は、ここでもう一度見る（効果の途中で裏になっていれば、誘発しない）
+      registry.triggerResolver.confirmHeld({ state, playerKey: state.turnPlayer, components: rulePackage.components, logRecorder: registry.logRecorder });
+
       // 1. 最優先候補を peek（バッファはまだ破壊しない）
       const triggeredReq = this.peekNextRequest(state);
       if (!triggeredReq) break;
+      if (discardIfStageIsOccupied(state, triggeredReq, registry.logRecorder)) continue;
 
       const isImmediate = triggeredReq.action.request?.speed === "immediate";
 
@@ -148,7 +160,7 @@ export class TriggerProcessingCoordinator {
       const tempContext: CommandContext = {
         state,
         playerKey: triggeredReq.controller,
-        keyCards: triggeredReq.keyCards,
+        keyCards: getRequestKeyCards({ ...triggeredReq, triggered: true }),
         targetComponent: (triggeredReq as any).targetComponent,
         actions: rulePackage.actions,
         components: rulePackage.components,
@@ -160,6 +172,7 @@ export class TriggerProcessingCoordinator {
 
       // 4. validation 成功後、正式に buffer から取り出し sequence を確定
       this.takeNextRequest(state, triggeredReq);
+      state.requestBuffer.current = groupOf(triggeredReq);
       state.nextRequestSeq = (state.nextRequestSeq || 0) + 1;
       const seq = state.nextRequestSeq;
       const actionRequestId = `req-${seq}`;
@@ -181,7 +194,7 @@ export class TriggerProcessingCoordinator {
         actionId: triggeredReq.actionId,
         controller: triggeredReq.controller,
         keyCards: triggeredReq.keyCards,
-        status: isImmediate ? "resolving" : "pending",
+        status: "pending",
         sequence: seq,
         action: triggeredReq.action,
         triggered: true,
@@ -214,53 +227,23 @@ export class TriggerProcessingCoordinator {
       };
 
       if (isImmediate) {
-        if (logRecorder) {
-          logRecorder.record({
-            type: "request.resolve.started",
-            stateVersion: state.stateVersion ?? state.version ?? 1,
-            requestId: actionReq.id,
-            actionRef: actionReq.actionId,
-            controller: actionReq.controller,
-          });
-        }
-
-        // 即時誘発: stage を経由せず直接解決
         if (triggeredReq.action.cost) {
           this.costResolver.pay(triggeredReq.action.cost, context, registry.getEffectInterpreter());
         }
-        if (triggeredReq.action.effect) {
-          const execResult = registry.getEffectInterpreter().executeEffectsWithInterruption(
-            triggeredReq.action.effect,
-            context,
-            0
-          );
-          if ("interrupted" in execResult && execResult.interrupted) {
-            if (
-              execResult.selectionType === "zoneTop" &&
-              (execResult.resumeNextIndex ?? 0) >= triggeredReq.action.effect.length
-            ) {
-              // 全コマンド完了後の Grave TOP pending: 即時アクションの全効果コマンドは実行済み。
-              // actionReq.status は "resolving" を維持し、所有者の選択完了まで Finalization を遅延する。
-              // fall-through は絶対に禁止し、即座に中断状態を返却する。
-              return {
-                immediateResolvedCount,
-                normalQueuedCount,
-                stagedRequests,
-                interruptedImmediateResolution: {
-                  request: actionReq,
-                  context,
-                  completedEffectPath: [triggeredReq.action.effect.length],
-                },
-              };
-            } else {
-              throw new NonInterruptibleEffectExecutionError(
-                `TriggerProcessingCoordinator: immediate action '${triggeredReq.actionId}' interrupted before completing all effects`
-              );
-            }
-          }
+        const resolution = registry.resolveRequest(actionReq, context);
+        if (resolution.type === "WAITING_FOR_DECISION") {
+          return {
+            immediateResolvedCount,
+            normalQueuedCount,
+            stagedRequests,
+            interruptedImmediateResolution: {
+              request: resolution.request,
+              context: resolution.context!,
+              decisionRequest: resolution.decisionRequest,
+              continuation: resolution.continuation!,
+            },
+          };
         }
-
-        this.finalizeImmediateTriggeredRequest(actionReq, context, registry);
         immediateResolvedCount++;
 
         // [5-D-5] 即時誘発を1件解決するごとの勝敗判定（決着したら残りの誘発は処理しない）
@@ -269,23 +252,7 @@ export class TriggerProcessingCoordinator {
         }
       } else {
         // 通常誘発: stage へ積載（未解決）
-        if (!state.stage) state.stage = { requests: [], history: [] };
-        if (!state.stage.requests) state.stage.requests = [];
-        const depthBefore = state.stage.requests.length;
-        state.stage.requests.push(actionReq);
-        const depthAfter = state.stage.requests.length;
-
-        if (logRecorder) {
-          logRecorder.record({
-            type: "stage.pushed",
-            stateVersion: state.stateVersion ?? state.version ?? 1,
-            requestId: actionReq.id,
-            actionRef: actionReq.actionId,
-            depthBefore,
-            depthAfter,
-            topRequestId: actionReq.id,
-          });
-        }
+        pushRequestToStage(state, actionReq, logRecorder);
 
         state.requestBuffer.history.push({
           actionId: triggeredReq.actionId,
@@ -301,70 +268,13 @@ export class TriggerProcessingCoordinator {
 
     }
 
+    // 誘発チェックが終わったら、次は始めの組から
+    if (state.requestBuffer?.current && state.requestBuffer.requests.length === 0) delete state.requestBuffer.current;
+
     return {
       immediateResolvedCount,
       normalQueuedCount,
       stagedRequests,
     };
-  }
-
-  /**
-   * 即時誘発リクエストの解決を確定する汎用ヘルパー。
-   *
-   * Preconditions:
-   * - GameSession orchestration 用
-   * - actionReq.status === "resolving" (二重確定防止)
-   * - state.pendingGraveTopSelections.length === 0 (未解決の墓地TOP選択がないこと)
-   */
-  public finalizeImmediateTriggeredRequest(
-    actionReq: ActionRequest,
-    context: CommandContext,
-    registry: CommandRegistry
-  ): void {
-    if (actionReq.status !== "resolving") {
-      throw new Error(
-        `finalizeImmediateTriggeredRequest: request ${actionReq.id} status is '${actionReq.status}', expected 'resolving'`
-      );
-    }
-    if (context.state.pendingGraveTopSelections && context.state.pendingGraveTopSelections.length > 0) {
-      throw new Error(
-        `finalizeImmediateTriggeredRequest: cannot finalize request ${actionReq.id} while ${context.state.pendingGraveTopSelections.length} pendingGraveTopSelections remain`
-      );
-    }
-
-    actionReq.status = "resolved";
-    if (!context.state.stage) context.state.stage = { requests: [], history: [] };
-    if (!context.state.stage.history) context.state.stage.history = [];
-    context.state.stage.history.push(actionReq);
-
-    if (context.logRecorder) {
-      context.logRecorder.record({
-        type: "request.resolved",
-        stateVersion: context.state.stateVersion ?? context.state.version ?? 1,
-        requestId: actionReq.id,
-        actionRef: actionReq.actionId,
-        controller: actionReq.controller,
-        result: actionReq.result,
-      });
-    }
-
-    context.state.requestBuffer.history.push({
-      actionId: actionReq.actionId,
-      status: "resolvedImmediately",
-      reason: `immediate triggered action resolved directly as ${actionReq.id}`,
-      sourceEvent: actionReq.sourceEvent,
-    });
-
-    const resolveEvent = {
-      type: "actionResolved",
-      payload: {
-        actionId: actionReq.actionId,
-        playerKey: actionReq.controller,
-        requestId: actionReq.id,
-        result: actionReq.result,
-      },
-    };
-    registry.dispatchEvent(resolveEvent, context);
-    console.log(`[BUFFER-IMMEDIATE-RESOLVE] 即時誘発アクションを直接解決: ${actionReq.actionId} (ID: ${actionReq.id})`);
   }
 }

@@ -1,0 +1,61 @@
+components:
+  - id: trump.s3
+    name: ドレイン
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: spade
+        rank: "3"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.drain
+
+actions:
+  - id: action.drain
+    name: ドレイン
+    type: magic
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: main
+
+    targets:
+      - id: targetPlayer
+        type: player
+        condition:
+          relation: opponent
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.s3
+
+    text:
+      effect: 自分の場にいるキャラクター1体をライフの一番下に移す。移せた場合、対象の対戦相手に2点のダメージを与える。
+
+    effect:
+      - selectUnits:
+          id: character
+          condition:
+            componentType: character
+          min: 1
+          max: 1
+      - moveSelectedUnitsToLife:
+          units: selection.character
+          position: bottom
+          resultId: moved
+      - ifResult:
+          id: moved
+          equals: true
+          then:
+            - dealDamage:
+                target: targetPlayer
+                amount: 2

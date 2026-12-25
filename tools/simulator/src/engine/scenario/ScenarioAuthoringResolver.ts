@@ -4,6 +4,7 @@ import {
   ScenarioUnitV1,
   ScenarioCardRefV1,
   ScenarioZoneConfigV1,
+  ScenarioTrumpV1,
   ScenarioValidationError,
   ScenarioValidationErrorCode,
   SCENARIO_SCHEMA_VERSION,
@@ -18,7 +19,7 @@ import {
 import { RegulationCatalog } from "../../domain/regulation/RegulationDefinition";
 import { RegulationValidator } from "../regulation/RegulationValidator";
 import { SimulatorDeckProfileResolver } from "../regulation/SimulatorDeckProfileResolver";
-import { RareCardSelectionService } from "../regulation/RareCardSelectionService";
+import { resolveScenarioSelections } from "../regulation/PreGameMatchSelections";
 import {
   extractRegulationId,
   isAllowedPreviewRegulation,
@@ -28,13 +29,15 @@ import { deriveSeed, shuffleCards } from "../random/DeterministicShuffle";
 import {
   PhysicalCardTemplate,
   expandDeckPhysicalTemplates,
+  findTrumpCountError,
 } from "./ScenarioCompiler";
+import { cardRefText } from "../rules/cardUtils";
 
 /**
  * Scenario Authoring Resolver
  *
  * 部分指定（ドラフト）から決定論的かつCanonicalな ScenarioDefinitionV1 を構築・補完します。
- * - 手札・ライフ・フィールド・パック・墓地の明示指定カードを最優先で物理予約
+ * - 手札・ライフ・フィールド・パック・墓地・切札の明示指定カードを最優先で物理予約
  * - Joker等の多重コピーカードの occurrence を自動導出
  * - 手札不足分 -> パック不足分 -> ライフ不足分 の順に決定論的シャッフルプールから自動補完
  * - ライフ枚数指定時は残余カードをすべて墓地へ割り当て（保存則充足）
@@ -150,6 +153,8 @@ export class ScenarioAuthoringResolver {
       const playerDraft: ScenarioAuthoringPlayerDraftV1 = draft.players[playerKey] || {};
       const allocatedPhysicalIndices = new Set<number>();
       const allocatedOccurrences = new Map<string, Set<number>>();
+      /** 対戦の前に選んだ札 */
+      let selectedPhysicalIndices: ReadonlySet<number> = new Set();
 
       /**
        * PhysicalCardTemplate から ScenarioCardRefV1 を生成
@@ -199,13 +204,16 @@ export class ScenarioAuthoringResolver {
           errors.push({
             code: "INVALID_CARD_REF",
             path,
-            message: `カード "${ref.suit}${ref.rank}" はレギュレーション "${regulation.id}" のデッキに存在しません。`,
+            message: `カード "${cardRefText(ref)}" はレギュレーション "${regulation.id}" のデッキに存在しません。`,
           });
           return null;
         }
 
         const key = `${ref.suit}-${ref.rank}`;
         const usedOcc = allocatedOccurrences.get(key) ?? new Set<number>();
+        const overlap = candidates.some((c) => selectedPhysicalIndices.has(c.physicalIndex))
+          ? ({ overlapsSelectedCard: true } as const)
+          : {};
 
         let matchedTemplate: PhysicalCardTemplate | undefined;
 
@@ -214,7 +222,7 @@ export class ScenarioAuthoringResolver {
             errors.push({
               code: "INVALID_CARD_REF",
               path: `${path}.occurrence`,
-              message: `カード "${ref.suit}${ref.rank}" の occurrence ${ref.occurrence} は存在しません (最大: ${candidates.length - 1})。`,
+              message: `カード "${cardRefText(ref)}" の occurrence ${ref.occurrence} は存在しません (最大: ${candidates.length - 1})。`,
             });
             return null;
           }
@@ -222,7 +230,8 @@ export class ScenarioAuthoringResolver {
             errors.push({
               code: "DUPLICATE_CARD",
               path,
-              message: `物理カード "${ref.suit}${ref.rank}" (occurrence: ${ref.occurrence}) は同一プレイヤー内で既に別の領域に配置されています。`,
+              message: `物理カード "${cardRefText(ref)}" (occurrence: ${ref.occurrence}) は同一プレイヤー内で既に別の領域に配置されています。`,
+              ...overlap,
             });
             return null;
           }
@@ -234,7 +243,8 @@ export class ScenarioAuthoringResolver {
             errors.push({
               code: "DUPLICATE_CARD",
               path,
-              message: `カード "${ref.suit}${ref.rank}" の全物理カード (${candidates.length}枚) は同一プレイヤー内で既に割り当てられています。`,
+              message: `カード "${cardRefText(ref)}" の全物理カード (${candidates.length}枚) は同一プレイヤー内で既に割り当てられています。`,
+              ...overlap,
             });
             return null;
           }
@@ -244,7 +254,7 @@ export class ScenarioAuthoringResolver {
           errors.push({
             code: "INVALID_CARD_REF",
             path,
-            message: `物理カード "${ref.suit}${ref.rank}" を特定できませんでした。`,
+            message: `物理カード "${cardRefText(ref)}" を特定できませんでした。`,
           });
           return null;
         }
@@ -253,7 +263,8 @@ export class ScenarioAuthoringResolver {
           errors.push({
             code: "DUPLICATE_CARD",
             path,
-            message: `物理カード "${ref.suit}${ref.rank}" (index: ${matchedTemplate.physicalIndex}) は同一プレイヤー内で既に別の領域に配置されています。`,
+            message: `物理カード "${cardRefText(ref)}" (index: ${matchedTemplate.physicalIndex}) は同一プレイヤー内で既に別の領域に配置されています。`,
+            ...overlap,
           });
           return null;
         }
@@ -271,21 +282,34 @@ export class ScenarioAuthoringResolver {
       // STEP 1: すべての固定・明示指定カードの事前物理予約
       // ========================================================
 
-      // 0. Rare Card 事前物理予約 (rareCardCount > 0 の場合)
-      const rareCardCount = frame.setup.rareCardCount ?? 0;
-      if (rareCardCount > 0) {
-        const playerRareSelections =
-          draft.rareCardSelections?.[playerKey] ??
-          deckProfile.defaultRareCardSelections ??
-          RareCardSelectionService.resolveDefaultRareCardSelections(deckProfile, rareCardCount);
-
-        for (let rIdx = 0; rIdx < playerRareSelections.length; rIdx++) {
-          const sel = playerRareSelections[rIdx];
+      // 0. 対戦の前に選んだ札の予約
+      for (const { kind, selections } of resolveScenarioSelections(frame.setup, deckProfile, draft, playerKey)) {
+        (selections ?? []).forEach((sel, index) => {
           resolveCardRef(
             { suit: sel.suit, rank: sel.rank, occurrence: sel.occurrence },
-            `players.${playerKey}.rareCardSelections[${rIdx}]`
+            `players.${playerKey}.${kind.field}[${index}]`
           );
-        }
+        });
+      }
+      selectedPhysicalIndices = new Set(allocatedPhysicalIndices);
+
+      // 0.5. 切札の予約（自動補完はしない）
+      const trumpDrafts = playerDraft.trumps ?? [];
+      const trumpsPath = `players.${playerKey}.trumps`;
+      const resolvedTrumps: ScenarioTrumpV1[] = [];
+      if (!Array.isArray(trumpDrafts)) {
+        errors.push({
+          code: "SCHEMA_VIOLATION",
+          path: trumpsPath,
+          message: "trumps は配列でなければなりません。",
+        });
+      } else {
+        const trumpCountError = findTrumpCountError(trumpDrafts.length, frame, regulation.id, trumpsPath);
+        if (trumpCountError) errors.push(trumpCountError);
+        trumpDrafts.forEach((trump: ScenarioTrumpV1, index) => {
+          const tmpl = resolveCardRef(trump?.card, `${trumpsPath}[${index}].card`);
+          if (tmpl) resolvedTrumps.push({ card: toCardRef(tmpl), face: trump.face });
+        });
       }
 
       // 1. フィールドユニット予約
@@ -602,6 +626,7 @@ export class ScenarioAuthoringResolver {
               },
             }
           : {}),
+        ...(resolvedTrumps.length > 0 ? { trumps: resolvedTrumps } : {}),
       };
 
       resolvedPlayers[playerKey] = playerDef;

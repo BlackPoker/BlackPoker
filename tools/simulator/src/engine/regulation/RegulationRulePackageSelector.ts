@@ -43,10 +43,18 @@ export class RegulationRulePackageSelector {
     const combinedActionIds = Array.from(
       new Set([...format.actions, ...(frame?.actions || [])])
     );
-    const missingActions = combinedActionIds.filter((id) => !actionMap.has(id));
 
     const componentMap = new Map(fullRulePackage.components.map((c) => [c.id, c]));
-    const missingComponents = (format.components || []).filter((id) => !componentMap.has(id));
+    const combinedComponentIds = Array.from(
+      new Set([...(format.components || []), ...(frame?.components || [])])
+    );
+    const missingComponents = combinedComponentIds.filter((id) => !componentMap.has(id));
+    // 切札は、そのアクションが全部そろっているときだけ入れられる
+    const trumpActionIds = combinedComponentIds.flatMap((id) => componentMap.get(id)?.actions ?? []);
+    const missingActions = [
+      ...combinedActionIds.filter((id) => !actionMap.has(id)),
+      ...trumpActionIds.filter((id) => !combinedActionIds.includes(id)),
+    ];
 
     if (missingActions.length > 0 || missingComponents.length > 0) {
       throw new RulePackageIntegrityError(
@@ -57,7 +65,7 @@ export class RegulationRulePackageSelector {
     }
 
     const filteredActions = combinedActionIds.map((id) => actionMap.get(id)!);
-    const filteredComponents = (format.components || []).map((id) => componentMap.get(id)!);
+    const filteredComponents = combinedComponentIds.map((id) => componentMap.get(id)!);
 
     const packageId = regulation ? `official-${regulation.id}` : `official-${format.id}`;
 

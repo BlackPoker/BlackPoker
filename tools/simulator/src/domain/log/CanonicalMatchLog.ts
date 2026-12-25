@@ -7,6 +7,9 @@
  * 盤面系（Zone, Unit, Card, Component）を明確に分離した設計。
  */
 
+import type { DecisionSource, LifePosition } from "../decision/DecisionSource";
+import type { PlayerZone } from "../rules/PlayerZones";
+
 export type CanonicalGameEventType =
   | "match.started"
   | "match.finished"
@@ -28,13 +31,15 @@ export type CanonicalGameEventType =
   | "player.passed"
   | "card.moved"
   | "card.revealed"
+  | "zone.searched"
   | "zone.shuffled"
   | "zone.top.changed"
   | "request.target.changed"
-  | "unit.transformed";
+  | "unit.transformed"
+  | "units.reordered";
 
 
-export type CardZoneName = "hand" | "field" | "grave" | "fog" | "life" | "pack" | "rare";
+export type CardZoneName = PlayerZone["yaml"];
 
 export type CardLocation =
   | {
@@ -84,7 +89,7 @@ export interface DecisionRequestedEvent extends CanonicalGameEventBase {
   readonly type: "decision.requested";
   readonly decisionId: string;
   readonly playerId: string;
-  readonly source: "ACTION_REQUEST" | "EFFECT_RESOLUTION" | "ZONE_TOP_SELECTION";
+  readonly source: DecisionSource["type"];
   readonly requestId?: string;
   readonly legalPatternCount: number;
   readonly legalPatternRefs?: readonly number[];
@@ -95,10 +100,24 @@ export interface DecisionRespondedEvent extends CanonicalGameEventBase {
   readonly type: "decision.responded";
   readonly decisionId: string;
   readonly playerId: string;
-  readonly source: "ACTION_REQUEST" | "EFFECT_RESOLUTION" | "ZONE_TOP_SELECTION";
+  readonly source: DecisionSource["type"];
   readonly selectedPatternRef: number;
+  /**
+   * 答える直前の盤面での、解決を待つリクエストの対象のユニット（キーはリクエストの ID）。もう場にないものは書かない。
+   * 途中で表になる、番号が詰まるなどで名前が変わるので、対象を失う直前の名前は、これの最後のものになる
+   */
+  readonly targetUnits?: Readonly<Record<string, LoggedTargetUnit>>;
 }
 
+/**
+ * リクエストの対象のユニット。場を離れた後でも、記録に名前を書くために残す。
+ * name は「一般兵」「防壁②」「要塞」「裏切札」など。cardCode（例: "S5+S9"）は、表の兵士と表切札だけ。伏せた札は書かない
+ */
+export interface LoggedTargetUnit {
+  readonly playerId: string;
+  readonly name: string;
+  readonly cardCode?: string;
+}
 
 export interface RequestCreatedEvent extends CanonicalGameEventBase {
   readonly type: "request.created";
@@ -112,7 +131,12 @@ export interface RequestCreatedEvent extends CanonicalGameEventBase {
   readonly decisionId?: string;
   readonly sourcePatternId?: string;
   readonly keyCardIds?: readonly string[];
+  readonly keyUnitId?: string;
   readonly targetRefs?: readonly any[];
+  /** リクエストしたときの、対象のユニット */
+  readonly targetUnit?: LoggedTargetUnit;
+  /** ほかのアクションの効果の中でリクエストされたときの、そのアクションとリクエスト。コストは払っていない */
+  readonly requestedBy?: { readonly actionId: string; readonly requestId: string };
 }
 
 export interface RequestResolveStartedEvent extends CanonicalGameEventBase {
@@ -234,6 +258,8 @@ export interface CardMovedEvent extends CanonicalGameEventBase {
   readonly cardId: string;
   readonly from: CardLocation;
   readonly to: CardLocation;
+  /** 場のユニットか、手札のカード（先読み）をライフに移したときの、置いた所。並べた順は、本人だけが知っているので書かない */
+  readonly lifePosition?: LifePosition;
   readonly cause?: {
     readonly type: "cost" | "damage" | "keyCard" | "requestFinalize" | "effect" | "setup" | "rule";
     readonly requestId?: string;
@@ -250,6 +276,17 @@ export interface CardRevealedEvent extends CanonicalGameEventBase {
   readonly revealedBy: string;
   readonly revealedTo: "all" | string;
   readonly fromZone: "pack" | CardZoneName;
+}
+
+/** カードを1枚探して、領域を1つ見た（魔王召喚・巨人召喚）。見た領域のほかのカードは、書かない */
+export interface ZoneSearchedEvent extends CanonicalGameEventBase {
+  readonly type: "zone.searched";
+  readonly playerId: string;
+  readonly zone: CardZoneName;
+  /** 探しているカード。アクションの文に書いてあるので、だれに見えてもよい */
+  readonly card: { readonly suit: string; readonly rank: string };
+  readonly found: boolean;
+  readonly cause?: { readonly actionId?: string; readonly requestId?: string };
 }
 
 export interface ZoneShuffledEvent extends CanonicalGameEventBase {
@@ -294,6 +331,16 @@ export interface UnitTransformedEvent extends CanonicalGameEventBase {
   };
 }
 
+/** 場のユニットを並べ替えた。新しい並びは持ち主だけが知っているので、書かない */
+export interface UnitsReorderedEvent extends CanonicalGameEventBase {
+  readonly type: "units.reordered";
+  readonly playerId: string;
+  readonly unitCount: number;
+  /** 並べ替えたものが、全部同じ種類（兵士か防壁）なら、それ */
+  readonly characterType?: string;
+  readonly cause?: { readonly actionId?: string; readonly requestId?: string };
+}
+
 export type CanonicalGameEvent =
   | MatchStartedEvent
   | MatchFinishedEvent
@@ -315,10 +362,12 @@ export type CanonicalGameEvent =
   | PlayerPassedEvent
   | CardMovedEvent
   | CardRevealedEvent
+  | ZoneSearchedEvent
   | ZoneShuffledEvent
   | ZoneTopChangedEvent
   | RequestTargetChangedEvent
-  | UnitTransformedEvent;
+  | UnitTransformedEvent
+  | UnitsReorderedEvent;
 
 
 export interface CanonicalMatchLogMeta {

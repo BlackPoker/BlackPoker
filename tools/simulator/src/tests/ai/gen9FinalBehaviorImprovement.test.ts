@@ -34,7 +34,7 @@
  * 6. 既存戦術機能の健全性・回帰検証:
  *    - 致死攻撃に対する防御ブロックの健全性を維持。
  * 7. エビデンスファイル:
- *    - tools/simulator/evidence/gen9_final_behavior_improvement_work57b.json を更新。
+ *    - tools/simulator/.artifacts/test-evidence/gen9_final_behavior_improvement_work57b.json に書き出す（Git 管理外）。
  */
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -186,8 +186,9 @@ describe("Work 5-7B R1: Gen 9 AI 完成判定の最終修正検証", () => {
   afterAll(() => {
     const evidencePath = path.resolve(
       __dirname,
-      "../../../evidence/gen9_final_behavior_improvement_work57b.json"
+      "../../../.artifacts/test-evidence/gen9_final_behavior_improvement_work57b.json"
     );
+    fs.mkdirSync(path.dirname(evidencePath), { recursive: true });
     fs.writeFileSync(evidencePath, JSON.stringify(work57bEvidence, null, 2), "utf-8");
   });
 

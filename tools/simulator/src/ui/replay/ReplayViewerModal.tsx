@@ -11,7 +11,9 @@ import {
 import type { ReplayPlanV1 } from "../../engine/replay/ReplayTypes";
 import { PlayerObservationPresenter } from "../game/PlayerObservationPresenter";
 import { PlayerBoard } from "../game/PlayerBoard";
+import { hasTrumps } from "../game/TrumpPresenter";
 import { GameStatusBar } from "../game/GameStatusBar";
+import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { StagePanel } from "../game/StagePanel";
 import { BattleRelationPresenter } from "../game/BattleRelationPresenter";
 import {
@@ -20,6 +22,8 @@ import {
   ReplayVerificationOutcome,
 } from "../playtest/ReplayVerificationService";
 import { createReplayPlanFromDiagnosticBundleV1 } from "../playtest/DiagnosticReplayAdapter";
+import { pickPreGameSelections } from "../../engine/regulation/PreGameCardKinds";
+import { describeReplayedDecision } from "./replayedDecisionLabel";
 
 /**
  * Diagnostic Bundle から ReplayPlanV1 と ReplayVerificationOutcome を構築する Pure Helper。
@@ -31,6 +35,7 @@ export function initializeReplayViewerBundle(
     readonly currentBuildSha: string;
     readonly catalog: RegulationCatalog;
     readonly fullRulePackage: RulePackage;
+    readonly allowUnimplemented?: boolean;
   }
 ): {
   readonly plan: ReplayPlanV1 | null;
@@ -55,6 +60,7 @@ export function initializeReplayViewerBundle(
     currentBuildSha: options.currentBuildSha,
     catalog: options.catalog,
     fullRulePackage: options.fullRulePackage,
+    allowUnimplemented: options.allowUnimplemented,
   });
 
   return {
@@ -82,13 +88,14 @@ export function resolveReplayViewerTrailingNormalization(
 
 /**
  * Replay Viewer 用の再構築パラメータを ReplayPlanV1 から構築する Pure Helper。
- * Setup Context（rareCardSelections, scenarioHandSelections）を含む全要素を一元的に伝播します。
+ * 対戦の前に選んだ札（PreGameSelections）を含む全要素を一元的に伝播します。
  */
 export function buildReplayViewerReconstructParams(args: {
   readonly plan: ReplayPlanV1;
   readonly decisionCount: number;
   readonly catalog: RegulationCatalog;
   readonly fullRulePackage: RulePackage;
+  readonly allowUnimplemented?: boolean;
 }): ReconstructMatchParams {
   const trailingNormalization = resolveReplayViewerTrailingNormalization(
     args.plan,
@@ -97,14 +104,14 @@ export function buildReplayViewerReconstructParams(args: {
   return {
     environmentId: args.plan.environmentId,
     seed: args.plan.seed,
-    rareCardSelections: args.plan.rareCardSelections,
-    scenarioHandSelections: args.plan.scenarioHandSelections,
+    ...pickPreGameSelections(args.plan),
     transcript: args.plan.decisions,
     decisionCount: args.decisionCount,
     trailingNormalization,
     catalog: args.catalog,
     fullRulePackage: args.fullRulePackage,
     expectedRulePackage: args.plan.sourceRulePackage,
+    allowUnimplemented: args.allowUnimplemented,
   };
 }
 
@@ -114,6 +121,8 @@ export interface ReplayViewerModalProps {
   readonly catalog: RegulationCatalog;
   readonly fullRulePackage: RulePackage;
   readonly currentBuildSha: string;
+  /** 作っている途中の形式（`?preview=` で始めた対戦）も再生してよいか */
+  readonly allowUnimplemented?: boolean;
   readonly initialBundle?: unknown;
   readonly initialSource?: ReplayViewerSource;
 }
@@ -166,6 +175,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
   catalog,
   fullRulePackage,
   currentBuildSha,
+  allowUnimplemented,
   initialBundle,
   initialSource,
 }) => {
@@ -234,6 +244,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
       currentBuildSha,
       catalog,
       fullRulePackage,
+      allowUnimplemented,
     });
     setVerificationOutcome(outcome);
   };
@@ -327,6 +338,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
           decisionCount: clampedIndex,
           catalog,
           fullRulePackage,
+          allowUnimplemented,
         });
         const result = reconstructMatch(params);
         setCurrentIndex(clampedIndex);
@@ -403,6 +415,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
         decisionCount: currentIndex,
         catalog,
         fullRulePackage,
+        allowUnimplemented,
       });
       const result = reconstructMatch(params);
       if (!cancelled) {
@@ -443,44 +456,14 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
     const entry = plan.decisions[currentIndex - 1] ?? null;
     if (!entry) return null;
 
-    let actionLabel: string | undefined = undefined;
-    if (reconResult?.status === "SUCCESS" && reconResult.replayedDecisions) {
-      const executed = reconResult.replayedDecisions[currentIndex - 1];
-      if (executed) {
-        const pattern = executed.request.patterns?.[executed.entry.response.selectedPatternRef];
-        if (pattern) {
-          if (pattern.kind === "PASS") {
-            actionLabel = "パス";
-          } else if (pattern.kind === "ACTION") {
-            if (
-              pattern.actionSelectionRef !== undefined &&
-              executed.request.catalog?.actions?.[pattern.actionSelectionRef]
-            ) {
-              actionLabel = executed.request.catalog.actions[pattern.actionSelectionRef].actionName;
-            } else {
-              actionLabel = "アクション";
-            }
-          } else if (pattern.kind === "EFFECT_SELECTION") {
-            if (
-              pattern.effectSelectionRef !== undefined &&
-              executed.request.catalog?.effectSelections?.[pattern.effectSelectionRef]?.summary
-            ) {
-              actionLabel = executed.request.catalog.effectSelections[pattern.effectSelectionRef].summary;
-            } else {
-              actionLabel = "効果解決";
-            }
-          } else {
-            actionLabel = pattern.kind;
-          }
-        }
-      }
-    }
+    const executed = reconResult?.status === "SUCCESS" ? reconResult.replayedDecisions?.[currentIndex - 1] : undefined;
+    const actionLabel = executed && describeReplayedDecision(executed, viewerPerspective);
 
     return {
       ...entry,
       actionLabel,
     };
-  }, [plan, currentIndex, reconResult]);
+  }, [plan, currentIndex, reconResult, viewerPerspective]);
 
   // ナビゲーション操作
   const handleFirst = () => {
@@ -509,7 +492,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
   let battleRelationMap: Map<string, any> = new Map();
 
   if (reconResult?.status === "SUCCESS" && reconResult.currentGameState) {
-    const obs = ObservationFactory.createObservation(reconResult.currentGameState, viewerPerspective);
+    const obs = ObservationFactory.createObservation(reconResult.currentGameState, viewerPerspective, { components: fullRulePackage.components });
     const topPlayerKey = viewerPerspective === "p1" ? "p2" : "p1";
     const bottomPlayerKey = viewerPerspective;
 
@@ -720,9 +703,12 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
                       {lastExecutedDecision.actionLabel}
                     </span>
                   )}
-                  <span className="text-zinc-700">
-                    選択パターン: #{lastExecutedDecision.response.selectedPatternRef}
-                  </span>
+                  {/* 番号は、相手に見えない札（手札など）で変わるので、選んだ人の視点にだけ出す */}
+                  {lastExecutedDecision.playerId === viewerPerspective && (
+                    <span className="text-zinc-700">
+                      選択パターン: #{lastExecutedDecision.response.selectedPatternRef}
+                    </span>
+                  )}
                 </div>
                 <div className="text-[11px] text-zinc-500">
                   StateVer: {lastExecutedDecision.response.stateVersion}
@@ -794,7 +780,9 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
                 stateVersion={reconResult.currentGameState.stateVersion ?? reconResult.currentGameState.version}
                 turnPlayer={reconResult.currentGameState.turnPlayer}
                 chancePlayer={reconResult.currentGameState.chancePlayer}
+                focusPlayer={reconResult.currentGameState.focusPlayer}
                 turnCount={reconResult.currentGameState.turnCount || 1}
+                openingPlayer={reconResult.currentGameState.pendingOpening?.remaining[0]}
                 players={reconResult.currentGameState.players || {}}
                 latestEventMessage={undefined}
               />
@@ -802,6 +790,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
               {/* 対向プレイヤー (Top) */}
               <PlayerBoard
                 playerKey={viewerPerspective === "p1" ? "p2" : "p1"}
+                hasTrumpZone={hasTrumps(reconResult.session?.rulePackage)}
                 viewModel={topViewModel}
                 position="top"
                 allPlayersFog={allPlayersFog}
@@ -810,15 +799,17 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
 
               {/* 中央 STAGE パネル */}
               <StagePanel
-                requests={reconResult.currentGameState?.stage?.requests || []}
+                requests={stageRequestsFor(reconResult.currentGameState, viewerPerspective)}
                 highlightedRequestId={null}
                 battleRelationMap={battleRelationMap}
                 viewerPlayerId={viewerPerspective}
+                waitingRequest={waitingRequestFor(reconResult.session, viewerPerspective)}
               />
 
               {/* 手前プレイヤー (Bottom) */}
               <PlayerBoard
                 playerKey={viewerPerspective}
+                hasTrumpZone={hasTrumps(reconResult.session?.rulePackage)}
                 viewModel={bottomViewModel}
                 position="bottom"
                 allPlayersFog={allPlayersFog}

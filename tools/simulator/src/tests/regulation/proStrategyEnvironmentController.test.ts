@@ -44,7 +44,8 @@ describe("BP-SIM-PRO-STRATEGY-PHASE-2: PlaytestEnvironmentController Scenario Ha
       const envs = getAvailableEnvironments(catalog);
       for (const env of envs) {
         expect(env.setupRequirements).toBeDefined();
-        if (env.id.includes("strategy")) {
+        if (/strategy|extra/.test(env.id)) {
+          expect(env.setupRequirements?.trumpCount ?? 0).toBe(env.id.includes("extra") ? 2 : 0);
           expect(env.setupRequirements?.scenarioHandCount).toBe(3);
           expect(env.setupRequirements?.rareCardCount).toBe(1);
         } else {

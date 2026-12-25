@@ -1,6 +1,8 @@
 import type { ComponentDefinition } from "../../domain/rules/RulePackage";
 import { isCharacterComponent, getCharacterType } from "./characterUtils";
 import { normalizeSuit } from "./cardUtils";
+import { resolveTrumpComponent } from "./trumpUtils";
+import type { PlacedUnit } from "./unitLookup";
 
 export type TargetConditionEvaluationResult = {
   readonly isValid: boolean;
@@ -8,8 +10,30 @@ export type TargetConditionEvaluationResult = {
   readonly detail?: string;
 };
 
+type TargetType = "unit" | "request" | "player";
+
+/** 対象の定義（targets の中の1つ）が、ユニット・リクエスト・プレイヤーのどれを選ばせるか。決まらなければ undefined */
+export function findTargetType(targetDef: any): TargetType | undefined {
+  const cond = targetDef?.condition;
+  const type = targetDef?.type || targetDef?.targetType || cond?.type;
+  if (type === "unit" || type === "request" || type === "player") return type;
+  const looksLikeUnit =
+    cond?.component || cond?.componentType || cond?.characterType || targetDef?.id === "target" || targetDef?.id === "targetUnit";
+  return !type && looksLikeUnit ? "unit" : undefined;
+}
+
+/** findTargetType と同じ。知らない種類は、確かめずに通してしまわないように、エラーで止めます (fail-closed)。 */
+export function resolveTargetType(targetDef: any): TargetType {
+  const type = findTargetType(targetDef);
+  if (!type) throw new Error(`対象の種類が決まりません: ${JSON.stringify(targetDef)} (fail-closed)`);
+  return type;
+}
+
 /**
  * ActionDefinition.targets[].condition に記述されたユニット対象条件を評価します。
+ * unitZone は、ユニットの置き場（省くと場）。切札は、条件に componentType: trump と書いたときだけ対象になります。
+ * actionId は、対象を取るアクション。ユニット自身の能力（preventTargeting）で、そのアクションの対象にできないことがあります。
+ * キーユニットを選ぶときは、対象ではないので渡しません。
  */
 export function evaluateUnitTargetCondition(
   unit: any,
@@ -20,23 +44,49 @@ export function evaluateUnitTargetCondition(
     keyCards?: readonly any[];
     playerKey?: string;
     unitOwnerKey?: string;
+    unitZone?: PlacedUnit["zone"];
+    actionId?: string;
   } = {}
 ): TargetConditionEvaluationResult {
   if (!unit) {
     return { isValid: false, reason: "TARGET_MISSING", detail: "対象ユニットが存在しません。" };
   }
 
+  // 0. 置き場：切札を選ぶ対象か、場のユニットを選ぶ対象か
+  const isTrump = context.unitZone === "trump";
+  if (isTrump !== (condition?.componentType === "trump")) {
+    return {
+      isValid: false,
+      reason: "TARGET_CONDITION_UNMET",
+      detail: isTrump ? "切札は、このアクションの対象にできません。" : "ターゲットが切札ではありません。",
+    };
+  }
+
+  const abilities: readonly any[] = context.components?.find((c) => c.id === unit.componentId)?.abilities ?? [];
+  if (context.actionId && abilities.some(({ preventTargeting: p }) => p && (p.actionId === undefined || p.actionId === context.actionId))) {
+    return { isValid: false, reason: "TARGET_CONDITION_UNMET", detail: "このアクションの対象にできないユニットです。" };
+  }
+
   if (!condition) {
     return { isValid: true };
   }
 
+  if (condition.face && (unit.face ?? "up") !== condition.face) {
+    return {
+      isValid: false,
+      reason: "TARGET_CONDITION_UNMET",
+      detail: `ターゲットの表裏が不適合です。要求: ${condition.face}, 実際: ${unit.face}`,
+    };
+  }
+
   // 1. component: 特定のコンポーネントID一致 (例: character.soldier, character.bulwark)
   if (condition.component) {
-    if (unit.componentId !== condition.component) {
+    const componentId = isTrump ? resolveTrumpComponent(unit, context.components)?.id : unit.componentId;
+    if (componentId !== condition.component) {
       return {
         isValid: false,
         reason: "TARGET_CONDITION_UNMET",
-        detail: `ターゲットコンポーネントが条件を満たしていません。要求: ${condition.component}, 実際: ${unit.componentId}`,
+        detail: `ターゲットコンポーネントが条件を満たしていません。要求: ${condition.component}, 実際: ${componentId}`,
       };
     }
   }
@@ -122,7 +172,6 @@ export function evaluateRequestTargetCondition(
   condition: Record<string, any> | undefined,
   context: {
     currentRequestId?: string;
-    actionId?: string;
     actions?: readonly any[];
   } = {}
 ): TargetConditionEvaluationResult {
@@ -135,9 +184,8 @@ export function evaluateRequestTargetCondition(
     return { isValid: false, reason: "TARGET_INVALID", detail: "自分自身のリクエストを対象にすることはできません。" };
   }
 
-  // カウンターアクション（action.counter）または counterableOnly 指定時:
-  // 対象リクエストが uncounterable (カウンター不可) の場合は対象外
-  if (context.actionId === "action.counter" || condition?.counterableOnly === true) {
+  // counterableOnly 指定時: 対象リクエストが uncounterable (カウンター不可) の場合は対象外
+  if (condition?.counterableOnly === true) {
     const targetActionDef =
       targetRequest.action ||
       (context.actions && context.actions.find((a: any) => a.id === targetRequest.actionId));
@@ -168,19 +216,19 @@ export function evaluateRequestTargetCondition(
     };
   }
 
-  // 2. keyCards: キーカード枚数条件 (例: count: [1, 2])
-  if (condition.keyCards && condition.keyCards.count !== undefined) {
+  // 2. keyCards: キーカード枚数条件 (例: count: [1, 2]、min: 1)
+  if (condition.keyCards) {
     const reqKeyCards = Array.isArray(targetRequest.keyCards)
       ? targetRequest.keyCards
       : ((targetRequest as any).keyCard ? [(targetRequest as any).keyCard] : []);
-    const expectedCounts = Array.isArray(condition.keyCards.count)
-      ? condition.keyCards.count
-      : [condition.keyCards.count];
-    if (!expectedCounts.includes(reqKeyCards.length)) {
+    const { count, min } = condition.keyCards;
+    const expectedCounts = Array.isArray(count) ? count : [count];
+    if ((count !== undefined && !expectedCounts.includes(reqKeyCards.length)) || (min !== undefined && reqKeyCards.length < min)) {
+      const expected = [...(count !== undefined ? [expectedCounts.join(", ")] : []), ...(min !== undefined ? [`${min}以上`] : [])].join("、");
       return {
         isValid: false,
         reason: "TARGET_CONDITION_UNMET",
-        detail: `ターゲットリクエストのキーカード枚数が不適合です。期待: ${expectedCounts.join(", ")}, 実際: ${reqKeyCards.length}`,
+        detail: `ターゲットリクエストのキーカード枚数が不適合です。期待: ${expected}, 実際: ${reqKeyCards.length}`,
       };
     }
   }

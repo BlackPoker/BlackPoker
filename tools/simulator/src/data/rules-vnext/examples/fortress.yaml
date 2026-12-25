@@ -4,10 +4,19 @@ components:
     ruby: ようさい
     type: trump
     zone: trump
-    card:
-      suit: club
-      rank: "9"
-    face: up
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: club
+        rank: "9"
+      face: up
+
+    text:
+      ability: 対戦相手がキーカードに♠を含むアクションの効果を発揮する直前に自分の場にキャラクターがいる場合、その効果によって自分はダメージを受けない。
+
+    actions:
+      - action.counterattack
 
     abilities:
       - preventDamage:
@@ -38,6 +47,8 @@ actions:
         fromZone: field
         toZone: grave
         characterType: bulwark
+        card:
+          owner: self
         cause:
           actionId: action.damageJudge
         combat:
@@ -49,6 +60,7 @@ actions:
           face: up
 
     text:
+      trigger: 自分の表切札に「要塞」があり、かつ、自分の防壁が「ダメージ判定」にてブロッカーとして墓地に移った時に誘発する。
       effect: アタッカーのオーナーに2点のダメージを与える。
 
     effect:

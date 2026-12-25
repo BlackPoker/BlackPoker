@@ -46,7 +46,7 @@ describe("Match Snapshot & Session Resume Foundation Tests (BP-SIM-AI-1.2.1-2026
 
       // State Hash v2
       expect(snapshot.gameStateHash).toBeDefined();
-      expect(snapshot.gameStateHash.startsWith("sh2-")).toBe(true);
+      expect(snapshot.gameStateHash.startsWith("sh3-")).toBe(true);
       expect(snapshot.gameStateHash).toBe(StateHasher.hash(session.state));
 
       // JSON Round-Trip

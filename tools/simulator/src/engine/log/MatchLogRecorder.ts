@@ -3,8 +3,8 @@ import {
   CanonicalMatchLog,
   CanonicalMatchLogMeta,
   CardLocation,
-  CardZoneName,
 } from "../../domain/log/CanonicalMatchLog";
+import { findPlayerZone } from "../../domain/rules/PlayerZones";
 
 export interface MatchLogRecorderOptions {
   readonly matchId: string;
@@ -51,12 +51,12 @@ export function normalizeCardLocation(
     };
   }
 
-  const validZones: CardZoneName[] = ["hand", "field", "grave", "fog", "life", "pack", "rare"];
-  if (validZones.includes(rawZoneStr as CardZoneName)) {
+  const zone = findPlayerZone(rawZoneStr);
+  if (zone) {
     return {
       kind: "zone",
       playerId: playerKey || "unknown",
-      zone: rawZoneStr as CardZoneName,
+      zone: zone.yaml,
     };
   }
 

@@ -5,4 +5,3 @@
 # Simulator配下はEvidence SHA-256不変性・ビルド再現性維持のため LF で管理する
 tools/simulator/** text=auto eol=lf
 *.woff binary
-tools/simulator/dist/index.html -text

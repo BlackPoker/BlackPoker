@@ -10,7 +10,7 @@ import {
   parseScenarioDefinitionV1,
   normalizeScenarioDefinitionV1,
 } from "../../domain/scenario/ScenarioTypes";
-import { RegulationCatalog, CardDefinition } from "../../domain/regulation/RegulationDefinition";
+import { RegulationCatalog, CardDefinition, FrameDefinition } from "../../domain/regulation/RegulationDefinition";
 import { RulePackage } from "../../domain/rules/RulePackage";
 import { GameSession } from "../session/GameSession";
 import { RegulationValidator } from "../regulation/RegulationValidator";
@@ -25,26 +25,23 @@ import { SeededRandom } from "../random/RandomSource";
 import { deriveSeed, shuffleCards } from "../random/DeterministicShuffle";
 import { verifyCardConservation, InGameCard } from "../regulation/OfficialRegulationMatchSetup";
 import { getOpponentPlayerKey } from "../rules/playerUtils";
+import { getTrumpFaceUpComponent } from "../rules/trumpUtils";
+import { formatCardLabel } from "../regulation/PreGameCardSelection";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import {
   validateUnitAgainstComponentDefinition,
   validatePlaytestPreset,
 } from "../session/playtest/validatePlaytestPreset";
-import {
-  RareCardSelectionService,
-  CardOccurrenceSelection,
-} from "../regulation/RareCardSelectionService";
+import { PreGameSelections } from "../regulation/PreGameCardKinds";
+import { resolveScenarioSelections, validateKind } from "../regulation/PreGameMatchSelections";
+import { cardRefText } from "../rules/cardUtils";
 
-export interface ScenarioCompilerOptions {
+export interface ScenarioCompilerOptions extends PreGameSelections {
   readonly playerNames?: {
     readonly p1?: string;
     readonly p2?: string;
   };
   readonly matchId?: string;
-  readonly rareCardSelections?: {
-    readonly p1?: readonly CardOccurrenceSelection[];
-    readonly p2?: readonly CardOccurrenceSelection[];
-  };
   readonly allowUnimplemented?: boolean;
 }
 
@@ -122,6 +119,25 @@ export function expandDeckPhysicalTemplates(cards: readonly CardDefinition[]): P
   }
 
   return templates;
+}
+
+/** 切札の枚数の間違いを返す。なければ undefined */
+export function findTrumpCountError(
+  trumpCount: number,
+  frame: FrameDefinition,
+  regulationId: string,
+  path: string
+): ScenarioValidationError | undefined {
+  const limit = frame.setup.trumpCount ?? 0;
+  if (trumpCount <= limit) return undefined;
+  return {
+    code: "INVALID_ZONE_CONFIG",
+    path,
+    message:
+      limit === 0
+        ? `レギュレーション "${regulationId}" のフレーム "${frame.id}" には切札が存在しないため、trumps を指定することはできません。`
+        : `切札は ${limit} 枚までです (指定: ${trumpCount}枚)。`,
+  };
 }
 
 /**
@@ -275,7 +291,7 @@ export class ScenarioCompiler {
           errors.push({
             code: "INVALID_CARD_REF",
             path,
-            message: `カード "${ref.suit}${ref.rank}" はレギュレーション "${regulation.id}" のデッキに存在しません。`,
+            message: `カード "${cardRefText(ref)}" はレギュレーション "${regulation.id}" のデッキに存在しません。`,
           });
           return null;
         }
@@ -286,7 +302,7 @@ export class ScenarioCompiler {
             errors.push({
               code: "AMBIGUOUS_CARD_REFERENCE",
               path,
-              message: `カード "${ref.suit}${ref.rank}" はデッキ内に ${candidates.length} 枚存在するため、occurrence (0-indexed) を明示指定してください。`,
+              message: `カード "${cardRefText(ref)}" はデッキ内に ${candidates.length} 枚存在するため、occurrence (0-indexed) を明示指定してください。`,
             });
             return null;
           }
@@ -295,7 +311,7 @@ export class ScenarioCompiler {
             errors.push({
               code: "INVALID_CARD_REF",
               path: `${path}.occurrence`,
-              message: `カード "${ref.suit}${ref.rank}" の occurrence ${ref.occurrence} は存在しません (最大: ${candidates.length - 1})。`,
+              message: `カード "${cardRefText(ref)}" の occurrence ${ref.occurrence} は存在しません (最大: ${candidates.length - 1})。`,
             });
             return null;
           }
@@ -305,7 +321,7 @@ export class ScenarioCompiler {
             errors.push({
               code: "INVALID_CARD_REF",
               path: `${path}.occurrence`,
-              message: `カード "${ref.suit}${ref.rank}" はデッキ内に 1 枚のみ存在します (指定された occurrence: ${ref.occurrence})。`,
+              message: `カード "${cardRefText(ref)}" はデッキ内に 1 枚のみ存在します (指定された occurrence: ${ref.occurrence})。`,
             });
             return null;
           }
@@ -316,7 +332,7 @@ export class ScenarioCompiler {
           errors.push({
             code: "DUPLICATE_CARD",
             path,
-            message: `物理カード "${ref.suit}${ref.rank}" (index: ${matchedTemplate.physicalIndex}) は同一プレイヤー内で既に別の領域に配置されています。`,
+            message: `物理カード "${cardRefText(ref)}" (index: ${matchedTemplate.physicalIndex}) は同一プレイヤー内で既に別の領域に配置されています。`,
           });
           return null;
         }
@@ -334,34 +350,51 @@ export class ScenarioCompiler {
       // STEP 1: すべての明示指定カードの物理予約 (2-Step Allocation)
       // ========================================================
 
-      // 0. Rare Card 事前物理予約 (rareCardCount > 0 の場合)
-      const rareCardCount = frame.setup.rareCardCount ?? 0;
-      const playerRareCards: InGameCard[] = [];
-      if (rareCardCount > 0) {
-        const playerRareSelections =
-          options?.rareCardSelections?.[playerKey] ??
-          deckProfile.defaultRareCardSelections ??
-          RareCardSelectionService.resolveDefaultRareCardSelections(deckProfile, rareCardCount);
-
-        const val = RareCardSelectionService.validateSelections(deckProfile, rareCardCount, playerRareSelections);
+      // 0. 対戦の前に選んだ札の予約
+      const rules = { setup: frame.setup, deckProfile, components: officialRulePackage.components };
+      const reservedZones: Record<string, unknown[]> = { rareCards: [] };
+      for (const { kind, selections } of resolveScenarioSelections(frame.setup, deckProfile, options, playerKey)) {
+        const path = `players.${playerKey}.${kind.zone}`;
+        const val = validateKind(kind, rules, selections);
         if (!val.valid) {
           errors.push({
             code: "VALIDATION_ERROR",
-            path: `players.${playerKey}.rareCards`,
-            message: `レアカード選択エラー: ${val.errors.join(", ")}`,
+            path,
+            message: `${kind.label}選択エラー: ${val.errors.join(", ")}`,
           });
-        } else {
-          for (let rIdx = 0; rIdx < playerRareSelections.length; rIdx++) {
-            const sel = playerRareSelections[rIdx];
-            const resolved = resolveCardRef(
-              { suit: sel.suit, rank: sel.rank, occurrence: sel.occurrence },
-              `players.${playerKey}.rareCards[${rIdx}]`
-            );
-            if (resolved) {
-              playerRareCards.push(resolved);
-            }
-          }
+          continue;
         }
+        reservedZones[kind.zone] = selections.flatMap((sel, index) => {
+          const resolved = resolveCardRef(
+            { suit: sel.suit, rank: sel.rank, occurrence: sel.occurrence },
+            `${path}[${index}]`
+          );
+          return resolved ? [kind.toZoneEntry?.(resolved, playerKey, index) ?? resolved] : [];
+        });
+      }
+
+      // 0.5. 切札の配置。何の切札かは、対戦の中で、表裏とカードから毎回決まる
+      const trumpUnits: { unitId: string; face: "up" | "down"; cards: InGameCard[] }[] = [];
+      const trumpsPath = `players.${playerKey}.trumps`;
+      const scenarioTrumps = scenarioPlayer.trumps ?? [];
+      const trumpCountError = findTrumpCountError(scenarioTrumps.length, frame, regulation.id, trumpsPath);
+      if (trumpCountError) errors.push(trumpCountError);
+      else {
+        scenarioTrumps.forEach((trump, index) => {
+          const card = resolveCardRef(trump.card, `${trumpsPath}[${index}].card`);
+          if (!card) return;
+          // ID は相手に渡ることもあるので、札の名前を入れない
+          const unit = { unitId: `trump-${playerKey}-${index + 1}`, face: trump.face, cards: [card] };
+          // 伏せた札も、表にしたときに当てはまる切札がなければ、対戦の途中で止まる
+          if (!getTrumpFaceUpComponent(unit, officialRulePackage.components)) {
+            errors.push({
+              code: "UNSUPPORTED_COMPONENT",
+              path: `${trumpsPath}[${index}]`,
+              message: `${formatCardLabel(card.suit, card.rank)} は切札として使えません (このフレームに、当てはまる切札がありません)。`,
+            });
+          }
+          trumpUnits.push(unit);
+        });
       }
 
       // 1. フィールドユニット配置
@@ -489,7 +522,7 @@ export class ScenarioCompiler {
             const c = resolveCardRef(scenarioPlayer.grave[gIdx], `players.${playerKey}.grave[${gIdx}]`);
             if (c) {
               graveUnits.push({
-                unitId: `unit-grave-${playerKey}-${c.id}-${gIdx}`,
+                unitId: `unit-grave-${playerKey}-${gIdx}`,
                 id: c.id,
                 suit: c.suit,
                 rank: c.rank,
@@ -658,9 +691,9 @@ export class ScenarioCompiler {
         grave: graveUnits,
         graveTopCardId,
         fog: [],
-        trump: [],
+        trumps: trumpUnits,
         pack: packObj,
-        rareCards: playerRareCards,
+        ...reservedZones,
       };
 
       // カード保存則検証

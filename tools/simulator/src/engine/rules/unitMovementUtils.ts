@@ -60,35 +60,51 @@ export function moveUnitToGraveyard(
   context: any,
   metadata?: MoveUnitMetadata
 ) {
+  moveUnitsToGraveyard([unit], playerKey, state, effectInterpreter, context, metadata);
+}
+
+/**
+ * ユニットが場から墓地へ移ったことを、カードの枚数によらず、1体に1回だけ伝える（2枚組の兵士の再生の誘発）。
+ * 場のユニットを墓地へ移す所は、カードごとの cardMoved の後に、必ずこれを呼ぶ。
+ */
+export function announceUnitsMovedToGrave(units: readonly any[], playerKey: string, effectInterpreter: EffectInterpreter, context: any): void {
+  for (const { unitId, componentId } of units) {
+    effectInterpreter.dispatchEvent({ type: "unitMoved", payload: { unitId, componentId, fromZone: "field", toZone: "grave", playerKey } }, context);
+  }
+}
+
+/** 1人のユニットを、同時にフィールドから墓地へ移動する（カードが2枚以上なら、持ち主が墓地の一番上を選ぶ） */
+export function moveUnitsToGraveyard(
+  units: any[],
+  playerKey: string,
+  state: any,
+  effectInterpreter: EffectInterpreter,
+  context: any,
+  metadata?: MoveUnitMetadata
+) {
   const player = state.players[playerKey];
   if (!player) return;
 
   // 移動前に battle snapshot を保持
-  const combatSnapshot = metadata?.combatSnapshot || (unit.battle ? { ...unit.battle } : undefined);
-  const characterType = metadata?.characterType || getCharacterType(unit, context?.components);
+  const before = units.map((unit) => ({
+    combat: metadata?.combatSnapshot || (unit.battle ? { ...unit.battle } : undefined),
+    characterType: metadata?.characterType || getCharacterType(unit, context?.components),
+  }));
 
   // フィールドから除外
   if (player.field) {
-    player.field = player.field.filter((u: any) => u.unitId !== unit.unitId);
+    player.field = player.field.filter((u: any) => !units.some((unit) => unit.unitId === u.unitId));
   }
 
   // 墓地に送る前に battle 情報を完全に削除する
-  if (unit.battle) {
-    delete unit.battle;
-  }
+  for (const unit of units) delete unit.battle;
 
   // 墓地へ追加 (GraveTopCoordinator経由でTOP状態およびPending選択を管理)
-  GraveTopCoordinator.addUnitToGrave(
-    player,
-    unit,
-    state,
-    playerKey,
-    context?.logRecorder
-  );
+  GraveTopCoordinator.addUnitsBatchToGrave(player, units, state, playerKey, context?.logRecorder);
 
   // 各カードについて cardMoved イベントを発行
-  if (unit.cards && Array.isArray(unit.cards)) {
-    for (const card of unit.cards) {
+  units.forEach((unit, i) => {
+    for (const card of Array.isArray(unit.cards) ? unit.cards : []) {
       const event = {
         type: "cardMoved",
         payload: {
@@ -97,13 +113,14 @@ export function moveUnitToGraveyard(
           toZone: "grave",
           playerKey: playerKey,
           cause: metadata?.cause,
-          combat: combatSnapshot,
-          characterType: characterType,
+          combat: before[i].combat,
+          characterType: before[i].characterType,
         },
       };
       effectInterpreter.dispatchEvent(event, context);
     }
-  }
+  });
+  announceUnitsMovedToGrave(units, playerKey, effectInterpreter, context);
 }
 
 /**

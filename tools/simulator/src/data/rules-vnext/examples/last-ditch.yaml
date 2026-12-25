@@ -1,0 +1,63 @@
+components:
+  - id: trump.c10
+    name: 悪あがき
+    ruby: わるあがき
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: club
+        rank: "10"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.lastDitch
+
+actions:
+  - id: action.lastDitch
+    name: 悪あがき
+    ruby: わるあがき
+    type: magic
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: quick
+
+    # 「カウンターアクションの対象にならない」リクエストも選べる（止めるのは、カウンターだけ）
+    targets:
+      - id: targetRequest
+        type: request
+        condition:
+          status: pending
+          keyCards:
+            min: 1
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.c10
+
+    text:
+      effect: |-
+        1. 対象のリクエストを無効にする。
+        2. 手札を全て捨てる。手札がない場合、自分の切札♣10を墓地に移す。
+
+    effect:
+      - cancelRequest:
+          target: targetRequest
+      - if:
+          condition: self.hand.count >= 1
+          then:
+            - discardCards:
+                cards: all
+          else:
+            - moveMatchingTrumpsToGrave:
+                card:
+                  suit: club
+                  rank: "10"

@@ -150,11 +150,11 @@ describe("Official Baseline Diagnostics Tests (Phase 3.4.1 - Section L Requireme
 
   describe("Part 1: Cycle Fingerprint Engine & State Sensitivity (Req 1 - 13)", () => {
     it("1. Cycle Fingerprint version test", () => {
-      expect(CYCLE_STATE_FINGERPRINT_VERSION).toBe(1);
-      expect(CycleStateFingerprint.VERSION).toBe(1);
+      expect(CYCLE_STATE_FINGERPRINT_VERSION).toBe(2);
+      expect(CycleStateFingerprint.VERSION).toBe(2);
       const state = createBaseMockState();
       const fp = CycleStateFingerprint.compute(state);
-      expect(fp.startsWith("csf1-")).toBe(true);
+      expect(fp.startsWith("csf2-")).toBe(true);
       expect(fp.length).toBe(21);
     });
 
@@ -244,10 +244,10 @@ describe("Official Baseline Diagnostics Tests (Phase 3.4.1 - Section L Requireme
       expect(CycleStateFingerprint.compute(stateA)).not.toBe(CycleStateFingerprint.compute(stateB));
     });
 
-    it("13. State Hash v2は変更されていない", () => {
-      expect(StateHasher.VERSION).toBe(2);
+    it("13. State Hash の版は 3 (#718)", () => {
+      expect(StateHasher.VERSION).toBe(3);
       const hash = StateHasher.hash({});
-      expect(hash.startsWith("sh2-")).toBe(true);
+      expect(hash.startsWith("sh3-")).toBe(true);
     });
   });
 

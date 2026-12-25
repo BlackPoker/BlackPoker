@@ -354,8 +354,22 @@ describe("MatchSetupScreen Readiness & Reset Dependency Tests [BP-SIM-PRO-STRATE
         confirmP1Button.props.onClick();
       });
 
+      // Player A はレアカードも選んでから、画面を渡す
+      // （公式の始め方 tools/actionlist/original/frame.yaml のストラテジー：1. シナリオ手札3枚、2. レアカード1枚を、1人が続けて選ぶ。
+      //   手札だけ選んで渡すと、A がレアカードを選ぶ画面を Player B が見てしまう #734）
+      expect(root.findAllByProps({ "data-testid": "rare-setup-handoff" })).toHaveLength(0);
+      const freeRareCard = root
+        .findAllByProps({ "data-testid": "rare-candidate-card" })
+        .find((button) => !button.props.disabled)!;
+      act(() => {
+        freeRareCard.props.onClick();
+      });
+      act(() => {
+        root.findByProps({ "data-testid": "confirm-rare-button" }).props.onClick();
+      });
+
       // Now on handoff screen
-      expect(root.findAllByProps({ "data-testid": "scenario-setup-handoff" })).toHaveLength(1);
+      expect(root.findAllByProps({ "data-testid": "rare-setup-handoff" })).toHaveLength(1);
 
       // 2. Mode changed to humanVsAi
       act(() => {
@@ -378,7 +392,8 @@ describe("MatchSetupScreen Readiness & Reset Dependency Tests [BP-SIM-PRO-STRATE
       });
 
       // Handoff screen must be gone
-      expect(root.findAllByProps({ "data-testid": "scenario-setup-handoff" })).toHaveLength(0);
+      expect(root.findAllByProps({ "data-testid": "rare-setup-handoff" })).toHaveLength(0);
+      expect(root.findAllByProps({ "data-testid": "scenario-setup-picked" })).toHaveLength(0);
 
       // 3. Mode changed back to humanVsHuman
       act(() => {
@@ -401,7 +416,8 @@ describe("MatchSetupScreen Readiness & Reset Dependency Tests [BP-SIM-PRO-STRATE
       });
 
       // Must be back at Player A selecting (1/2), 0/3 selected, NOT handoff, NOT reusing stale P1 selection
-      expect(root.findAllByProps({ "data-testid": "scenario-setup-handoff" })).toHaveLength(0);
+      expect(root.findAllByProps({ "data-testid": "rare-setup-handoff" })).toHaveLength(0);
+      expect(root.findAllByProps({ "data-testid": "scenario-setup-picked" })).toHaveLength(0);
       expect(root.findAllByProps({ "data-testid": "scenario-setup-panel" })).toHaveLength(1);
       const freshConfirmButton = root.findByProps({ "data-testid": "confirm-scenario-button" });
       expect(freshConfirmButton.props.disabled).toBe(true); // 0/3 selected -> disabled

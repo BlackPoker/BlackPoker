@@ -3,6 +3,7 @@ import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { LegalPattern } from "../../domain/decision/LegalPattern";
 import { DecisionCatalog } from "../../domain/decision/DecisionCatalog";
 import { ObservationFactory } from "../decision/ObservationFactory";
+import { createUnitId } from "./unitIds";
 import {
   enumeratePhysicalCardsInGrave,
   findPhysicalCardInGrave,
@@ -167,9 +168,8 @@ export class GraveTopCoordinator {
 
     for (let i = 0; i < damageCards.length; i++) {
       const card = damageCards[i];
-      const graveUnitId = `unit-grave-${requestId || "req"}-${card.id}-${targetPlayerKey}-${i}-${state?.stateVersion ?? 1}`;
       targetPlayer.grave.push({
-        unitId: graveUnitId,
+        unitId: createUnitId(state, targetPlayerKey),
         kind: "ダメージ",
         cards: [card],
         labels: [],
@@ -552,7 +552,7 @@ export class GraveTopCoordinator {
   static createDecisionRequest(
     state: any,
     pending: PendingGraveTopSelection,
-    options?: { stateVersion?: number; matchId?: string; decisionId?: string }
+    options?: { stateVersion?: number; matchId?: string; decisionId?: string; components?: readonly any[] }
   ): DecisionRequest {
     const stateVersion = options?.stateVersion ?? (state.stateVersion || 1);
     const matchId = options?.matchId ?? (state.matchId || "match-1");
@@ -591,7 +591,7 @@ export class GraveTopCoordinator {
       orderSelections: [],
     };
 
-    const observation = ObservationFactory.createObservation(state, pending.playerId);
+    const observation = ObservationFactory.createObservation(state, pending.playerId, { components: options?.components });
 
     return {
       protocolVersion: "1.0.0",

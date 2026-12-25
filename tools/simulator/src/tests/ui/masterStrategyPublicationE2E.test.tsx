@@ -66,7 +66,7 @@ describe("BP-SIM-MASTER-STRATEGY-PHASE-4: Master + Strategy Publication & Playte
   // 1. Publication Contract & Ordering
   // =========================================================================
   describe("1. Publication Contract & Environment List Ordering", () => {
-    it("通常時 (公式公開): official:mast-strategy が正式公開され、全7レギュレーションが難易度順に表示されること", () => {
+    it("通常時 (公式公開): official:mast-strategy が正式公開され、全8レギュレーションが難易度順に表示されること", () => {
       const envs = getAvailableEnvironments(catalog);
       const mastEnv = envs.find((e) => e.id === "official:mast-strategy");
       expect(mastEnv).toBeDefined();
@@ -86,6 +86,7 @@ describe("BP-SIM-MASTER-STRATEGY-PHASE-4: Master + Strategy Publication & Playte
         "official:pro-rarePack",
         "official:pro-strategy",
         "official:mast-strategy",
+        "official:mast-extra",
       ]);
     });
 

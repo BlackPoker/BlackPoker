@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { resumeTwist } from "../rules-vnext/twistChoice";
 import path from "path";
 import {
   loadRegulationCatalog,
@@ -1039,7 +1040,7 @@ class ActionExecutionHarness {
       components: this.fullRulePackage.components,
     };
     this.registry.createRequest(action, context);
-    this.registry.resolveTopRequest(context);
+    resumeTwist(this.registry, this.registry.resolveTopRequest(context), "drive");
     const ok = soldier.state === "drive";
     return { ok, summary: `Soldier state twisted to ${soldier.state}` };
   }
@@ -3690,7 +3691,13 @@ describe("Pro + RarePack Comprehensive Audit [BP-SIM-REG-5.0-K-PRO-RAREPACK-COMP
         }
 
         // 3. 終了またはStepCap到達時点のカード保存則検証
-        const finalState = session.state;
+        // サーチなどの即時アクションの途中で止まったときは、キーカードがステージではなく、解決中のリクエストにある
+        const resolving = session.resolvingRequest;
+        const onStage = session.state.stage.requests;
+        const finalState =
+          resolving && !onStage.includes(resolving)
+            ? { ...session.state, stage: { ...session.state.stage, requests: [...onStage, resolving] } }
+            : session.state;
         OfficialRegulationMatchSetup.verifyCardConservation(
           "p1",
           finalState.players.p1,
@@ -3812,7 +3819,7 @@ describe("Pro + RarePack Comprehensive Audit [BP-SIM-REG-5.0-K-PRO-RAREPACK-COMP
       expect(browserValidation.simulatorImplemented).toBe(true);
     });
 
-    it("7.2 (必須 17): Production available environments includes official:pro-rarePack (exactly 6 items including Core Battle)", () => {
+    it("7.2 (必須 17): Production available environments includes official:pro-rarePack (exactly 9 items including Core Battle)", () => {
       const envs = getAvailableEnvironments(catalog);
       const proEnv = envs.find(
         (e) => e.regulationId === "pro-rarePack" || e.id === "official:pro-rarePack"
@@ -3820,10 +3827,10 @@ describe("Pro + RarePack Comprehensive Audit [BP-SIM-REG-5.0-K-PRO-RAREPACK-COMP
       expect(proEnv).toBeDefined();
       expect(proEnv?.isOfficial).toBe(true);
 
-      expect(envs).toHaveLength(8);
+      expect(envs).toHaveLength(9);
       const officialIds = envs.filter((e) => e.isOfficial).map((e) => e.regulationId);
       expect(officialIds.sort()).toEqual(
-        ["light-entry16", "light-pack", "standard-pack", "standard-rarePack", "pro-rarePack", "pro-strategy", "mast-strategy"].sort()
+        ["light-entry16", "light-pack", "standard-pack", "standard-rarePack", "pro-rarePack", "pro-strategy", "mast-strategy", "mast-extra"].sort()
       );
     });
 

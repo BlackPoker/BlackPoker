@@ -80,6 +80,9 @@ describe("Stage TOP Resolution & Consecutive PASS Cycle Tests (Phase 6.0)", () =
     return state;
   };
 
+  /** アップのキーカード（手札の先頭）を残して、cost-d1 でコスト D を払う */
+  const PAY_D1 = { discardedCardIds: ["cost-d1"], drivenBulwarkUnitIds: [], sacrificedUnitIds: [], lifeCount: 0 };
+
   /**
    * Test 1: 2 consecutive PASS -> Stage TOP 1 item resolved
    * - Stage depth decreases by 1
@@ -94,27 +97,27 @@ describe("Stage TOP Resolution & Consecutive PASS Cycle Tests (Phase 6.0)", () =
     const upAction = rulePackage.actions.find((a) => a.id === "action.up")!;
     const twistAction = rulePackage.actions.find((a) => a.id === "action.twist")!;
 
-    // 2つのリクエストをステージに積む: req1 (up), req2 (twist)
+    // 2つのリクエストをステージに積む: req1 (twist), req2 (up。解決の途中で選ばない)
     const contextP1: CommandContext = {
       state,
       playerKey: "p1",
       actions: rulePackage.actions,
       components: rulePackage.components,
-      keyCards: [state.players.p1.hand[0]],
+      keyCards: [state.players.p1.hand.find((c: any) => c.id === "key-d8")],
       targetComponent: state.players.p1.field[0],
     };
-    const req1 = registry.createRequest(upAction, contextP1);
+    const req1 = registry.createRequest(twistAction, contextP1, { selectedCostPayment: PAY_D1 });
 
-    const keyTwist1 = state.players.p1.hand.find((c: any) => c.id === "key-d8");
-    const contextP1Twist: CommandContext = {
+    const keyUp1 = state.players.p1.hand.find((c: any) => c.id === "key-h7");
+    const contextP1Up: CommandContext = {
       state,
       playerKey: "p1",
       actions: rulePackage.actions,
       components: rulePackage.components,
-      keyCards: [keyTwist1],
+      keyCards: [keyUp1],
       targetComponent: state.players.p1.field[0],
     };
-    const req2 = registry.createRequest(twistAction, contextP1Twist);
+    const req2 = registry.createRequest(upAction, contextP1Up);
 
     expect(state.stage.requests.length).toBe(2);
     expect(state.stage.requests[0].id).toBe(req1.id);
@@ -164,25 +167,25 @@ describe("Stage TOP Resolution & Consecutive PASS Cycle Tests (Phase 6.0)", () =
     const upAction = rulePackage.actions.find((a) => a.id === "action.up")!;
     const twistAction = rulePackage.actions.find((a) => a.id === "action.twist")!;
 
-    // reqBottom (index 0): action.up
-    const keyUp = state.players.p1.hand.find((c: any) => c.id === "key-h7");
-    const reqBottom = registry.createRequest(upAction, {
-      state,
-      playerKey: "p1",
-      actions: rulePackage.actions,
-      components: rulePackage.components,
-      keyCards: [keyUp],
-      targetComponent: state.players.p1.field[0],
-    });
-
-    // reqTop (index 1): action.twist
+    // reqBottom (index 0): action.twist
     const keyTwist = state.players.p1.hand.find((c: any) => c.id === "key-d8");
-    const reqTop = registry.createRequest(twistAction, {
+    const reqBottom = registry.createRequest(twistAction, {
       state,
       playerKey: "p1",
       actions: rulePackage.actions,
       components: rulePackage.components,
       keyCards: [keyTwist],
+      targetComponent: state.players.p1.field[0],
+    }, { selectedCostPayment: PAY_D1 });
+
+    // reqTop (index 1): action.up（解決の途中で選ばない）
+    const keyUp = state.players.p1.hand.find((c: any) => c.id === "key-h7");
+    const reqTop = registry.createRequest(upAction, {
+      state,
+      playerKey: "p1",
+      actions: rulePackage.actions,
+      components: rulePackage.components,
+      keyCards: [keyUp],
       targetComponent: state.players.p1.field[0],
     });
 

@@ -1,4 +1,6 @@
 import { PlayerObservation } from "../../domain/decision/PlayerObservation";
+import { describeTrump } from "./TrumpPresenter";
+import { formatCardCode } from "../../engine/rules/cardUtils";
 
 /**
  * UI Presentation 専用のバトル関係（アタッカー・ブロッカー番号マッピング）構築ユーティリティ
@@ -10,6 +12,7 @@ export interface UnitBattleDisplayInfo {
   readonly badge: string; // Target番号: "①", "②" 等 (Player内で一意)
   readonly label: string; // "① ♠6 一般兵", "② 防壁" 等 (Legacy)
   readonly humanLabel?: string; // "一般兵 ♠6", "防壁①" 等 (Human Identifier)
+  readonly targetLabel?: string; // 兵士のみ。リクエストの対象として書くときの名前。カードを全部書く: "装備兵 ♠5+♠9"
   readonly ownerPlayerKey?: string; // "p1" | "p2"
   readonly bulwarkPosition?: string; // 防壁のみ: ライフ側から "①", "②", "③" 等 (物理配置番号)
   readonly role?: "attacker" | "blocker";
@@ -73,16 +76,10 @@ export class BattleRelationPresenter {
         const badge = targetCount < this.DIGITS.length ? this.DIGITS[targetCount] : `(${targetCount + 1})`;
         targetCount++;
 
-        let formattedCard = "";
-        const firstCard = unit.cards?.[0];
-        if (firstCard && firstCard.visibility !== "HIDDEN" && (firstCard.suit || firstCard.code)) {
-          const cardCode = firstCard.code || `${firstCard.suit}${firstCard.rank || ""}`;
-          formattedCard = cardCode
-            .replace(/S/g, "♠")
-            .replace(/H/g, "♥")
-            .replace(/D/g, "♦")
-            .replace(/C/g, "♣");
-        }
+        const cards = (unit.cards ?? [])
+          .filter((c: any) => c.visibility !== "HIDDEN" && (c.suit || c.code))
+          .map((c: any) => formatCardCode(c.code || `${c.suit}${c.rank || ""}`));
+        const [formattedCard = ""] = cards;
 
         const kind = unit.kind || "一般兵";
         const label = `${badge} ${formattedCard ? `${formattedCard} ` : ""}${kind}`;
@@ -93,6 +90,7 @@ export class BattleRelationPresenter {
           badge,
           label,
           humanLabel,
+          targetLabel: `${kind} ${cards.join("+")}`.trim(),
           ownerPlayerKey: pKey,
           role: unit.battle?.role,
           targetUnitId: unit.battle?.blocksUnitId,
@@ -116,11 +114,7 @@ export class BattleRelationPresenter {
         const firstCard = unit.cards?.[0];
         if (firstCard && firstCard.visibility !== "HIDDEN" && (firstCard.suit || firstCard.code)) {
           const cardCode = firstCard.code || `${firstCard.suit}${firstCard.rank || ""}`;
-          formattedCard = cardCode
-            .replace(/S/g, "♠")
-            .replace(/H/g, "♥")
-            .replace(/D/g, "♦")
-            .replace(/C/g, "♣");
+          formattedCard = formatCardCode(cardCode);
         }
 
         const kind = unit.kind || "防壁";
@@ -142,6 +136,23 @@ export class BattleRelationPresenter {
         map.set(unit.unitId, info);
         allUnitsWithPlayer.push({ unit, ownerPlayerKey: pKey });
       });
+
+      // 切札も、対象に選ぶ・対象として出すときに名前が要る。番号はユニットの続き（相手の裏切札は「裏切札」だけになる）
+      for (const unit of observation?.players?.find((p) => p.playerId === pKey)?.trumps ?? []) {
+        const badge = targetCount < this.DIGITS.length ? this.DIGITS[targetCount] : `(${targetCount + 1})`;
+        targetCount++;
+        const { name, cardText } = describeTrump(unit);
+        const humanLabel = `${name} ${cardText}`.trim();
+        map.set(unit.unitId, {
+          unitId: unit.unitId,
+          badge,
+          label: `${badge} ${pKey === "p1" ? "Player A" : "Player B"} の ${humanLabel}`, // 2人とも裏切札を持つので、だれのものかも書く
+          humanLabel,
+          ownerPlayerKey: pKey,
+          blockedByBadges: [],
+          blockedByHumanLabels: [],
+        });
+      }
     }
 
     // 4. アタッカーとブロッカーの双方向関係を解決
@@ -151,7 +162,8 @@ export class BattleRelationPresenter {
 
       if (unit.battle?.role === "blocker" && unit.battle?.blocksUnitId) {
         const attackerInfo = map.get(unit.battle.blocksUnitId);
-        if (attackerInfo) {
+        // リバースで防壁になるなどして、もう攻撃していなければ、場を離れたときと同じに、つながりを出さない
+        if (attackerInfo?.role === "attacker") {
           // ブロッカー側にアタッカー番号・HumanLabelを設定
           (info as any).targetBadge = attackerInfo.badge;
           (info as any).targetHumanLabel = attackerInfo.humanLabel;

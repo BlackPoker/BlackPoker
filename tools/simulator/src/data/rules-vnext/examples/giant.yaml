@@ -1,20 +1,120 @@
 components:
+  - id: trump.hK
+    name: 巨人
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: heart
+        rank: "K"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.summonGiant
+
   - id: character.giant
     name: 巨人
     ruby: きょじん
     type: character
     zone: field
+    display:
+      kind: 巨人
+
+    unitCondition:
+      cards:
+        each:
+          - suit: heart
+            rank: "K"
+          - suit: diamond
+            rank: "K"
+      face: up
 
     properties:
       characterType: soldier
+      size: 26
+      labels: [attack, defense]
+      eligibleAsPresetSoldier: false
 
-    display:
-      kind: 巨人
-      labels:
-        - 攻撃
-        - 防御
-
+    # 2つのスートの兵士として扱うことは、スートを見る所が、いつも全部のカードを見るので、書くことはない
     abilities:
+      - preventTargeting: {}
+      # 「自分のターンに可能な限りアタックアクションをリクエストし、巨人がチャージ状態の場合、アタッカーに指定する。」
+      # 作者の答え（Q-013）と、アタックした後の扱い（U-02。もりくまの回答、2026-12-24）は、engine/rules/requiredActions.ts に書いてある
+      - requireAction:
+          actionId: action.attack
+          selection: attackers
+          before: action.end
       - damageJudgeModifier:
           matchup: soldierVsBulwark
           rule: preserveAttackerOnMatchedBulwark
+
+    text:
+      ability: |-
+        ・アクションの対象にできない。
+        ・♡兵士としても♢兵士としても扱う。
+        ・自分のターンに可能な限りアタックアクションをリクエストし、巨人がチャージ状態の場合、アタッカーに指定する。
+        ・「ダメージ判定」にてブロッカーが防壁の場合、条件に該当してもこの巨人は墓地に移されない。
+
+actions:
+  - id: action.summonGiant
+    name: 巨人召喚
+    ruby: きょじんしょうかん
+    type: summon
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: main
+
+    cost: SS
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.hK
+
+    text:
+      effect: |-
+        切札の♡Kが表の場合、次を行う。
+        1. 全ての防壁を墓地に移す。
+        2. 自分の全ての領域から♢Kを探す。非公開の領域を見た場合、その領域をシャッフルする。
+        3. ♢Kを見つけた場合、切札の♡Kと♢Kを合わせて巨人としてチャージ状態で場に出す。
+        4. ♢Kが無い場合、切札の♡Kを墓地に移す。
+
+    effect:
+      - checkActiveComponent:
+          relation: self
+          component: trump.hK
+          resultId: isTrumpFaceUp
+      - ifResult:
+          id: isTrumpFaceUp
+          equals: true
+          then:
+            - moveMatchingUnitsToGraveyard:
+                componentType: bulwark
+            - searchCard:
+                id: partner
+                card:
+                  suit: diamond
+                  rank: "K"
+                resultId: isPartnerFound
+            - ifResult:
+                id: isPartnerFound
+                equals: true
+                then:
+                  - summonUnitWithTrump:
+                      trump: trump.hK
+                      card: selection.partner
+                      component: character.giant
+                      state: charge
+                else:
+                  - moveMatchingTrumpsToGrave:
+                      face: up
+                      card:
+                        suit: heart
+                        rank: "K"

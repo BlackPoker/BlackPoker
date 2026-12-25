@@ -60,16 +60,16 @@ describe("Playtest Target Presentation Tests", () => {
       expect(bulwarkOpponentLabels.displayName).toBe("Player B の 防壁① (charge)");
     });
 
-    it("Soldier target: 複数カード構成の一般兵でも代表カード unit.cards[0] のみ表示し全カード列挙を行わないこと", () => {
+    it("Soldier target: 複数カードの兵士は、カードを全部書くこと（対戦の記録・コスト欄の名前と同じ。#746）", () => {
       const multiCardSoldier = {
         unitId: "u-multi-soldier",
-        kind: "一般兵",
+        kind: "装備兵",
         state: "charge",
         face: "up",
         cards: [
           { suit: "S", rank: 10 },
-          { suit: "C", rank: 4 },
-          { suit: "D", rank: 3 },
+          { suit: "S", rank: 4 },
+          { suit: "S", rank: 3 },
         ],
       };
 
@@ -80,13 +80,9 @@ describe("Playtest Target Presentation Tests", () => {
         "p1"
       );
 
-      expect(labels.primaryLabel).toBe("Player A の 一般兵 ♠10");
+      expect(labels.primaryLabel).toBe("Player A の 装備兵 ♠10+♠4+♠3");
       expect(labels.secondaryLabel).toBe("(charge)");
-      expect(labels.secondaryLabel).not.toContain("♣4");
-      expect(labels.secondaryLabel).not.toContain("♦3");
-      expect(labels.displayName).toBe("Player A の 一般兵 ♠10 (charge)");
-      expect(labels.displayName).not.toContain("♣4");
-      expect(labels.displayName).not.toContain("♦3");
+      expect(labels.displayName).toBe("Player A の 装備兵 ♠10+♠4+♠3 (charge)");
     });
 
     it("A: viewer=p1, owner=p1 の伏せ防壁 (♢8) は primaryLabel: 'Player A の 防壁①', secondaryLabel/displayName で ♢8 が確認でき 🂠 ではないこと", () => {

@@ -119,6 +119,23 @@ export class ActionFeedbackComposer {
 
         consumedIndices.add(i);
 
+        // このアクションで起きた、知らせる文のあること（切札が動いた、対象が変わったなど）を書く。全部は記録に出るので、1つだけ。ユニットが場に出たことがあれば、それにする
+        const noted = events.flatMap((e, j) => (e.flash && ev.requestId && e.sourceRequestId === ev.requestId ? [j] : []));
+        if (noted.length > 0) {
+          noted.forEach((j) => consumedIndices.add(j));
+          const { flash, id } = events[noted.find((j) => events[j].flash!.isMain) ?? noted[0]];
+          items.push({
+            id: `flash-${ev.id}-${id}`,
+            category: "action",
+            actorName: ev.actorName,
+            actionName: ev.actionName,
+            mainText: `${ev.actorName || "プレイヤー"}「${ev.actionName || "アクション"}」`,
+            subText: flash === ev.flash ? flash!.text : `→ ${flash!.text}`,
+            detailBadge: flash!.badge,
+          });
+          continue;
+        }
+
         // 同一トランジション内の UNIT_STATE_CHANGED を探す
         // A. Causality 一意性規則:
         // 1. sourceRequestId の完全一致を最優先
@@ -261,6 +278,14 @@ export class ActionFeedbackComposer {
         continue;
       }
 
+      // 4.5. アクションと結び付かない、知らせる文のあること。後ろにそのアクションの解決があれば（切札で使えるアクション）、そこで1つにする
+      if (ev.flash) {
+        if (ev.sourceRequestId && events.some((e, j) => j > i && e.kind === "ACTION_RESOLVED" && e.requestId === ev.sourceRequestId)) continue;
+        consumedIndices.add(i);
+        items.push({ id: `flash-${ev.id}`, category: "state", actorName: ev.actorName, mainText: ev.flash.text, subText: ev.remainingLifeDisplay && `残ライフ: ${ev.remainingLifeDisplay}`, detailBadge: ev.flash.badge });
+        continue;
+      }
+
       // 5. 単独 UNIT_STATE_CHANGED
       if (ev.kind === "UNIT_STATE_CHANGED") {
         consumedIndices.add(i);
@@ -271,7 +296,7 @@ export class ActionFeedbackComposer {
           id: `flash-${ev.id}`,
           category: "state",
           actorName: ev.actorName,
-          mainText: `${ev.actorName || "プレイヤー"} の ${ev.unitLabel || "ユニット"}`,
+          mainText: ev.unitLabel || `${ev.actorName || "プレイヤー"} のユニット`, // unitLabel には、持ち主の名前が入っている
           subText: stateChangeStr,
           detailBadge: toStr || "STATE",
         });

@@ -198,35 +198,35 @@ describe("LargeScaleBatchBenchmark Stage 1 Evidence Gate", () => {
         // ※ Issue #669 (Fog同時墓地移動) および 作業6 (共通キーカード同時墓地移動) 適用に伴い、
         // 複数枚同時墓地移動時に ZONE_TOP_SELECTION (reason: MULTI_CARD_GRAVE_MOVE) が発生し、
         // RandomPolicy の乱数消費系列が決定論的に遷移する。
-        // - Match 0: 決定数 215, ターン 14, 勝者 p2
-        // - Match 250: 決定数 190, ターン 14, 勝者 p2
-        // - Match 499: 決定数 139->140, ターン 10, 勝者 p2
         if (idx === 0) {
+          // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。215手・14ターン・p2 → 184手・12ターン・p2
           expect(simRes.completed).toBe(true);
           expect(simRes.winner).toBe("p2");
-          expect(simRes.totalDecisions).toBe(215);
-          expect(simRes.turnCount).toBe(14);
-          expect(simRes.finalStateHash).toBe("sh2-1700ac0c69401b03");
+          expect(simRes.totalDecisions).toBe(184);
+          expect(simRes.turnCount).toBe(12);
+          expect(simRes.finalStateHash).toBe("sh3-d6a515449220d461");
           expect(replayedTraceDigest).toBe(
-            "61211c210f076e01769e27430e1d01a44a25fc4712bc360718d88d591ef32b79"
+            "9fd4de7bd14f7cc3de7deaa6fc5e16efeba450c54c41b2ecb00bca55e32b4ee4"
           );
         } else if (idx === 250) {
+          // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。190手・14ターン・p2 → 240手・16ターン・p2
           expect(simRes.completed).toBe(true);
           expect(simRes.winner).toBe("p2");
-          expect(simRes.totalDecisions).toBe(190);
-          expect(simRes.turnCount).toBe(14);
-          expect(simRes.finalStateHash).toBe("sh2-951a55cafca3b1af");
+          expect(simRes.totalDecisions).toBe(240);
+          expect(simRes.turnCount).toBe(16);
+          expect(simRes.finalStateHash).toBe("sh3-feafa7a13b662597");
           expect(replayedTraceDigest).toBe(
-            "0330fb7213ab1367d1d3ea2e927823fba50ab28717d743e06aa37118d221dd6b"
+            "53202143d91f65ab9106657dbc97778c2393548f335f3c22bddbc882ff73ca2b"
           );
         } else if (idx === 499) {
+          // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。140手・10ターン・p2 → 228手・18ターン・p2
           expect(simRes.completed).toBe(true);
           expect(simRes.winner).toBe("p2");
-          expect(simRes.totalDecisions).toBe(140);
-          expect(simRes.turnCount).toBe(10);
-          expect(simRes.finalStateHash).toBe("sh2-44be96ba7a9e958a");
+          expect(simRes.totalDecisions).toBe(228);
+          expect(simRes.turnCount).toBe(18);
+          expect(simRes.finalStateHash).toBe("sh3-aa9134c3c2464afe");
           expect(replayedTraceDigest).toBe(
-            "786ab017aba76045730e50d9b20f3655400592acd8b948a0ed1168b3edae390f"
+            "0fcf7424dc385f925a02cc04a57049e2ba97d147699a84daa4b937cdc654c709"
           );
         } else {
           expect(simRes.completed).toBe(recordedMatch.completed);
@@ -374,35 +374,35 @@ describe("LargeScaleBatchBenchmark Stage 1 Evidence Gate", () => {
         // ※ Issue #669 (Fog同時墓地移動) および 作業6 (共通キーカード同時墓地移動) 適用に伴い、
         // 複数枚同時墓地移動時に ZONE_TOP_SELECTION (reason: MULTI_CARD_GRAVE_MOVE) が発生し、
         // RandomPolicy の乱数消費系列が決定論的に遷移する。
-        // - Match 0: 決定数 215, ターン 14, 勝者 p2
-        // - Match 500: 決定数 126, ターン 8, 勝者 p2
-        // - Match 999: 決定数 275, ターン 19, 勝者 p1
         if (idx === 0) {
+          // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。215手・14ターン・p2 → 184手・12ターン・p2
           expect(simRes.completed).toBe(true);
           expect(simRes.winner).toBe("p2");
-          expect(simRes.totalDecisions).toBe(215);
-          expect(simRes.turnCount).toBe(14);
-          expect(simRes.finalStateHash).toBe("sh2-1700ac0c69401b03");
+          expect(simRes.totalDecisions).toBe(184);
+          expect(simRes.turnCount).toBe(12);
+          expect(simRes.finalStateHash).toBe("sh3-d6a515449220d461");
           expect(replayedTraceDigest).toBe(
-            "61211c210f076e01769e27430e1d01a44a25fc4712bc360718d88d591ef32b79"
+            "9fd4de7bd14f7cc3de7deaa6fc5e16efeba450c54c41b2ecb00bca55e32b4ee4"
           );
         } else if (idx === 500) {
+          // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。126手・8ターン・p2 → 218手・16ターン・p2
           expect(simRes.completed).toBe(true);
           expect(simRes.winner).toBe("p2");
-          expect(simRes.totalDecisions).toBe(126);
-          expect(simRes.turnCount).toBe(8);
-          expect(simRes.finalStateHash).toBe("sh2-467392b328c016af");
+          expect(simRes.totalDecisions).toBe(218);
+          expect(simRes.turnCount).toBe(16);
+          expect(simRes.finalStateHash).toBe("sh3-d2f92217bce2ae27");
           expect(replayedTraceDigest).toBe(
-            "471c321fb745d06f18eea1f35f7f34b6d63c9a4fc92ca5ea4e135b1e1b2ccaec"
+            "ffb426ea577c9bfb7947187f6f851b264302e05b75c980695c7f34158eb94698"
           );
         } else if (idx === 999) {
+          // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。275手・19ターン・p1 → 256手・17ターン・p2
           expect(simRes.completed).toBe(true);
-          expect(simRes.winner).toBe("p1");
-          expect(simRes.totalDecisions).toBe(275);
-          expect(simRes.turnCount).toBe(19);
-          expect(simRes.finalStateHash).toBe("sh2-8a2b8cdaa4bccecc");
+          expect(simRes.winner).toBe("p2");
+          expect(simRes.totalDecisions).toBe(256);
+          expect(simRes.turnCount).toBe(17);
+          expect(simRes.finalStateHash).toBe("sh3-f0c9d275df37c910");
           expect(replayedTraceDigest).toBe(
-            "b10f96135afa0e7a5871989b1b292ad3d2f8381bb6bae2e60498bf48eb90d0cc"
+            "83d8ec0ea4932395d6c01b0b706a621ff09d4cdf6a433d52db6f31062a77148d"
           );
         } else {
           expect(simRes.completed).toBe(recordedMatch.completed);
@@ -553,35 +553,35 @@ describe("LargeScaleBatchBenchmark Stage 1 Evidence Gate", () => {
         // ※ Issue #669 (Fog同時墓地移動) および 作業6 (共通キーカード同時墓地移動) 適用に伴い、
         // 複数枚同時墓地移動時に ZONE_TOP_SELECTION (reason: MULTI_CARD_GRAVE_MOVE) が発生し、
         // RandomPolicy の乱数消費系列が決定論的に遷移する。
-        // - Match 0: 決定数 215, ターン 14, 勝者 p2
-        // - Match 5000: 決定数 143, ターン 9, 勝者 p2
-        // - Match 9999: 決定数 241, ターン 19, 勝者 p2
         if (idx === 0) {
+          // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。215手・14ターン・p2 → 184手・12ターン・p2
           expect(simRes.completed).toBe(true);
           expect(simRes.winner).toBe("p2");
-          expect(simRes.totalDecisions).toBe(215);
-          expect(simRes.turnCount).toBe(14);
-          expect(simRes.finalStateHash).toBe("sh2-1700ac0c69401b03");
+          expect(simRes.totalDecisions).toBe(184);
+          expect(simRes.turnCount).toBe(12);
+          expect(simRes.finalStateHash).toBe("sh3-d6a515449220d461");
           expect(replayedTraceDigest).toBe(
-            "61211c210f076e01769e27430e1d01a44a25fc4712bc360718d88d591ef32b79"
+            "9fd4de7bd14f7cc3de7deaa6fc5e16efeba450c54c41b2ecb00bca55e32b4ee4"
           );
         } else if (idx === 5000) {
+          // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。143手・9ターン・p2 → 274手・17ターン・p2
           expect(simRes.completed).toBe(true);
           expect(simRes.winner).toBe("p2");
-          expect(simRes.totalDecisions).toBe(143);
-          expect(simRes.turnCount).toBe(9);
-          expect(simRes.finalStateHash).toBe("sh2-5b6f6392d4b5fdb6");
+          expect(simRes.totalDecisions).toBe(274);
+          expect(simRes.turnCount).toBe(17);
+          expect(simRes.finalStateHash).toBe("sh3-4972be60702985fd");
           expect(replayedTraceDigest).toBe(
-            "06eaee5a1544603ca4fd32d044a62f2032378f6c2bfc0c0e9b01bd42604048e5"
+            "16bb9ee9f6fff21f7f392ec3743cfba3556508f9874062913307ac91010eac20"
           );
         } else if (idx === 9999) {
+          // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。241手・19ターン・p2 → 219手・14ターン・p2
           expect(simRes.completed).toBe(true);
           expect(simRes.winner).toBe("p2");
-          expect(simRes.totalDecisions).toBe(241);
-          expect(simRes.turnCount).toBe(19);
-          expect(simRes.finalStateHash).toBe("sh2-22b9f91d57765032");
+          expect(simRes.totalDecisions).toBe(219);
+          expect(simRes.turnCount).toBe(14);
+          expect(simRes.finalStateHash).toBe("sh3-3295a330b999a7a4");
           expect(replayedTraceDigest).toBe(
-            "6948dbc59a0b8a2cca7555185d12cdb0a2c4df27f2edc87301d797b0b401334d"
+            "1ccd48deb31c0906cb530421607b6825eb0200aa00eda514975f559687b1752d"
           );
         } else {
           expect(simRes.completed).toBe(recordedMatch.completed);

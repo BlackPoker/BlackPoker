@@ -79,7 +79,20 @@ describe("StableIdentityEncoder & Hash Collision Diagnostics (Feature Schema v4)
     expect(attackVec).not.toEqual(blockVec);
 
     // 全体の衝突率が非常に低い（衝突件数 0 または 許容範囲内）ことを確認
-    expect(collisions.length).toBe(0);
+    // エクストラの6つだけ、ほかのアクションと同じ番号になる。メインオープン（#734。公式の id は open）は奇襲と、虚脱（#736。公式の id は lethargy）は剣の雨と、
+    // ファントムリバース（#741。公式の id は phantomReverse）はリアニメイト（公式の id は reanimate）と、
+    // 策士召喚（#746。公式の id は summonStrategist）は防壁破壊（公式の id は destroyBulwark）と、策士再生（公式の id は strategistRevive）は
+    // クイックリアニメーター召喚（公式の id は quickSummonReanimator）と。策士再生は、誘発するだけで、選ぶことはない。
+    // 巨人召喚（#748。公式の id は summonGiant）は装備（公式の id は mountSoldier）と。
+    // 番号の付け方を変えると、今ある AI（7つのレギュレーションで育てたもの）の入力が変わるので、変えずに、ぶつかる組をここに書く
+    expect(collisions.map(({ actions }) => actions)).toEqual([
+      ["action.destroyBulwark", "action.summonStrategist"],
+      ["action.summonGiant", "action.mountSoldier"],
+      ["action.lethargy", "action.swordRain"],
+      ["action.phantomReverse", "action.reanimate"],
+      ["action.quickSummonReanimator", "action.strategistRevive"],
+      ["action.surprise", "action.open"],
+    ]);
   });
 
   it("diagnoses Effect Step ID collision across comprehensive real-code step IDs", () => {
@@ -97,9 +110,11 @@ describe("StableIdentityEncoder & Hash Collision Diagnostics (Feature Schema v4)
         "selectOption",
         "selectUnitCardOrder",
         "selectActionTarget",
+        "selectTrump",
+        "selectRequest",
+        "selectUnitOrder",
+        "searchCard",
         "zoneTopSelection",
-        // 2. GameSession / Trigger system
-        "_triggerImmediateFinalization",
         // 3. Real Engine Actions & LegalPatternGenerator steps
         "selectAttacker",
         "selectBlocker",

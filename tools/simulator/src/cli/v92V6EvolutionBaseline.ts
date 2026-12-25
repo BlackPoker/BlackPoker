@@ -521,17 +521,17 @@ function renderMarkdownReport(report: any): string {
 - **対象ブランチ**: \`BlackPoker/issue551-core-flow\`
 - **Start SHA**: \`${report.startSha}\`
 - **Feature Schema**: \`v6\` (308 features: Context 165, Pattern 143, Interaction 23,595, Total Weights 23,738)
-- **Semantic Diagnostic**: \`v2\` (\`pof2\`, \`drsf2\`, \`gpif2\`, version 2)
+- **Semantic Diagnostic**: \`v3\` (\`pof3\`, \`drsf3\`, \`gpif2\`, version 3)
 - **ステータス**: **READY FOR INDEPENDENT REVIEW**
 
 ---
 
 ## 1. 目的
 
-正式承認された Feature Schema v6（308特徴量）および Semantic Diagnostic v2（\`pof2\`, \`drsf2\`, \`gpif2\`）の動作環境下において、既存の進化学習（Evolution Loop / Generation Runner）を再実行し、以下を客観的・決定論的に測定する：
+正式承認された Feature Schema v6（308特徴量）および Semantic Diagnostic v3（\`pof3\`, \`drsf3\`, \`gpif2\`）の動作環境下において、既存の進化学習（Evolution Loop / Generation Runner）を再実行し、以下を客観的・決定論的に測定する：
 1. **決定論性 (Determinism)**: Run A と Run B の完全独立再構築による全重み・結果・トレースダイジェストの 100% 一致。
 2. **対戦完了率 (Match Completion Rate)**: \`official:light-entry16\` における g0 および g1 の 30 試合の完了・勝敗挙動。
-3. **診断互換性 (Diagnostic v2 Validation)**: 複数ターン・Stage解決実測・20手超の代表試合における OFF/ON 完全論理パリティ（Legal Patterns全件の内容・順序の一致を含む）。
+3. **診断互換性 (Diagnostic v3 Validation)**: 複数ターン・Stage解決実測・20手超の代表試合における OFF/ON 完全論理パリティ（Legal Patterns全件の内容・順序の一致を含む）。
 4. **Standard+Pack 挙動 (Smoke Analysis)**: キャパシティ上限 200 vs 500 での行動分布・PASS率・End実行回数の客観的実測、および同一Seed先頭200手の一致検証。
 
 > [!NOTE]
@@ -546,7 +546,7 @@ function renderMarkdownReport(report: any): string {
 - **Context 特徴量次元**: \`165\` (末尾に \`self_is_focus_player\` [163], \`opponent_is_focus_player\` [164] を合法的観測から抽出)
 - **Pattern 特徴量次元**: \`143\`
 - **DNA Total Weights**: \`23,738\` (Pattern 143 + Interaction 23,595)
-- **Semantic Diagnostic Version**: \`2\` (\`pof2-\`, \`drsf2-\`, \`gpif2-\`)
+- **Semantic Diagnostic Version**: \`3\` (\`pof3-\`, \`drsf3-\`, \`gpif2-\`)
 - **母集団規模**: $N = 6$
 - **反復回数**: $R = 1$ (Double Round Robin: 30 試合 / 世代)
 - **Campaign Seed**: \`${report.evolution.campaignSeed}\`
@@ -607,7 +607,7 @@ ${diagTableRows}
   - **Legal Patterns の内容と順序**: 各判断ステップにおいて選択可能だった合法パターン一覧（\`patternRef\`, \`logicalPatternKey\`, \`kind\`, \`actionId\`, 選択肢参照番号群）の完全一致。
   - 実行時動的情報（タイムスタンプ・動的 decisionId）を除外した正規化 Canonical Match Log の完全一致。
   - **Stage解決の実測確認**: \`turnCount > 1\` の推測に頼らず、Match Log から \`stage.popped\` と \`request.resolved\` のイベントを直接検出し、Request ID 単位で Stage 上のリクエストが実際に解決されたことを確認。
-  - 診断結果に \`semanticDiagnosticVersion: 2\`、非空の診断トレースにおいて全件フィンガープリントが \`pof2-\`, \`drsf2-\`, \`gpif2-\` で始まることを確認（空トレースによる空振りパスを排除）。
+  - 診断結果に \`semanticDiagnosticVersion: 3\`、非空の診断トレースにおいて全件フィンガープリントが \`pof3-\`, \`drsf3-\`, \`gpif2-\` で始まることを確認（空トレースによる空振りパスを排除）。
   - ※注意: 診断器によるループ／ストールシグナル検出は「特定の意味論パターンの反復検出」であり、無限ループの数学的証明ではありません。
 
 ---
@@ -658,7 +658,7 @@ ${smokePrefixRows}
 | **Feature Schema** | Version 5 | **Version 6** | 次元拡張: Context 163 $\to$ 165, 計 306 $\to$ 308 |
 | **focus 特徴量** | 未参照 (0次元) | **\`self_is_focus\` [163], \`opp_is_focus\` [164]** | 観測から合法的抽出、鏡像対称性・Fail-Closed 担保 |
 | **DNA 総重み数** | 23,452 weights | **23,738 weights** | 行 163, 164 の 286 重みが追加 |
-| **Semantic Diagnostic** | v1 (\`pof1\`, \`drsf1\`, \`gpif1\`) | **v2 (\`pof2\`, \`drsf2\`, \`gpif2\`)** | \`focusPlayerId\` 感度追加 |
+| **Semantic Diagnostic** | v1 (\`pof1\`, \`drsf1\`, \`gpif1\`) | **v3 (\`pof3\`, \`drsf3\`, \`gpif2\`)** | \`focusPlayerId\` とフォグの2枚目の感度追加 |
 | **light-entry16 g0** | 30/30 COMPLETED (100%) | **${g0.completedMatches}/30 COMPLETED (${Math.round((g0.completedMatches / 30) * 100)}%)** | 決定統計: min ${g0.decisionStats.min}, max ${g0.decisionStats.max}, avg ${g0.decisionStats.avg} |
 | **light-entry16 g1** | 30/30 COMPLETED (100%) | **${g1.completedMatches}/30 COMPLETED (${Math.round((g1.completedMatches / 30) * 100)}%)** | 決定統計: min ${g1.decisionStats.min}, max ${g1.decisionStats.max}, avg ${g1.decisionStats.avg} |
 | **Run A/B Determinism** | 100% 一致 | **100% 一致** | DNA実配列・ダイジェスト・Trace全一致 |
@@ -1160,15 +1160,15 @@ async function main() {
 
     // Diagnostics versioning
     const diag = resOn.semanticDiagnostics;
-    const diagVersionOk = diag?.semanticDiagnosticVersion === 2;
+    const diagVersionOk = diag?.semanticDiagnosticVersion === 3;
     const traceCount = diag?.traces?.length ?? 0;
     // Requirement 2: Diagnostic Traceが空の場合は、Prefix検証成功として扱わない。
     const prefixesOk =
       traceCount > 0 &&
       (diag?.traces || []).every(
         (t) =>
-          t.fingerprints.observation.startsWith("pof2-") &&
-          t.fingerprints.decisionRequest.startsWith("drsf2-") &&
+          t.fingerprints.observation.startsWith("pof3-") &&
+          t.fingerprints.decisionRequest.startsWith("drsf3-") &&
           t.fingerprints.policyInput.startsWith("gpif2-")
       );
 
@@ -1191,7 +1191,7 @@ async function main() {
     console.log(`    - Legal Patterns Parity: ${legalPatternsParityAllOk}`);
     console.log(`    - Normalized Match Log Parity: ${matchLogParity}`);
     console.log(`    - Stage Resolution Directly Observed: ${stageResolutionObserved} (resolved ${stageEvidenceOff.stageResolvedCount} requests)`);
-    console.log(`    - Diagnostic v2 (pof2/drsf2/gpif2): ${diagVersionOk && prefixesOk} (traceCount=${traceCount})`);
+    console.log(`    - Diagnostic v3 (pof3/drsf3/gpif2): ${diagVersionOk && prefixesOk} (traceCount=${traceCount})`);
     console.log(`    - Overall Parity: ${overallParity} (${signalsSummary})`);
 
     diagValidationResults.push({
@@ -1230,8 +1230,8 @@ async function main() {
   }
 
   reportData.diagnosticValidation = {
-    diagnosticVersion: 2,
-    prefixes: ["pof2-", "drsf2-", "gpif2-"],
+    diagnosticVersion: 3,
+    prefixes: ["pof3-", "drsf3-", "gpif2-"],
     allCasesParityOk: diagValidationResults.every((c) => c.overallParity),
     cases: diagValidationResults,
     clarification:

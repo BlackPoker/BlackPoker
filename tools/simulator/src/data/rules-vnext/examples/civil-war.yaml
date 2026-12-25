@@ -1,0 +1,99 @@
+components:
+  - id: trump.c5
+    name: 内乱
+    ruby: ないらん
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: club
+        rank: "5"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.civilWar
+      - action.riot
+
+actions:
+  - id: action.civilWar
+    name: 内乱
+    ruby: ないらん
+    type: magic
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: main
+
+    cost: B
+
+    key:
+      id: key
+      condition:
+        card:
+          suit: club
+          rank: "A..K"
+          zone: hand
+
+    targets:
+      - id: targetPlayer
+        type: player
+        condition:
+          relation: opponent
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.c5
+
+    text:
+      effect: |-
+        対象の対戦相手の手札の枚数が自分の手札の枚数以上の場合、次を行う。
+        ・対象の対戦相手は手札を2枚捨てる。
+
+    effect:
+      - if:
+          condition: targetPlayer.hand.count >= self.hand.count
+          then:
+            # 捨てる札は、捨てる人が選ぶ。1枚しかなければ1枚だけ捨てる
+            - selectCards:
+                id: discarded
+                player: targetPlayer
+                zone: hand
+                count: 2
+            - discardCards:
+                player: targetPlayer
+                cards: selection.discarded
+
+  - id: action.riot
+    name: 暴動
+    ruby: ぼうどう
+    type: triggered
+
+    request:
+      trigger: triggered
+      speed: immediate
+      timing: quick
+
+    triggerCondition:
+      event: handDiscarded
+      condition:
+        sourceController: opponent
+        activeComponent:
+          relation: self
+          component: trump.c5
+
+    text:
+      trigger: 自分の表切札に「内乱」があり、かつ、対戦相手が手札を捨てた時に誘発する。
+      effect: このアクションを誘発した時に捨てられた手札の枚数×2点のダメージを、手札を捨てたプレイヤーに与える。
+
+    effect:
+      - dealDamage:
+          target: sourceEvent.payload.playerKey
+          amount: sourceEvent.payload.count
+          times: 2

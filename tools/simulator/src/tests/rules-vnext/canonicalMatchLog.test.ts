@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { chooseTwistState } from "./twistChoice";
 import * as path from "path";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
 import { RulePackage } from "../../domain/rules/RulePackage";
@@ -156,6 +157,7 @@ describe("Canonical Match Log Minimal Infrastructure Tests", () => {
       stateVersion: p1Pass.request.stateVersion,
       selectedPatternRef: p1Pass.request.patterns.findIndex((p) => p.kind === "PASS"),
     });
+    chooseTwistState(session, "drive");
 
     const matchLog = session.getMatchLog();
     const eventTypes = matchLog.events.map((e) => e.type);
@@ -326,6 +328,7 @@ describe("Canonical Match Log Minimal Infrastructure Tests", () => {
       stateVersion: p1Pass.request.stateVersion,
       selectedPatternRef: p1Pass.request.patterns.findIndex((p) => p.kind === "PASS"),
     });
+    chooseTwistState(session, "drive");
 
     const matchLog = session.getMatchLog();
     const cardMovedEvents = matchLog.events.filter((e) => e.type === "card.moved") as any[];
@@ -536,6 +539,8 @@ describe("Canonical Match Log Minimal Infrastructure Tests", () => {
         stateVersion: p1Pass.request.stateVersion,
         selectedPatternRef: p1Pass.request.patterns.findIndex((p) => p.kind === "PASS"),
       });
+
+      chooseTwistState(session, "drive");
 
       const log = session.getMatchLog();
       const twistCreated = log.events.filter((e) => e.type === "request.created" && e.actionRef === "action.twist");
@@ -834,6 +839,7 @@ describe("Canonical Match Log Minimal Infrastructure Tests", () => {
       stateVersion: p1Pass.request.stateVersion,
       selectedPatternRef: p1Pass.request.patterns.findIndex((p) => p.kind === "PASS"),
     });
+    chooseTwistState(session, "drive");
 
     const matchLog = session.getMatchLog();
     const chanceEvents = matchLog.events.filter((e) => e.type === "chance.changed") as any[];

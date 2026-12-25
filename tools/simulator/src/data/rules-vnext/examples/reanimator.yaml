@@ -1,0 +1,237 @@
+components:
+  - id: trump.sJ
+    name: リアニメーター
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: spade
+        rank: "J"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.summonReanimator
+      - action.quickSummonReanimator
+      - action.reincarnationSummon
+      - action.reanimatorRevive
+
+  - id: character.reanimator
+    name: リアニメーター
+    type: character
+    zone: field
+    display:
+      kind: リアニメーター
+
+    unitCondition:
+      cards:
+        each:
+          - suit: spade
+            rank: "J"
+          - suit: heart
+            rank: "2..10"
+      face: up
+
+    properties:
+      characterType: soldier
+      size: 11
+      labels: [attack, defense]
+      eligibleAsPresetSoldier: false
+
+    # 「♠兵士としても♡兵士としても扱う。」は、スートを見る所が、いつも全部のカードを見るので、書くことはない
+    abilities:
+      - preventTargeting:
+          actionId: action.mountSoldier
+
+    text:
+      ability: |-
+        ・装備アクションの対象にできない。
+        ・♠兵士としても♡兵士としても扱う。
+
+actions:
+  - id: action.summonReanimator
+    name: リアニメーター召喚
+    ruby: リアニメーターしょうかん
+    type: summon
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: main
+
+    cost: BL
+
+    key:
+      id: key
+      condition:
+        card:
+          suit: heart
+          rank: "2..10"
+          zone: hand
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.sJ
+
+    text:
+      effect: |-
+        切札の♠Jが表の場合、次を行う。
+        1. 自分の墓地にあるカードを1枚選び、兵士として表向きかつチャージ状態で場に出す。
+        2. キーカードと切札の♠Jをあわせてリアニメーターとしてチャージ状態で場に出す。
+
+    effect:
+      - checkActiveComponent:
+          relation: self
+          component: trump.sJ
+          resultId: isTrumpFaceUp
+      - ifResult:
+          id: isTrumpFaceUp
+          equals: true
+          then:
+            # 選べるカードがなくても、2 は行う（Q-007）
+            - selectCards:
+                id: card
+                player: self
+                zone: grave
+                count: 1
+            - deploySelectedCardsAsUnits:
+                selection: card
+                player: self
+                face: up
+                state: charge
+            - summonUnitWithTrump:
+                trump: trump.sJ
+                component: character.reanimator
+                state: charge
+
+  - id: action.quickSummonReanimator
+    name: クイックリアニメーター召喚
+    ruby: クイックリアニメーターしょうかん
+    type: summon
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: quick
+
+    cost: D
+
+    key:
+      id: key
+      condition:
+        card:
+          suit: heart
+          rank: "2..10"
+          zone: hand
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.sJ
+
+    text:
+      effect: 効果の内容は「リアニメーター召喚」を参照。
+
+    effect:
+      - checkActiveComponent:
+          relation: self
+          component: trump.sJ
+          resultId: isTrumpFaceUp
+      - ifResult:
+          id: isTrumpFaceUp
+          equals: true
+          then:
+            # 選べるカードがなくても、2 は行う（Q-007）
+            - selectCards:
+                id: card
+                player: self
+                zone: grave
+                count: 1
+            - deploySelectedCardsAsUnits:
+                selection: card
+                player: self
+                face: up
+                state: charge
+            - summonUnitWithTrump:
+                trump: trump.sJ
+                component: character.reanimator
+                state: charge
+
+  - id: action.reincarnationSummon
+    name: 転生召喚
+    ruby: てんせいしょうかん
+    type: soldierOrigin
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: quick
+
+    cost: C
+
+    keyUnit:
+      component: character.reanimator
+
+    targets:
+      - id: target
+        type: unit
+        condition:
+          relation: self
+          componentType: character
+
+    text:
+      effect: 自分の墓地にあるカード1枚を選ぶ。対象のキャラクターを墓地に移せた場合、選んだカードを兵士として表向きかつチャージ状態で場に出す。移せない場合、選んだカードを墓地に戻す。
+
+    effect:
+      - selectCards:
+          id: card
+          player: self
+          zone: grave
+          count: 1
+      - moveToGraveyard:
+          target: target
+          resultId: targetMoved
+      - ifResult:
+          id: targetMoved
+          equals: true
+          then:
+            - deploySelectedCardsAsUnits:
+                selection: card
+                player: self
+                face: up
+                state: charge
+
+  - id: action.reanimatorRevive
+    name: リアニメーター再生
+    ruby: リアニメーターさいせい
+    type: trumpOperation
+
+    request:
+      trigger: triggered
+      speed: immediate
+      timing: quick
+
+    triggerCondition:
+      event: unitMoved
+      condition:
+        component: character.reanimator
+        fromZone: field
+        toZone: grave
+        owner: self
+
+    text:
+      trigger: 自分の 「リアニメーター」 が場から墓地に移った時に誘発する。
+      effect: 自分の墓地から♠Jを1枚選び、自分の表切札として置く。
+
+    effect:
+      - moveCardToTrump:
+          from: grave
+          card:
+            suit: spade
+            rank: "J"
+          face: up

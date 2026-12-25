@@ -45,6 +45,8 @@ export interface CostPayment {
   readonly drivenBulwarkUnitIds: readonly string[];
   readonly sacrificedUnitIds: readonly string[];
   readonly lifeCount: number;
+  /** コスト C でドライブするキーユニット。C がないときは書かない */
+  readonly drivenKeyUnitId?: string;
   readonly summary?: string;
 }
 
@@ -84,7 +86,7 @@ export interface EffectSelection {
 }
 
 /**
- * 順序選択要素（将来拡張用）
+ * 順序選択要素。ユニットのカードか、場のユニット（防壁）の順番
  */
 export interface OrderSelection {
   readonly orderedIds: readonly string[];

@@ -879,9 +879,13 @@ describe("Official Regulation Phase 3.0-G - Return / 帰還 (action.unsummons) T
 
     const session = new GameSession(state, standardRulePackage);
     const step1: any = session.advance();
+    // 後で場から除く u-sol-1 を対象にする（選択肢は場の並びの順なので、先頭は防壁の u-bw-1。#718）
     const unsummonsPat = step1.request.patterns.findIndex((p: any) => {
       if (p.actionSelectionRef === undefined) return false;
-      return step1.request.catalog.actions[p.actionSelectionRef].actionId === "action.unsummons";
+      return (
+        step1.request.catalog.actions[p.actionSelectionRef].actionId === "action.unsummons" &&
+        step1.request.catalog.targetSelections[p.targetSelectionRef].targetUnitId === "u-sol-1"
+      );
     });
     session.submitDecision({
       decisionId: step1.request.decisionId,

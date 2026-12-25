@@ -21,7 +21,11 @@ export class GenomePolicy implements DecisionPolicy {
   public readonly descriptor: PolicyDescriptor;
   private readonly dna: DecisionDNA;
 
-  constructor(dna: Readonly<DecisionDNA>, name?: string) {
+  /**
+   * @param foldsContext 盤面の特徴と重みの掛け算を、1回の判断につき1回だけにする（#755）。
+   *                     点の最後の桁が変わりうるので、前からある AI の手を変えないように、初めは使わない
+   */
+  constructor(dna: Readonly<DecisionDNA>, name?: string, private readonly foldsContext = false) {
     DecisionDNACodec.validate(dna);
     this.dna = DecisionDNACodec.clone(dna);
 
@@ -60,7 +64,7 @@ export class GenomePolicy implements DecisionPolicy {
     const encodedFeatures = DecisionFeatureEncoder.encode(request);
 
     // 2. GenomeScorer で全合法パターンのスコアを計算
-    const scoredPatterns = GenomeScorer.score(encodedFeatures, this.dna);
+    const scoredPatterns = GenomeScorer.score(encodedFeatures, this.prepareDNA(encodedFeatures.context.values));
 
     // 3. 決定論的 Argmax (タイブレーク: 最初に出現した最高スコア手 (first-encountered maximum-score pattern) 優先)
     let bestScore = -Infinity;
@@ -95,6 +99,7 @@ export class GenomePolicy implements DecisionPolicy {
 
     // 2. ブロック割り当て特徴量エンコーダのコンテキスト準備
     const encoderContext = DecisionFeatureEncoder.createBlockAssignmentEncoderContext(request);
+    const dna = this.prepareDNA(contextValues);
 
     let bestScore = -Infinity;
     let bestIndex = 0;
@@ -106,7 +111,7 @@ export class GenomePolicy implements DecisionPolicy {
         stream.candidateCount,
         encoderContext
       );
-      const score = GenomeScorer.scoreSinglePattern(contextValues, pValues, this.dna);
+      const score = GenomeScorer.scoreSinglePattern(contextValues, pValues, dna);
 
       // 決定論的 Argmax: 厳格な大なり > により、同点時は先頭 (first-encountered) を優先
       if (score > bestScore) {
@@ -121,6 +126,10 @@ export class GenomePolicy implements DecisionPolicy {
       stateVersion: request.stateVersion,
       selectedPatternRef: bestIndex,
     };
+  }
+
+  private prepareDNA(contextValues: readonly number[]): DecisionDNA {
+    return this.foldsContext ? GenomeScorer.foldContext(contextValues, this.dna) : this.dna;
   }
 
   /**

@@ -73,7 +73,7 @@ describe("Batch Simulation & Failure Isolation 基盤 (Phase 1.3.1 最終補修)
       expect(["COMPLETED", "INCOMPLETE"]).toContain(m.status);
       expect(typeof m.totalDecisions).toBe("number");
       expect(typeof m.turnCount).toBe("number");
-      expect(m.finalStateHash?.startsWith("sh2-")).toBe(true);
+      expect(m.finalStateHash?.startsWith("sh3-")).toBe(true);
     }
   });
 

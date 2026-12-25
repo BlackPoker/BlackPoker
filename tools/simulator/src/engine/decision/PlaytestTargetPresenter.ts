@@ -2,6 +2,23 @@ import { TargetSelection } from "../../domain/decision/DecisionCatalog";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import { getUnitDisplayName } from "../rules/characterUtils";
 import { formatOfficialSuitSymbol, formatSuitSymbol, formatCardDisplay } from "../rules/cardUtils";
+import { resolveTrumpComponent } from "../rules/trumpUtils";
+import { findPlacedUnit, PlacedUnit } from "../rules/unitLookup";
+import { ComponentDefinition } from "../../domain/rules/RulePackage";
+
+/** 兵士のカード1枚の名前（例: ♥10）。スートがなければ空 */
+function formatSoldierCard(card: any): string {
+  if (card.code) {
+    return card.code
+      .replace(/S/g, "♠")
+      .replace(/H/g, "♥")
+      .replace(/D/g, "♦")
+      .replace(/C/g, "♣")
+      .replace(/♡/g, "♥")
+      .replace(/♢/g, "♦");
+  }
+  return card.suit ? `${formatOfficialSuitSymbol(card.suit)}${card.rank ?? ""}` : "";
+}
 
 export interface FormattedTargetLabels {
   readonly primaryLabel: string;
@@ -73,28 +90,9 @@ export class PlaytestTargetPresenter {
     const isOpponent = viewerPlayerId && ownerPlayerKey !== viewerPlayerId;
 
     let displayUnitName = unitLabel;
-    if (!isBulwark && unit) {
-      const firstCard = unit.cards?.[0];
-      const isHidden = (isOpponent && isFaceDown) || firstCard?.visibility === "HIDDEN";
-      if (firstCard && !isHidden && (firstCard.suit || firstCard.code)) {
-        let formattedCard = "";
-        if (firstCard.code) {
-          formattedCard = firstCard.code
-            .replace(/S/g, "♠")
-            .replace(/H/g, "♥")
-            .replace(/D/g, "♦")
-            .replace(/C/g, "♣")
-            .replace(/♡/g, "♥")
-            .replace(/♢/g, "♦");
-        } else if (firstCard.suit) {
-          const sym = formatOfficialSuitSymbol(firstCard.suit);
-          const rank = firstCard.rank !== undefined ? String(firstCard.rank) : "";
-          formattedCard = `${sym}${rank}`;
-        }
-        if (formattedCard) {
-          displayUnitName = `${unitLabel} ${formattedCard}`.trim();
-        }
-      }
+    if (!isBulwark && unit && !(isOpponent && isFaceDown)) {
+      const cards = (unit.cards ?? []).filter((c: any) => c.visibility !== "HIDDEN").map(formatSoldierCard).filter(Boolean).join("+");
+      if (cards) displayUnitName = `${unitLabel} ${cards}`;
     }
 
     const primaryLabel = `${pName} の ${displayUnitName}`;
@@ -135,10 +133,21 @@ export class PlaytestTargetPresenter {
     };
   }
 
+  /** 切札の表示。何の切札かは、表裏とカードから決める。相手の裏切札は、カードを書かない */
+  static formatTrumpTarget({ unit, ownerKey }: PlacedUnit, viewerPlayerId?: PlayerKey, components?: readonly ComponentDefinition[]): FormattedTargetLabels {
+    const owner = ownerKey === "p1" ? "Player A" : "Player B";
+    const name = resolveTrumpComponent(unit, components)?.name ?? "切札";
+    const isVisible = unit.face === "up" || ownerKey === viewerPlayerId;
+    const cards = isVisible ? (unit.cards ?? []).map(formatCardDisplay).join(" ") : "";
+    const primaryLabel = `${owner} の ${name} ${cards}`.trim();
+    return { primaryLabel, secondaryLabel: "(切札)", displayName: `${primaryLabel} (切札)` };
+  }
+
   static formatTarget(
     target: TargetSelection,
     state?: any,
-    viewerPlayerId?: PlayerKey
+    viewerPlayerId?: PlayerKey,
+    components?: readonly ComponentDefinition[]
   ): FormattedTargetLabels {
     if (!target || target.targetType === "none") {
       return {
@@ -179,6 +188,9 @@ export class PlaytestTargetPresenter {
 
     // 2. ユニットターゲット (ツイスト、アップ、ダウン、防壁破壊等)
     if (target.targetType === "unit") {
+      const placed = findPlacedUnit(state, target.targetUnitId);
+      if (placed?.zone === "trump") return this.formatTrumpTarget(placed, viewerPlayerId, components);
+
       let matchedUnit: any = undefined;
       let unitPlayerKey = target.targetPlayerKey as PlayerKey | undefined;
 

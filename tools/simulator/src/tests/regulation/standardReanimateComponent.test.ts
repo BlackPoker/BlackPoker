@@ -210,8 +210,9 @@ describe("Official Standard Post-Acceptance Bugfix: Reanimate Component Re-evalu
     });
 
     it("Test 1.9: multi-card face-up normal resolves to character.armedSoldier", () => {
+      // 公式（act.yaml の装備兵）：キーは「同じスートを2枚以上」
       const card1 = { id: "c-1", suit: "S", rank: "3", value: 3 };
-      const card2 = { id: "c-2", suit: "D", rank: "7", value: 7 };
+      const card2 = { id: "c-2", suit: "S", rank: "7", value: 7 };
       const comp = resolveComponentForUnit({
         cards: [card1, card2],
         face: "up",
@@ -222,17 +223,10 @@ describe("Official Standard Post-Acceptance Bugfix: Reanimate Component Re-evalu
       expect(comp.display?.kind || comp.name).toBe("装備兵");
     });
 
-    it("Test 1.10: multi-card face-up containing Joker resolves to character.armedSoldier (not magician)", () => {
+    // 公式の装備兵は「同じスートを2枚以上」なので、スートの違う2枚と、スートのない Joker の入った2枚は、装備兵にも魔術士（Joker 1枚）にもならない（#746）
+    it.each([["違うスート", { id: "c-2", suit: "D", rank: "7", value: 7 }], ["Joker", { id: "JOKER-0", suit: "J", rank: "Joker", value: 0 }]])("Test 1.10: multi-card face-up of different suits resolves to nothing: %s", (_label, other) => {
       const card1 = { id: "c-1", suit: "S", rank: "3", value: 3 };
-      const jokerCard = { id: "JOKER-0", suit: "J", rank: "Joker", value: 0 };
-      const comp = resolveComponentForUnit({
-        cards: [card1, jokerCard],
-        face: "up",
-        zone: "field",
-        components: fullRulePackage.components,
-      });
-      expect(comp.id).toBe("character.armedSoldier");
-      expect(comp.display?.kind || comp.name).toBe("装備兵");
+      expect(() => resolveComponentForUnit({ cards: [card1, other], face: "up", zone: "field", components: fullRulePackage.components })).toThrow("条件に一致するコンポーネント定義が存在しません");
     });
 
     it("Test 1.11: 0-match throws fail-closed error (empty cards)", () => {
@@ -401,7 +395,6 @@ describe("Official Standard Post-Acceptance Bugfix: Reanimate Component Re-evalu
       const newUnit = mockContext.state.players.p1.field[0];
       expect(newUnit.componentId).toBe("character.magician");
       expect(newUnit.kind).toBe("魔術士");
-      expect(newUnit.unitId).toContain("character.magician");
 
       expect(dispatchedEvents.length).toBe(1);
       expect(dispatchedEvents[0].type).toBe("cardMoved");
@@ -541,7 +534,7 @@ describe("Official Standard Post-Acceptance Bugfix: Reanimate Component Re-evalu
       expect(size).toBe(1);
     });
 
-    it("Test 3.4: Reanimate Joker -> character.magician (魔術士, attack/defense/haste, size 0, unitId contains magician)", () => {
+    it("Test 3.4: Reanimate Joker -> character.magician (魔術士, attack/defense/haste, size 0)", () => {
       const jokerCard = { id: "JOKER-0", suit: "J", rank: "Joker", value: 0 };
       const targetCard = { id: "c-tgt", suit: "C", rank: "5", value: 5 };
       const { reanimatedUnit, session } = executeReanimateSession(jokerCard, targetCard);
@@ -549,8 +542,8 @@ describe("Official Standard Post-Acceptance Bugfix: Reanimate Component Re-evalu
       expect(reanimatedUnit).toBeDefined();
       expect(reanimatedUnit.componentId).toBe("character.magician");
       expect(reanimatedUnit.kind).toBe("魔術士");
-      expect(reanimatedUnit.unitId).toContain("character.magician");
-      expect(reanimatedUnit.unitId).not.toContain("character.soldier");
+      // ID は通し番号で、コンポーネントも札も書かない (#718)
+      expect(reanimatedUnit.unitId).toMatch(/^unit-p1-\d+$/);
       expect(reanimatedUnit.labels).toContain("attack");
       expect(reanimatedUnit.labels).toContain("defense");
       expect(reanimatedUnit.labels).toContain("haste");

@@ -36,6 +36,7 @@ describe("Undo Rare Setup Reconstruction Regression Tests [BP-SIM-UNDO-RARE-SETU
     p2: [{ suit: "J" as const, rank: "Joker" as const, occurrence: 0 }],
   };
 
+  // どちらの記録も、選択肢の並び順を変えたとき（#718）に、同じ手の新しい番号へ直した（seq 9 が 52 → 53、seq 12 が 1 → 9）。
   // 作業6以前（2枚キーアクション解決時の ZONE_TOP_SELECTION 未実装時点）の実機 Diagnostic Transcript（互換性比較用）
   const LEGACY_PRE_WORK6_TRANSCRIPT_SEQ_1_TO_25: readonly ReplayDecisionEntryV1[] = [
     { seq: 1, actor: "policy", playerId: "p2", response: { decisionId: "d-1", stateVersion: 2, selectedPatternRef: 47 } },
@@ -46,10 +47,10 @@ describe("Undo Rare Setup Reconstruction Regression Tests [BP-SIM-UNDO-RARE-SETU
     { seq: 6, actor: "policy", playerId: "p2", response: { decisionId: "d-6", stateVersion: 7, selectedPatternRef: 66 } },
     { seq: 7, actor: "policy", playerId: "p2", response: { decisionId: "d-7", stateVersion: 8, selectedPatternRef: 103 } },
     { seq: 8, actor: "human", playerId: "p1", response: { decisionId: "d-8", stateVersion: 9, selectedPatternRef: 167 } },
-    { seq: 9, actor: "policy", playerId: "p2", response: { decisionId: "d-9", stateVersion: 10, selectedPatternRef: 52 } },
+    { seq: 9, actor: "policy", playerId: "p2", response: { decisionId: "d-9", stateVersion: 10, selectedPatternRef: 53 } },
     { seq: 10, actor: "policy", playerId: "p2", response: { decisionId: "d-10", stateVersion: 11, selectedPatternRef: 82 } },
     { seq: 11, actor: "human", playerId: "p1", response: { decisionId: "d-11", stateVersion: 12, selectedPatternRef: 208 } },
-    { seq: 12, actor: "policy", playerId: "p2", response: { decisionId: "d-12", stateVersion: 13, selectedPatternRef: 1 } },
+    { seq: 12, actor: "policy", playerId: "p2", response: { decisionId: "d-12", stateVersion: 13, selectedPatternRef: 9 } },
     { seq: 13, actor: "policy", playerId: "p2", response: { decisionId: "d-13", stateVersion: 14, selectedPatternRef: 32 } },
     { seq: 14, actor: "human", playerId: "p1", response: { decisionId: "d-14", stateVersion: 15, selectedPatternRef: 208 } },
     { seq: 15, actor: "policy", playerId: "p2", response: { decisionId: "d-15", stateVersion: 16, selectedPatternRef: 0 } },
@@ -77,10 +78,10 @@ describe("Undo Rare Setup Reconstruction Regression Tests [BP-SIM-UNDO-RARE-SETU
     { seq: 6, actor: "policy", playerId: "p2", response: { decisionId: "d-6", stateVersion: 7, selectedPatternRef: 66 } },
     { seq: 7, actor: "policy", playerId: "p2", response: { decisionId: "d-7", stateVersion: 8, selectedPatternRef: 103 } },
     { seq: 8, actor: "human", playerId: "p1", response: { decisionId: "d-8", stateVersion: 9, selectedPatternRef: 167 } },
-    { seq: 9, actor: "policy", playerId: "p2", response: { decisionId: "d-9", stateVersion: 10, selectedPatternRef: 52 } },
+    { seq: 9, actor: "policy", playerId: "p2", response: { decisionId: "d-9", stateVersion: 10, selectedPatternRef: 53 } },
     { seq: 10, actor: "policy", playerId: "p2", response: { decisionId: "d-10", stateVersion: 11, selectedPatternRef: 82 } },
     { seq: 11, actor: "human", playerId: "p1", response: { decisionId: "d-11", stateVersion: 12, selectedPatternRef: 208 } },
-    { seq: 12, actor: "policy", playerId: "p2", response: { decisionId: "d-12", stateVersion: 13, selectedPatternRef: 1 } },
+    { seq: 12, actor: "policy", playerId: "p2", response: { decisionId: "d-12", stateVersion: 13, selectedPatternRef: 9 } },
     { seq: 13, actor: "policy", playerId: "p2", response: { decisionId: "d-13", stateVersion: 14, selectedPatternRef: 32 } },
     { seq: 14, actor: "human", playerId: "p1", response: { decisionId: "d-14", stateVersion: 15, selectedPatternRef: 208 } },
     { seq: 15, actor: "policy", playerId: "p2", response: { decisionId: "d-15", stateVersion: 16, selectedPatternRef: 1 } },
@@ -166,7 +167,7 @@ describe("Undo Rare Setup Reconstruction Regression Tests [BP-SIM-UNDO-RARE-SETU
   describe("Test B: Diagnostic Regression (seq 1〜26)", () => {
     it("reproduces PATTERN_REF_OUT_OF_RANGE at seq 26 when rareCardSelections is omitted (pre-fix)", () => {
       // 修正前の挙動: rareCardSelections を渡さない場合、デフォルト選択（p1: Joker, p2: Joker）となり
-      // デッキ順が乖離して seq 26 で available patterns が 173 になり ref 309 でクラッシュする
+      // デッキ順が乖離して seq 26 で available patterns が 167 になり ref 309 でクラッシュする
       const reconOmitted = reconstructMatch({
         environmentId: RARE_PACK_ENV,
         seed: DIAGNOSTIC_SEED,
@@ -181,7 +182,7 @@ describe("Undo Rare Setup Reconstruction Regression Tests [BP-SIM-UNDO-RARE-SETU
       if (reconOmitted.status === "DIVERGED") {
         expect(reconOmitted.code).toBe("PATTERN_REF_OUT_OF_RANGE");
         expect(reconOmitted.decisionSeq).toBe(26);
-        expect(reconOmitted.message).toContain("selected 309, available patterns: 173");
+        expect(reconOmitted.message).toContain("selected 309, available patterns: 167");
       }
     });
 

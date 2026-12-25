@@ -1,0 +1,231 @@
+components:
+  - id: trump.cJ
+    name: 騎士
+    ruby: きし
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: club
+        rank: "J"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.summonKnight
+      - action.quickSummonKnight
+      - action.knightSweep
+      - action.knightRevive
+
+  - id: character.knight
+    name: 騎士
+    ruby: きし
+    type: character
+    zone: field
+    display:
+      kind: 騎士
+
+    unitCondition:
+      cards:
+        each:
+          - suit: club
+            rank: "J"
+          - suit: spade
+            rank: "2..10"
+      face: up
+
+    properties:
+      characterType: soldier
+      size: 11
+      labels: [attack, defense]
+      eligibleAsPresetSoldier: false
+
+    # 「♣兵士としても♠兵士としても扱う。」は、スートを見る所が、いつも全部のカードを見るので、書くことはない
+    abilities:
+      - preventTargeting:
+          actionId: action.mountSoldier
+
+    text:
+      ability: |-
+        ・装備アクションの対象にできない。
+        ・♣兵士としても♠兵士としても扱う。
+
+actions:
+  - id: action.summonKnight
+    name: 騎士召喚
+    ruby: きししょうかん
+    type: summon
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: main
+
+    cost: BL
+
+    key:
+      id: key
+      condition:
+        card:
+          suit: spade
+          rank: "2..10"
+          zone: hand
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.cJ
+
+    text:
+      effect: |-
+        切札の♣Jが表の場合、次を行う。
+        1. 対戦相手は自分の場にある兵士を1枚選び墓地に移す。
+        2. キーカードと切札の♣Jをあわせて騎士としてチャージ状態で場に出す。
+
+    effect:
+      - checkActiveComponent:
+          relation: self
+          component: trump.cJ
+          resultId: isTrumpFaceUp
+      - ifResult:
+          id: isTrumpFaceUp
+          equals: true
+          then:
+            # 選ぶのは対戦相手。兵士がいなければ、2 だけを行う
+            - selectUnits:
+                id: soldier
+                decisionPlayer: opponent
+                relation: decisionPlayer
+                condition:
+                  characterType: soldier
+                min: 1
+                max: 1
+            - moveSelectedUnitsToGraveyard:
+                units: selection.soldier
+            - summonUnitWithTrump:
+                trump: trump.cJ
+                component: character.knight
+                state: charge
+
+  - id: action.quickSummonKnight
+    name: クイック騎士召喚
+    ruby: クイックきししょうかん
+    type: summon
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: quick
+
+    cost: D
+
+    key:
+      id: key
+      condition:
+        card:
+          suit: spade
+          rank: "2..10"
+          zone: hand
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.cJ
+
+    text:
+      effect: 効果の内容は「騎士召喚」を参照。
+
+    effect:
+      - checkActiveComponent:
+          relation: self
+          component: trump.cJ
+          resultId: isTrumpFaceUp
+      - ifResult:
+          id: isTrumpFaceUp
+          equals: true
+          then:
+            # 選ぶのは対戦相手。兵士がいなければ、2 だけを行う
+            - selectUnits:
+                id: soldier
+                decisionPlayer: opponent
+                relation: decisionPlayer
+                condition:
+                  characterType: soldier
+                min: 1
+                max: 1
+            - moveSelectedUnitsToGraveyard:
+                units: selection.soldier
+            - summonUnitWithTrump:
+                trump: trump.cJ
+                component: character.knight
+                state: charge
+
+  - id: action.knightSweep
+    name: 薙払
+    ruby: なぎはらい
+    type: soldierOrigin
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: quick
+
+    cost: C
+
+    keyUnit:
+      component: character.knight
+
+    targets:
+      - id: targetPlayer
+        type: player
+        condition:
+          relation: opponent
+
+    text:
+      effect: 対象の対戦相手は自分の場にいるキャラクターを1体墓地に移す。
+
+    effect:
+      - selectUnits:
+          id: character
+          decisionPlayer: targetPlayer
+          relation: decisionPlayer
+          condition:
+            componentType: character
+          min: 1
+          max: 1
+      - moveSelectedUnitsToGraveyard:
+          units: selection.character
+
+  - id: action.knightRevive
+    name: 騎士再生
+    ruby: きしさいせい
+    type: trumpOperation
+
+    request:
+      trigger: triggered
+      speed: immediate
+      timing: quick
+
+    triggerCondition:
+      event: unitMoved
+      condition:
+        component: character.knight
+        fromZone: field
+        toZone: grave
+        owner: self
+
+    text:
+      trigger: 自分の 「騎士」 が場から墓地に移った時に誘発する。
+      effect: 自分の墓地から♣Jを1枚選び、自分の表切札として置く。
+
+    effect:
+      - moveCardToTrump:
+          from: grave
+          card:
+            suit: club
+            rank: "J"
+          face: up

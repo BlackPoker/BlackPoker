@@ -2,6 +2,8 @@ import { FrameDefinition, RegulationDefinition } from "../../domain/regulation/R
 import { RulePackage } from "../../domain/rules/RulePackage";
 import { BatchSimulationRunner } from "../simulation/BatchSimulationRunner";
 import { OfficialRegulationMatchFactory } from "./OfficialRegulationMatchFactory";
+import { selectPreGameCardsAutomatically } from "./PreGameMatchSelections";
+import { SimulatorDeckProfileResolver } from "./SimulatorDeckProfileResolver";
 import {
   SetupAuditConfig,
   SetupAuditSummary,
@@ -29,6 +31,7 @@ export class OfficialSetupAuditor {
       GAME_START_DRAW_LIFE_EXHAUSTED: 0,
     };
     const nonReadyEntries: SetupNonReadyEntry[] = [];
+    const deckProfile = SimulatorDeckProfileResolver.resolveDeckProfile(frame, regulation.id);
 
     for (let matchIndex = 0; matchIndex < auditCount; matchIndex++) {
       const matchPlan = BatchSimulationRunner.planMatch(baseSeed, matchIndex);
@@ -38,7 +41,9 @@ export class OfficialSetupAuditor {
         regulation,
         frame,
         rulePackage,
-        matchSeed
+        matchSeed,
+        // 選ばないと始まらない札（シナリオ手札、切札）は、自動で選ぶ。選ぶものがないフレームでは、何も入らない
+        selectPreGameCardsAutomatically({ setup: frame.setup, deckProfile, components: rulePackage.components, matchSeed })
       );
 
       if (outcome.type === "READY") {
