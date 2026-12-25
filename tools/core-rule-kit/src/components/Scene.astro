@@ -1,0 +1,44 @@
+---
+import { base, type Case, type Frame, type Step } from "../lib/catalog";
+import { rich } from "../lib/rich";
+import { ICONS } from "../lib/table.mjs";
+/** 1手順の、札とステージのまとめ。図と同じ色と絵を使い、図が見えない人にも読める文にする。 */
+interface Props { step: Step; frame: Frame; cards: Case["table"]["cards"] }
+const { step, frame, cards } = Astro.props;
+const kit = base + "kit/";
+const pieces = [["ターン", step.turn, "rally-the-troops.svg"], ["チャンス", step.chance, "catch.svg"], ["フォーカス", step.focus, ""]] as const;
+// ステージは、マットと同じく、左を下、右を上に並べる。
+const stage = step.stage.map((name, row) => ({ name, by: step.stagePlayers?.[row], slot: step.stage.length - 1 - row })).reverse();
+const faceAt = (slot: number) => Object.keys(cards).filter((id) => frame.cards[id]["data-place"] === "ステージ" && frame.cards[id].style === "--i:" + slot).map((id) => cards[id].face)[0];
+---
+<ul class="pieces">{pieces.map(([name, who, file]) => <li>{file ? <img src={kit + file} alt="" />
+  : <svg class="arrow" data-to={who} viewBox="0 0 18.742 35.278" aria-hidden="true"><path d="M9.371 0 18.742 17.791H13.637V35.278H5.105V17.791H0z" /></svg>}<span>{name}</span><b data-by={who}>{who}</b></li>)}</ul>
+<div class="stage">
+  <strong>ステージ{stage.length > 0 && <small>左が下 → 右が上</small>}</strong>
+  {stage.length ? <ol>{stage.map(({ name, by, slot }) => {
+    const icon = ICONS[name], face = faceAt(slot);
+    return <li data-by={by}>
+      {icon ? <svg viewBox={icon.box} aria-hidden="true"><image href={kit + icon.file} width="467" height="652" /></svg> : face && <span class="face" set:html={rich(face)} />}
+      <span>{by}の<br />{name}</span>{slot === step.stage.length - 1 && <small>次に解決</small>}
+    </li>;
+  })}</ol> : <p>何もありません</p>}
+</div>
+<style>
+  ul, ol, p { margin: 0; padding: 0; list-style: none; }
+  [data-by] { --by: #2b302b; } [data-by="A"] { --by: #1c6b48; } [data-by="B"] { --by: #46438c; }
+  .pieces { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .pieces li { display: flex; align-items: center; gap: .4rem; padding: .25rem .5rem; border-radius: .3rem; background: #edf1e9; font-size: .88rem; font-weight: bold; }
+  .pieces :is(img, svg) { width: 1.5rem; height: 1.5rem; object-fit: contain; }
+  /* フォーカスの矢印は、図と同じく、手前のAなら下、奥のBなら上に向ける。 */
+  .arrow[data-to="A"] { transform: rotate(180deg); }
+  .pieces b { min-width: 1.7em; padding: .1em .5em; border-radius: 1em; background: var(--by); color: #fff; text-align: center; }
+  .stage { margin: .5rem 0 .9rem; padding: .6rem .7rem; border: 1px solid #bdc6bb; border-radius: .3rem; background: #dce2da; }
+  .stage > strong { display: block; margin-bottom: .35rem; font-size: .88rem; }
+  small { margin-left: .5em; letter-spacing: 0; }
+  /* 狭い画面でも折り返さず、左が下、右が上のまま見せる。 */
+  ol { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 8rem); gap: .4rem; }
+  .stage li { display: grid; justify-items: center; align-content: start; gap: .2rem; padding: .35rem .1rem .3rem; border: 2px solid var(--by); border-radius: .35rem; background: #fff; font-size: .86rem; font-weight: bold; line-height: 1.25; letter-spacing: -.03em; text-align: center; word-break: auto-phrase; }
+  .stage li small { margin: 0; color: #a04a00; }
+  .stage li svg { width: 1.9rem; height: 1.9rem; }
+  .face { font-size: 1.35rem; line-height: 1; }
+</style>
