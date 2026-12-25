@@ -12,7 +12,7 @@ import { hideUnitIds, revealUnitIds } from "../../engine/decision/hiddenNames";
 import { BattleRelationPresenter } from "../../ui/game/BattleRelationPresenter";
 import { FogDetailPopover } from "../../ui/game/FogDetailPopover";
 import { StageTargetPresenter } from "../../ui/game/StageTargetPresenter";
-import { extraGame, putTrump, putUnit, setHand, takeCard } from "../rules-vnext/extraGame";
+import { extraGame, extraRules, putTrump, putUnit, setHand, takeCard } from "../rules-vnext/extraGame";
 import { allCardIds, cardIds, cardNamesIn, findLeaks, idsIn, requestText, shownByEffect, visibleCardIds, withOtherHiddenCards } from "./hiddenIdLeak";
 
 const catalog = loadRegulationCatalogForBrowser();
@@ -431,11 +431,14 @@ describe("漏れを調べる道具の見まちがい (#734)", () => {
 describe("伏せた切札が何かを、リクエストの番号などから知られない (#757)", () => {
   // 誘発の条件に使う切札：内乱、反撃（要塞）、革命、幻影、充足、手札補充、魔王。♠4 は、誘発に関係しない
   const HIDDEN = ["C5", "C9", "SA", "H7", "D9", "C7", "SK"];
+  /** その切札で使えるようになる、誘発するアクション（暴動、反撃など） */
+  const TRIGGERED = extraRules.actions.filter((a) => a.triggerCondition?.condition?.activeComponent);
   /** 相手の裏切札だけを変えた対戦を、始めから同じ手で進めて、私に渡る依頼を集める */
   const requestsToMe = (hidden: string, seed: number) => {
     const session = extraGame(1, { p1: [], p2: [] });
     const { players, turnPlayer: me } = session.state;
-    const [mine, foe] = [players[me], players[me === "p1" ? "p2" : "p1"]];
+    const foeKey = me === "p1" ? "p2" : "p1";
+    const [mine, foe] = [players[me], players[foeKey]];
     setHand(mine, ["S9", "D2", "D3", "H3", "C2"]);
     setHand(foe, ["S8", "D6", "D8", "H6", "C3"]);
     // 比べる札は、どれもライフの一番下に置く。引くカードは変わらない
@@ -443,29 +446,37 @@ describe("伏せた切札が何かを、リクエストの番号などから知�
     [["S5", "-D5"], ["H2", `-${hidden}`]].forEach((pair, i) => pair.forEach((spec, j) => putTrump([mine, foe][i], spec, `trump-${i}-${j}`)));
     session.pendingDecision = undefined;
 
+    // 相手の切札が表なら誘発する出来事が、本当に起きたか
+    const happened = new Set<string>();
+    const resolver = session.registry.triggerResolver as any;
+    const resolveTriggers = resolver.resolveTriggers.bind(resolver);
+    resolver.resolveTriggers = (event: any, context: any) => {
+      TRIGGERED.filter((a) => resolver.findTriggerMatches(a, event, context, foeKey).length > 0).forEach((a) => happened.add(a.id));
+      resolveTriggers(event, context);
+    };
+
     const random = new SeededRandom(seed);
     const seen: string[] = [];
-    const used = new Set<string>();
     let step = session.advance();
-    for (let n = 0; n < 80 && step.type === "WAITING_FOR_DECISION"; n++) {
+    // 比べる札がライフの上に出てくる前に止める
+    for (let n = 0; n < 300 && foe.life.length > HIDDEN.length + 2 && step.type === "WAITING_FOR_DECISION"; n++) {
       const { request } = step;
       if (request.playerId === me) seen.push(requestText(request));
       const actionOf = (ref: number) => request.catalog.actions[request.patterns[ref]?.actionSelectionRef!]?.actionId;
       let ref = choose(request, random);
       // ライフを見るサーチと、裏切札を表にするアクションは、違って当たり前なので使わない
       while (["action.search", "action.open", "action.quickOpen"].includes(actionOf(ref))) ref = choose(request, random);
-      if (actionOf(ref)) used.add(`${request.playerId === me ? "私" : "相手"} ${actionOf(ref)}`);
       step = session.submitDecision({ decisionId: request.decisionId, stateVersion: request.stateVersion, selectedPatternRef: ref });
     }
-    return { seen, used };
+    return { seen, happened };
   };
 
   it("相手の裏切札だけを変えて、始めから同じ手で進めても、私に渡る依頼は1文字も変わらない", () => {
-    const used = new Set<string>();
+    const happened = new Set<string>();
     const different: string[] = [];
     for (let seed = 1; seed <= 8; seed++) {
       const base = requestsToMe("S4", seed);
-      base.used.forEach((a) => used.add(a));
+      base.happened.forEach((a) => happened.add(a));
       expect(base.seen.length).toBeGreaterThan(20);
       for (const hidden of HIDDEN) {
         const { seen } = requestsToMe(hidden, seed);
@@ -474,6 +485,7 @@ describe("伏せた切札が何かを、リクエストの番号などから知�
       }
     }
     expect(different).toEqual([]);
-    expect([...used]).toEqual(expect.arrayContaining(["私 action.end", "相手 action.end", "私 action.attack", "相手 action.attack"]));
+    expect([...happened].sort()).toEqual(TRIGGERED.map((a) => a.id).sort());
+    expect(TRIGGERED).toHaveLength(HIDDEN.length);
   });
 });
