@@ -503,7 +503,7 @@ class リクエスト&lt;&lt;生成されたもの&gt;&gt; {
 (<a class="reference internal" href="#ability-image"><span class="std std-numref">Fig. 9.5</span></a>)</p>
 <figure class="align-default" id="id39">
 <span id="ability-image"></span><p class="plantuml">
-<img src="../_images/plantuml-5e71291ebc7e6c2d8f01e965121a5a06f8f0bda4.svg" alt="&#64;startuml
+<img src="../_images/plantuml-f82f5253aa81e188c8fd04237098a136264483c6.svg" alt="&#64;startuml
 skinparam defaultFontName &quot;Droid Sans Fallback&quot;
 
 skinparam defaultTextAlignment center
@@ -515,8 +515,8 @@ skinparam defaultTextAlignment center
 FA5_CHESS_PAWN(P1C,コンポーネント)
 :プレイヤー1: as Player1
 :プレイヤー2: as Player2
-(あなたのすべての兵士を+1する) as Act1 &lt;&lt;能力&gt;&gt;
-(あなたはダメージを受けなくなる) as Act2 &lt;&lt;能力&gt;&gt;
+(自分のすべての兵士を+1する) as Act1 &lt;&lt;能力&gt;&gt;
+(自分はダメージを受けなくなる) as Act2 &lt;&lt;能力&gt;&gt;
 (魔法を起こす際に\nコストを支払わなくてよい) as Act3 &lt;&lt;能力&gt;&gt;
 Player1 ---&gt; (Act1) : &quot;能力&quot;
 Player1 ---&gt; (Act2) : &quot;能力&quot;
@@ -556,9 +556,9 @@ Player1 ..&gt; P1C : &quot;所有&quot;
 <li><p>例: 「全ての♠の兵士はサイズを1加算する」など。</p></li>
 </ul>
 </li>
-<li><p><strong>[2] あなたの (your)</strong>: あなたの場や、あなたがコントロールしているコンポーネントだけを有効範囲にする能力です。</p>
+<li><p><strong>[2] 特定のプレイヤーの (player)</strong>: 「自分の」「対戦相手の」のように、特定のプレイヤーの場や、そのプレイヤーがコントロールしているコンポーネントだけを有効範囲にする能力です。</p>
 <ul>
-<li><p>例: 「あなたの兵士はドライブ状態でも攻撃できる」など。</p></li>
+<li><p>例: 「自分の兵士はドライブ状態でも攻撃できる」など。</p></li>
 </ul>
 </li>
 <li><p><strong>[3] この (this)</strong>: 対象のユニット 1 つを有効範囲にします。</p>
@@ -577,7 +577,7 @@ Player1 ..&gt; P1C : &quot;所有&quot;
 </dl>
 </li>
 <li><dl class="simple">
-<dt><strong>[2] あなたの (your)</strong></dt><dd><p>次に「あなたの ～」等、特定プレイヤーやその場を限定する能力を処理します。</p>
+<dt><strong>[2] 特定のプレイヤーの (player)</strong></dt><dd><p>次に「自分の ～」「対戦相手の ～」等、特定プレイヤーやその場を限定する能力を処理します。</p>
 </dd>
 </dl>
 </li>
@@ -602,7 +602,7 @@ Player1 ..&gt; P1C : &quot;所有&quot;
 <h4><span class="section-number">9.3.1.3. </span>運用上の注意<a class="headerlink" href="#id30" title="この見出しへのパーマリンク">¶</a></h4>
 <ul class="simple">
 <li><dl class="simple">
-<dt><strong>複数の「同じ範囲」の能力同士の扱い</strong></dt><dd><p>たとえば「全ての兵士は攻撃できない」という能力と、「全ての兵士のサイズはこのターン中1加算される」という能力が同じ “[1] 全ての (all)” 範囲に当たる場合、どちらも基本的には同時に成立し共存します。ただし、まったく相反する内容で整合が取れない場合は、対戦ルールやジャッジの裁定に従ってください。</p>
+<dt><strong>複数の「同じ範囲」の能力同士の扱い</strong></dt><dd><p>例えば「全ての兵士は攻撃できない」という能力と、「全ての兵士のサイズはこのターン中1加算される」という能力が同じ “[1] 全ての (all)” 範囲に当たる場合、どちらも基本的には同時に成立し共存します。ただし、まったく相反する内容で整合が取れない場合は、対戦ルールやジャッジの裁定に従ってください。</p>
 </dd>
 </dl>
 </li>
@@ -612,7 +612,7 @@ Player1 ..&gt; P1C : &quot;所有&quot;
 </dl>
 </li>
 <li><dl class="simple">
-<dt><strong>互いに矛盾しない場合</strong></dt><dd><p>たとえば「全ての兵士のサイズを -1」「あなたの兵士はさらに +2」「この兵士はさらに +3」という 3 つの効果が同時に有効なとき、BlackPoker ではサイズ 0 以下でも兵士が場に存在し続けられるため、最終的にその兵士には合計 +5 の修正が加わります。特に抵触しないかぎりすべて重複適用されます。</p>
+<dt><strong>互いに矛盾しない場合</strong></dt><dd><p>例えば「全ての兵士のサイズを -1」「自分の兵士はさらに +2」「この兵士はさらに +3」という 3 つの効果が同時に有効なとき、BlackPoker ではサイズ 0 以下でも兵士が場に存在し続けられるため、最終的にその兵士には合計 +5 の修正が加わります。特に抵触しないかぎりすべて重複適用されます。</p>
 </dd>
 </dl>
 </li>
@@ -723,7 +723,7 @@ repeat while()
 <dt><strong>[12] ルールシステムにチャンスを移動</strong></dt><dd><p>ルールシステムにチャンスを移動します。</p>
 </dd>
 <dt><strong>[13] 最後のリクエストを解決</strong></dt><dd><p>最後にステージに追加されたリクエストを解決します。
-解決方法は <a class="reference internal" href="#actresolve"><span class="std std-ref">[7] リクエストの解決</span></a> を参照してください。効果の実行後、リクエストをステージから取り除きます。
+解決方法は <a class="reference internal" href="#actresolve"><span class="std std-ref">[7] リクエストの解決</span></a> を参照してください。解決したリクエストは、ステージから取り除きます。
 勝敗が決まらなければ、誘発チェック後にチャンスとフォーカスを現在のターンプレイヤーに設定します。次のリクエストを解決するには、改めて全員のパスが必要です。</p>
 </dd>
 <dt><strong>[14] チャンス移動</strong></dt><dd><p>次にチャンスを渡すプレイヤーへチャンスを移動します。
