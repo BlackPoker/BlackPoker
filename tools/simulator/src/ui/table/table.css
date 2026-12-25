@@ -1,0 +1,277 @@
+/*
+ * 卓の見た目。長さの元は --c（カードの幅）。卓の幅 10.8 枚分、高さ 8.7 枚分が収まる大きさに決まる（tableLayout.ts と同じ値）。
+ * 木目は、画像ファイルを使わずに SVG の模様で描く。
+ */
+.bp-table {
+  container-type: size;
+  flex: 1 1 auto;
+  /* 画面の高さに固定した欄の中では、残りの高さに合わせる */
+  min-height: 480px;
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: #2f1f15;
+  background-image:
+    radial-gradient(ellipse at 50% 42%, rgba(255, 214, 160, 0.2), rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.5) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='1000'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .11' numOctaves='5' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .055 0 0 0 0 .03 1.7 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' fill='%23503523'/%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E");
+  background-size: auto, 1400px 1000px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 2px 0 rgba(255, 255, 255, 0.08);
+  color: #f7f1e3;
+  user-select: none;
+}
+
+/* 文字を大きくして、画面が縦に長くなるとき */
+.bp-table-tall { min-height: max(540px, 100dvh - 170px); }
+
+.bp-table-top {
+  --c: min(100cqw / 10.8, 100cqh / 8.7);
+  --card: var(--c);
+  --gold: #f4c542;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  font-size: calc(clamp(10.5px, var(--c) * 0.13, 15px) * var(--bp-font-scale, 1));
+  line-height: 1.25;
+}
+
+.bp-card-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* ---- 片側 ---- */
+.bp-side {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+}
+.bp-side-bottom { top: 50%; }
+.bp-side-top { top: 0; transform: rotate(180deg); }
+
+/* 文字は、相手側でもいつも読める向きにする */
+.bp-label { position: absolute; display: flex; pointer-events: none; z-index: 5; }
+.bp-side-top .bp-tag,
+.bp-side-top .bp-badge,
+.bp-side-top .bp-empty,
+.bp-side-top .bp-zone > span { rotate: 180deg; }
+.bp-side-top .bp-plate { transform: rotate(180deg); }
+
+.bp-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.12em 0.5em;
+  border-radius: 0.35em;
+  background: rgba(18, 13, 9, 0.86);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  color: #f7f1e3;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.bp-tag b { font-size: 1.2em; line-height: 1; }
+.bp-tag-card { background: #fbf8f0; color: #17120d; border-radius: 0.25em; padding: 0 0.3em; }
+.bp-tag-mark { background: rgba(251, 248, 240, 0.94); color: #17120d; }
+.bp-tag-role { background: #a22041; }
+.bp-role-blocker .bp-tag-role { background: #2c5a86; }
+.bp-tag-button { pointer-events: auto; cursor: pointer; background: #fbf8f0; color: #17120d; }
+.bp-tags { display: flex; gap: 0.2em; justify-content: center; }
+.bp-chips { flex-wrap: wrap; width: max-content; max-width: calc(var(--c) * 1.7); }
+.bp-tag-small { font-size: 0.85em; }
+/* 暗い札の上の赤いマークは、明るい赤にする */
+.bp-tag .bp-card-suit-red, .bp-plaque .bp-card-suit-red { color: #ff9fae; }
+.bp-tag-card .bp-card-suit-red, .bp-tag-mark .bp-card-suit-red { color: #a22041; }
+.bp-tag .bp-up, .bp-tag.bp-up { color: #8fe3a2; }
+.bp-tag .bp-down, .bp-tag.bp-down { color: #ffab9c; }
+
+.bp-zone {
+  position: absolute;
+  border: 1px dashed rgba(247, 241, 227, 0.16);
+  border-radius: calc(var(--c) * 0.22);
+  pointer-events: none;
+}
+.bp-zone > span { position: absolute; right: 0.6em; bottom: 0.3em; opacity: 0.28; }
+
+.bp-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--card);
+  height: calc(var(--card) * 1.4);
+  border: 1px dashed rgba(247, 241, 227, 0.35);
+  border-radius: 6px;
+  color: rgba(247, 241, 227, 0.6);
+}
+
+/* ---- 札 ---- */
+.bp-playing-card {
+  display: block;
+  width: var(--card);
+  height: calc(var(--card) * 1.4);
+  border-radius: calc(var(--card) * 0.06);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.5), calc(var(--card) * 0.02) calc(var(--card) * 0.035) calc(var(--card) * 0.07) rgba(0, 0, 0, 0.45);
+  fill: #17120d;
+}
+.bp-playing-card.bp-red { fill: #a22041; }
+.bp-paper { fill: #fbf8f0; stroke: #b9b1a2; stroke-width: 0.7; }
+.bp-playing-card text { font-weight: 700; }
+.bp-court { fill: #f1e8d6; stroke: currentColor; color: #17120d; stroke-width: 0.9; }
+.bp-red .bp-court { fill: #f6e2dc; color: #a22041; }
+.bp-court-gold { fill: #c49a3c; }
+
+.bp-table-back-p1 { --ink: #d9b567; --base: #15110e; --panel: #15110e; }
+.bp-table-back-p2 { --ink: #d7e2f2; --base: #1d3765; --panel: #1d3765; }
+.bp-back-edge { fill: #fbf8f0; stroke: #a79f90; stroke-width: 0.6; }
+.bp-back-base { fill: var(--base); }
+.bp-back-panel { fill: var(--panel); stroke: var(--ink); stroke-width: 0.9; }
+.bp-back-line { fill: none; stroke: var(--ink); stroke-width: 0.9; }
+.bp-back-ink { fill: var(--ink); }
+.bp-back-lattice { fill: none; stroke: var(--ink); stroke-width: 0.55; opacity: 0.6; }
+
+/* 自分だけが見てよい伏せ札。重ねると、めくって中身が見える */
+.bp-peek { transform-style: preserve-3d; transition: transform 0.35s; width: var(--card); height: calc(var(--card) * 1.4); }
+.bp-peek > * { position: absolute; inset: 0; backface-visibility: hidden; }
+.bp-peek > .bp-peek-face { transform: rotateY(180deg); }
+.bp-unit:hover .bp-peek, .bp-unit:focus-visible .bp-peek, .bp-rare:hover .bp-peek { transform: rotateY(180deg); }
+
+/* ---- 場 ---- */
+.bp-row {
+  position: absolute;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: calc(var(--card) * 0.18);
+  height: calc(var(--c) * 1.4);
+}
+.bp-unit { position: relative; flex: none; cursor: pointer; }
+.bp-unit-cards { position: absolute; left: 50%; top: 50%; transition: transform 0.3s ease, translate 0.25s ease; }
+.bp-unit-cards > * { position: absolute; }
+.bp-unit:hover { z-index: 6; }
+.bp-role-attacker .bp-unit-cards { translate: 0 calc(var(--c) * -0.14); }
+/* 列が混んで札が小さいときは、名札を2行に折り、隣の名札でサイズの数字を隠さない */
+.bp-caption { left: 50%; width: max-content; max-width: calc(100% + var(--card) * 0.16); flex-direction: column; align-items: center; gap: 0.15em; translate: -50% 0; }
+.bp-caption > .bp-tag, .bp-fog-names > .bp-tag { flex-wrap: wrap; row-gap: 0; }
+.bp-caption > .bp-tag { justify-content: center; }
+.bp-role { left: 50%; top: calc(var(--card) * -0.2); translate: -50% 0; z-index: 7; }
+.bp-side-top .bp-caption { flex-direction: column; }
+
+.bp-selectable { cursor: pointer; }
+.bp-selectable .bp-playing-card { outline: 2px solid var(--gold); outline-offset: 1px; }
+.bp-selectable:hover .bp-unit-cards { translate: 0 calc(var(--card) * -0.06); }
+.bp-selected .bp-playing-card { outline: 4px solid var(--gold); outline-offset: 1px; box-shadow: 0 0 calc(var(--card) * 0.25) var(--gold); }
+.bp-badge {
+  position: absolute;
+  /* 角の数字とマークを隠さない所。縦の札は右上、横の札は左上、切札は左のふち */
+  top: -0.7em;
+  right: -0.5em;
+  z-index: 8;
+  min-width: 1.7em;
+  padding: 0.1em 0.3em;
+  border: 2px solid #17120d;
+  border-radius: 1em;
+  background: var(--gold);
+  color: #17120d;
+  font-size: 1.1em;
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+}
+.bp-badge-on { background: #17120d; border-color: var(--gold); color: var(--gold); }
+[data-state="drive"] > .bp-badge { right: auto; left: -0.5em; top: calc(var(--card) * 0.2 - 0.7em); }
+.bp-trump > .bp-badge { right: auto; left: -0.9em; top: calc(var(--c) * 0.2 - 0.7em); }
+
+/* ---- ライフ、墓地、切札、パック、フォグ ---- */
+.bp-spot { position: absolute; display: block; text-align: inherit; font-size: inherit; line-height: inherit; color: inherit; }
+button.bp-spot { cursor: pointer; }
+.bp-life { z-index: 3; }
+.bp-grave { z-index: 3; }
+.bp-pack { z-index: 2; }
+.bp-rare { z-index: 1; }
+.bp-pile-name { left: 50%; bottom: calc(var(--card) * -0.12); translate: -50% 0; }
+/* 卓のふちの札は、名前が長いときに外へ切れないよう、内側へのばす */
+.bp-edge-name { left: auto; right: calc(var(--card) * -0.12); min-width: calc(var(--card) * 1.24); justify-content: center; translate: none; }
+.bp-trump > .bp-playing-card { position: absolute; left: calc(var(--c) * 0.2); top: calc(var(--c) * -0.2); transform: rotate(90deg); pointer-events: none; }
+/* 名前は、ライフのふちにそろえて、長ければ場の側へのばす。2枚あるときは、1枚目は上へ、2枚目は下へ積む */
+.bp-trump-name { right: 0; top: calc(var(--c) * 0.04); flex-direction: column; align-items: flex-end; gap: 0.15em; }
+.bp-trump-name-up { top: auto; bottom: calc(var(--c) * 0.02); }
+.bp-trump:hover { z-index: 3 !important; }
+.bp-pack-name { left: 50%; top: 50%; translate: -50% -50%; }
+/* パックの下から出ている所に置き、長ければ外へのばす。パックに隠れない */
+.bp-rare-name { left: calc(50% + var(--c) * 0.2); top: calc(50% + var(--c) * 0.36); translate: 0 -50%; }
+/* 自分のレアカードは、重ねると、パックの下から引き出して中身を見せる */
+.bp-rare .bp-peek { transition: transform 0.35s, translate 0.35s; }
+.bp-rare:hover .bp-peek { translate: 0 calc(var(--c) * 0.5); }
+.bp-fog { --card: calc(var(--c) * 0.78); width: var(--card); height: calc(var(--card) * 1.4); }
+.bp-fog-cards, .bp-fog-cards > * { position: absolute; }
+.bp-fog-cards { width: var(--card); height: calc(var(--card) * 1.4); }
+/* 名前は札の下の半分から下へのばす。札の角の数字を隠さない */
+.bp-fog-names { left: calc(var(--c) * -0.2); top: calc(var(--card) * 0.9); width: max-content; flex-direction: column; align-items: flex-start; gap: 0.15em; }
+.bp-fog-target { font-weight: 400; white-space: normal; }
+
+/* ---- 手札 ---- */
+.bp-hand { position: absolute; left: calc(var(--c) * 0.52); bottom: calc(var(--c) * 0.3); height: calc(var(--c) * 1.4); z-index: 4; }
+.bp-hand-card { position: absolute; transform-origin: 50% 110%; transition: translate 0.15s; }
+.bp-hand-card:hover { translate: 0 calc(var(--c) * -0.22); z-index: 1; }
+.bp-side-top .bp-hand-card:hover { translate: none; z-index: auto; }
+.bp-hand-name { left: calc(var(--c) * -0.2); bottom: calc(var(--c) * -0.24); z-index: 6; }
+
+/* ---- 名札 ---- */
+.bp-plate {
+  right: calc(var(--c) * 0.15);
+  bottom: calc(var(--c) * 0.05);
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.15em 0.6em;
+  border: 1px solid rgba(247, 241, 227, 0.35);
+  border-radius: 0.35em;
+  background: rgba(18, 13, 9, 0.8);
+  font-weight: 700;
+}
+.bp-plate-key { opacity: 0.6; font-weight: 400; }
+.bp-plate-mark { padding: 0 0.45em; border-radius: 0.3em; border: 1px solid rgba(247, 241, 227, 0.6); font-size: 0.9em; }
+.bp-plate-chance { background: var(--gold); border-color: var(--gold); color: #17120d; }
+.bp-plate-focus { background: #fbf8f0; color: #17120d; }
+.bp-side-chance .bp-plate { border-color: var(--gold); box-shadow: 0 0 0.8em rgba(244, 197, 66, 0.45); }
+
+/* ---- ステージ ---- */
+.bp-stage { position: absolute; left: calc(var(--c) * 2.05); right: calc(var(--c) * 2.05); top: 50%; translate: 0 -50%; z-index: 7; pointer-events: none; }
+.bp-stage-empty { display: flex; align-items: center; justify-content: center; opacity: 0.28; letter-spacing: 0.4em; }
+/* 文が長いときや文字を大きくしたときは、上下にのびる */
+.bp-stage-row { display: flex; align-items: center; min-height: calc(var(--c) * 1.36); gap: calc(var(--c) * 0.12); overflow-x: auto; pointer-events: auto; scrollbar-width: thin; }
+.bp-stage-row > :first-child { margin-left: auto; }
+.bp-stage-row > :last-child { margin-right: auto; }
+.bp-stage-count { position: sticky; left: 0; z-index: 1; flex: none; }
+/* 3件までは、文を折り返して横に並びきる。それより多いときは、横に送る */
+.bp-request { display: flex; flex: 0 1 auto; min-width: min-content; align-items: center; }
+.bp-request-cards { --card: calc(var(--c) * 0.72); position: relative; flex: none; width: calc(var(--c) * 1.15); height: calc(var(--c) * 1.16); }
+.bp-stage-many .bp-request-cards { --card: calc(var(--c) * 0.58); width: calc(var(--c) * 0.92); height: calc(var(--c) * 0.95); }
+.bp-request-cards > div { position: absolute; left: 50%; top: 50%; width: var(--card); height: calc(var(--card) * 1.4); margin: calc(var(--card) * -0.7) 0 0 calc(var(--card) * -0.5); }
+.bp-request-cards .bp-playing-card, .bp-request-cards .bp-empty { position: absolute; top: 0; }
+.bp-plaque { min-width: 8em; max-width: calc(var(--c) * 2.5); padding: 0.35em 0.6em; border: 1px solid rgba(247, 241, 227, 0.35); border-radius: 0.4em; background: rgba(18, 13, 9, 0.95); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+.bp-plaque-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35em; }
+.bp-plaque-head b { font-size: 1.15em; }
+.bp-plaque-target { font-weight: 700; }
+.bp-order { padding: 0 0.4em; border-radius: 0.3em; border: 1px solid rgba(247, 241, 227, 0.6); font-size: 0.85em; font-weight: 700; }
+.bp-request-top .bp-order { background: var(--gold); border-color: var(--gold); color: #17120d; }
+.bp-request-top .bp-plaque { border-color: var(--gold); }
+.bp-plaque .bp-order-target { background: #a22041; border-color: #a22041; color: #fff; }
+.bp-request-waiting .bp-plaque { border-style: dashed; }
+.bp-request.bp-selected .bp-plaque { outline: 3px solid var(--gold); }
+
+/* ---- 矢印 ---- */
+.bp-arrows { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; pointer-events: none; overflow: visible; }
+.bp-arrows path { fill: none; stroke-linecap: round; }
+.bp-arrow-edge { stroke: rgba(0, 0, 0, 0.55); stroke-width: 6; }
+.bp-arrow-target { stroke: var(--gold); stroke-width: 3; stroke-dasharray: 1 7; }
+.bp-arrow-block { stroke: #8fc1ee; stroke-width: 3; }
+.bp-arrows .bp-arrow-head-target { fill: var(--gold); }
+.bp-arrows .bp-arrow-head-block { fill: #8fc1ee; }
+
+.bp-new { animation: bp-put 0.28s ease-out; }
+@keyframes bp-put {
+  from { opacity: 0; scale: 1.18; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bp-new { animation: none; }
+  .bp-unit-cards, .bp-peek, .bp-rare .bp-peek, .bp-hand-card { transition: none; }
+}

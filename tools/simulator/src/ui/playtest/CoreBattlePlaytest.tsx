@@ -50,6 +50,7 @@ import { GameStatusBar } from "../game/GameStatusBar";
 import { PlayerBoard } from "../game/PlayerBoard";
 import { hasTrumps } from "../game/TrumpPresenter";
 import { StagePanel } from "../game/StagePanel";
+import { TableBoard } from "../table/TableBoard";
 import { MatchSetupScreen } from "./MatchSetupScreen";
 import { DecisionPanel, DecisionPanelDraftState } from "../decision/DecisionPanel";
 import { SetupSelectionPanel } from "../decision/SetupSelectionPanel";
@@ -2129,6 +2130,8 @@ export const CoreBattlePlaytest: React.FC = () => {
 
   const isFontEnlarged = userPreferences.fontScale === "130%" || userPreferences.fontScale === "150%";
   const lockDesktopHeight = Boolean(activeMatch) && !isFontEnlarged;
+  // 卓はデスクトップだけ。狭い画面は、今までどおり一覧の盤面
+  const showsTable = isDesktop && userPreferences.boardStyle !== "list";
 
   return (
     <div
@@ -2485,8 +2488,25 @@ export const CoreBattlePlaytest: React.FC = () => {
               </div>
             )}
 
+            {/* デスクトップの盤面：公式の配置図どおりに並べた卓 */}
+            {showsTable && topViewModel && bottomViewModel && (
+              <TableBoard
+                top={topViewModel}
+                bottom={bottomViewModel}
+                hasTrumpZone={hasTrumpZone}
+                fitsPane={lockDesktopHeight}
+                allPlayersFog={allPlayersFog}
+                requests={stageRequests}
+                waitingRequest={waitingRequestFor(sessionRef.current, bottomPlayerKey)}
+                highlightedRequestId={highlightedRequestId}
+                unitSelectionMarkers={unitSelectionMarkers}
+                battleRelationMap={battleRelationMap}
+                onUnitClick={handleUnitClick}
+              />
+            )}
+
             {/* 上部プレイヤー (Top Player: 対戦相手 / 非操作側) の盤面 (Observation 準拠) */}
-            {topViewModel && gameState?.players?.[topPlayerKey] && (
+            {!showsTable && topViewModel && gameState?.players?.[topPlayerKey] && (
               <PlayerBoard
                 playerKey={topPlayerKey}
                 hasTrumpZone={hasTrumpZone}
@@ -2500,7 +2520,7 @@ export const CoreBattlePlaytest: React.FC = () => {
             )}
 
             {/* 中央 STAGE パネル */}
-            {gameState && (
+            {!showsTable && gameState && (
               <StagePanel
                 requests={stageRequests}
                 highlightedRequestId={highlightedRequestId}
@@ -2511,7 +2531,7 @@ export const CoreBattlePlaytest: React.FC = () => {
             )}
 
             {/* 下部プレイヤー (Bottom Player: 操作側 / 手前) の盤面 (Observation 準拠) */}
-            {bottomViewModel && gameState?.players?.[bottomPlayerKey] && (
+            {!showsTable && bottomViewModel && gameState?.players?.[bottomPlayerKey] && (
               <PlayerBoard
                 playerKey={bottomPlayerKey}
                 hasTrumpZone={hasTrumpZone}
@@ -2731,6 +2751,8 @@ export const CoreBattlePlaytest: React.FC = () => {
         onSelectFontScale={(scale) => updateUserPreferences({ fontScale: scale })}
         onResetFontScale={() => updateUserPreferences({ fontScale: "100%" })}
         graveTopSelectionMode={userPreferences.graveTopSelectionMode}
+        boardStyle={userPreferences.boardStyle}
+        onSelectBoardStyle={isDesktop ? (style) => updateUserPreferences({ boardStyle: style }) : undefined}
         onSelectGraveTopSelectionMode={(mode) => updateUserPreferences({ graveTopSelectionMode: mode })}
       />
 
@@ -2887,6 +2909,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         allowUnimplemented={isPreviewMode}
         initialBundle={replayViewerInitialBundle}
         initialSource={replayViewerInitialSource ?? undefined}
+        showsTable={showsTable}
       />
 
       {/* 8. Scenario Builder モーダル */}

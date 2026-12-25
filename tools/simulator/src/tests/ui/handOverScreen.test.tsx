@@ -6,6 +6,7 @@ import { DebugPanel } from "../../ui/debug/DebugPanel";
 import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
 import { PassAndPlayOverlay } from "../../ui/game/PassAndPlayOverlay";
 import { PlayerBoard } from "../../ui/game/PlayerBoard";
+import { TableBoard } from "../../ui/table/TableBoard";
 import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { cardIds, idsIn } from "../decision/hiddenIdLeak";
 import { openPlaytest, textOf, useStoppedClock } from "../fixtures/extraOpening/playtestScreen";
@@ -42,9 +43,11 @@ describe.each([["パソコン", true], ["スマートフォン", false]] as cons
     const s = await startMatch(isDesktop);
     const seen: string[] = [];
     let cards: string[] = [];
+    // パソコンは卓が1つ、スマートフォンは一覧の盤面が2つ（#740）
+    const boards = () => s.root.findAllByType((isDesktop ? TableBoard : PlayerBoard) as any);
     const check = (where: string) => {
       const text = s.screen();
-      const boards = [PlayerBoard, DecisionPanel, DebugPanel].flatMap((part) => s.root.findAllByType(part as any));
+      const boards = [PlayerBoard, TableBoard, DecisionPanel, DebugPanel].flatMap((part) => s.root.findAllByType(part as any));
       if (boards.length > 0) seen.push(`${where}: 盤面・選択肢・デバッグが残っている`);
       if (idsIn(text, cards).length > 0) seen.push(`${where}: 札の ID ${idsIn(text, cards)}`);
     };
@@ -54,7 +57,7 @@ describe.each([["パソコン", true], ["スマートフォン", false]] as cons
     const { p1, p2 } = s.players();
     cards = [...cardIds(p1), ...cardIds(p2)];
     // 切札のない形式なので、切札の欄は出さない（#752）
-    expect(s.root.findAllByType(PlayerBoard).map((b) => b.props.hasTrumpZone)).toEqual([false, false]);
+    expect(boards().map((b) => b.props.hasTrumpZone)).toEqual(isDesktop ? [false] : [false, false]);
     expect(idsIn(s.screen(), cards).length).toBeGreaterThan(0);
     // デバッグを開いたままでも、渡す間は消える
     await s.call(() => s.root.findByType(MobileHeaderMenu).props.onToggleDebug?.(true));
@@ -69,7 +72,7 @@ describe.each([["パソコン", true], ["スマートフォン", false]] as cons
     await s.press(s.buttons((_id, n) => textOf(n) === "対戦を続ける")[0], "対戦を続ける");
     check("確認を閉じたとき");
     await s.handOver();
-    expect(s.root.findAllByType(PlayerBoard)).toHaveLength(2);
+    expect(boards()).toHaveLength(isDesktop ? 1 : 2);
 
     await s.press(s.buttons((_id, n) => n.props["aria-label"] === "1つ前の判断に戻る")[0], "1つ戻る");
     check("1つ戻したとき");

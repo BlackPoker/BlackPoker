@@ -48,7 +48,7 @@ export const TrumpZone: React.FC<TrumpZoneProps> = ({ playerKey, playerName, tru
 };
 
 /** 読み上げの文。相手の裏切札では「裏切札」だけになる */
-function trumpLabel(trump: TrumpDescription): string {
+export function trumpLabel(trump: TrumpDescription): string {
   return [trump.name, trump.cardText, trump.faceUpName && `表にすると ${trump.faceUpName}`].filter(Boolean).join(" ");
 }
 
@@ -114,7 +114,7 @@ const TrumpCard: React.FC<{
 };
 
 /** 切札の詳細。能力の文と、付いているフォグの文を出す */
-const TrumpDetail: React.FC<{ playerName: string; trump: TrumpDescription; fogs: readonly FogView[]; onClose: () => void }> = ({
+export const TrumpDetail: React.FC<{ playerName: string; trump: TrumpDescription; fogs: readonly FogView[]; onClose: () => void }> = ({
   playerName,
   trump,
   fogs,
