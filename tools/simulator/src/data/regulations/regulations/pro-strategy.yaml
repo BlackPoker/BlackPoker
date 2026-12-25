@@ -2,5 +2,5 @@ id: pro-strategy
 name: プロ + ストラテジー
 formatId: pro
 frameId: strategy
-sourceRulesVersion: 9.1.2
+sourceRulesVersion: 9.2.0
 description: 公式BlackPoker レギュレーション (プロフォーマット + ストラテジーフレーム)
