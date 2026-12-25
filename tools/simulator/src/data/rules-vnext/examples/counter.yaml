@@ -1,7 +1,7 @@
 actions:
   - id: action.counter
     name: カウンター
-    type: magic
+    type: sorcery
 
     request:
       trigger: direct

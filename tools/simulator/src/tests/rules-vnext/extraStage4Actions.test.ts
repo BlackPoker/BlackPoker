@@ -176,7 +176,7 @@ describe.each(KINDS)("%s：兵士起因・直接・即時・クイック、コ�
     expect(session.state.stage.requests).toHaveLength(1);
   });
 
-  it("魔術士がいても、クイック兵士召喚のコスト D はなくならない（減るのは魔法のクイックだけ）", () => {
+  it("魔術士がいても、クイック兵士召喚のコスト D はなくならない（減るのは魔術だけ）", () => {
     const { session, me } = start({ field: ["JJoker"], hand: [`${suit}8`] });
     expect(me.field[0].kind).toBe("魔術士");
     expect(canPlay(session, `action.quickSoldierSummon${suit}`)).toBe(false);

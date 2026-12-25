@@ -91,14 +91,13 @@ components:
     abilities:
       - costModifier:
           filter:
-            actionType: magic
-            timing: quick
+            actionType: sorcery
           remove:
             symbol: D
 
     text:
       summary: Jokerのカードは魔術士として扱う。速攻を持つ。
-      ability: このキャラクターが場にいる間、タイプが「魔法」かつ、タイミングが「クイック」のアクションのコストDを無しとする。
+      ability: このキャラクターが場にいる間、タイプが「魔術」の自分のアクションのコストDを無しとする。
 
   - id: character.armedSoldier
     name: 装備兵

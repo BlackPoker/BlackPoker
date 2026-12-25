@@ -55,7 +55,7 @@ describe("公式の YAML との一致", () => {
       Object.assign(act(o.act, "up"), { actType: "召喚", actTrigger: "誘発", actSpeed: "即時", actTime: "メイン", actCost: "DD" });
     });
     expect(lines).toEqual([
-      "action.up の タイプ: 公式=召喚 / シミュレーター=magic",
+      "action.up の タイプ: 公式=召喚 / シミュレーター=sorcery",
       "action.up の きっかけ: 公式=誘発 / シミュレーター=direct",
       "action.up の スピード: 公式=即時 / シミュレーター=normal",
       "action.up の タイミング: 公式=メイン / シミュレーター=quick",

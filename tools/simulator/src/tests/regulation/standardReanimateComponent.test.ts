@@ -577,7 +577,7 @@ describe("Official Standard Post-Acceptance Bugfix: Reanimate Component Re-evalu
   // Group 4: Reanimated Magician Ability Integration & Normal Summon Comparison
   // =========================================================================
   describe("Group 4: Magician Ability Integration & Normal Summon Comparison", () => {
-    it("Test 4.1: Reanimated Magician on field actively removes Cost D from Quick Magic via ActionCostEvaluator", () => {
+    it("Test 4.1: Reanimated Magician on field actively removes Cost D from Sorcery via ActionCostEvaluator", () => {
       const jokerCard = { id: "JOKER-0", suit: "J", rank: "Joker", value: 0 };
       const targetCard = { id: "c-tgt", suit: "C", rank: "5", value: 5 };
 
@@ -617,16 +617,16 @@ describe("Official Standard Post-Acceptance Bugfix: Reanimate Component Re-evalu
       const magicianUnit = session.state.players.p1.field.find((u: any) => u.componentId === "character.magician");
       expect(magicianUnit).toBeDefined();
 
-      // Evaluate Cost for a Quick Magic action (e.g. synthetic quick magic with Cost B, D)
-      const quickMagicAction: any = {
-        id: "action.testQuickMagic",
-        type: "magic",
+      // Evaluate Cost for a Sorcery action (e.g. synthetic sorcery with Cost B, D)
+      const sorceryAction: any = {
+        id: "action.testSorcery",
+        type: "sorcery",
         request: { timing: "quick" },
         cost: "BD",
       };
 
       const effectiveCosts = actionCostEvaluator.resolveEffectiveCostSymbols(
-        quickMagicAction,
+        sorceryAction,
         session.state,
         "p1",
         fullRulePackage.components
@@ -667,15 +667,15 @@ describe("Official Standard Post-Acceptance Bugfix: Reanimate Component Re-evalu
         },
       };
 
-      const quickMagicAction: any = {
-        id: "action.testQuickMagic",
-        type: "magic",
+      const sorceryAction: any = {
+        id: "action.testSorcery",
+        type: "sorcery",
         request: { timing: "quick" },
         cost: "BLD",
       };
 
-      const costA = actionCostEvaluator.resolveEffectiveCostSymbols(quickMagicAction, stateA, "p1", fullRulePackage.components);
-      const costB = actionCostEvaluator.resolveEffectiveCostSymbols(quickMagicAction, stateB, "p1", fullRulePackage.components);
+      const costA = actionCostEvaluator.resolveEffectiveCostSymbols(sorceryAction, stateA, "p1", fullRulePackage.components);
+      const costB = actionCostEvaluator.resolveEffectiveCostSymbols(sorceryAction, stateB, "p1", fullRulePackage.components);
 
       expect(costA).toEqual(["B", "L"]);
       expect(costB).toEqual(costA);
@@ -1002,16 +1002,16 @@ describe("Official Standard Post-Acceptance Bugfix: Reanimate Component Re-evalu
       expect(sessionB.state.players.p1.hand).toHaveLength(0);
       expect(sessionB.state.stage.requests).toHaveLength(0);
 
-      // 4. Replay 後の Reanimated Magician 能力（Quick Magic の Cost D 除去）の検証
-      const quickMagicAction: any = {
-        id: "action.testQuickMagic",
-        type: "magic",
+      // 4. Replay 後の Reanimated Magician 能力（Sorcery の Cost D 除去）の検証
+      const sorceryAction: any = {
+        id: "action.testSorcery",
+        type: "sorcery",
         request: { timing: "quick" },
         cost: "BD",
       };
 
       const effectiveCosts = actionCostEvaluator.resolveEffectiveCostSymbols(
-        quickMagicAction,
+        sorceryAction,
         sessionB.state,
         "p1",
         fullRulePackage.components

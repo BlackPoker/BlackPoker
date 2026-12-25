@@ -23,10 +23,10 @@
         "name": { "type": "string", "description": "画面に出る名前。" },
         "ruby": { "type": "string", "x-unread": true, "description": "読みがな。" },
         "type": {
-          "enum": ["basic", "summon", "magic", "triggered", "packOperation", "rareCardOperation", "trumpOperation", "soldierOrigin"],
-          "enumDescriptions": ["基本", "召喚", "魔法", "誘発魔法", "パック操作", "レアカード操作", "切札操作", "兵士起因"],
+          "enum": ["basic", "summon", "magic", "sorcery", "triggered", "packOperation", "rareCardOperation", "trumpOperation", "soldierOrigin"],
+          "enumDescriptions": ["基本", "召喚", "魔法", "魔術", "誘発魔法", "パック操作", "レアカード操作", "切札操作", "兵士起因"],
           "description": "アクションの種類。",
-          "x-notes": ["`triggered` にすると、`request.trigger` が何でも誘発として扱い、プレイヤーは選べない。", "魔術士の能力（コスト D をなくす）は、ここが `magic` のアクションにだけ効く。"]
+          "x-notes": ["`triggered` にすると、`request.trigger` が何でも誘発として扱い、プレイヤーは選べない。", "魔術士の能力（自分のコスト D をなくす）は、ここが `sorcery` のアクションにだけ効く。"]
         },
         "uncounterable": { "type": "boolean", "x-omit": "カウンターの対象になる", "description": "`true` なら、カウンターの対象にならない。" },
         "request": { "$ref": "#/definitions/request", "description": "リクエストのしかた。" },
@@ -653,7 +653,7 @@
               "x-omit": "全部のアクション",
               "description": "対象のアクション。",
               "properties": {
-                "actionType": { "enum": ["basic", "summon", "magic", "triggered", "packOperation", "rareCardOperation", "trumpOperation", "soldierOrigin"], "description": "アクションの種類。" },
+                "actionType": { "enum": ["basic", "summon", "magic", "sorcery", "triggered", "packOperation", "rareCardOperation", "trumpOperation", "soldierOrigin"], "description": "アクションの種類。" },
                 "timing": { "enum": ["main", "quick", "block", "damageJudge"], "description": "タイミング。" }
               }
             },

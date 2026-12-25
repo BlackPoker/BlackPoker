@@ -1,7 +1,7 @@
 actions:
   - id: action.down
     name: ダウン
-    type: magic
+    type: sorcery
 
     request:
       trigger: direct

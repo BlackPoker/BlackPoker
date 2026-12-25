@@ -138,7 +138,7 @@ describe("プリセットの兵士として Joker が出たとき (#705)", () =>
     const { seat, state } = single!;
     const opponentSeat = seat === "p1" ? "p2" : "p1";
 
-    // 魔力増加: 魔法・クイックのコスト D を無しとする
+    // 魔力増加: タイプが「魔術」の自分のアクションのコスト D を無しとする (#711)
     expect(up.cost).toBe("D");
     expect(costEvaluator.resolveEffectiveCost(up, state, seat, rulePackage.components)).toBe("");
     expect(costEvaluator.resolveEffectiveCost(up, state, opponentSeat, rulePackage.components)).toBe("D");
