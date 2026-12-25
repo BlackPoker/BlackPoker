@@ -102,7 +102,7 @@ describe("Official Regulation Phase 3.0-A - Standard + Pack Foundation & Fixture
     expect(reg.name).toBe("スタンダード + パック");
     expect(reg.formatId).toBe("standard");
     expect(reg.frameId).toBe("pack");
-    expect(reg.sourceRulesVersion).toBe("9.1.2");
+    expect(reg.sourceRulesVersion).toBe("9.2.0");
 
     const frame = await getFrame("pack");
     expect(frame).toBeDefined();

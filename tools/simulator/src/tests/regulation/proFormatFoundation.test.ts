@@ -130,7 +130,7 @@ describe("Pro Format Foundation & pro-rarePack Regulation Tests [BP-SIM-REG-5.0-
       expect(reg.name).toBe("プロ + レアパック");
       expect(reg.formatId).toBe("pro");
       expect(reg.frameId).toBe("rarePack");
-      expect(reg.sourceRulesVersion).toBe("9.1.2");
+      expect(reg.sourceRulesVersion).toBe("9.2.0");
     });
 
     it("Section 10 & 16: RegulationValidator validates pro-rarePack as legal, recommended, and simulatorImplemented", () => {

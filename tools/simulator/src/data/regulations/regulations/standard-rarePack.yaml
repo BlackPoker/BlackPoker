@@ -2,5 +2,5 @@ id: standard-rarePack
 name: スタンダード + レアパック
 formatId: standard
 frameId: rarePack
-sourceRulesVersion: 9.1.2
+sourceRulesVersion: 9.2.0
 description: 公式BlackPoker レギュレーション (スタンダードフォーマット + レアパックフレーム)

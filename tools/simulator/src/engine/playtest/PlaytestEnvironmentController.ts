@@ -592,7 +592,7 @@ export function startMatchAttempt(request: MatchStartRequest): MatchStartOutcome
       });
 
       logs.push({ message: `[START] ${regulation.name} (公式対戦) を開始しました (Seed: ${seed})`, level: "info", state: outcome.state });
-      logs.push({ message: `[REGULATION] ${regulation.id} (Rules 9.1.2)`, level: "info", state: outcome.state });
+      logs.push({ message: `[REGULATION] ${regulation.id} (Rules ${regulation.sourceRulesVersion})`, level: "info", state: outcome.state });
       traces.push({ category: "MATCH_SETUP", message: `公式対戦開始 (Seed: ${seed})`, state: outcome.state });
 
       const firstPlayerName = outcome.firstPlayer === "p1" ? "Player A" : "Player B";

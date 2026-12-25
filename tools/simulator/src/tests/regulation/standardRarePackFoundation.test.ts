@@ -58,7 +58,7 @@ describe("Official Regulation Phase 4.0-A - Standard + Rare Pack Foundation & Se
     expect(reg.name).toBe("スタンダード + レアパック");
     expect(reg.formatId).toBe("standard");
     expect(reg.frameId).toBe("rarePack");
-    expect(reg.sourceRulesVersion).toBe("9.1.2");
+    expect(reg.sourceRulesVersion).toBe("9.2.0");
   });
 
   // C. RegulationValidator contract: ruleLegal=true, recommended=true, simulatorImplemented=true
