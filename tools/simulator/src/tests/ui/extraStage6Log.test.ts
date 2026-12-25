@@ -147,16 +147,31 @@ describe("対象を失ったリクエストには、失う直前の対象の名�
     expect(lostTarget(log)).toBe(`${names.foe} の 要塞 ♣9`);
   });
 
+  // 今のアクションでは、裏切札が墓地へ移る場面はない。増えても名前が出ないように、命令を直接動かして見る
   it("裏切札になってから墓地へ：札の名前を書かない（墓地で相手に見えるのは、一番上だけ）", () => {
+    const { session, log, names, me, foe, foeKey } = start({ field: ["-S5"], hand: ["S9", "SQ", "H2"] }, { trumps: ["C9"] });
+    const [{ unitId }] = foe.trumps;
+    play(session, me, "action.trumpDestroy", ["S9"], unitId);
+    act(session, { action: "action.close", target: unitId });
+    for (let i = 0; i < 4 && foe.trumps[0].face === "up"; i++) pass(session);
+    expect([foe.trumps[0].face, session.state.stage.requests.length]).toEqual(["down", 1]);
+    pass(session); // 名前は、最後に答えた時の盤面から取る
+    session.registry.execute("moveMatchingTrumpsToGrave", { card: { suit: "club", rank: "9" } }, { state: session.state, playerKey: foeKey as any, components: extraRules.components, actions: extraRules.actions, logRecorder: session.logRecorder });
+    passAll(session);
+    expect(foe.trumps).toEqual([]);
+    expect(lostTarget(log)).toBe(`${names.foe} の 裏切札`);
+  });
+
+  it("リセットの♣8は、表のまま墓地へ移るので、札の名前を書く", () => {
     const { session, log, names, me, foe, myKey } = start({ field: ["-S5"], hand: ["S9", "H2", "H3"] }, { trumps: ["C8"], field: ["C4"] });
     act(session, { action: "action.trumpDestroy", target: foe.trumps[0].unitId });
     pass(session);
     act(session, { action: "action.reset" });
-    settle(session, (q) => (q.source.type === "EFFECT_RESOLUTION" ? q.patterns.length - 1 : 0)); // 手札を2枚捨てて、♣8 を裏切札のまま墓地へ
+    settle(session, (q) => (q.source.type === "EFFECT_RESOLUTION" ? q.patterns.length - 1 : 0)); // 手札を2枚捨てる
     passAll(session);
     expect([me.hand.length, foe.trumps.length]).toEqual([0, 0]);
-    expect(lostTarget(log)).toBe(`${names.foe} の 裏切札`);
-    expect(lines(log[myKey], "切札")).toEqual([`[切札] ${names.foe} の リセット ♣8 が裏になりました`, `[切札] ${names.foe} の 裏切札 が墓地へ送られました`]);
+    expect(lostTarget(log)).toBe(`${names.foe} の リセット ♣8`);
+    expect(lines(log[myKey], "切札")).toEqual([`[切札] ${names.foe} の リセット ♣8 が墓地へ送られました`]);
   });
 
   it("裏切札になって、まだ置いてある：持ち主が見る記録にも、札の名前を書かない", () => {
