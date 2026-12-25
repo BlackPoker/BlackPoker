@@ -409,7 +409,7 @@ describe("クイック防壁設置：手札からカード1枚を、防壁とし
     expect(canPlay(session, "action.quickSetBulwark")).toBe(false);
   });
 
-  it("魔術士がいても、コストの D は減らない（減るのは魔法のクイックだけで、クイック防壁設置は召喚）", () => {
+  it("魔術士がいても、コストの D は減らない（減るのは魔術だけで、クイック防壁設置は召喚）", () => {
     const { session, me } = board({ trumps: ["DA", "D5"], field: ["JJoker"], hand: ["H7", "H8"] });
     expect(me.field[0].kind).toBe("魔術士");
     act(session, { action: "action.quickSetBulwark" });

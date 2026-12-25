@@ -108,6 +108,7 @@ const TYPE_LABEL: Record<string, string> = {
   basic: "基本",
   summon: "召喚",
   magic: "魔法",
+  sorcery: "魔術",
   trumpOperation: "切札操作",
   soldierOrigin: "兵士起因",
   triggered: "誘発魔法",

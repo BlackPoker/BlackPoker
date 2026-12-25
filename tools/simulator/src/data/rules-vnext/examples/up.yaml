@@ -1,7 +1,7 @@
 actions:
   - id: action.up
     name: アップ
-    type: magic
+    type: sorcery
 
     request:
       trigger: direct

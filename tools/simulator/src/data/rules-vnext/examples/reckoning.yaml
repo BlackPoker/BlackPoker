@@ -22,7 +22,7 @@ actions:
   - id: action.reckoning
     name: 相殺
     ruby: そうさい
-    type: magic
+    type: sorcery
 
     request:
       trigger: direct

@@ -784,7 +784,7 @@ actList:
       actName: 相殺
       ruby: そうさい
       actId: reckoning
-      actType: 魔法
+      actType: 魔術
       actTrigger: 直接
       actSpeed: 即時
       actTime: クイック
@@ -799,6 +799,7 @@ actList:
       devNote: |-
         v9.0: 効果の条件を緩和し、使いやすく修正。
         v9.2: 共通ルール「リクエストを無効にする」に合わせ、効果の書き方をそろえた。
+        v9.2: 魔術士の能力の対象だと分かるよう、タイプを「魔法」から「魔術」に変更。使い方と効果は変わらない。
 
   - type: 切札♢5 喪失
     acts:

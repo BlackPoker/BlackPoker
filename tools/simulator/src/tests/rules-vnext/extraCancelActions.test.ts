@@ -76,9 +76,9 @@ describe("公式の文と定義", () => {
     expect(mine.actions).toEqual(actions.map((a) => `action.${a}`));
   });
 
-  it("相殺・休戦・悪あがきは魔法・即時・クイック、カウンター策士召喚は召喚・通常・クイック", () => {
+  it("相殺は魔術・即時・クイック、休戦・悪あがきは魔法・即時・クイック、カウンター策士召喚は召喚・通常・クイック", () => {
     const of = (id: string) => { const a = definition(id); return [a.type, a.request.trigger, a.request.speed, a.request.timing, a.cost]; };
-    expect(of("reckoning")).toEqual(["magic", "direct", "immediate", "quick", "D"]);
+    expect(of("reckoning")).toEqual(["sorcery", "direct", "immediate", "quick", "D"]);
     expect(of("retreat")).toEqual(["magic", "direct", "immediate", "quick", undefined]);
     expect(of("lastDitch")).toEqual(["magic", "direct", "immediate", "quick", undefined]);
     expect(of("counterSummonStrategist")).toEqual(["summon", "direct", "normal", "quick", "D"]);

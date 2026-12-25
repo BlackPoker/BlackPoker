@@ -86,7 +86,7 @@ describe("クイックオープンとメインオープン：自分の裏切札�
 });
 
 describe("種類は「切札操作」。魔術士がいても、クローズの D とクイックオープンの DD は消えない", () => {
-  it("魔術士がいる：カウンターなどの魔法の D はなくなり、切札操作のコストは残る", () => {
+  it("魔術士がいる：カウンターなどの魔術の D はなくなり、切札操作のコストは残る", () => {
     const { session, me } = setup({ me: ["SA", "-C9"] }, ["DQ", "H2", "H3", "HA"]);
     clearField(me);
     const joker = me.life.concat(me.hand).find((c: any) => String(c.rank) === "Joker") ?? me.rareCards[0];

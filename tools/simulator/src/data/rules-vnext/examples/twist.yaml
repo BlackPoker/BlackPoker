@@ -1,7 +1,7 @@
 actions:
   - id: action.twist
     name: ツイスト
-    type: magic
+    type: sorcery
     request:
       trigger: direct
       speed: normal
