@@ -327,6 +327,19 @@ describe("共有 URL と、再生", () => {
     await s.call(() => viewer.findAll((n) => n.type === "button" && textOf(n) === "Player A 視点")[0].props.onClick());
     await goTo(last.props.max);
     expect(inViewer()).toEqual(live);
+    // 再生の卓にも、対戦の卓と同じ中身を渡している。札を置き直すのは視点を替えたときだけで、手を進めただけでは置き直さない（#740）
+    const drawn = (board: any) => ["top", "bottom", "hasTrumpZone", "allPlayersFog", "requests", "waitingRequest", "battleRelationMap"].map((name) => [name, board.props[name]]);
+    const { top, bottom } = boards[0].props;
+    const seeAs = (name: string) => s.call(() => viewer.findAll((n) => n.type === "button" && textOf(n) === `${name} 視点`)[0].props.onClick());
+    await seeAs(bottom.name);
+    const replayed = viewer.findByType(TableBoard);
+    expect(drawn(replayed)).toEqual(drawn(boards[0]));
+    await goTo(1);
+    await goTo(last.props.max);
+    expect(viewer.findByType(TableBoard) === replayed).toBe(true);
+    await seeAs(top.name);
+    expect(viewer.findByType(TableBoard) === replayed).toBe(false);
+    expect(viewer.findByType(TableBoard).props.bottom.name).toBe(top.name);
     // 誘発したものの処理を待っているリクエストを、対戦の画面と再生の画面の両方で、ステージの部品に渡している（中身は waitingRequest.test.tsx）
     expect([...s.root.findAllByType(TableBoard), ...viewer.findAllByType(StagePanel)].map((n) => "waitingRequest" in n.props)).toEqual([true, true]);
     // 見た目を一覧にしても、対戦の画面から同じものを渡している（スマートフォンも、この一覧）
