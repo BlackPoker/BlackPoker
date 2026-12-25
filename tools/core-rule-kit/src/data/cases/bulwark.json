@@ -2,7 +2,7 @@
   "id": "bulwark",
   "title": "防壁を置く",
   "category": "即時",
-  "goal": "ステージが空のまま、手札のカードが防壁になる過程を追います。",
+  "goal": "Aが手札の1枚を、防壁として出します。ステージに置かず、すぐに出る所を見てください。",
   "setup": "Aのターン。このターンの防壁設置は初回で、手札と十分なライフがあります。Aの場には一般兵♠5と防壁、Bの場には一般兵♥3と防壁があります。",
   "note": "防壁の具体的な並べ方は公式ルールの「防壁の置き方」を参照してください。",
   "related": ["soldier"],
@@ -14,12 +14,12 @@
   "table": {
     "life": { "A": 8, "B": 7 },
     "cards": {
-      "a-soldier": { "owner": "A", "kind": "兵士", "face": "♠5", "at": "チャージ", "slot": 0 },
+      "a-soldier": { "owner": "A", "kind": "兵士", "face": "♠5", "at": "チャージ", "slot": 2 },
       "a-wall": { "owner": "A", "kind": "防壁", "at": "チャージ", "slot": 2 },
       "new-wall": { "owner": "A", "kind": "防壁", "face": "♣9", "at": "手札", "slot": 1 },
       "damage": { "owner": "A", "face": "♥8", "at": "ライフ" },
-      "b-wall": { "owner": "B", "kind": "防壁", "at": "チャージ", "slot": 1 },
-      "b-soldier": { "owner": "B", "kind": "兵士", "face": "♥3", "at": "チャージ", "slot": 2 }
+      "b-wall": { "owner": "B", "kind": "防壁", "at": "チャージ", "slot": 0 },
+      "b-soldier": { "owner": "B", "kind": "兵士", "face": "♥3", "at": "チャージ", "slot": 0 }
     }
   },
   "steps": [

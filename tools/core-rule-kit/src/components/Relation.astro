@@ -1,0 +1,79 @@
+---
+import { base, core } from "../lib/catalog";
+/** 3つの札と、ルールシステムの関係。公式ルールの「フォーカス」「パス」「コアフロー」に合わせる。置き場所は、動く図（KitBoard）と同じ。 */
+interface Props { /** 同じ動きを見せる、動く図のまとまりの番号 */ part: number }
+const kit = base + "kit/";
+const spots = { B: [25, 28], system: [80, 88], A: [25, 133], turn: [25, 178] } as const;
+const views = [
+  { title: "いつ行く？", answer: "フォーカスの人まで、1周したとき。", text: "AもBもパスすると、次はまたA。フォーカスがAなので、これで1周です。チャンスは、Aではなく、ルールシステムへ。",
+    alt: "Bの前にあったチャンスの札が、マットの左端のルールシステムへ動く。フォーカスの矢印はAを指している。", chance: "system", from: "B", arrow: "M50 38 Q66 42 72 60", marked: "focus" },
+  { title: "行っている間は？", answer: "ルールシステムが、1件だけ実行する。", text: "この間は、AもBもリクエストできません。実行（解決）するのは、ステージの一番上の1件です。",
+    alt: "チャンスの札がルールシステムの上にあり、ステージのリクエストが実行される。", chance: "system", marked: "stage" },
+  { title: "誰に戻る？", answer: "ターンを持つ人。", text: "解決したら、チャンスは、今ターンを持つ人に戻ります。フォーカスも、その人に向けます。",
+    alt: "チャンスの札が、ルールシステムから、ターンの札があるAの前へ戻る。", chance: "A", from: "system", arrow: "M72 115 Q68 130 53 133", marked: "turn" },
+] as const;
+---
+<section id="relation">
+  <h2>3つの札と、ルールシステムの関係</h2>
+  <p>ルールシステムは、人ではなく、リクエストを実行する係です。<strong>ルールシステムへ行く札は、チャンス（今、動ける人の札）だけです。</strong>いつ行くかはフォーカス、誰に戻るかはターンの札で分かります。</p>
+  <ol class="views">{views.map(({ title, answer, text, alt, chance, marked, ...way }, i) => <li>
+    <svg viewBox="0 0 200 206" role="img" aria-label={alt}>
+      <rect width="200" height="206" rx="6" fill="#dce2da" />
+      <path d="M52 0H194a6 6 0 0 1 6 6V62H52zM52 114H200V200a6 6 0 0 1-6 6H52z" fill="#edf1e9" />
+      <rect x="52" y="66" width="148" height="44" fill="#fff" /><path d="M108 88H190m-6-4 6 4-6 4" class="line" />
+      <g class:list={["name", chance === "system" && "on"]}><rect x="84" y="42" width="98" height="20" rx="4" /><path d="M89 62h12l-6 7z" /><text x="133" y="56.5">ルールシステム</text></g>
+      <text x="148" y="123" class="stage">ステージ</text>
+      <g class="who b"><circle cx="180" cy="22" r="14" /><text x="180" y="28">B</text></g>
+      <g class:list={["who", "a", i === 2 && "on"]}><circle cx="78" cy="178" r="14" /><text x="78" y="184">A</text></g>
+      {i === 0 && <g class="pass"><path d="M160 22l-8-5v10z" class="b" /><path d="M98 178l8-5v10z" class="a" /><rect x="116" y="11" width="37" height="22" rx="8" /><text x="134.5" y="26.5">パス</text><rect x="105" y="167" width="37" height="22" rx="8" /><text x="123.5" y="182.5">パス</text></g>}
+      {i < 2 && <g class:list={["ask", marked === "stage" && "on"]}><rect x="117" y="69" width="62" height="38" rx="4" /><text x="148" y="85">Aの</text><text x="148" y="99">リクエスト</text></g>}
+      <g class:list={["piece", marked === "focus" && "on"]}><rect x="3" y="66" width="44" height="44" rx="3" /><path d="M9.371 0 18.742 17.791H13.637V35.278H5.105V17.791H0z" transform="translate(32 97) rotate(180) scale(.75)" /><text x="25" y="106" textLength="39" lengthAdjust="spacingAndGlyphs">フォーカス</text></g>
+      <g class:list={["piece", marked === "turn" && "on"]} transform={`translate(${spots.turn})`}><rect x="-22" y="-20" width="44" height="40" rx="3" /><image href={kit + "rally-the-troops.svg"} x="-13" y="-18" width="26" height="26" transform="rotate(90)" /><text y="16.5" transform="rotate(90)">ターン</text></g>
+      {"from" in way && <rect class="ghost" x={spots[way.from][0] - 22} y={spots[way.from][1] - 22} width="44" height="44" rx="3" />}
+      <g class="piece on" transform={`translate(${spots[chance]})`}><rect x="-22" y="-22" width="44" height="44" rx="3" /><image href={kit + "catch.svg"} x="-14" y="-19" width="28" height="28" transform="rotate(90)" /><text y="18" transform="rotate(90)">チャンス</text></g>
+      {"arrow" in way && <><path class="go" d={way.arrow} /><path class="tip" d="M0 0-7-13 7-13z" transform={i ? "translate(49 134) rotate(97)" : "translate(75 65) rotate(-16)"} /></>}
+    </svg>
+    <div><h3>{title}</h3><p><strong>{answer}</strong></p><p>{text}</p></div>
+  </li>)}</ol>
+  <p>自分でリクエストすると、フォーカスは、その人に移ります。Bが割り込むと、Bから1周を数え直します。誘発（自動で出るリクエスト）があれば、それが解決されるかステージに積まれた後に、チャンスが戻ります。くわしくは、<a href={core + "#coreflowsec"}>公式ルールのコアフロー</a>にあります。</p>
+  <p><button data-replay={Astro.props.part} hidden>▶ この動きを、上の図で見る</button></p>
+</section>
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-replay]")) {
+    button.hidden = false;
+    button.onclick = () => document.querySelectorAll<HTMLButtonElement>("case-player [data-at]")[Number(button.dataset.replay)].click();
+  }
+</script>
+<style>
+  section { margin-top: 2.5rem; scroll-margin-top: 1rem; }
+  section > p { max-width: 60ch; }
+  .views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; max-width: 60rem; margin: 1rem 0; padding: 0; list-style: none; }
+  .views li { counter-increment: view; }
+  .views svg { display: block; width: 100%; max-width: 260px; height: auto; }
+  h3 { margin: .5rem 0 .2rem; font-size: 1.05rem; }
+  h3::before { content: counter(view); display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; margin-right: .4em; border-radius: 50%; background: #31483c; color: #fff; font-size: .9em; }
+  .views p { margin: .2rem 0; line-height: 1.6; }
+  /* 狭い画面では、図を左、文を右に置く。 */
+  @media (max-width: 700px) {
+    .views { grid-template-columns: minmax(0, 1fr); gap: .9rem; }
+    .views li { display: grid; grid-template-columns: minmax(0, 48%) minmax(0, 1fr); gap: .7rem; align-items: center; }
+    h3 { margin-top: 0; }
+    .views p { font-size: .95rem; line-height: 1.5; }
+  }
+  text { font-size: 11px; font-weight: bold; text-anchor: middle; fill: #151515; }
+  .line { fill: none; stroke: #8b9a8e; }
+  .name rect { fill: #69736b; } .name text { font-size: 12.5px; fill: #fff; }
+  .name path { fill: #69736b; } .name.on path { fill: #2b302b; } .stage { fill: #55645a; }
+  .name.on rect { fill: #2b302b; stroke: #d98200; stroke-width: 3; }
+  .who { opacity: .5; } .who.on { opacity: 1; } .who.on circle { stroke: #d98200; stroke-width: 3; }
+  .a circle { fill: #1c6b48; } .b circle { fill: #46438c; } .who text { font-size: 17px; fill: #fff; }
+  .ask rect { fill: #fff; stroke: #1c6b48; stroke-width: 1.5; stroke-dasharray: 4 3; } .ask text { fill: #1c6b48; }
+  .ask.on rect { fill: #ffd968; stroke: #d98200; stroke-width: 3; stroke-dasharray: none; }
+  /* その図で見る札だけを、はっきり見せる。 */
+  .piece { opacity: .4; } .piece.on { opacity: 1; }
+  .piece rect { fill: #fff; stroke: #8b9a8e; } .piece.on rect { stroke: #d98200; stroke-width: 3; }
+  .piece text { font-size: 9.5px; }
+  .pass rect { fill: #fff; stroke: #46438c; stroke-width: 1.5; } .pass rect:last-of-type { stroke: #1c6b48; } .pass .a { fill: #1c6b48; } .pass .b { fill: #46438c; } .pass text { font-size: 12.5px; }
+  .ghost { fill: #ffffff80; stroke: #a8560a; stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .go { fill: none; stroke: #a8560a; stroke-width: 5; } .tip { fill: #a8560a; }
+</style>

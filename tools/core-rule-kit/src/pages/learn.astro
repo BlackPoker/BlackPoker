@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { base, core, casePath } from "../lib/catalog";
+import { rich } from "../lib/rich";
 const lessons = [
   [
     "ターンとチャンス",
@@ -18,7 +19,7 @@ const lessons = [
   ],
   [
     "ステージと解決",
-    "追加 → パスの巡回 → 最上段を1件解決",
+    "追加 → パスの巡回 → 一番上を1件解決",
     "ステージには通常のリクエストを積みます。全員パスで最後に追加したものから1件を解決します。",
     "coreflowsec",
     "counter",
@@ -40,7 +41,7 @@ const lessons = [
   [
     "コアフロー",
     "行動選択 → リクエストまたはパス → 次の行動選択",
-    "ステージが空のときはパスできないので、行動を終えるときはエンドをリクエストします。各処理の後に勝敗や誘発を確認します。図は流れの抜粋です。誘発チェック内の順序は公式ルールのフロー図で確認できます。",
+    "ステージが空のときはパスできないので、行動を終えるときはエンドをリクエストします。各処理の後に勝敗や誘発を確認します。上の1行は、流れの抜粋です。誘発チェック内の順序は公式ルールのフロー図で確認できます。",
     "coreflowsec",
     "attack",
   ],
@@ -53,13 +54,14 @@ const lessons = [
       <section>
         <>
           <h2>{title}</h2>
-          <p class="flow">{flow}</p>
+          <p class="flow" set:html={rich(flow)} />
           <p>{body}</p>
           <div class="links">
             <>
               <a href={core + "#" + anchor}>公式ルールの該当箇所 ↗</a>
               <a href={casePath(id)}>ケースで確かめる →</a>
-              {title === "ステージと解決" && <a href={base + "quick-start/#without-kit"}>キットがないときの置き方 →</a>}
+              {title === "ターンとチャンス" && <a href={base + "quick-start/#relation"}>3つの札と、ルールシステムの関係 →</a>}
+              {title === "ステージと解決" && <><a href={base + "retrace/"}>混乱したとき →</a><a href={base + "quick-start/#without-kit"}>キットがないときの置き方 →</a></>}
             </>
           </div>
         </>
