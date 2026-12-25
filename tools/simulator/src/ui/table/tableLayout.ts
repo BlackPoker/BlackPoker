@@ -20,7 +20,9 @@ export const TRUMP_STEP = CARD_HEIGHT - 1;
 
 /** 傾けて置くパックと、その下から直角に出るレアカード。左と上は、回す前の札の場所 */
 export const PACK = { left: 0.6, top: 0.12, angle: 45 };
-export const RARE = { left: 1.076, top: 0.596, angle: -45 };
+/** レアカードは、隠れる側の端がパックの外側の端に重なるまで差し込む。見えるのは、札の高さと幅の差の分 */
+const RARE_SHIFT = ((CARD_HEIGHT - 1) / 2) * Math.SQRT1_2;
+export const RARE = { left: PACK.left + RARE_SHIFT, top: PACK.top + RARE_SHIFT, angle: -45 };
 
 /** 重ねた札を、1枚ごとにずらす長さ。後ろの札の、角の数字とマークが見える */
 export function stackStep(cardCount: number): number {

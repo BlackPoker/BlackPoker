@@ -15,6 +15,7 @@ import { hasTrumps } from "../game/TrumpPresenter";
 import { GameStatusBar } from "../game/GameStatusBar";
 import { stageRequestsFor, waitingRequestFor } from "../../engine/session/playtest/waitingRequest";
 import { StagePanel } from "../game/StagePanel";
+import { TableBoard } from "../table/TableBoard";
 import { BattleRelationPresenter } from "../game/BattleRelationPresenter";
 import {
   parseDiagnosticJson,
@@ -125,6 +126,8 @@ export interface ReplayViewerModalProps {
   readonly allowUnimplemented?: boolean;
   readonly initialBundle?: unknown;
   readonly initialSource?: ReplayViewerSource;
+  /** 盤面を、対戦画面と同じ卓で見せるか。省くと一覧 */
+  readonly showsTable?: boolean;
 }
 
 export interface ViewerReconState {
@@ -178,6 +181,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
   allowUnimplemented,
   initialBundle,
   initialSource,
+  showsTable = false,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const contentScrollRef = useRef<HTMLDivElement | null>(null);
@@ -520,7 +524,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
       aria-label="Replay Viewer"
       className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-zinc-950/70 backdrop-blur-sm"
     >
-      <div className="relative w-full max-w-4xl h-[95dvh] lg:h-auto lg:max-h-[95vh] flex flex-col bg-white rounded-xl shadow-2xl border border-zinc-200 overflow-hidden font-sans">
+      <div className={`relative w-full h-[95dvh] ${showsTable ? "max-w-[1480px]" : "max-w-4xl lg:h-auto lg:max-h-[95vh]"} flex flex-col bg-white rounded-xl shadow-2xl border border-zinc-200 overflow-hidden font-sans`}>
         {/* ヘッダー */}
         <div className="flex items-center justify-between px-3 py-2 bg-zinc-900 text-white border-b border-zinc-800 shrink-0">
           <div className="flex items-center gap-2 sm:gap-3">
@@ -580,9 +584,11 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
           </div>
         </div>
 
+        {/* 卓は縦に長いので、操作を右の列に置いて、盤面の高さを空ける */}
+        <div className={showsTable ? "flex-1 min-h-0 flex flex-row-reverse" : "contents"}>
         {/* コントロールバー */}
         {plan && (
-          <div className="bg-zinc-50 border-b border-zinc-200 p-2 sm:p-3 shrink-0 flex flex-col gap-2">
+          <div className={`bg-zinc-50 border-zinc-200 p-2 sm:p-3 shrink-0 flex flex-col gap-2 ${showsTable ? "w-72 border-l overflow-y-auto" : "border-b"}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               {/* ナビゲーションボタン群 */}
               <div className="flex items-center gap-1 sm:gap-1.5">
@@ -638,7 +644,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
               </div>
 
               {/* 現在位置インジケータ */}
-              <div className="flex items-center gap-3">
+              <div className={`flex items-center gap-3 ${showsTable ? "flex-wrap" : ""}`}>
                 <div className="text-xs font-mono font-bold text-zinc-800">
                   Decision <span className="text-sm text-zinc-950">{currentIndex}</span> / {totalDecisions}
                   {currentIndex === 0 && <span className="text-zinc-500 font-normal ml-1">(初期状態)</span>}
@@ -728,7 +734,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
           onScroll={(e) => {
             lastScrollTopRef.current = e.currentTarget.scrollTop;
           }}
-          className="flex-1 overflow-y-auto p-2 sm:p-4 flex flex-col gap-3"
+          className={`flex-1 overflow-y-auto p-2 ${showsTable ? "" : "sm:p-4"} flex flex-col gap-3`}
         >
           {parseError && (
             <div className="p-3 rounded border border-red-200 bg-red-50 text-red-800 text-xs font-mono">
@@ -772,7 +778,7 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
           )}
 
           {plan && reconResult?.status === "SUCCESS" && topViewModel && bottomViewModel && (
-            <div className="flex flex-col gap-2">
+            <div className={`flex flex-col gap-2 ${showsTable ? "flex-1" : ""}`}>
               {/* ゲーム進行ステータスバー */}
               <GameStatusBar
                 environmentName={plan.environmentId}
@@ -787,36 +793,52 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
                 latestEventMessage={undefined}
               />
 
-              {/* 対向プレイヤー (Top) */}
-              <PlayerBoard
-                playerKey={viewerPerspective === "p1" ? "p2" : "p1"}
-                hasTrumpZone={hasTrumps(reconResult.session?.rulePackage)}
-                viewModel={topViewModel}
-                position="top"
-                allPlayersFog={allPlayersFog}
-                battleRelationMap={battleRelationMap}
-              />
+              {showsTable ? (
+                <TableBoard
+                  key={viewerPerspective} // 視点を替えただけの札を、新しく置いた札のように動かさない
+                  top={topViewModel}
+                  bottom={bottomViewModel}
+                  hasTrumpZone={hasTrumps(reconResult.session?.rulePackage)}
+                  allPlayersFog={allPlayersFog}
+                  requests={stageRequestsFor(reconResult.currentGameState, viewerPerspective)}
+                  waitingRequest={waitingRequestFor(reconResult.session, viewerPerspective)}
+                  battleRelationMap={battleRelationMap}
+                />
+              ) : (
+                <>
+                  {/* 対向プレイヤー (Top) */}
+                  <PlayerBoard
+                    playerKey={viewerPerspective === "p1" ? "p2" : "p1"}
+                    hasTrumpZone={hasTrumps(reconResult.session?.rulePackage)}
+                    viewModel={topViewModel}
+                    position="top"
+                    allPlayersFog={allPlayersFog}
+                    battleRelationMap={battleRelationMap}
+                  />
 
-              {/* 中央 STAGE パネル */}
-              <StagePanel
-                requests={stageRequestsFor(reconResult.currentGameState, viewerPerspective)}
-                highlightedRequestId={null}
-                battleRelationMap={battleRelationMap}
-                viewerPlayerId={viewerPerspective}
-                waitingRequest={waitingRequestFor(reconResult.session, viewerPerspective)}
-              />
+                  {/* 中央 STAGE パネル */}
+                  <StagePanel
+                    requests={stageRequestsFor(reconResult.currentGameState, viewerPerspective)}
+                    highlightedRequestId={null}
+                    battleRelationMap={battleRelationMap}
+                    viewerPlayerId={viewerPerspective}
+                    waitingRequest={waitingRequestFor(reconResult.session, viewerPerspective)}
+                  />
 
-              {/* 手前プレイヤー (Bottom) */}
-              <PlayerBoard
-                playerKey={viewerPerspective}
-                hasTrumpZone={hasTrumps(reconResult.session?.rulePackage)}
-                viewModel={bottomViewModel}
-                position="bottom"
-                allPlayersFog={allPlayersFog}
-                battleRelationMap={battleRelationMap}
-              />
+                  {/* 手前プレイヤー (Bottom) */}
+                  <PlayerBoard
+                    playerKey={viewerPerspective}
+                    hasTrumpZone={hasTrumps(reconResult.session?.rulePackage)}
+                    viewModel={bottomViewModel}
+                    position="bottom"
+                    allPlayersFog={allPlayersFog}
+                    battleRelationMap={battleRelationMap}
+                  />
+                </>
+              )}
             </div>
           )}
+        </div>
         </div>
       </div>
     </div>

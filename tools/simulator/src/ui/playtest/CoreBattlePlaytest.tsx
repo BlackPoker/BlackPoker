@@ -2909,6 +2909,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         allowUnimplemented={isPreviewMode}
         initialBundle={replayViewerInitialBundle}
         initialSource={replayViewerInitialSource ?? undefined}
+        showsTable={showsTable}
       />
 
       {/* 8. Scenario Builder モーダル */}

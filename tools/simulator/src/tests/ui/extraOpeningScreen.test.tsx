@@ -302,8 +302,8 @@ describe("共有 URL と、再生", () => {
     const inViewer = () => viewer.findAll((n) => n.props.players?.p2?.life)[0]?.props.players;
     expect(inViewer()).toBeDefined();
     // 切札が0枚になっても欄が残るように、対戦の画面も再生の画面も、切札のある形式だと盤面に伝える（#752）
-    const boards = [...s.root.findAllByType(TableBoard), ...viewer.findAllByType(PlayerBoard)];
-    expect(boards).toHaveLength(3); // 対戦の画面は卓が1つ、再生の画面は一覧の盤面が2つ（#740）
+    const boards = s.root.findAllByType(TableBoard);
+    expect(boards).toHaveLength(2); // 対戦の画面と、再生の画面（#740）
     expect(boards.map((b) => b.props.hasTrumpZone)).toEqual(boards.map(() => true));
     const last = viewer.findAll((n) => n.type === "input" && n.props.type === "range")[0];
     const goTo = (index: number) => s.call(() => last.props.onChange({ target: { value: String(index) } }));

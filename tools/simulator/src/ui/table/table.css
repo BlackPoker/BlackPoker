@@ -196,8 +196,11 @@ button.bp-spot { cursor: pointer; }
 .bp-trump-name-up { top: auto; bottom: calc(var(--c) * 0.02); }
 .bp-trump:hover { z-index: 3 !important; }
 .bp-pack-name { left: 50%; top: 50%; translate: -50% -50%; }
-/* パックの下から出ている所の真ん中 */
-.bp-rare-name { left: calc(50% + var(--c) * 0.24); top: calc(50% + var(--c) * 0.24); translate: -50% -50%; }
+/* パックの下から出ている所に置き、長ければ外へのばす。パックに隠れない */
+.bp-rare-name { left: calc(50% + var(--c) * 0.2); top: calc(50% + var(--c) * 0.36); translate: 0 -50%; }
+/* 自分のレアカードは、重ねると、パックの下から引き出して中身を見せる */
+.bp-rare .bp-peek { transition: transform 0.35s, translate 0.35s; }
+.bp-rare:hover .bp-peek { translate: 0 calc(var(--c) * 0.5); }
 .bp-fog { --card: calc(var(--c) * 0.78); width: var(--card); height: calc(var(--card) * 1.4); }
 .bp-fog-cards, .bp-fog-cards > * { position: absolute; }
 .bp-fog-cards { width: var(--card); height: calc(var(--card) * 1.4); }
@@ -270,5 +273,5 @@ button.bp-spot { cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) {
   .bp-new { animation: none; }
-  .bp-unit-cards, .bp-peek, .bp-hand-card { transition: none; }
+  .bp-unit-cards, .bp-peek, .bp-rare .bp-peek, .bp-hand-card { transition: none; }
 }

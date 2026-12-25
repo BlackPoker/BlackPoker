@@ -8,6 +8,7 @@ import { hideUnitIds } from "../../engine/decision/hiddenNames";
 import type { GameSession } from "../../engine/session/GameSession";
 import { BattleRelationPresenter } from "../../ui/game/BattleRelationPresenter";
 import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
+import { ReplayViewerModal } from "../../ui/replay/ReplayViewerModal";
 import { PlayerBoard } from "../../ui/game/PlayerBoard";
 import { PlayerObservationPresenter } from "../../ui/game/PlayerObservationPresenter";
 import { StagePanel } from "../../ui/game/StagePanel";
@@ -242,6 +243,8 @@ describe("卓に並ぶもの", () => {
   it("パックとレアカードは、互いに直角に傾ける（公式の配置図と同じ向き）", () => {
     expect([PACK.angle, RARE.angle]).toEqual([45, -45]);
     expect([RARE.left > PACK.left, RARE.top > PACK.top]).toEqual([true, true]);
+    // 隠れる側の端が、パックの外側の端に重なる。札の中心どうしの離れ方は、高さと幅の差の半分
+    expect(Math.hypot(RARE.left - PACK.left, RARE.top - PACK.top)).toBeCloseTo(CARD_HEIGHT / 2 - 1 / 2);
   });
 
   it("切札のない形式では、切札の置き場所を出さない", () => {
@@ -414,6 +417,19 @@ describe("見た目の切り替え", () => {
     expect([s.count(TableBoard), s.count(PlayerBoard), s.count(StagePanel)]).toEqual([0, 2, 1]);
     await s.call(() => s.menu().onSelectBoardStyle("table"));
     expect([s.count(TableBoard), s.count(PlayerBoard)]).toEqual([1, 0]);
+  });
+
+  it("再生の画面も、対戦の画面と同じ見た目になる", async () => {
+    const inViewer = async (isDesktop: boolean, style?: "list") => {
+      const s = await start(isDesktop);
+      if (style) await s.call(() => s.menu().onSelectBoardStyle(style));
+      await s.call(() => s.menu().onOpenReplayViewer());
+      const viewer = s.root.findByType(ReplayViewerModal);
+      return [TableBoard, PlayerBoard, StagePanel].map((type: any) => viewer.findAllByType(type).length);
+    };
+    expect(await inViewer(true)).toEqual([1, 0, 0]);
+    expect(await inViewer(true, "list")).toEqual([0, 2, 1]);
+    expect(await inViewer(false)).toEqual([0, 2, 1]);
   });
 
   it("狭い画面は今までの一覧のまま。切り替えの欄も出さない", async () => {
