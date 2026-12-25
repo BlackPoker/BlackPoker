@@ -70,7 +70,10 @@ actions:
           counterableOnly: true
 
     text:
-      effect: キーカードが1枚または2枚のリクエストを対象とする。対象のキーカードが1枚の場合、このカウンターのキーカードの数字が対象以上であれば無効化する。対象のキーカードが2枚の場合は無条件で無効化する。無効化されたリクエストはステージから取り除かれ、キーカードは墓地へ送られる。
+      effect: |-
+        次のいずれかの場合、対象のリクエストを無効にする。
+        ・対象のリクエストのキーカードが1枚かつこのリクエストのキーカードの数字が対象のリクエストのキーカードの数字以上
+        ・対象のリクエストのキーカードが2枚
 
     effect:
       - if:
@@ -307,7 +310,7 @@ actions:
 | `zoneCount.atLeast` | 整数 |  | この数以上。 |
 | `zoneCount.equals` | 整数 |  | この数と同じ。 |
 | `zoneCount.notEquals` | 整数 |  | この数と違う。 |
-| `activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では出来事が起きたときに見る。その後で裏向きになっても、効果はふつうに行う。 |
+| `activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では誘発チェックのとき（途中のアクションの効果を全部行った後）に見る。その後で裏向きになっても、効果はふつうに行う。 |
 
 - `activationCondition` の中で書き間違えると、そのアクションは使えなくなる。
 
@@ -331,7 +334,7 @@ actions:
 | `condition.sourceController` | `self`：誘発するアクションのコントローラー<br>`opponent`：その対戦相手<br>`turnPlayer`：ターンプレイヤー<br>`nonTurnPlayer`：非ターンプレイヤー |  | 解決したアクションのコントローラー。 |
 | `condition.hasAttacker` | `true`・`false` |  | `true` なら、場にアタッカーがいるときに限る。 |
 | `condition.hasAttackerAndBlocker` | `true`・`false` |  | `true` なら、場のアタッカー（最初に見つかった1体）がブロックされているときに限る。 |
-| `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では出来事が起きたときに見る。その後で裏向きになっても、効果はふつうに行う。 |
+| `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では誘発チェックのとき（途中のアクションの効果を全部行った後）に見る。その後で裏向きになっても、効果はふつうに行う。 |
 | `condition.forEach` | [当てはまる数だけ誘発する（`forEach`）](#triggerForEach) |  | 出来事の中の一覧を1つずつ見て、`where` に合うものの数だけ誘発する。 |
 
 **`event: actionRequested`（アクションをリクエストした）**
@@ -344,7 +347,7 @@ actions:
 | `condition.turnRelation.relation` | `turnPlayer`：誘発するアクションのコントローラーが、ターンプレイヤーである<br>`nonTurnPlayer`：ターンプレイヤーではない | **必ず書く** | 条件。 |
 | `condition.actionId` | 文字 |  | リクエストしたアクション。 |
 | `condition.sourceController` | `self`：誘発するアクションのコントローラー<br>`opponent`：その対戦相手 |  | リクエストしたプレイヤー。 |
-| `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では出来事が起きたときに見る。その後で裏向きになっても、効果はふつうに行う。 |
+| `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では誘発チェックのとき（途中のアクションの効果を全部行った後）に見る。その後で裏向きになっても、効果はふつうに行う。 |
 
 **`event: handDiscarded`（手札を捨てた）**
 
@@ -355,7 +358,7 @@ actions:
 | `condition.turnRelation` | 項目の集まり |  | だれのターンか。`relation: turnPlayer` か `relation: nonTurnPlayer` と書く。 |
 | `condition.turnRelation.relation` | `turnPlayer`：誘発するアクションのコントローラーが、ターンプレイヤーである<br>`nonTurnPlayer`：ターンプレイヤーではない | **必ず書く** | 条件。 |
 | `condition.sourceController` | `self`：誘発するアクションのコントローラー<br>`opponent`：その対戦相手 |  | 捨てたプレイヤー。 |
-| `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では出来事が起きたときに見る。その後で裏向きになっても、効果はふつうに行う。 |
+| `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では誘発チェックのとき（途中のアクションの効果を全部行った後）に見る。その後で裏向きになっても、効果はふつうに行う。 |
 
 **`event: unitMoved`（ユニットが場から墓地へ移った）**
 
@@ -389,14 +392,14 @@ actions:
 | `condition.card` | 項目の集まり |  | 動いたカード。`rank` に数字か、その並びを書く。`owner` に、だれのカードかを書く。<br>`rank` に範囲（`J..K`）は書けない。1つずつ並べる。 |
 | `condition.card.rank` | `A`・`2`・`3`・`4`・`5`・`6`・`7`・`8`・`9`・`10`・`J`・`Q`・`K`・`Joker`<br>または、その並び |  | 数字。並べて書くと、どれかでよい。 |
 | `condition.card.owner` | `self`：誘発するアクションのコントローラー<br>`opponent`：その対戦相手 |  | だれのカードか。「自分の場から」「自分の防壁が」は `self` と書く。「手札を捨てた」は、カードの動きではなく `event: handDiscarded` を使う。 |
-| `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では出来事が起きたときに見る。その後で裏向きになっても、効果はふつうに行う。 |
+| `condition.activeComponent` | [表向きの切札などの条件（`activeComponent`）](#activeComponent) |  | 指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では誘発チェックのとき（途中のアクションの効果を全部行った後）に見る。その後で裏向きになっても、効果はふつうに行う。 |
 | `condition.forEach` | [当てはまる数だけ誘発する（`forEach`）](#triggerForEach) |  | 出来事の中の一覧を1つずつ見て、`where` に合うものの数だけ誘発する。 |
 
 <a id="activeComponent"></a>
 
 ### 表向きの切札などの条件（`activeComponent`）
 
-指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では出来事が起きたときに見る。その後で裏向きになっても、効果はふつうに行う。
+指定したコンポーネントが、表向きで置かれているときに限る。起動条件ではリクエストするとき、誘発条件では誘発チェックのとき（途中のアクションの効果を全部行った後）に見る。その後で裏向きになっても、効果はふつうに行う。
 
 | 項目 | 書く値 | 省略すると | 説明 |
 |---|---|---|---|

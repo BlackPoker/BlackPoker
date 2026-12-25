@@ -146,6 +146,9 @@ export class TriggerProcessingCoordinator {
         break;
       }
 
+      // [5-1] 「自分の表切札に「内乱」があり」のような条件は、出来事が起きたときではなく、ここで見る
+      registry.triggerResolver.confirmHeld({ state, playerKey: state.turnPlayer, components: rulePackage.components, logRecorder: registry.logRecorder });
+
       // 1. 最優先候補を peek（バッファはまだ破壊しない）
       const triggeredReq = this.peekNextRequest(state);
       if (!triggeredReq) break;

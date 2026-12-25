@@ -9,6 +9,7 @@ import { GameSession } from "../../engine/session/GameSession";
 import { UnitView } from "../../domain/decision/PlayerObservation";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { act, arm, Board, board, canPlay, codes, extraRules, fieldOf, findPattern, fog, name, pass, passAll, play, putUnit, refresh, resolved, saveAndLoad, setHand, settle, Side, submit, toFoesTurn, unitOf, waiting } from "./extraGame";
+import { graveTop } from "./extraPairs";
 
 const seenUnits = (session: GameSession, owner: "p1" | "p2", viewer = owner): readonly UnitView[] =>
   ObservationFactory.createObservation(session.state, viewer, { components: extraRules.components }).players.find((p) => p.playerId === owner)!.field;
@@ -751,7 +752,10 @@ describe("暴動：対戦相手が手札を捨てた時に誘発し、捨てら�
 
 describe("リセット", () => {
   const start = (mine: Side = {}, theirs: Side = {}) => board({ trumps: ["C8", "-S4"], field: ["S5", "-S6"], ...mine }, { trumps: ["C9", "-SA"], field: ["C5", "-C6"], hand: ["H9", "H3", "H4"], ...theirs });
-  const reset = ({ session }: Board) => { act(session, { action: "action.reset" }); skipGraveTop(session); };
+  /** リセットを使い、相手が捨てる2枚を選ぶ所で止まる */
+  const ask = ({ session }: Board) => act(session, { action: "action.reset" });
+  /** リセットを使い、相手が want を捨てて（捨てないなら ""）、最後まで解決する */
+  const reset = (b: Board, want = "") => { ask(b); choose(b.session, want); skipGraveTop(b.session); };
 
   it("起動条件：自分の表切札に「リセット」がある", () => {
     expectNeedsOwnFaceUpTrump("action.reset", "C8", {});
@@ -766,7 +770,43 @@ describe("リセット", () => {
     expect([definition("action.reset").type, definition("action.reset").request]).toEqual(["magic", { trigger: "direct", speed: "immediate", timing: "quick" }]);
   });
 
-  it("1. 全ての防壁と兵士を墓地に移す（両方の場。装備兵は全部の札）", () => {
+  it("1. 対戦相手が、先に選ぶ。まだ場も切札もそのまま。捨てないことも、2枚を捨てることも選べる。1枚だけは選べない", () => {
+    const b = start();
+    ask(b);
+    expect(waiting(b.session).playerId).toBe(b.foeKey);
+    expect(choices(b.session)).toEqual(["", "H9 H3", "H9 H4", "H3 H4"]);
+    expect([fieldOf(b.me).length, fieldOf(b.foe).length, ...[...b.me.trumps, ...b.foe.trumps].map((t: any) => t.face)]).toEqual([2, 2, "up", "down", "up", "down"]);
+  });
+
+  it("1. 対戦相手が2枚捨てた場合、自分の切札にある♣8を墓地に移す。ほかの切札は残る", () => {
+    const b = start();
+    reset(b, "H9 H4");
+    settle(b.session);
+    expect([codes(b.me.trumps), codes(b.me.grave).includes("C8"), codes(b.foe.hand)]).toEqual([["S4"], true, ["H3"]]);
+  });
+
+  it("1. 捨てなければ、♣8は裏切札になって残る", () => {
+    const b = start();
+    reset(b);
+    expect([codes(b.me.trumps), b.foe.hand.length, waiting(b.session).source.type]).toEqual([["C8", "S4"], 3, "ACTION_REQUEST"]);
+  });
+
+  it.each([[["H2"]], [[]]])("1. 相手の手札が %s なら、2枚捨てられないので、聞かずに2と3だけを行う", (hand) => {
+    const b = start({}, { hand });
+    ask(b);
+    skipGraveTop(b.session);
+    expect([codes(b.me.trumps), b.foe.hand.length, waiting(b.session).source.type]).toEqual([["C8", "S4"], hand.length, "ACTION_REQUEST"]);
+    expect([b.me.field, b.foe.field, ...[...b.me.trumps, ...b.foe.trumps].map((t: any) => t.face)]).toEqual([[], [], "down", "down", "down", "down"]);
+  });
+
+  it("1. 相手も♣8を持っていても、墓地へ移るのは、使った人の♣8だけ", () => {
+    const b = start({}, { trumps: ["C8", "-SA"] });
+    reset(b, "H9 H3");
+    settle(b.session);
+    expect([codes(b.me.trumps), codes(b.foe.trumps)]).toEqual([["S4"], ["C8", "SA"]]);
+  });
+
+  it("2. 全ての防壁と兵士を墓地に移す（両方の場。装備兵は全部の札）", () => {
     const b = start({ field: ["S5", "-S6", "SK"] });
     arm(b.foe, "C5", "C7");
     refresh(b.session);
@@ -776,7 +816,7 @@ describe("リセット", () => {
     expect(codes(b.foe.grave)).toEqual(expect.arrayContaining(["C5", "C7", "C6"]));
   });
 
-  it("1. 世代交代は、英雄・エース・Joker 1枚につき1回。反撃は、ダメージ判定ではないので誘発しない", () => {
+  it("2. 世代交代は、英雄・エース・Joker 1枚につき1回。反撃は、ダメージ判定ではないので誘発しない", () => {
     const b = start({ field: ["SK", "-HA"] }, { field: ["CQ", "-C6"] });
     reset(b);
     passAll(b.session, () => 0);
@@ -785,17 +825,21 @@ describe("リセット", () => {
     expect(ran("action.counterattack")).toEqual([]);
   });
 
-  it("2. 全ての切札を裏切札にする（両方の切札。♣8 自身も）", () => {
+  it("2. 2枚捨てたときの墓地の一番上は、2人とも、後から移った場のカードの1枚になる", () => {
+    const b = start();
+    reset(b, "H9 H3");
+    expect([["S5", "S6"], ["C5", "C6"]]).toEqual([expect.arrayContaining([graveTop(b.me)]), expect.arrayContaining([graveTop(b.foe)])]);
+  });
+
+  it("3. 全ての切札を裏切札にする（両方の切札。♣8 自身も）", () => {
     const b = start();
     reset(b);
-    choose(b.session, "");
     expect([...b.me.trumps, ...b.foe.trumps].map((t: any) => t.face)).toEqual(["down", "down", "down", "down"]);
   });
 
-  it("2. クローズと違って、フォグは付かない。同じターンに、オープンでまた表にできる", () => {
+  it("3. クローズと違って、フォグは付かない。同じターンに、オープンでまた表にできる", () => {
     const b = start({ hand: ["D9"], field: ["S5", "-S6"] });
     reset(b);
-    choose(b.session, "");
     expect(b.me.fog).toEqual([]);
     putUnit(b.me, "-S9");
     setHand(b.me, ["H9", "H8", "H10"]);
@@ -805,54 +849,39 @@ describe("リセット", () => {
     expect(b.me.trumps.some((t: any) => t.face === "up")).toBe(true);
   });
 
-  it("3. 対戦相手が選ぶ。捨てないことも、2枚を捨てることも選べる。1枚だけは選べない", () => {
-    const b = start();
-    reset(b);
-    expect(waiting(b.session).playerId).toBe(b.foeKey);
-    expect(choices(b.session)).toEqual(["", "H9 H3", "H9 H4", "H3 H4"]);
-  });
+  describe("自分の「内乱」の「暴動」は、相手が2枚捨てても誘発しない（公式の「よくある質問」）", () => {
+    // 捨てた時には「内乱」は表でも、誘発チェックは効果を全て実行した後なので、その時には裏になっている
+    it("ダメージも、誘発した記録もない", () => {
+      const b = start({ trumps: ["C8", "C5"] });
+      const [life] = lifeOf(b.foe);
+      reset(b, "H9 H3");
+      settle(b.session);
+      expect([resolved(b.session, "action.riot"), life - b.foe.life.length, b.session.state.requestBuffer.requests]).toEqual([[], 0, []]);
+      expect(b.session.logRecorder.getEvents().filter((e: any) => e.actionRef === "action.riot")).toEqual([]);
+    });
 
-  it("3. 2枚捨てた場合、自分の裏切札にある♣8を墓地に移す。ほかの切札は残る", () => {
-    const b = start();
-    reset(b);
-    choose(b.session, "H9 H4");
-    settle(b.session);
-    expect([codes(b.me.trumps), codes(b.me.grave).includes("C8"), codes(b.foe.hand)]).toEqual([["S4"], true, ["H3"]]);
-  });
+    it("捨てた後の、墓地の一番上を選ぶ所で保存して戻しても、誘発しない", () => {
+      const b = start({ trumps: ["C8", "C5"] });
+      const [life] = lifeOf(b.foe);
+      ask(b);
+      choose(b.session, "H9 H3");
+      expect(waiting(b.session).source.type).toBe("ZONE_TOP_SELECTION");
+      const restored = saveAndLoad(b.session);
+      settle(restored);
+      expect([resolved(restored, "action.riot"), life - restored.state.players[b.foeKey].life.length]).toEqual([[], 0]);
+    });
 
-  it("3. 捨てなければ、♣8は裏切札のまま残る", () => {
-    const b = start();
-    reset(b);
-    choose(b.session, "");
-    expect([codes(b.me.trumps), b.foe.hand.length, waiting(b.session).source.type]).toEqual([["C8", "S4"], 3, "ACTION_REQUEST"]);
-  });
-
-  it.each([[["H2"]], [[]]])("3. 相手の手札が %s なら、2枚捨てられないので、聞かずに終わる", (hand) => {
-    const b = start({}, { hand });
-    reset(b);
-    expect([codes(b.me.trumps), b.foe.hand.length, waiting(b.session).source.type]).toEqual([["C8", "S4"], hand.length, "ACTION_REQUEST"]);
-  });
-
-  it("3. 相手も♣8を持っていても、墓地へ移るのは、使った人の♣8だけ", () => {
-    const b = start({}, { trumps: ["C8", "-SA"] });
-    reset(b);
-    choose(b.session, "H9 H3");
-    settle(b.session);
-    expect([codes(b.me.trumps), codes(b.foe.trumps)]).toEqual([["S4"], ["C8", "SA"]]);
-  });
-
-  it("3. 自分の「内乱」は、2で裏になっているので、相手が2枚捨てても暴動は誘発しない", () => {
-    const b = start({ trumps: ["C8", "C5"] });
-    const [life] = lifeOf(b.foe);
-    reset(b);
-    choose(b.session, "H9 H3");
-    settle(b.session);
-    expect([resolved(b.session, "action.riot"), life - b.foe.life.length]).toEqual([[], 0]);
+    it("コストで捨てた分は、効果より先に誘発チェックがあるので誘発する：クローズで、相手の「内乱」を裏にする", () => {
+      const b = board({ hand: ["HQ", "H8"] }, { trumps: ["C5"] });
+      play(b.session, b.me, "action.close", ["HQ"], b.foe.trumps[0].unitId);
+      passAll(b.session);
+      expect([resolved(b.session, "action.riot").map((r) => r.controller), b.foe.trumps[0].face]).toEqual([[b.foeKey], "down"]);
+    });
   });
 
   it("途中で保存して戻しても、続けられる", () => {
     const b = start();
-    reset(b);
+    ask(b);
     const restored = saveAndLoad(b.session);
     choose(restored, "H3 H4");
     settle(restored);
@@ -863,7 +892,6 @@ describe("リセット", () => {
     const b = start();
     const secret = [...b.foe.trumps[1].cards, ...b.foe.hand].map((c: any) => c.id);
     reset(b);
-    choose(b.session, "");
     expect(waiting(b.session).playerId).toBe(b.myKey);
     const text = JSON.stringify(waiting(b.session));
     for (const id of secret) expect(text).not.toContain(`"${id}"`);

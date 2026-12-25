@@ -61,9 +61,15 @@ describe("切札は、表裏とカードから決まる", () => {
     const moved = (player: string) => ({ type: "cardMoved", payload: {
       card: { id: "b", owner: player }, playerKey: player, fromZone: "field", toZone: "grave", characterType: "bulwark",
       cause: { actionId: "action.damageJudge" }, combat: { role: "blocker" } } });
-    const count = (player: string) => new TriggerResolver()
-      .findTriggerMatches(counterattack, moved(player), { state: session.state, playerKey: "p1", components, actions: extraRules.actions }, player).length;
-    expect([count(owner), count(other)]).toEqual([1, 0]);
+    // 切札が表かは、出来事が起きたときではなく、誘発チェックの始め（confirmHeld）に見る
+    const triggered = (player: string) => {
+      const context = { state: { ...session.state, requestBuffer: { requests: [], history: [] } } as any, playerKey: "p1" as const, components, actions: [counterattack] };
+      const resolver = new TriggerResolver();
+      resolver.resolveTriggers(moved(player), context);
+      resolver.confirmHeld(context);
+      return context.state.requestBuffer.requests.map((r: any) => r.controller);
+    };
+    expect([triggered(owner), triggered(other)]).toEqual([[owner], []]);
   });
 });
 

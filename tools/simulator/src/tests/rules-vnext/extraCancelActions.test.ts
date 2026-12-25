@@ -184,7 +184,7 @@ describe("相殺と悪あがき：対象は、キーカードがあるリクエ�
 const RSF = ["HA", "H10", "HJ", "HQ", "HK"];
 const rsfAsked = (theirs: Side) => asked({ field: ["-D7", "-D8"], hand: RSF }, theirs, "rsf", RSF, undefined);
 
-describe("相殺：1. 対象リクエストのキーカードの数字の合計値分ダメージを受ける。2. 対象リクエストを無効にする", () => {
+describe("相殺：1. 対象のリクエストのキーカードの数字の合計値分ダメージを受ける。2. 対象のリクエストを無効にする", () => {
   const theirs: Side = { trumps: ["D4"], hand: ["C9"] };
   const lossOf = (b: Board) => {
     const life = b.foe.life.length;
@@ -288,7 +288,7 @@ describe("休戦：1. アタックを無効にする。2. ♡4 を裏向きに�
   });
 });
 
-describe("悪あがき：1. 対象リクエストを無効にする。2. 手札を全て捨てる。手札がない場合、自分の切札♣10を墓地に移す", () => {
+describe("悪あがき：1. 対象のリクエストを無効にする。2. 手札を全て捨てる。手札がない場合、自分の切札♣10を墓地に移す", () => {
   it("手札を全部、同時に捨てる（一番上を、捨てた人が1回だけ選ぶ）。♣10 は表のまま残る", () => {
     const b = upAsked({ trumps: ["C10"], hand: ["C9", "D9", "S9"] });
     play(b.session, b.foe, "action.lastDitch");

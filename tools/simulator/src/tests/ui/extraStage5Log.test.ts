@@ -189,20 +189,18 @@ describe("コストで捨てた手札で、相手の暴動が誘発する", () =
 });
 
 describe("リセット", () => {
-  it("墓地へ移ったユニット、裏になった切札、捨てた手札、墓地へ移った♣8を書く。伏せた防壁と、もとから裏の切札の中身は書かない", () => {
+  it("墓地へ移った♣8、墓地へ移ったユニット、裏になった切札を、起きた順に書く。伏せた防壁と、もとから裏の切札の中身は書かない", () => {
     const { session, log, names, myKey } = start({ trumps: ["C8", "-S4"], field: ["S5"] }, { trumps: ["C9", "-SA"], field: ["-C6"], hand: ["H2", "H3"] });
     act(session, { action: "action.reset" });
-    while (waiting(session).source.type === "ZONE_TOP_SELECTION") submit(session, 0);
     chooseMost(session);
     settle(session);
-    expect(lines(log.both, "DEFEATED", "切札", "RESOLVE").sort()).toEqual([
+    expect(lines(log.both, "DEFEATED", "切札", "RESOLVE")).toEqual([
+      `[切札] ${names.me} の リセット ♣8 が墓地へ送られました`,
       `[DEFEATED] ${names.me} の 一般兵 ♠5 が墓地へ送られました`,
       `[DEFEATED] ${names.foe} の 防壁① が墓地へ送られました`,
-      `[切札] ${names.me} の リセット ♣8 が裏になりました`,
       `[切札] ${names.foe} の 要塞 ♣9 が裏になりました`,
-      `[切札] ${names.me} の 裏切札 が墓地へ送られました`,
       `[RESOLVE] 「リセット」が解決されました (発動者: ${names.me})`,
-    ].sort());
+    ]);
     expect(log[myKey].join("\n")).not.toMatch(/♠A|革命/);
   });
 });

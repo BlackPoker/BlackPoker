@@ -26,7 +26,7 @@ actions:
           actionId: action.damageJudge
 
     text:
-      effect: 対象のリクエストを無効にし、対象のリクエストをステージから取り除く。
+      effect: 対象のリクエストを無効にする。
 
     effect:
       - cancelRequest:

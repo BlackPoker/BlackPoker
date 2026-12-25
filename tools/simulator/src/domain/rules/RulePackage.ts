@@ -256,6 +256,11 @@ export type TriggeredActionRequest = {
   sourceEvent?: unknown; // anyを徹底排除
   definitionOwner?: string;
   triggerBindings?: Record<string, any>;
+  /**
+   * まだ誘発したと決まっていない。「自分の表切札に「内乱」があり」のような、今の置き場の条件（activeComponent）は、
+   * 出来事が起きたときではなく、次の誘発チェックの始めに見る（TriggerResolver.confirmHeld）
+   */
+  held?: true;
 };
 
 export type TriggerHistory = {
