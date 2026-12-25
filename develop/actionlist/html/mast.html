@@ -537,8 +537,8 @@
           <button type="button" id="modal_sidebar-close" class="close" data-dismiss="modal"
             aria-hidden="true">×</button>
           <h5>
-            <small class="">第9.1版</small>
-            <small class=""> : 2026/08/02</small>
+            <small class="">第9.2版</small>
+            <small class=""> : 2026/12/28</small>
           </h5>
           <h5><small>フォーマット</small></h5>
           <ul class="nav nav-pills">
@@ -947,6 +947,8 @@
             <li class="list-group-item"><span class="cost-S"></span>&nbsp;:&nbsp;キャラクターを1体墓地に移す</li>
             <li class="list-group-item"><span class="cost-C"></span>&nbsp;:&nbsp;キーユニットのキャラクターをドライブする</li>
           </ul>
+
+          ※読み方(だれがするか、だれのカードか)は、公式ルールの「<a href="../../common/common-action.html#action-text-reading">スクリプトの読み方</a>」を参照。
         </div>
 
       </div>
@@ -1013,8 +1015,8 @@
 
     <div class="tab-content">
       <div class="text-center">
-        <small class="">第9.1版</small>
-        <small class=""> : 2026/08/02</small>
+        <small class="">第9.2版</small>
+        <small class=""> : 2026/12/28</small>
       </div>
       <hr>
 
@@ -1057,8 +1059,8 @@
     
     <span>（効果）<br></span>
     <span><ol>
-<li> 手札が7枚を越えた場合、7枚になるよう手札を捨てる。</li>
-<li> すべてのフォグにあるカードを全て墓地に移す。</li>
+<li> 手札が7枚を超えた場合、7枚になるよう手札を捨てる。</li>
+<li> 全員のフォグのカードを、持ち主の墓地に同時に移す。</li>
 <li> 自分のターンを終了し、対戦相手にターンを渡す。</li></ol></span>
 
     
@@ -1171,9 +1173,9 @@
     
     <span>（効果）<br></span>
     <span>対戦相手を攻撃するアタッカーをドライブして指定する。<br><ul>
-<li>アタッカーは <攻撃> を持っているキャラクターを指定できる。</li>
+<li>アタッカーは <攻撃> を持っている自分のキャラクターを指定できる。</li>
 <li>アタッカーは複数指定可能。ドライブ状態のキャラクターは指定できない。</li>
-<li>このターン場に出たキャラクターは指定できない、ただし <速攻> があるキャラクターは指定できる。</li></ul></span>
+<li>このターンに場に出たキャラクターは指定できない。ただし <速攻> があるキャラクターは指定できる。</li></ul></span>
 
     
   </div>
@@ -1211,7 +1213,7 @@
     
     <span>（効果）<br></span>
     <span>アタックアクションにて指定されたアタッカー毎にそれをブロックするキャラクター(ブロッカー)を指定する。<br><ul>
-<li>ブロッカーは <防御> を持っているキャラクターを指定できる。 </li>
+<li>ブロッカーは <防御> を持っている自分のキャラクターを指定できる。 </li>
 <li>兵士でブロックする場合、1アタッカーに対して複数の兵士を指定できる。ドライブ状態のキャラクターは指定できない。</li></ul></span>
 
     
@@ -1249,7 +1251,7 @@
      
     
     <span>（効果）<br></span>
-    <span>アタッカーとブロッカーを比較する<br><ol>
+    <span>アタッカーとブロッカーを比較する。<br><ol>
 <li> 兵士(アタッカー)と兵士(ブロッカー)の場合、アタッカーとブロッカーの数字を比較し、小さい方を墓地に移す。数字が同じ場合は両方を墓地に移す。1体のアタッカーに対して複数のブロッカーがいる場合、ブロッカーの合計数字と比較する。</li>
 <li> 兵士(アタッカー)と防壁(ブロッカー)の場合、次を行う。</li><ol>
 <li> 防壁を表にし、防壁が次の条件に当てはまる場合、アタッカーを墓地に移す。</li><ol type="A">
@@ -1400,7 +1402,7 @@
     <div class="panel-collapse collapse storyText" id="fla_summonsSoldier">
       <hr>
       <span class="glyphicon glyphicon-globe" aria-hidden="true"></span>
-      Flavor:Rule's<br> <span>兵士をいきない戦場に出すことはできません。防衛拠点に受け入れてもらい、休息をとってから戦場に出ます。当然民の支援も必要です。</span>
+      Flavor:Rule's<br> <span>兵士をいきなり戦場に出すことはできません。防衛拠点に受け入れてもらい、休息をとってから戦場に出ます。当然民の支援も必要です。</span>
       <div class="flavorText well well-sm">
         <span>「防壁の次は兵士を出します。これが戦術の基本です。」</span>
         <div class="text-right">再現者の心得第二章より</div>
@@ -1849,9 +1851,9 @@
     <span> （対象）<br></span> <span>キーカードが1枚または2枚のリクエスト</span>
     <hr>
     <span>（効果）<br></span>
-    <span>次のいずれかの場合、対象のリクエストを無効にする。その場合、対象リクエストをステージから取り除き、対象リクエストのキーカードを墓地に移す。<br><ul>
-<li>対象リクエストのキーカードが1枚かつこのリクエストのキーカードの数字が対象リクエストのキーカードの数字以上</li>
-<li>対象リクエストのキーカードが2枚</li></ul></span>
+    <span>次のいずれかの場合、対象のリクエストを無効にする。<br><ul>
+<li>対象のリクエストのキーカードが1枚かつこのリクエストのキーカードの数字が対象のリクエストのキーカードの数字以上</li>
+<li>対象のリクエストのキーカードが2枚</li></ul></span>
 
     
   </div>
@@ -1904,7 +1906,7 @@
     <div class="panel-collapse collapse storyText" id="fla_destroyBulwark">
       <hr>
       <span class="glyphicon glyphicon-globe" aria-hidden="true"></span>
-      Flavor:Rule's<br> <span>防壁はとても後ろ向きで心が弱い。愛♡と金♢に目移りして簡単に籠絡してしまうことも。</span>
+      Flavor:Rule's<br> <span>防壁はとても後ろ向きで心が弱い。愛♡と金♢に目移りして簡単に籠絡されてしまうことも。</span>
       <div class="flavorText well well-sm">
         <span>「あれ？いつの間にかなくなってるよ？」</span>
         <div class="text-right">かくれんぼしていた子供より</div>
@@ -2054,7 +2056,7 @@
      
     
     <span>（効果）<br></span>
-    <span>自分のライフの一番上から1枚を防壁として裏向きかつチャージ状態で場に出す。もしくは、自分のライフの一番上から2枚を防壁として裏向きかつドライブ状態で場に出す。防壁の能力はキャラクターリスト参照。<br>防壁の置き方は<a href="#" data-toggle="modal" data-target="#modal_bulwark_help"><span class="glyphicon glyphicon-question-sign" aria-hidden="false"></span>防壁の置き方</a>参照</span>
+    <span>自分のライフの一番上から1枚を防壁として裏向きかつチャージ状態で場に出す。もしくは、自分のライフの一番上から2枚を防壁として裏向きかつドライブ状態で場に出す。防壁の能力はキャラクターリスト参照。<br>防壁の置き方は<a href="#" data-toggle="modal" data-target="#modal_bulwark_help"><span class="glyphicon glyphicon-question-sign" aria-hidden="false"></span>防壁の置き方</a>参照。</span>
 
     <div class="panel-collapse collapse storyText" id="fla_addBulwark">
       <hr>
@@ -2277,7 +2279,7 @@
     <span> （対象）<br></span> <span>ダメージ判定アクションのリクエスト</span>
     <hr>
     <span>（効果）<br></span>
-    <span>対象のリクエストを無効にし、対象のリクエストをステージから取り除く。</span>
+    <span>対象のリクエストを無効にする。</span>
 
     
   </div>
@@ -2402,7 +2404,7 @@
     <span>（効果）<br></span>
     <span><ol>
 <li> 必要であれば、対象のキャラクターをチャージ状態またはドライブ状態にする。</li>
-<li> 対象が兵士の場合、兵士を防壁にする。兵士の時に受けた効果、能力は無くなる。兵士が複数のカードから成る場合、1枚ずつ防壁にする。防壁の置き方は<a href="#" data-toggle="modal" data-target="#modal_bulwark_help"><span class="glyphicon glyphicon-question-sign" aria-hidden="false"></span>防壁の置き方</a>参照</li>
+<li> 対象が兵士の場合、兵士を防壁にする。兵士の時に受けた効果、能力は無くなる。兵士が複数のカードから成る場合、1枚ずつ防壁にする。防壁の置き方は<a href="#" data-toggle="modal" data-target="#modal_bulwark_help"><span class="glyphicon glyphicon-question-sign" aria-hidden="false"></span>防壁の置き方</a>参照。</li>
 <li> 対象が防壁の場合、防壁を兵士にする。防壁の時に受けた効果、能力は無くなる。このターンに場に出た防壁を兵士にする場合、その兵士はこのターンに出た兵士と同様に扱う。</li>
 <li> 対象がアタッカーもしくは、ブロッカーの場合、それを解除する。</li></ol></span>
 
@@ -2631,7 +2633,7 @@
       <div class="flavorText well well-sm">
         <span>「君はどう？兵士になる？...あっそう。」
 「君はどう？兵士になる？...あっそう。」
-「はぁ。金がなけれりゃ誰も来やしねぇ」</span>
+「はぁ。金がなけりゃ誰も来やしねぇ」</span>
         <div class="text-right">孤独な徴募兵より</div>
       </div>
     </div>
@@ -2729,13 +2731,13 @@
     
     <span>（効果）<br></span>
     <span><ol>
-<li> 合計点 を 0 とし、自分のライフの山札から1枚めくり表向きにする。公開したカードをまとめて 公開カード と呼ぶ。</li>
+<li> 自分のライフの一番上から1枚を公開する。公開したカードをまとめて 公開カード と呼ぶ。</li>
 <li> すべての公開カードの点数を合計し、合計点とする。  </li><ul>
 <li>A は 1 点として扱う。ただし 1 枚だけは、11 点としても合計点が 21 点以下なら 11 点として扱う。  </li>
 <li>J,Q,K は 10 点、Joker は 0 点、2〜10 は数字どおりとして扱う。</li></ul>
 <li> 合計点が 22 点以上になった場合、公開カードをすべて墓地に置き、効果を終了する。</li>
 <li> 合計点が 21 点以下の場合、ヒット もしくは、スタンドを行う。</li><ul>
-<li>ヒット: さらに 1 枚めくり、手順 2 に戻る。  </li>
+<li>ヒット: さらに 1 枚を公開し、手順 2 に戻る。  </li>
 <li>スタンド: 公開カードすべてを手札に加え、効果を終了する。</li></ul></ol></span>
 
     <div class="panel-collapse collapse storyText" id="fla_bj">

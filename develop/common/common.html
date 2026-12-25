@@ -261,7 +261,8 @@
 </dd>
 </dl>
 <dl class="simple" id="index-3">
-<dt>墓地</dt><dd><p>捨て札置き場。ダメージを受けた時などに表向きでカードを重ねて置きます。</p>
+<dt>墓地</dt><dd><p>捨て札置き場。ダメージを受けた時などに表向きでカードを重ねて置きます。
+カードは、必ず持ち主の墓地に置きます。</p>
 </dd>
 </dl>
 <dl class="simple" id="index-4">
@@ -395,17 +396,17 @@ stop
 <section id="blackpoker">
 <h3><span class="section-number">3.10.1. </span>BlackPokerとは<a class="headerlink" href="#blackpoker" title="この見出しへのパーマリンク">¶</a></h3>
 <p>BlackPoker は、 <strong>標準的なトランプだけで遊べる、割込み可能なターン制のTCG風ゲーム</strong> です。
-プレイヤーは <strong>すること(アクション)</strong> を宣言し、それをルールシステムが盤面に反映していきます。これにより、 <strong>盤面に存在するもの(コンポーネント／ユニット)</strong> が増えたり移動などしてゲームが進んできます。</p>
+プレイヤーは <strong>すること(アクション)</strong> を宣言し、それをルールシステムが盤面に反映していきます。これにより、 <strong>盤面に存在するもの(コンポーネント／ユニット)</strong> が増えたり移動したりしてゲームが進んでいきます。</p>
 <p>重要な2つの概念は次のとおりです。</p>
 <dl class="simple">
 <dt><strong>アクション</strong></dt><dd><p>アクションとは、プレイヤーが起こす行為(すること)をプレイヤーが要求して盤面に反映するまでを扱う概念です。
 プレイヤーは数多くあるアクションの定義から、ルールシステムに対して実行したいことを要求します。ルールシステムはその要求を実行して盤面に反映します。
-アクションの定義を <strong>アクションスクリプト</strong> と呼び、処理される要求することを <strong>リクエスト</strong> と呼びます。
+アクションの定義を <strong>アクションスクリプト</strong> と呼び、処理される要求を <strong>リクエスト</strong> と呼びます。
 詳しくは、<a class="reference internal" href="common-action.html#common-action-rst"><span class="std std-ref">共通ルール: アクション</span></a> で説明します。</p>
 </dd>
 <dt><strong>コンポーネント</strong></dt><dd><p>コンポーネントとは、ゲーム盤面に配置されるキャラクターや切札などを扱う概念です。
 例えば、キャラクターの「一般兵」は場に複数体存在しますが、「一般兵」の定義は1つです。
-定義のことを <strong>コンポーネントスクリプト</strong> 、定義に合致する実態を <strong>ユニット</strong> と呼びます。
+定義のことを <strong>コンポーネントスクリプト</strong> 、定義に合致する実体を <strong>ユニット</strong> と呼びます。
 詳しくは、<a class="reference internal" href="common-component.html#common-component-rst"><span class="std std-ref">共通ルール: コンポーネント</span></a> で説明します。</p>
 </dd>
 </dl>
