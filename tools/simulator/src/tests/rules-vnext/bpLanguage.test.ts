@@ -24,8 +24,7 @@ describe("BP言語の検査", () => {
   it("表切札の能力の文は、公式の一覧の trumpAbility と同じ", () => {
     const official = parse(readFileSync(new URL("../../../../actionlist/original/act-frame.yaml", import.meta.url), "utf8"));
     const abilityOf = (name: string) => official.trumpList.flatMap((entry: any) => entry.trumps ?? []).find((t: any) => t.trumpName === name)?.trumpAbility.trim();
-    const trumps = files.flatMap((f) => parse(f.text).components ?? []).filter((c: any) => c.type === "trump" && c.unitCondition?.face === "up")
-      .filter((c: any) => c.id !== "trump.unassignedTrump"); // 公式の一覧には、まだない（#672 の反映を待つ）
+    const trumps = files.flatMap((f) => parse(f.text).components ?? []).filter((c: any) => c.type === "trump" && c.unitCondition?.face === "up");
     expect(trumps.length).toBeGreaterThanOrEqual(2);
     expect(trumps.map((t) => [t.name, t.text?.ability])).toEqual(trumps.map((t) => [t.name, abilityOf(t.name)]));
   });

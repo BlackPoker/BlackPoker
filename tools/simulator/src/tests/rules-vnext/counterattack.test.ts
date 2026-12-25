@@ -354,7 +354,8 @@ describe("Counterattack Action Integration Tests (Phase 18)", () => {
     registry.createRequest(damageJudgeAction, context);
     registry.resolveTopRequest(context);
 
-    // 要塞が裏向きのため反撃は誘発しない
+    // 要塞が裏向きのため反撃は誘発しない。表か裏かは、誘発チェックの始めに見る
+    registry.triggerResolver.confirmHeld(context);
     expect(state.requestBuffer.requests.length).toBe(0);
   });
 

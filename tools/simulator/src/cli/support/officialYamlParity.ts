@@ -73,13 +73,7 @@ export interface UnsupportedList {
 }
 
 /** わざと違えている所。今は違わなくなった項目が残っていると失敗する */
-export const PARITY_EXCEPTIONS: readonly ParityException[] = [
-  // 表切札のスクリプトがない札を、表にした切札。作者は使えると答えている（#672）。公式の一覧には、まだない
-  ...["フレーム extra の 切札 trump.unassignedTrump", "trump.unassignedTrump の 定義"].map((line) => {
-    const [target, item] = line.split(" の ");
-    return { target, item, official: "なし", simulator: "あり", reason: "#672 の、公式の文面への反映を待つ" };
-  }),
-];
+export const PARITY_EXCEPTIONS: readonly ParityException[] = [];
 
 /**
  * 未対応の一覧。フレームを作っている途中なら、partialFrames に書き、足したものからここを消す。

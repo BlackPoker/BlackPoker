@@ -26,7 +26,8 @@
 \setlength{\marginparsep}{0pt}
 \setlength{\marginparwidth}{0pt}
 \setlength{\headheight}{5pt}
-\setlength{\textheight}{19cm}
+\setlength{\textheight}{19.4cm}
+\addtolength{\footskip}{-0.4cm} %ページ番号の位置は変えない
 \setlength{\textwidth}{13.8cm}
 
 \setlength\intextsep{0pt} %図の余白をなくす
@@ -41,10 +42,15 @@
 \setstretch{1} % ページ全体の行間を設定
 \parindent = 0pt %インデントを無効化
 
+% アクションなどの1つ分を、段やページの境で分けないための囲み。
+% 次の囲みと離したくないとき(帯や見出し)は、直後に \nobreak を書く
+\newenvironment{oneblock}{\par\vskip0pt\nointerlineskip\vbox\bgroup}{\par\egroup}
+\raggedbottom %段の下の余りは、間を広げずに下に残す
+
 % 箇条書きの余白を縮ませない(段の下端で縮むと、行が重なるため)
 \makeatletter
 \def\@listi{\leftmargin\leftmargini
-  \parsep 4\p@ \topsep 8\p@ \itemsep 4\p@}
+  \parsep 3\p@ \topsep 6\p@ \itemsep 1\p@}
 \let\@listI\@listi
 \def\@listii{\leftmargin\leftmarginii
   \labelwidth\leftmarginii \advance\labelwidth-\labelsep
@@ -162,7 +168,8 @@
 {\scriptsize @:トリガー-スピード-タイミング, 
 \$:コスト, 
 ★:キーカード条件,
-☆:ユニット条件}
+☆:ユニット条件\\
+※読み方は公式ルールの「スクリプトの読み方」を参照。}
 
 \vspace{1mm}%余白削除
 \hrule height 0.1mm depth 0mm width 66.5mm %罫線
@@ -200,6 +207,7 @@
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%% ActionList %%%%%
+\begin{oneblock}
 \begin{center}
 \begin{center}
 \hrule height 1mm depth 0mm width 66.5mm %罫線
@@ -210,6 +218,8 @@
 \end{center}
 \end{center}
 \vspace{-1zh}%余白削除
+\end{oneblock}
+\nobreak
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 #foreach( $nestList in $actList)
@@ -223,10 +233,14 @@
     #if($hasRow)
 %%% 大項目 %%%
 \tcbset{colframe=black,coltitle=black!0!black,coltext=white!0!white,colbacktitle=white!0!white,colback=black!0!black,sharp corners,top=0mm, left=0mm, bottom=0mm, right=0mm,boxrule=0mm,toprule=0mm,valign=center,halign=center}
+\vspace{1mm}%余白追加
+\begin{oneblock}
 \begin{tcolorbox}
 {\scriptsize\bf ${nestList.type}}
 \end{tcolorbox}
 \vspace{-1zh}%余白削除
+\end{oneblock}
+\nobreak
     #end
     #foreach( $row in ${nestList.acts})
         ## arg0とがformatに含まれている行のみ出力する
@@ -239,6 +253,7 @@
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%% CharacterList %%%%%
+\begin{oneblock}
 \begin{center}
 \begin{center}
 \hrule height 1mm depth 0mm width 66.5mm %罫線
@@ -249,6 +264,8 @@
 \end{center}
 \end{center}
 \vspace{-1zh}%余白削除
+\end{oneblock}
+\nobreak
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 #foreach( $nestList in $charList)
@@ -262,10 +279,14 @@
     #if($hasRow)
 %%% 大項目 %%%
 \tcbset{colframe=black,coltitle=black!0!black,coltext=white!0!white,colbacktitle=white!0!white,colback=black!0!black,sharp corners,top=0mm, left=0mm, bottom=0mm, right=0mm,boxrule=0mm,toprule=0mm,valign=center,halign=center}
+\vspace{1mm}%余白追加
+\begin{oneblock}
 \begin{tcolorbox}
 {\scriptsize\bf ${nestList.type}}
 \end{tcolorbox}
 \vspace{-1zh}%余白削除
+\end{oneblock}
+\nobreak
     #end
     #foreach( $row in ${nestList.chars})
         ## arg0とがformatに含まれている行のみ出力する
@@ -279,6 +300,7 @@
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%% FogList %%%%%
+\begin{oneblock}
 \begin{center}
 \begin{center}
 \hrule height 1mm depth 0mm width 66.5mm %罫線
@@ -289,6 +311,8 @@
 \end{center}
 \end{center}
 \vspace{-1zh}%余白削除
+\end{oneblock}
+\nobreak
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 #foreach( $nestList in $fogList)
@@ -302,10 +326,14 @@
     #if($hasRow)
 %%% 大項目 %%%
 \tcbset{colframe=black,coltitle=black!0!black,coltext=white!0!white,colbacktitle=white!0!white,colback=black!0!black,sharp corners,top=0mm, left=0mm, bottom=0mm, right=0mm,boxrule=0mm,toprule=0mm,valign=center,halign=center}
+\vspace{1mm}%余白追加
+\begin{oneblock}
 \begin{tcolorbox}
 {\scriptsize\bf ${nestList.type}}
 \end{tcolorbox}
 \vspace{-1zh}%余白削除
+\end{oneblock}
+\nobreak
     #end
     #foreach( $row in ${nestList.fogs})
         ## arg0とがformatに含まれている行のみ出力する
@@ -313,6 +341,7 @@
 %%% Fog %%%
 %\vspace{1zh} %余白追加
 \vspace{2mm} %余白追加
+\begin{oneblock}
 \hrule height 0.5mm depth 0mm width 66.5mm %罫線
 \vspace{1mm} %余白追加
             #if(${arg0} == 'all' || ${row.format.contains(${arg0})})
@@ -346,12 +375,14 @@
 
 ${texFn.cnv(${row.fogAbility})}
             #end
+\end{oneblock}
         #end
     #end
 
 #end
 
 
+\nobreak
 \vspace{1mm}%余白削除
 \hrule height 0.5mm depth 0mm width 66.5mm %罫線
 
