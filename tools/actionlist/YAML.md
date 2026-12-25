@@ -22,7 +22,7 @@ Simulator の YAML は別のもので、書き方も違います（[BP言語の�
 | `frame` | 使えるフレーム。`frame.yaml` の `name` を、1行に1つ、「・」を付けて並べる（`act-frame.yaml`）。`frame.yaml` の `inherits` に書いた元のフレームで使えるものは、書かなくても使えるものとして表に出る | `・ストラテジー` |
 | `actName`、`ruby` | 名前と読みがな | `アップ` |
 | `actId` | 英字の名前。リンクと Simulator が使う。後から変えない | `up` |
-| `actType` | 種類 | `基本`、`召喚`、`魔法` |
+| `actType` | 種類 | `基本`、`召喚`、`魔法`、`魔術` |
 | `actTrigger` | きっかけ | `直接`、`誘発` |
 | `actSpeed` | スピード | `通常`、`即時` |
 | `actTime` | タイミング | `メイン`、`クイック` |

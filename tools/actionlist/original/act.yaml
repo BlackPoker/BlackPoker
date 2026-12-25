@@ -270,7 +270,7 @@ actList:
     - format: lite,std,pro,mast
       actName: アップ
       actId: up
-      actType: 魔法
+      actType: 魔術
       actTrigger: 直接
       actSpeed: 通常
       actTime: クイック
@@ -279,12 +279,14 @@ actList:
       actTarget: 兵士1体
       actEffect: 対象とした兵士のサイズは、このターンが終わるまでキーカードの数字分加算される。その印としてフォグにキーカードを置き、アップとする。
       since: v0.1
-      update: v8.0, v8.1
+      update: v8.0, v8.1, v9.2
+      devNote: |-
+        v9.2: タイプを「魔法」から「魔術」に変更。使い方と効果は変わらない。
 
     - format: lite,std,pro,mast
       actName: ダウン
       actId: down
-      actType: 魔法
+      actType: 魔術
       actTrigger: 直接
       actSpeed: 通常
       actTime: クイック
@@ -296,12 +298,14 @@ actList:
         もし対象のサイズが0以下となった場合、対象を墓地に移す。
         もし対象のサイズが0以下とならなかった場合、その印としてフォグにキーカードを置き、ダウンとする。
       since: v0.1
-      update: v8.0, v8.1
+      update: v8.0, v8.1, v9.2
+      devNote: |-
+        v9.2: タイプを「魔法」から「魔術」に変更。使い方と効果は変わらない。
 
     - format: lite,std,pro,mast
       actName: ツイスト
       actId: twist
-      actType: 魔法
+      actType: 魔術
       actTrigger: 直接
       actSpeed: 通常
       actTime: クイック
@@ -310,14 +314,15 @@ actList:
       actTarget: キャラクター1体
       actEffect: 対象のキャラクターをドライブ状態またはチャージ状態にする。
       since: v0.2
-      update: v8.0, v8.1
+      update: v8.0, v8.1, v9.2
       devNote: |-
         v0.1でドライブという名称だったが、0.2からツイストとなった
+        v9.2: タイプを「魔法」から「魔術」に変更。使い方と効果は変わらない。
 
     - format: lite,std,pro,mast
       actName: カウンター
       actId: counter
-      actType: 魔法
+      actType: 魔術
       actTrigger: 直接
       actSpeed: 通常
       actTime: クイック
@@ -332,6 +337,7 @@ actList:
       update: v8.0, v8.1, v9.2
       devNote: |-
         v9.2: 共通ルール「リクエストを無効にする」に合わせ、効果の書き方をそろえた。
+        v9.2: タイプを「魔法」から「魔術」に変更。使い方と効果は変わらない。
 
   - type: 中級魔法
     acts:  
@@ -709,9 +715,11 @@ charList:
       charSize: '0'
       charLabel: 攻撃, 防御, 速攻
       charAbility: |-
-        ・魔力増加(このキャラクターが場にいる間、タイプが「魔法」かつ、タイミングが「クイック」のアクションのコストDを無しとする。)
+        ・魔力増加(このキャラクターが場にいる間、タイプが「魔術」の自分のアクションのコストDを無しとする。)
       since: v3.0
-      update: v8.0
+      update: v8.0, v9.2
+      devNote: |-
+        v9.2: 対象をタイプ「魔術」で示し、自分のアクションだけであることを明記。対象のアクションは変わらない。
 
     - format: lite,std,pro,mast
       charName: 装備兵
