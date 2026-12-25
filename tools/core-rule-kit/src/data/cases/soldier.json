@@ -7,7 +7,7 @@
   "note": "このケースでは追加の誘発・割り込みはありません。",
   "related": ["bulwark", "counter"],
   "actions": ["兵士召喚"],
-  "verifiedRule": "9.1",
+  "verifiedRule": "9.2",
   "formats": ["ライト", "スタンダード", "プロ", "マスター"],
   "frame": "追加フレーム不要",
   "kit": "core-rule-kit-1-0",

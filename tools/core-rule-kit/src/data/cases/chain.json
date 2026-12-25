@@ -7,7 +7,7 @@
   "note": "1件を解決するたびに、チャンスとフォーカスはターンプレイヤーに戻ります。残りを続けて解決しないことを確かめる例です。",
   "related": ["counter", "soldier"],
   "actions": ["兵士召喚", "カウンター"],
-  "verifiedRule": "9.1",
+  "verifiedRule": "9.2",
   "formats": ["ライト", "スタンダード", "プロ", "マスター"],
   "frame": "追加フレーム不要",
   "kit": "core-rule-kit-1-0",

@@ -7,7 +7,7 @@
   "note": "エンドとドローについて、全員パスの成立から解決後までを順に確認します。",
   "related": ["bulwark", "attack"],
   "actions": ["エンド", "チャージ", "ドロー"],
-  "verifiedRule": "9.1",
+  "verifiedRule": "9.2",
   "formats": ["ライト", "スタンダード", "プロ", "マスター"],
   "frame": "追加フレーム不要",
   "kit": "core-rule-kit-1-0",

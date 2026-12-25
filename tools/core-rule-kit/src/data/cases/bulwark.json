@@ -7,7 +7,7 @@
   "note": "防壁の具体的な並べ方は公式ルールの「防壁の置き方」を参照してください。",
   "related": ["soldier"],
   "actions": ["防壁設置"],
-  "verifiedRule": "9.1",
+  "verifiedRule": "9.2",
   "formats": ["ライト", "スタンダード", "プロ", "マスター"],
   "frame": "追加フレーム不要",
   "kit": "core-rule-kit-1-0",
