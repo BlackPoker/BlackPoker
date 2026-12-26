@@ -146,7 +146,8 @@ describe("UI Phase 3.2: Perspective & Battlefield Clarity Tests", () => {
 
       expect(p2ViewModel.isViewer).toBe(false);
       expect(p2ViewModel.handCount).toBe(2);
-      expect(p2ViewModel.graveCount).toBe(2);
+      // 相手の墓地の枚数は、画面に渡さない（見えるのは一番上の1枚だけ）
+      expect(p2ViewModel.graveCount).toBeUndefined();
       expect(p2ViewModel.graveTopCard).toBeDefined();
       expect(p2ViewModel.graveTopCard.suit).toBe("D");
       expect(p2ViewModel.graveTopCard.rank).toBe("8");

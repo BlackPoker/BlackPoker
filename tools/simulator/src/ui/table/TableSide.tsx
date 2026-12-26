@@ -167,11 +167,11 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
         <Label className="bp-pile-name bp-edge-name">ライフ <b>{viewModel.lifeDisplay}</b></Label>
       </div>
 
-      <button type="button" className="bp-spot bp-grave" data-testid={`table-grave-${playerKey}`} aria-label={`${viewModel.name} の墓地 ${viewModel.graveCount}枚`} style={{ right: len(0.15), top: len(BULWARK_TOP) }} onClick={() => onOpen({ kind: "grave", playerKey })}>
+      <button type="button" className="bp-spot bp-grave" data-testid={`table-grave-${playerKey}`} aria-label={`${viewModel.name} の墓地${viewModel.graveCount === undefined ? "" : ` ${viewModel.graveCount}枚`}`} style={{ right: len(0.15), top: len(BULWARK_TOP) }} onClick={() => onOpen({ kind: "grave", playerKey })}>
         <div style={{ transform: `rotate(${handPlacedTilt(`${playerKey}${viewModel.graveCount}`).toFixed(2)}deg)` }}>
           <Pile count={viewModel.graveCount} card={viewModel.graveTopCard} owner={playerKey} name="墓地" />
         </div>
-        <Label className="bp-pile-name bp-edge-name">墓地 <b>{viewModel.graveCount}</b>{graveTop && <span className="bp-tag-card"><RichCardText text={graveTop} /></span>}</Label>
+        <Label className="bp-pile-name bp-edge-name">墓地 {viewModel.graveCount !== undefined && <b>{viewModel.graveCount}</b>}{graveTop && <span className="bp-tag-card"><RichCardText text={graveTop} /></span>}</Label>
       </button>
 
       <div data-testid="player-board-field-section">
