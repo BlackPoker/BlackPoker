@@ -23,8 +23,8 @@ export interface PlayerBoardViewModel {
   readonly trumps?: readonly UnitView[];
   // Fog
   readonly fog: readonly any[];
-  // Grave
-  readonly graveCount: number;
+  // Grave（枚数は、自分の墓地か、空の墓地のときだけ。相手の墓地で見えるのは一番上の1枚だけなので、枚数は undefined）
+  readonly graveCount?: number;
   readonly graveTopCard?: any;
   readonly graveCards: readonly any[];
   readonly canViewFullGrave: boolean;
@@ -101,7 +101,7 @@ export class PlayerObservationPresenter {
       fieldUnits: obsPlayer.field,
       trumps: obsPlayer.trumps,
       fog: obsPlayer.fog,
-      graveCount: obsPlayer.graveCount,
+      graveCount: obsPlayer.canViewFullGrave || obsPlayer.graveCount === 0 ? obsPlayer.graveCount : undefined,
       graveTopCard: obsPlayer.graveTopCard,
       graveCards: obsPlayer.grave,
       canViewFullGrave: obsPlayer.canViewFullGrave,

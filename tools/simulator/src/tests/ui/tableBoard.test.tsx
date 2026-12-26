@@ -20,7 +20,7 @@ import { TableBoard, tableLinks } from "../../ui/table/TableBoard";
 import { CARD_HEIGHT, fanCards, fogAngle, handPlacedTilt, handRoom, PACK, pileLayers, RARE, rowScale, rowWidth, sideRooms, stackStep, TABLE_WIDTH, unitWidth } from "../../ui/table/tableLayout";
 import { allCardIds, idsIn, visibleCardIds, withOtherHiddenCards } from "../decision/hiddenIdLeak";
 import { openPlaytest, useStoppedClock } from "../fixtures/extraOpening/playtestScreen";
-import { act as playAct, arm, board, extraGame, extraRules, fog, passAll, refresh, setHand, takeCard, unitOf } from "../rules-vnext/extraGame";
+import { act as playAct, arm, board, extraGame, extraRules, fog, passAll, refresh, setGrave, setHand, takeCard, unitOf } from "../rules-vnext/extraGame";
 
 /** 対戦の画面が、卓に渡しているもの */
 function table(session: GameSession, viewer: string, extra: object = {}) {
@@ -368,6 +368,25 @@ describe("卓の札を押す", () => {
       click(close[close.length - 1]);
       expect(textOf(root), word).toBe(boardText);
     }
+  });
+
+  it("相手の墓地は、一番上の札だけが見える。何枚あっても、画面は少しも変わらない (#780)", () => {
+    const graves = [["S9"], ["S9", "H2"], ["S9", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "D2", "D3", "D4", "D5", "D6"]];
+    const seen = graves.map((grave) => {
+      const { session, foe, myKey, foeKey } = board({});
+      setGrave(foe, ...grave);
+      // 持ち主の画面には、今までどおり枚数が出る
+      const mine = render(session, foeKey);
+      expect(byId(mine.root, `table-grave-${foeKey}`)[0].props["aria-label"]).toContain(`${grave.length}枚`);
+      // 卓の画面（束の厚みと傾きも）、押して開いた窓、小さい画面の盤面
+      const theirs = render(session, myKey);
+      expect(cardsOf(byId(theirs.root, `table-grave-${foeKey}`)[0])).toEqual(["♠9"]);
+      click(byId(theirs.root, `table-grave-${foeKey}`)[0]);
+      const viewModel = PlayerObservationPresenter.buildPlayerViewModel(foeKey, undefined, session.state, myKey);
+      const small = renderToStaticMarkup(<PlayerBoard playerKey={foeKey} viewModel={viewModel} initialShowGraveModal />);
+      return JSON.stringify(theirs.toJSON()) + small;
+    });
+    expect(seen[1] === seen[0] && seen[2] === seen[0]).toBe(true);
   });
 
   it("始めからあるユニットは動かさず、後から場に出たユニットだけ、置く動きを付ける", () => {

@@ -168,7 +168,8 @@ describe("UI Phase 3.4-R1: Grave Top Observation Contract Tests", () => {
 
       // 「墓地は空です」と誤認させず、fail-safe 文言を表示
       expect(html).toContain("墓地トップ情報を表示できません");
-      expect(html).toContain("2 枚");
+      // 相手の墓地の枚数は出さない
+      expect(html).not.toMatch(/2\s*枚/);
       expect(html).not.toContain("墓地は空です");
       // 相手の秘密カード情報が漏洩しない
       expect(html).not.toContain("♢7");
