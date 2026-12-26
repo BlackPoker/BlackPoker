@@ -238,7 +238,7 @@ InterruptibleTurnGame ---&gt; (BlackPokerGame) : &quot;実装&quot;
 <section id="index-8">
 <span id="id12"></span><h3><span class="section-number">9.1.10. </span>ユニット<a class="headerlink" href="#index-8" title="この見出しへのパーマリンク">¶</a></h3>
 <p>コンポーネントとして定義されたものがゲーム盤面に配置されているとき、それをユニットといいます。
-例えば、将棋の「歩」はコンポーネントとして定義されていますが、 実際の盤面に配置される「歩」は、コンポーネント定義という設計図から作られたユニットです。</p>
+例えば、将棋の「歩」はコンポーネントとして定義されていますが、実際の盤面に配置される「歩」は、コンポーネント定義という設計図から作られたユニットです。</p>
 </section>
 <section id="id13">
 <h3><span class="section-number">9.1.11. </span>コアフロー(ルールシステム)<a class="headerlink" href="#id13" title="この見出しへのパーマリンク">¶</a></h3>
@@ -418,7 +418,7 @@ class ユニット&lt;&lt;生成されたもの&gt;&gt; {
 <p>コンポーネントには、次の項目が定義されます。
 必要に応じて、ゲームに合わせた追加設定をしてください。</p>
 <dl class="simple">
-<dt><strong>オーナー</strong></dt><dd><p>コンポーネンの所有者。
+<dt><strong>オーナー</strong></dt><dd><p>コンポーネントの所有者。
 コンポーネントの定義はプレイヤー毎に保持するため、同じ内容のコンポーネントでもオーナーが異なります。</p>
 </dd>
 <dt><strong>能力</strong></dt><dd><p>能力の詳細については、後述のセクションを参照してください。(<a class="reference internal" href="#ability"><span class="std std-numref">9.3 能力</span></a>)</p>
@@ -498,12 +498,12 @@ class リクエスト&lt;&lt;生成されたもの&gt;&gt; {
 <p>アクション、コンポーネントの定義項目を見てきました。
 これらとは別の概念である <strong>能力</strong> について説明します。</p>
 <p>能力とはアクションの効果とは異なる概念で、アクションを起こす際や効果を解釈する際に参照されます。</p>
-<p>能力は解釈される際にコストは支払われず、ステージに置かれません。</p>
-<p>能力を持つことができるのは、プレイヤーの他に駒やカードなどのゲームに登場するコンポーネントも含まれます。
+<p>能力は、解釈される際にコストが支払われず、ステージにも置かれません。</p>
+<p>能力を持つことができるものには、プレイヤーの他に、駒やカードなどのゲームに登場するコンポーネントも含まれます。
 (<a class="reference internal" href="#ability-image"><span class="std std-numref">Fig. 9.5</span></a>)</p>
 <figure class="align-default" id="id39">
 <span id="ability-image"></span><p class="plantuml">
-<img src="../_images/plantuml-5e71291ebc7e6c2d8f01e965121a5a06f8f0bda4.svg" alt="&#64;startuml
+<img src="../_images/plantuml-09edc303f57e170618708ea0f43f0b33233dab50.svg" alt="&#64;startuml
 skinparam defaultFontName &quot;Droid Sans Fallback&quot;
 
 skinparam defaultTextAlignment center
@@ -515,9 +515,9 @@ skinparam defaultTextAlignment center
 FA5_CHESS_PAWN(P1C,コンポーネント)
 :プレイヤー1: as Player1
 :プレイヤー2: as Player2
-(あなたのすべての兵士を+1する) as Act1 &lt;&lt;能力&gt;&gt;
-(あなたはダメージを受けなくなる) as Act2 &lt;&lt;能力&gt;&gt;
-(魔法を起こす際に\nコストを支払わなくてよい) as Act3 &lt;&lt;能力&gt;&gt;
+(自分のすべての兵士を+1する) as Act1 &lt;&lt;能力&gt;&gt;
+(自分はダメージを受けなくなる) as Act2 &lt;&lt;能力&gt;&gt;
+(魔術を起こす際に\nコストを支払わなくてよい) as Act3 &lt;&lt;能力&gt;&gt;
 Player1 ---&gt; (Act1) : &quot;能力&quot;
 Player1 ---&gt; (Act2) : &quot;能力&quot;
 P1C --&gt; (Act3) : &quot;能力&quot;
@@ -556,9 +556,9 @@ Player1 ..&gt; P1C : &quot;所有&quot;
 <li><p>例: 「全ての♠の兵士はサイズを1加算する」など。</p></li>
 </ul>
 </li>
-<li><p><strong>[2] あなたの (your)</strong>: あなたの場や、あなたがコントロールしているコンポーネントだけを有効範囲にする能力です。</p>
+<li><p><strong>[2] 特定のプレイヤーの (player)</strong>: 「自分の」「対戦相手の」のように、特定のプレイヤーの場や、そのプレイヤーがコントロールしているコンポーネントだけを有効範囲にする能力です。</p>
 <ul>
-<li><p>例: 「あなたの兵士はドライブ状態でも攻撃できる」など。</p></li>
+<li><p>例: 「自分の兵士はドライブ状態でも攻撃できる」など。</p></li>
 </ul>
 </li>
 <li><p><strong>[3] この (this)</strong>: 対象のユニット 1 つを有効範囲にします。</p>
@@ -577,7 +577,7 @@ Player1 ..&gt; P1C : &quot;所有&quot;
 </dl>
 </li>
 <li><dl class="simple">
-<dt><strong>[2] あなたの (your)</strong></dt><dd><p>次に「あなたの ～」等、特定プレイヤーやその場を限定する能力を処理します。</p>
+<dt><strong>[2] 特定のプレイヤーの (player)</strong></dt><dd><p>次に「自分の ～」「対戦相手の ～」等、特定プレイヤーやその場を限定する能力を処理します。</p>
 </dd>
 </dl>
 </li>
@@ -602,7 +602,7 @@ Player1 ..&gt; P1C : &quot;所有&quot;
 <h4><span class="section-number">9.3.1.3. </span>運用上の注意<a class="headerlink" href="#id30" title="この見出しへのパーマリンク">¶</a></h4>
 <ul class="simple">
 <li><dl class="simple">
-<dt><strong>複数の「同じ範囲」の能力同士の扱い</strong></dt><dd><p>たとえば「全ての兵士は攻撃できない」という能力と、「全ての兵士のサイズはこのターン中1加算される」という能力が同じ “[1] 全ての (all)” 範囲に当たる場合、どちらも基本的には同時に成立し共存します。ただし、まったく相反する内容で整合が取れない場合は、対戦ルールやジャッジの裁定に従ってください。</p>
+<dt><strong>複数の「同じ範囲」の能力同士の扱い</strong></dt><dd><p>例えば「全ての兵士は攻撃できない」という能力と、「全ての兵士のサイズはこのターン中1加算される」という能力が同じ “[1] 全ての (all)” 範囲に当たる場合、どちらも基本的には同時に成立し共存します。ただし、まったく相反する内容で整合が取れない場合は、対戦ルールやジャッジの裁定に従ってください。</p>
 </dd>
 </dl>
 </li>
@@ -612,7 +612,7 @@ Player1 ..&gt; P1C : &quot;所有&quot;
 </dl>
 </li>
 <li><dl class="simple">
-<dt><strong>互いに矛盾しない場合</strong></dt><dd><p>たとえば「全ての兵士のサイズを -1」「あなたの兵士はさらに +2」「この兵士はさらに +3」という 3 つの効果が同時に有効なとき、BlackPoker ではサイズ 0 以下でも兵士が場に存在し続けられるため、最終的にその兵士には合計 +5 の修正が加わります。特に抵触しないかぎりすべて重複適用されます。</p>
+<dt><strong>互いに矛盾しない場合</strong></dt><dd><p>例えば「全ての兵士のサイズを -1」「自分の兵士はさらに +2」「この兵士はさらに +3」という 3 つの効果が同時に有効なとき、BlackPoker ではサイズ 0 以下でも兵士が場に存在し続けられるため、最終的にその兵士には合計 +4 の修正が加わります。特に抵触しないかぎりすべて重複適用されます。</p>
 </dd>
 </dl>
 </li>
@@ -723,7 +723,7 @@ repeat while()
 <dt><strong>[12] ルールシステムにチャンスを移動</strong></dt><dd><p>ルールシステムにチャンスを移動します。</p>
 </dd>
 <dt><strong>[13] 最後のリクエストを解決</strong></dt><dd><p>最後にステージに追加されたリクエストを解決します。
-解決方法は <a class="reference internal" href="#actresolve"><span class="std std-ref">[7] リクエストの解決</span></a> を参照してください。効果の実行後、リクエストをステージから取り除きます。
+解決方法は <a class="reference internal" href="#actresolve"><span class="std std-ref">[7] リクエストの解決</span></a> を参照してください。解決したリクエストは、ステージから取り除きます。
 勝敗が決まらなければ、誘発チェック後にチャンスとフォーカスを現在のターンプレイヤーに設定します。次のリクエストを解決するには、改めて全員のパスが必要です。</p>
 </dd>
 <dt><strong>[14] チャンス移動</strong></dt><dd><p>次にチャンスを渡すプレイヤーへチャンスを移動します。
@@ -733,9 +733,9 @@ repeat while()
 <section id="trigger-check">
 <span id="id32"></span><h3><span class="section-number">9.4.1. </span>誘発チェック<a class="headerlink" href="#trigger-check" title="この見出しへのパーマリンク">¶</a></h3>
 <p>アクションの中には誘発条件を持っているアクションがあります。
-誘発条件に該当した場合、アクションからリクエストが誘発されます。</p>
+誘発条件に該当した場合、そのアクションのオーナーをコントローラーとして、リクエストが誘発されます。
+このとき、オーナーがチャンスを持っている必要も、自分のターンである必要もありません。</p>
 <p>誘発チェックでは、誘発したリクエストを解決またはステージに追加します。
-誘発したリクエストのコントローラーは起因となったアクションのオーナーがコントローラーとなります。
 誘発チェックの内部では、即時アクションの解決や通常アクションのステージへの追加があっても、チャンスとフォーカスは変更しません。
 誘発チェックは次の図のように行います。(<a class="reference internal" href="#trigger-flow"><span class="std std-numref">Fig. 9.7</span></a>)</p>
 <div class="admonition note">
@@ -745,7 +745,7 @@ repeat while()
 </div>
 <figure class="align-default" id="id41">
 <span id="trigger-flow"></span><p class="plantuml">
-<img src="../_images/plantuml-a32e223341db667a2760a0c5fa4f9398b6181597.svg" alt="&#64;startuml
+<img src="../_images/plantuml-57cd9e888fc385e24f0699f8a5990304dca7da87.svg" alt="&#64;startuml
 skinparam defaultFontName &quot;Droid Sans Fallback&quot;
 '==============================
 '【Main method】（アクション分類・プレイヤー毎処理）
@@ -757,9 +757,9 @@ note right
     「即時/通常 × メイン/クイック」で分類
 end note
 note right
-    誘発したアクションのコントローラーは
-    起因となったアクションのオーナー
-    になります。
+    誘発されるアクションのオーナーが
+    リクエストのコントローラーに
+    なります。
 end note
 
 while ([5-2] バッファは空か？) is (No) 
@@ -886,7 +886,7 @@ stop
 誘発アクション処理は次の図のように行います。(<a class="reference internal" href="#trigger-flow-detail"><span class="std std-numref">Fig. 9.8</span></a>)</p>
 <figure class="align-default" id="id42">
 <span id="trigger-flow-detail"></span><p class="plantuml">
-<img src="../_images/plantuml-2f4486a586635c5ebaaba0cb4dd6273238beac6f.svg" alt="&#64;startuml
+<img src="../_images/plantuml-7705d471fb2cf5019c266803f8b7f7f83e496a5a.svg" alt="&#64;startuml
 skinparam defaultFontName &quot;Droid Sans Fallback&quot;
 '==============================
 '【誘発アクション処理】（即時・通常 統合）
@@ -924,9 +924,9 @@ while ([5-D-1] バッファから指定条件に該当するリクエストは�
   if ([5-D-11] リクエストが新たな誘発を発生させたか？) then (Yes)
     :[5-D-12] 誘発したリクエストをバッファに追加;
     note left
-      誘発したリクエストのコントローラーは
-      起因となったアクションのオーナー
-      になります。
+      誘発されるアクションのオーナーが
+      リクエストのコントローラーに
+      なります。
     end note
   endif
 endwhile (No)
@@ -949,7 +949,7 @@ stop
 スピードが「即時」の場合はリクエストを即座に解決し、「通常」の場合はステージへの追加処理へ進みます。</p>
 </dd>
 <dt><strong>[5-D-4] 取り出したリクエストを解決する</strong></dt><dd><p>スピードが「即時」の場合、取り出されたリクエストの効果を実行し、解決します。
-詳しくは <a class="reference internal" href="#actresolve"><span class="std std-ref">[7] リクエストの解決</span></a> 参照してください。</p>
+詳しくは <a class="reference internal" href="#actresolve"><span class="std std-ref">[7] リクエストの解決</span></a> を参照してください。</p>
 </dd>
 <dt><strong>[5-D-5] 勝敗判定</strong></dt><dd><p>勝敗を判定します。
 詳しくは <a class="reference internal" href="#winlose"><span class="std std-ref">[8] 勝敗判定</span></a> 参照。</p>

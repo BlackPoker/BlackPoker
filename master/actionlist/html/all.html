@@ -537,8 +537,8 @@
           <button type="button" id="modal_sidebar-close" class="close" data-dismiss="modal"
             aria-hidden="true">×</button>
           <h5>
-            <small class="">第9.1版</small>
-            <small class=""> : 2026/08/02</small>
+            <small class="">第9.2版</small>
+            <small class=""> : 2026/12/28</small>
           </h5>
           <h5><small>フォーマット</small></h5>
           <ul class="nav nav-pills">
@@ -625,6 +625,7 @@
             <option value="中級魔法">中級魔法</option>
             <option value="兵士">兵士</option>
             <option value="防壁">防壁</option>
+            <option value="未割当の切札">未割当の切札</option>
             <option value="裏切札">裏切札</option>
           </select>
 
@@ -673,6 +674,7 @@
             <option value="中級魔法">中級魔法</option>
             <option value="兵士">兵士</option>
             <option value="防壁">防壁</option>
+            <option value="未割当の切札">未割当の切札</option>
             <option value="裏切札">裏切札</option>
           </select>
 
@@ -1123,7 +1125,7 @@
                       </span>
                     </a><a class="scroll-offset list-group-item list-group-item-action blackpoker-action" href="#act-illusion" data-frame="エクストラ" data-type="切札♡7 ファントム">
                       <span>幻影</span> <span
-                        class="tag tag-default tag-pill pull-right"> <span class="time-mark"></span><b><span>誘発-通常-クイック</span></b>
+                        class="tag tag-default tag-pill pull-right"> <span class="time-mark"></span><b><span>誘発-即時-クイック</span></b>
                       </span>
                     </a>
                   </div>
@@ -1255,7 +1257,7 @@
                       </span>
                     </a><a class="scroll-offset list-group-item list-group-item-action blackpoker-action" href="#act-satisfaction" data-frame="エクストラ" data-type="切札♢9 充足">
                       <span>充足</span> <span
-                        class="tag tag-default tag-pill pull-right"> <span class="time-mark"></span><b><span>誘発-通常-クイック</span></b>
+                        class="tag tag-default tag-pill pull-right"> <span class="time-mark"></span><b><span>誘発-即時-クイック</span></b>
                       </span>
                     </a>
                   </div>
@@ -1327,7 +1329,7 @@
 
                     <a class="scroll-offset list-group-item list-group-item-action blackpoker-action" href="#act-handRefill" data-frame="エクストラ" data-type="切札♣7 手札補充">
                       <span>手札補充</span> <span
-                        class="tag tag-default tag-pill pull-right"> <span class="time-mark"></span><b><span>誘発-通常-クイック</span></b>
+                        class="tag tag-default tag-pill pull-right"> <span class="time-mark"></span><b><span>誘発-即時-クイック</span></b>
                       </span>
                     </a>
                   </div>
@@ -1927,6 +1929,19 @@
                     </a>
                   </div>
                 </div>
+
+                <div class="blackpoker-type-group">
+                  <span class="blackpoker-type-group-title">未割当の切札</span>
+                  <div class="list-group">
+                    <a class="scroll-offset list-group-item list-group-item-action blackpoker-action" href="#trump-unassignedTrump" data-frame="エクストラ" data-type="未割当の切札">
+                      <span>未割当の切札</span>
+                      <span class="tag tag-default tag-pill pull-right">
+                        <span class="glyphicon glyphicon-star-empty"></span>
+                        <b><span>その他(表向き)</span></b>
+                      </span>
+                    </a>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1980,6 +1995,8 @@
             <li class="list-group-item"><span class="cost-S"></span>&nbsp;:&nbsp;キャラクターを1体墓地に移す</li>
             <li class="list-group-item"><span class="cost-C"></span>&nbsp;:&nbsp;キーユニットのキャラクターをドライブする</li>
           </ul>
+
+          ※読み方(だれがするか、だれのカードか)は、公式ルールの「<a href="../../common/common-action.html#action-text-reading">スクリプトの読み方</a>」を参照。
         </div>
 
       </div>
@@ -2046,8 +2063,8 @@
 
     <div class="tab-content">
       <div class="text-center">
-        <small class="">第9.1版</small>
-        <small class=""> : 2026/08/02</small>
+        <small class="">第9.2版</small>
+        <small class=""> : 2026/12/28</small>
       </div>
       <hr>
 
@@ -2090,8 +2107,8 @@
     
     <span>（効果）<br></span>
     <span><ol>
-<li> 手札が7枚を越えた場合、7枚になるよう手札を捨てる。</li>
-<li> すべてのフォグにあるカードを全て墓地に移す。</li>
+<li> 手札が7枚を超えた場合、7枚になるよう手札を捨てる。</li>
+<li> 全員のフォグのカードを、持ち主の墓地に同時に移す。</li>
 <li> 自分のターンを終了し、対戦相手にターンを渡す。</li></ol></span>
 
     
@@ -2129,7 +2146,7 @@
      
     
     <span>（効果）<br></span>
-    <span>ターンを持っているプレイヤーの場にいるキャラクターを全てチャージ状態にする。</span>
+    <span>自分の場にいるキャラクターを全てチャージ状態にする。</span>
 
     
   </div>
@@ -2204,9 +2221,9 @@
     
     <span>（効果）<br></span>
     <span>対戦相手を攻撃するアタッカーをドライブして指定する。<br><ul>
-<li>アタッカーは <攻撃> を持っているキャラクターを指定できる。</li>
+<li>アタッカーは <攻撃> を持っている自分のキャラクターを指定できる。</li>
 <li>アタッカーは複数指定可能。ドライブ状態のキャラクターは指定できない。</li>
-<li>このターン場に出たキャラクターは指定できない、ただし <速攻> があるキャラクターは指定できる。</li></ul></span>
+<li>このターンに場に出たキャラクターは指定できない。ただし <速攻> があるキャラクターは指定できる。</li></ul></span>
 
     
   </div>
@@ -2238,13 +2255,13 @@
   <div class="panel-body">
      
     
-    <span> （誘発条件）<br></span> <span>ターンプレイヤーであり、かつ、アタックアクションが解決した時にアタッカーが1体以上いる場合、誘発する。</span>
+    <span> （誘発条件）<br></span> <span>非ターンプレイヤーであり、かつ、アタックアクションが解決した時にアタッカーが1体以上いる場合、誘発する。</span>
     <hr>
      
     
     <span>（効果）<br></span>
-    <span>対戦相手はアタックアクションにて指定されたアタッカー毎にそれをブロックするキャラクター(ブロッカー)を指定する。<br><ul>
-<li>ブロッカーは <防御> を持っているキャラクターを指定できる。 </li>
+    <span>アタックアクションにて指定されたアタッカー毎にそれをブロックするキャラクター(ブロッカー)を指定する。<br><ul>
+<li>ブロッカーは <防御> を持っている自分のキャラクターを指定できる。 </li>
 <li>兵士でブロックする場合、1アタッカーに対して複数の兵士を指定できる。ドライブ状態のキャラクターは指定できない。</li></ul></span>
 
     
@@ -2282,7 +2299,7 @@
      
     
     <span>（効果）<br></span>
-    <span>アタッカーとブロッカーを比較する<br><ol>
+    <span>アタッカーとブロッカーを比較する。<br><ol>
 <li> 兵士(アタッカー)と兵士(ブロッカー)の場合、アタッカーとブロッカーの数字を比較し、小さい方を墓地に移す。数字が同じ場合は両方を墓地に移す。1体のアタッカーに対して複数のブロッカーがいる場合、ブロッカーの合計数字と比較する。</li>
 <li> 兵士(アタッカー)と防壁(ブロッカー)の場合、次を行う。</li><ol>
 <li> 防壁を表にし、防壁が次の条件に当てはまる場合、アタッカーを墓地に移す。</li><ol type="A">
@@ -2433,7 +2450,7 @@
     <div class="panel-collapse collapse storyText" id="fla_summonsSoldier">
       <hr>
       <span class="glyphicon glyphicon-globe" aria-hidden="true"></span>
-      Flavor:Rule's<br> <span>兵士をいきない戦場に出すことはできません。防衛拠点に受け入れてもらい、休息をとってから戦場に出ます。当然民の支援も必要です。</span>
+      Flavor:Rule's<br> <span>兵士をいきなり戦場に出すことはできません。防衛拠点に受け入れてもらい、休息をとってから戦場に出ます。当然民の支援も必要です。</span>
       <div class="flavorText well well-sm">
         <span>「防壁の次は兵士を出します。これが戦術の基本です。」</span>
         <div class="text-right">再現者の心得第二章より</div>
@@ -2721,7 +2738,7 @@
     
     <span class="act-title">アップ</span>
     <small>
-      <span>(魔法)</span>
+      <span>(魔術)</span>
     </small>
     <div class="pull-right">
       &thinsp; <small>
@@ -2765,7 +2782,7 @@
     
     <span class="act-title">ダウン</span>
     <small>
-      <span>(魔法)</span>
+      <span>(魔術)</span>
     </small>
     <div class="pull-right">
       &thinsp; <small>
@@ -2809,7 +2826,7 @@
     
     <span class="act-title">ツイスト</span>
     <small>
-      <span>(魔法)</span>
+      <span>(魔術)</span>
     </small>
     <div class="pull-right">
       &thinsp; <small>
@@ -2853,7 +2870,7 @@
     
     <span class="act-title">カウンター</span>
     <small>
-      <span>(魔法)</span>
+      <span>(魔術)</span>
     </small>
     <div class="pull-right">
       &thinsp; <small>
@@ -2882,9 +2899,9 @@
     <span> （対象）<br></span> <span>キーカードが1枚または2枚のリクエスト</span>
     <hr>
     <span>（効果）<br></span>
-    <span>次のいずれかの場合、対象のリクエストを無効にする。その場合、対象リクエストをステージから取り除き、対象リクエストのキーカードを墓地に移す。<br><ul>
-<li>対象リクエストのキーカードが1枚かつこのリクエストのキーカードの数字が対象リクエストのキーカードの数字以上</li>
-<li>対象リクエストのキーカードが2枚</li></ul></span>
+    <span>次のいずれかの場合、対象のリクエストを無効にする。<br><ul>
+<li>対象のリクエストのキーカードが1枚かつこのリクエストのキーカードの数字が対象のリクエストのキーカードの数字以上</li>
+<li>対象のリクエストのキーカードが2枚</li></ul></span>
 
     
   </div>
@@ -2937,7 +2954,7 @@
     <div class="panel-collapse collapse storyText" id="fla_destroyBulwark">
       <hr>
       <span class="glyphicon glyphicon-globe" aria-hidden="true"></span>
-      Flavor:Rule's<br> <span>防壁はとても後ろ向きで心が弱い。愛♡と金♢に目移りして簡単に籠絡してしまうことも。</span>
+      Flavor:Rule's<br> <span>防壁はとても後ろ向きで心が弱い。愛♡と金♢に目移りして簡単に籠絡されてしまうことも。</span>
       <div class="flavorText well well-sm">
         <span>「あれ？いつの間にかなくなってるよ？」</span>
         <div class="text-right">かくれんぼしていた子供より</div>
@@ -3035,7 +3052,7 @@
     <hr>
     <span>（効果）<br></span>
     <span>対象の兵士のサイズが0以外であり、かつ、キーカードの<span class="diam"></span>カードの数字で割り切れる場合、次を行う。<br><ol>
-<li> 対象の兵士をオーナーのライフの一番上に裏向きで移す。兵士が複数のカードから成る場合、任意の順でライフの一番上に裏向きで移す。</li>
+<li> 対象の兵士をオーナーのライフの一番上に裏向きで移す。対象の兵士が複数枚のカードで構成されている場合、その兵士のオーナーがカードの順番を決め、決めた順番でライフの一番上に置く。</li>
 <li> 対象の兵士のオーナーにX点のダメージを与える。Xはキーカードの<span class="spade"></span>カードの数字に等しい。</li></ol></span>
 
     <div class="panel-collapse collapse storyText" id="fla_deathLance">
@@ -3087,7 +3104,7 @@
      
     
     <span>（効果）<br></span>
-    <span>自分のライフの一番上から1枚を防壁として裏向きかつチャージ状態で場に出す。もしくは、自分のライフの一番上から2枚を防壁として裏向きかつドライブ状態で場に出す。防壁の能力はキャラクターリスト参照。<br>防壁の置き方は<a href="#" data-toggle="modal" data-target="#modal_bulwark_help"><span class="glyphicon glyphicon-question-sign" aria-hidden="false"></span>防壁の置き方</a>参照</span>
+    <span>自分のライフの一番上から1枚を防壁として裏向きかつチャージ状態で場に出す。もしくは、自分のライフの一番上から2枚を防壁として裏向きかつドライブ状態で場に出す。防壁の能力はキャラクターリスト参照。<br>防壁の置き方は<a href="#" data-toggle="modal" data-target="#modal_bulwark_help"><span class="glyphicon glyphicon-question-sign" aria-hidden="false"></span>防壁の置き方</a>参照。</span>
 
     <div class="panel-collapse collapse storyText" id="fla_addBulwark">
       <hr>
@@ -3310,7 +3327,7 @@
     <span> （対象）<br></span> <span>ダメージ判定アクションのリクエスト</span>
     <hr>
     <span>（効果）<br></span>
-    <span>対象のリクエストを無効にし、対象のリクエストをステージから取り除く。</span>
+    <span>対象のリクエストを無効にする。</span>
 
     
   </div>
@@ -3435,7 +3452,7 @@
     <span>（効果）<br></span>
     <span><ol>
 <li> 必要であれば、対象のキャラクターをチャージ状態またはドライブ状態にする。</li>
-<li> 対象が兵士の場合、兵士を防壁にする。兵士の時に受けた効果、能力は無くなる。兵士が複数のカードから成る場合、1枚ずつ防壁にする。防壁の置き方は<a href="#" data-toggle="modal" data-target="#modal_bulwark_help"><span class="glyphicon glyphicon-question-sign" aria-hidden="false"></span>防壁の置き方</a>参照</li>
+<li> 対象が兵士の場合、兵士を防壁にする。兵士の時に受けた効果、能力は無くなる。兵士が複数のカードから成る場合、1枚ずつ防壁にする。防壁の置き方は<a href="#" data-toggle="modal" data-target="#modal_bulwark_help"><span class="glyphicon glyphicon-question-sign" aria-hidden="false"></span>防壁の置き方</a>参照。</li>
 <li> 対象が防壁の場合、防壁を兵士にする。防壁の時に受けた効果、能力は無くなる。このターンに場に出た防壁を兵士にする場合、その兵士はこのターンに出た兵士と同様に扱う。</li>
 <li> 対象がアタッカーもしくは、ブロッカーの場合、それを解除する。</li></ol></span>
 
@@ -3664,7 +3681,7 @@
       <div class="flavorText well well-sm">
         <span>「君はどう？兵士になる？...あっそう。」
 「君はどう？兵士になる？...あっそう。」
-「はぁ。金がなけれりゃ誰も来やしねぇ」</span>
+「はぁ。金がなけりゃ誰も来やしねぇ」</span>
         <div class="text-right">孤独な徴募兵より</div>
       </div>
     </div>
@@ -3762,13 +3779,13 @@
     
     <span>（効果）<br></span>
     <span><ol>
-<li> 合計点 を 0 とし、自分のライフの山札から1枚めくり表向きにする。公開したカードをまとめて 公開カード と呼ぶ。</li>
-<li> めくったカードの点数を合計点に加える。  </li><ul>
-<li>A は 11 点として扱う。ただし合計点が 22 点以上になる場合は 1 点として扱う。  </li>
+<li> 自分のライフの一番上から1枚を公開する。公開したカードをまとめて 公開カード と呼ぶ。</li>
+<li> すべての公開カードの点数を合計し、合計点とする。  </li><ul>
+<li>A は 1 点として扱う。ただし 1 枚だけは、11 点としても合計点が 21 点以下なら 11 点として扱う。  </li>
 <li>J,Q,K は 10 点、Joker は 0 点、2〜10 は数字どおりとして扱う。</li></ul>
 <li> 合計点が 22 点以上になった場合、公開カードをすべて墓地に置き、効果を終了する。</li>
 <li> 合計点が 21 点以下の場合、ヒット もしくは、スタンドを行う。</li><ul>
-<li>ヒット: さらに 1 枚めくり、手順 2 に戻る。  </li>
+<li>ヒット: さらに 1 枚を公開し、手順 2 に戻る。  </li>
 <li>スタンド: 公開カードすべてを手札に加え、効果を終了する。</li></ul></ol></span>
 
     <div class="panel-collapse collapse storyText" id="fla_bj">
@@ -3901,7 +3918,7 @@
     </div>
   </div>
   <div class="panel-body">
-    <span> （起動条件）<br></span> <span>プレイヤーのライフが9以下の場合にしかこのアクションを起こすことができない。</span>
+    <span> （起動条件）<br></span> <span>自分のライフが9以下の場合にしかこのアクションを起こすことができない。</span>
     <hr>
      
     
@@ -3951,7 +3968,7 @@
     </div>
   </div>
   <div class="panel-body">
-    <span> （起動条件）<br></span> <span>プレイヤーのライフが9以下の場合にしかこのアクションを起こすことができない。</span>
+    <span> （起動条件）<br></span> <span>自分のライフが9以下の場合にしかこのアクションを起こすことができない。</span>
     <hr>
      
     
@@ -3999,7 +4016,7 @@
     <span> （対象）<br></span> <span>キーカードが1枚または2枚のリクエスト</span>
     <hr>
     <span>（効果）<br></span>
-    <span>対象リクエストのキーカードのいずれかが、このアクションのキーカードと同じ場合、対象リクエストをステージから取り除き、対象リクエストのキーカードを墓地に移す。</span>
+    <span>対象のリクエストのキーカードのいずれかが、このアクションのキーカードと同じ場合、対象のリクエストを無効にする。</span>
 
     
   </div>
@@ -4580,7 +4597,7 @@
     
     <span>（効果）<br></span>
     <span>切札の<span class="spade"></span>Jが表の場合、次を行う。<br><ol>
-<li> 墓地にあるカードを1枚選び、兵士として表向きかつチャージ状態で場に出す。</li>
+<li> 自分の墓地にあるカードを1枚選び、兵士として表向きかつチャージ状態で場に出す。</li>
 <li> キーカードと切札の<span class="spade"></span>Jをあわせてリアニメーターとしてチャージ状態で場に出す。</li></ol></span>
 
     
@@ -4706,7 +4723,7 @@
      
     
     <span>（効果）<br></span>
-    <span>墓地から<span class="spade"></span>Jを1枚選び、自分の表切札として置く。</span>
+    <span>自分の墓地から<span class="spade"></span>Jを1枚選び、自分の表切札として置く。</span>
 
     
   </div>
@@ -4839,7 +4856,7 @@
      
     
     <span>（効果）<br></span>
-    <span>ライフの一番上から2枚カードをめくり1枚を兵士としてチャージ状態で場に出し、もう1枚をライフの一番下に移す。</span>
+    <span>ライフの一番上から2枚を見て、1枚を兵士として表向きかつチャージ状態で場に出し、残りをライフの一番下に移す。</span>
 
     
   </div>
@@ -4975,7 +4992,7 @@
     <hr>
     <span>（効果）<br></span>
     <span><ol>
-<li> 対象のリクエストを無効にしステージから取り除く。</li>
+<li> 対象のリクエストを無効にする。</li>
 <li> 自分の切札にある<span class="heart"></span>4を裏向きにする。</li>
 <li> 自分の場にいるキャラクターを全てチャージ状態にする。</li></ol></span>
 
@@ -5021,7 +5038,7 @@
     <span>（効果）<br></span>
     <span><ol>
 <li> 自分の場にいる兵士を全てチャージ状態にする。</li>
-<li> アタックアクションをリクエストする。</li>
+<li> アタックアクションをリクエストする。このアタックは、「1ターンに1回まで」に数えない。</li>
 <li> 自分の切札にある<span class="heart"></span>5を裏向きにする。</li></ol></span>
 
     
@@ -5091,7 +5108,7 @@
     <div class="pull-right">
       &thinsp; <small>
         <span class="time-mark"></span>
-        <span>誘発-通常-クイック</span>
+        <span>誘発-即時-クイック</span>
       </small>  
     </div>
     <div class="text-left">
@@ -5156,7 +5173,7 @@
      
     
     <span>（効果）<br></span>
-    <span>キーカードの数字以上の全ての兵士をオーナーのライフの一番上にオーナーの好きな順で移す。</span>
+    <span>サイズがこのリクエストのキーカードの数字以上である全ての兵士を、各オーナーのライフの一番上に移す。各オーナーは、戻す兵士を構成するカードを好きな順に並べる。</span>
 
     
   </div>
@@ -5333,7 +5350,7 @@
      
     
     <span>（効果）<br></span>
-    <span>墓地から<span class="heart"></span>Jを1枚選び、自分の表切札として置く。</span>
+    <span>自分の墓地から<span class="heart"></span>Jを1枚選び、自分の表切札として置く。</span>
 
     
   </div>
@@ -5582,7 +5599,7 @@
     
     <span class="act-title">相殺</span>
     <small>
-      <span>(魔法)</span>
+      <span>(魔術)</span>
     </small>
     <div class="pull-right">
       &thinsp; <small>
@@ -5608,8 +5625,8 @@
     <hr>
     <span>（効果）<br></span>
     <span><ol>
-<li>対象リクエストのキーカードの数字の合計値分ダメージを受ける。</li>
-<li>対象リクエストをステージから取り除き、対象リクエストのキーカードを墓地に移す。</li></ol></span>
+<li> 対象のリクエストのキーカードの数字の合計値分ダメージを受ける。</li>
+<li> 対象のリクエストを無効にする。</li></ol></span>
 
     
   </div>
@@ -5700,7 +5717,7 @@
     <span> （対象）<br></span> <span>自分の場にいる兵士1体</span>
     <hr>
     <span>（効果）<br></span>
-    <span>対象の兵士が装備アクションの対象にできる場合、次を行う。<br><ol>
+    <span>対象の兵士を装備アクションの対象にできる場合、次を行う。<br><ol>
 <li> 対象とした兵士と同じスートのカードを自分の墓地から1枚選ぶ。</li>
 <li> 選べた場合、「装備」アクションをコストを支払わずにリクエストする。対象は対象の兵士、キーカードは選んだカードとする。</li>
 <li> 選べなかった場合、対象の兵士を墓地に移す。</li></ol></span>
@@ -5768,7 +5785,7 @@
     <div class="pull-right">
       &thinsp; <small>
         <span class="time-mark"></span>
-        <span>誘発-通常-クイック</span>
+        <span>誘発-即時-クイック</span>
       </small>  
     </div>
     <div class="text-left">
@@ -5926,7 +5943,7 @@
     
     <span>（効果）<br></span>
     <span>切札の<span class="diam"></span>Jが表の場合、次を行う。<br><ol>
-<li> ステージ上にあるリクエストを1つ選び無効化しステージから取り除く。そのリクエストは次のいずれかに該当するものとする。Xはこのリクエストのキーカードの数字とする。</li><ul>
+<li> ステージ上にある他のリクエストを1つ選び無効にする。そのリクエストは次のいずれかに該当するものとする。Xはこのリクエストのキーカードの数字とする。</li><ul>
 <li>キーカードが1枚かつそのキーカードの数字がX以下</li>
 <li>キーカードが2枚</li></ul>
 <li> キーカードと切札の<span class="diam"></span>Jをあわせて策士としてチャージ状態で場に出す。</li></ol></span>
@@ -6012,7 +6029,7 @@
      
     
     <span>（効果）<br></span>
-    <span>墓地から<span class="diam"></span>Jを1枚選び、自分の表切札として置く。</span>
+    <span>自分の墓地から<span class="diam"></span>Jを1枚選び、自分の表切札として置く。</span>
 
     
   </div>
@@ -6219,7 +6236,7 @@
     <div class="pull-right">
       &thinsp; <small>
         <span class="time-mark"></span>
-        <span>誘発-通常-クイック</span>
+        <span>誘発-即時-クイック</span>
       </small>  
     </div>
     <div class="text-left">
@@ -6282,9 +6299,9 @@
     
     <span>（効果）<br></span>
     <span><ol>
+<li> 対戦相手は手札を2枚捨ててもよい。対戦相手が2枚捨てた場合、自分の切札にある<span class="club"></span>8を墓地に移す。</li>
 <li> 全ての防壁と兵士を墓地に移す。</li>
-<li> 全ての切札を裏切札にする。</li>
-<li> 対戦相手は手札を2枚捨ててもよい。2枚捨てた場合、あなたの裏切札にある<span class="club"></span>8を墓地に移す。</li></ol></span>
+<li> 全ての切札を裏切札にする。</li></ol></span>
 
     
   </div>
@@ -6365,11 +6382,11 @@
     <hr>
      
     
-    <span> （対象）<br></span> <span>キーカードがあるリクエストを対象とする。</span>
+    <span> （対象）<br></span> <span>キーカードがあるリクエスト</span>
     <hr>
     <span>（効果）<br></span>
     <span><ol>
-<li> 対象リクエストをステージから取り除き、対象リクエストのキーカードを墓地に移す。</li>
+<li> 対象のリクエストを無効にする。</li>
 <li> 手札を全て捨てる。手札がない場合、自分の切札<span class="club"></span>10を墓地に移す。</li></ol></span>
 
     
@@ -6547,7 +6564,7 @@
      
     
     <span>（効果）<br></span>
-    <span>墓地から<span class="club"></span>Jを1枚選び、自分の表切札として置く。</span>
+    <span>自分の墓地から<span class="club"></span>Jを1枚選び、自分の表切札として置く。</span>
 
     
   </div>
@@ -6711,7 +6728,7 @@
 
     <span> （能力）<br></span>
     <span><ul>
-<li>魔力増加(このキャラクターが場にいる間、タイプが「魔法」かつ、タイミングが「クイック」のアクションのコストDを無しとする。)</li></ul></span>
+<li>魔力増加(このキャラクターが場にいる間、タイプが「魔術」の自分のアクションのコストDを無しとする。)</li></ul></span>
 
     
   </div>
@@ -7200,6 +7217,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="spade"></span>A</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7209,8 +7227,8 @@
                     <span> （能力）<br></span>
                     <span><ul>
 <li>自分の兵士は <革命ドロー> を持つ。</li>
-<li>この能力が有効な場合、対戦相手も含めた全ての「ダメージ判定」アクションの「1.兵士(アタッカー)と兵士(ブロッカー)の場合」を次のように変更する。</li></ul><br><ol>
-<li>兵士(アタッカー)と兵士(ブロッカー)の場合、アタッカーとブロッカーの数字を比較し、大きい方を墓地に移す。数字が同じ場合は両方を墓地に移す。数字の差分のダメージを、兵士を墓地に移した側のプレイヤーに与える。1体のアタッカーに対して複数のブロッカーがいる場合、ブロッカーの合計数字と比較する。</li></ol></span>
+<li>この能力が有効な場合、対戦相手も含めた全ての「ダメージ判定」アクションの「1. 兵士(アタッカー)と兵士(ブロッカー)の場合」を次のように変更する。</li></ul><br><ol>
+<li> 兵士(アタッカー)と兵士(ブロッカー)の場合、アタッカーとブロッカーの数字を比較し、大きい方を墓地に移す。数字が同じ場合は両方を墓地に移す。数字の差分のダメージを、兵士を墓地に移した側のプレイヤーに与える。1体のアタッカーに対して複数のブロッカーがいる場合、ブロッカーの合計数字と比較する。</li></ol></span>
 
                     
 
@@ -7240,6 +7258,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="spade"></span>2</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7277,6 +7296,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="spade"></span>3</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7314,6 +7334,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="spade"></span>4</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7351,6 +7372,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="spade"></span>5</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7388,6 +7410,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="spade"></span>7</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7425,6 +7448,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="spade"></span>J</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7462,6 +7486,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="spade"></span>K</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7499,6 +7524,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="heart"></span>2</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7536,6 +7562,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="heart"></span>3</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7573,6 +7600,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="heart"></span>4</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7610,6 +7638,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="heart"></span>5</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7647,6 +7676,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="heart"></span>7</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7684,6 +7714,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="heart"></span>8</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7721,6 +7752,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="heart"></span>J</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7758,6 +7790,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="heart"></span>K</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7795,6 +7828,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="diam"></span>A</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7832,6 +7866,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="diam"></span>3</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7869,6 +7904,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="diam"></span>4</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7906,6 +7942,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="diam"></span>5</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7943,6 +7980,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="diam"></span>8</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -7980,6 +8018,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="diam"></span>9</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -8017,6 +8056,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="diam"></span>J</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -8054,6 +8094,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="club"></span>4</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -8091,6 +8132,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="club"></span>5</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -8128,6 +8170,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="club"></span>7</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -8165,6 +8208,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="club"></span>8</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -8202,6 +8246,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="club"></span>9</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -8209,7 +8254,7 @@
                     
 
                     <span> （能力）<br></span>
-                    <span>対戦相手がキーカードに<span class="spade"></span>を含むアクションの効果を発揮する直前に自分の場にキャラクターがいる場合、その効果によってあなたはダメージを受けない。</span>
+                    <span>対戦相手がキーカードに<span class="spade"></span>を含むアクションの効果を発揮する直前に自分の場にキャラクターがいる場合、その効果によって自分はダメージを受けない。</span>
 
                     
 
@@ -8239,6 +8284,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="club"></span>10</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -8276,6 +8322,7 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span><span class="club"></span>J</span><br>
                       </small>
                     </div>
+                    
                   </div>
                   <div class="panel-body">
                     
@@ -8313,6 +8360,48 @@
                       &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span>全て(裏向き)</span><br>
                       </small>
                     </div>
+                    
+                  </div>
+                  <div class="panel-body">
+                    
+                    
+                    
+
+                    <span> （能力）<br></span>
+                    <span>なし</span>
+
+                    
+
+                  </div>
+
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="blackpoker-type-group">
+          <h5 class="text-center blackpoker-type-group-title blackpoker-type-group-title-main">未割当の切札</h5>
+          <div class="row">
+
+            <div class="col-lg-6">
+              <div class="bs-component">
+
+                <div class="panel panel-default blackpoker-action" id="trump-unassignedTrump" data-frame="エクストラ" data-type="未割当の切札">
+                  <div class="panel-heading">
+
+                     <span class="act-title">未割当の切札</span>
+                    <span> <small>
+                        <span>(表切札)</span>
+                      </small>
+                    </span>
+                    <div class="pull-right">
+                      &thinsp; <small> <span class="glyphicon glyphicon-star" aria-hidden="true"></span> <span>その他(表向き)</span><br>
+                      </small>
+                    </div>
+                    <small><br>
+                      <span class="note-mark"></span>
+                      <span>個別の定義がないカードを示す。</span>
+                    </small>
                   </div>
                   <div class="panel-body">
                     
