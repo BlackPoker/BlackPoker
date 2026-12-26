@@ -4,30 +4,30 @@ import { judge, total } from "../lib/judge.mjs";
 import { rich } from "../lib/rich";
 /** ダメージ判定のまとめ。どれが墓地へ行くかは、judge が決める。文は、公式のアクションリストの「ブロック」「ダメージ判定」に合わせる。 */
 const groups = [
-  { title: "兵士1体で受けた", rule: "数字の小さいほうが、墓地へ。", note: "アップやダウン、装備で変わった後の数字で比べます。", rows: [
+  { title: "兵士1体でブロック", rule: "数字の小さいほうが、墓地へ。", note: "アップやダウン、装備で変わった後の数字で比べます。", rows: [
     { attack: ["♦9"], block: ["♠6"], text: "小さい6だけが、墓地へ。" },
     { attack: ["♦9"], block: ["♣9"], text: "同じ数字は、相打ち。" },
   ] },
-  { title: "兵士2体以上で受けた", rule: "受けた兵士の数字を足して、比べる。", note: "2体以上で受けられるのは、兵士だけです。", rows: [
+  { title: "兵士2体以上でブロック", rule: "ブロッカーの数字を足して、比べる。", note: "2体以上でブロックできるのは、兵士だけです。", rows: [
     { attack: ["♦9"], block: ["♥6", "♥8"], text: "6＋8＝14が勝つ。9だけが、墓地へ。" },
     { attack: ["♦9"], block: ["♥4", "♠5"], text: "4＋5＝9で同じ。3体とも、墓地へ。" },
-    { attack: ["♦9"], block: ["♥2", "♣3"], text: "2＋3＝5で負け。受けた2体とも、墓地へ。" },
+    { attack: ["♦9"], block: ["♥2", "♣3"], text: "2＋3＝5で負け。ブロッカーは2体とも、墓地へ。" },
   ] },
-  { title: "防壁で受けた", rule: "防壁を表にして、同じ数字かを見る。防壁は、必ず墓地へ。", wall: true, note: "大きさは比べません。アップなどで変わった数字ではなく、カードに書いてある数字を見ます。", rows: [
+  { title: "防壁でブロック", rule: "防壁を表にして、同じ数字かを見る。防壁は、必ず墓地へ。", wall: true, note: "大きさは比べません。アップなどで変わった数字ではなく、カードに書いてある数字を見ます。", rows: [
     { attack: ["♦9"], block: ["♦3"], text: "違う数字なら、防壁だけが墓地へ。" },
     { attack: ["♦9"], block: ["♣9"], text: "同じ数字は、相打ち。" },
     { attack: ["♦9"], block: ["Joker"], text: "Jokerの防壁は、どの兵士とも相打ち。" },
     { attack: ["♠J", "♠A"], block: ["♦A"], text: "装備した兵士は、重ねたカードのどれかと同じなら、相打ち。" },
   ] },
-  { title: "受ける人がいない", rule: "アタッカーの数字だけ、相手にダメージ。", note: "受けた兵士や防壁が、判定の前に場からいなくなったときも、同じです。", rows: [
+  { title: "ブロッカーがいない", rule: "アタッカーの数字だけ、相手にダメージ。", note: "ブロッカーがみんな、判定の前に場からいなくなったときも、同じです。", rows: [
     { attack: ["♦9"], block: [], text: "9点ダメージ。ライフの一番上から9枚が、墓地へ。" },
   ] },
 ];
-const sign = (attack: string[], block: string[], wall?: boolean) => !block.length ? "→" : wall ? (judge(attack, block, true).attack ? "＝" : "≠") : total(attack) > total(block) ? "＞" : total(attack) < total(block) ? "＜" : "＝";
+const sign = (attack: string[], block: string[], wall?: boolean) => !block.length ? "→" : block[0] === "Joker" ? "対" : wall ? (judge(attack, block, true).attack ? "＝" : "≠") : total(attack) > total(block) ? "＞" : total(attack) < total(block) ? "＜" : "＝";
 ---
 <section id="judge">
   <h2>ダメージ判定のまとめ</h2>
-  <p>アタッカーを1体ずつ、ブロッカー（受けた兵士か防壁）と比べます。左がアタッカー、右がブロッカー、<b class="x" role="img" aria-label="ばつ印"></b>は墓地へ行くカードです。<strong>「相打ち」は、両方とも墓地へ行くことです。</strong></p>
+  <p>アタッカーを1体ずつ、ブロッカー（ブロックした兵士か防壁）と比べます。左がアタッカー、右がブロッカー、<b class="x" role="img" aria-label="ばつ印"></b>は墓地へ行くカードです。<strong>「相打ち」は、両方とも墓地へ行くことです。</strong></p>
   <div class="groups">{groups.map(({ title, rule, note, rows, wall }) => <section>
     <h3>{title}</h3><p class="rule">{rule}</p>
     <ul>{rows.map(({ attack, block, text }) => { const out = judge(attack, block, wall); return <li>
@@ -40,7 +40,7 @@ const sign = (attack: string[], block: string[], wall?: boolean) => !block.lengt
     </li>; })}</ul>
     <p class="note">{note}</p>
   </section>)}</div>
-  <p>A・J・Q・K・Jokerのカードが、自分の場から墓地へ行くと、1枚につき1回、世代交代が起こります。負けても、手札が増えることがあります。</p>
+  <p>A・J・Q・K・Jokerのカードが、自分の場から墓地へ行くと、1枚につき1回、世代交代が起こります。</p>
   <p><a href={actionList}>公式のアクションリスト（ダメージ判定） ↗</a></p>
 </section>
 <style>

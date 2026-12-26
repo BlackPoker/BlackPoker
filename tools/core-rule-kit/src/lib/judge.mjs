@@ -1,9 +1,9 @@
 // ダメージ判定の結果。公式のアクションリスト（act.yaml）の「ダメージ判定」のとおり。
 
 const rank = (card) => card.slice(1);
-/** 兵士1枚分の数字。 */
+/** 兵士1枚分の数字。Jokerの兵士（魔術士）は、まだ扱わない。 */
 export const size = (card) => ({ A: 1, J: 11, Q: 12, K: 13 })[rank(card)] ?? Number(rank(card));
-/** 兵士の数字。重ねたカード（装備）や、一緒に受ける兵士は、合計する。 */
+/** 兵士の数字。重ねたカード（装備）や、一緒にブロックする兵士は、合計する。 */
 export const total = (cards) => cards.reduce((sum, card) => sum + size(card), 0);
 
 /**
