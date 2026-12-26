@@ -88,7 +88,8 @@ export class ObservationFactory {
           : [];
 
         // 6. 墓地の処理
-        // ルール: 墓地枚数と墓地トップカードは全員に公開。墓地全体（非トップカード）はオーナー本人のみ確認可能
+        // ルール: 全員に公開なのは墓地トップカードだけ。墓地全体（非トップカード）はオーナー本人のみ確認可能（source/common/public-level.csv）。
+        // graveCount は対戦 AI も使うので、ここでは残し、相手の画面には PlayerObservationPresenter で出さない
         const rawGrave = Array.isArray(p.grave) ? p.grave : [];
         let graveTopCard: CardView | undefined = undefined;
 

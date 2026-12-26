@@ -90,10 +90,10 @@ describe("UI Phase 3.4: Mobile Readability Polish Tests", () => {
       fog: [],
     };
 
-    it("テスト3: 相手墓地モーダルで graveCount > 0 && graveTopCard がある場合、公開トップ情報がテキスト表示される", () => {
+    it("テスト3: 相手墓地モーダルで graveTopCard がある場合、公開トップ情報がテキスト表示され、枚数は出ない", () => {
       const vm: PlayerBoardViewModel = {
         ...baseOpponentViewModel,
-        graveCount: 8,
+        graveCount: undefined,
         graveTopCard: { id: "c-spade-3", suit: "S", rank: "3", value: 3 },
       };
 
@@ -113,8 +113,8 @@ describe("UI Phase 3.4: Mobile Readability Polish Tests", () => {
 
       // モーダル内部の表示テキスト
       expect(html).toContain("墓地トップ（公開）:");
-      // 総枚数表示
-      expect(html).toContain("8 枚");
+      // 枚数は見えないことを伝える
+      expect(html).toContain("一番上の1枚だけ");
       // 「墓地は空です」と誤認表示されない
       expect(html).not.toContain("墓地は空です");
     });
@@ -136,15 +136,14 @@ describe("UI Phase 3.4: Mobile Readability Polish Tests", () => {
 
       // 空表示
       expect(html).toContain("墓地は空です");
-      expect(html).toContain("0 枚");
       expect(html).not.toContain("墓地トップ（公開）:");
       expect(html).not.toContain("墓地トップ情報を表示できません");
     });
 
-    it("テスト5: 相手墓地モーダルで graveCount > 0 && graveTopCard がない場合、fail-safe 表示（「墓地トップ情報を表示できません」）になる", () => {
+    it("テスト5: 相手墓地モーダルで、空ではないのに graveTopCard がない場合、fail-safe 表示（「墓地トップ情報を表示できません」）になる", () => {
       const vm: PlayerBoardViewModel = {
         ...baseOpponentViewModel,
-        graveCount: 5,
+        graveCount: undefined,
         graveTopCard: undefined, // データ不整合・欠落シチュエーション
       };
 
@@ -158,7 +157,6 @@ describe("UI Phase 3.4: Mobile Readability Polish Tests", () => {
 
       // 「墓地は空です」と誤認させず、データ不整合を隠さないfail-safeテキスト
       expect(html).toContain("墓地トップ情報を表示できません");
-      expect(html).toContain("5 枚");
       expect(html).not.toContain("墓地は空です");
     });
   });

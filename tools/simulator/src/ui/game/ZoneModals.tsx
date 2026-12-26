@@ -37,7 +37,7 @@ export const GraveModal: React.FC<{ viewModel: PlayerBoardViewModel; onClose: ()
         {!canViewFullGrave ? (
           <div className="flex flex-col gap-2 p-2 bg-zinc-50 rounded border border-zinc-200">
             <div className="text-xs text-zinc-600 font-mono">
-              {`総枚数: `}<span className="font-bold text-zinc-950">{`${graveCount} 枚`}</span>{`（相手の墓地全体は非公開）`}
+              相手の墓地は、一番上の1枚だけ公開
             </div>
             {graveCount === 0 ? (
               <div className="text-xs text-zinc-400 italic py-2">墓地は空です</div>
