@@ -98,6 +98,7 @@ const parts = story.chapters.map(({ name, text }, i) => ({ name, text, at: story
             <details name="guide" data-chapter>
               <summary><h3>{name}</h3></summary>
               {i === 0 && <>
+                <p><strong>BlackPokerは、トランプだけで、トレーディングカードゲーム（TCG）みたいに遊べます。</strong>TCGの醍醐味の「割り込み」は、BlackPokerの醍醐味でもあります。</p>
                 <p>割り込みは、相手の行動が実行される前に、自分の行動を重ねることです。公式ルールの<a href={rules + "appendix/design-notes.html"}>設計ノート</a>には、こう書いてあります。</p>
                 <blockquote>{quote}</blockquote>
                 <p>図は、公式ルールの<a href={rules + "common/common-action.html"}>「アクション」の始めにある会話</a>を、カードで動かしたものです（数字は例です）。</p>

@@ -1,6 +1,6 @@
 {
   "chapters": [
-    {"name": "割り込みの面白さ", "text": "カードゲーム（TCG）で、いちばん面白い所から見ます。細かい決まりは、省いて見せます。"},
+    {"name": "割り込みの面白さ", "text": "BlackPokerは、対戦カードゲームのように、割り込みができます。その面白さを見ます。細かい決まりは省きます。"},
     {"name": "3つの札の動き", "text": "裏では、全員がパスしたら行動を実行します。それを、フォーカスの矢印で見分けます。まずは、割り込みなしで見ます。"},
     {"name": "割り込んだとき", "text": "さっきのように、Bが割り込みます。フォーカスの矢印が、いつ、誰に向くかを見てください。ターンの札も動きます。"},
     {"name": "兵士を出す", "text": "ここからは、カードを置いて進めます。Aが♠5を兵士にします。2人ともパスするまで、♠5が待つ所を見てください。"},
@@ -51,7 +51,7 @@
     {"chapter": 0, "caption": "Bが、さらに割り込み！ ♣9で、Aを止めようとします。", "turn": "A", "chance": "B", "focus": "B", "stage": ["カウンター", "カウンター", "ダウン", "アップ"], "stagePlayers": ["B", "A", "B", "A"], "empty": true, "talk": true, "mood": {"A": "驚き", "B": "笑顔"}, "say": {"by": "B", "text": "それを、さらにカウンターします！"}, "moves": {"stop-2": "ステージ"}, "notes": {"stop-2": "カウンターを、カウンター！"}},
     {"chapter": 0, "caption": "Aは、もう割り込みません。実行は、後に出したカードから！", "turn": "A", "chance": "A", "focus": "A", "stage": ["ダウン", "アップ"], "stagePlayers": ["B", "A"], "empty": true, "talk": true, "mood": {"A": "驚き", "B": "笑顔"}, "moves": {"stop": "打ち消し", "stop-2": "実行済み"}, "notes": {"stop": "♣9に、打ち消された", "stop-2": ""}},
     {"chapter": 0, "caption": "次は、残ったBのダウン。兵士の強さは、6−6で0になります。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "stagePlayers": [], "empty": true, "talk": true, "mood": {"A": "驚き", "B": "笑顔"}, "moves": {"hero": "実行済み", "down": "実行済み", "up": "実行済み"}, "notes": {"hero": "強さ0になって、倒れた", "down": "", "up": "間に合わない！ 兵士が、もういない"}},
-    {"chapter": 0, "caption": "相手の意表を突く、割り込みと打ち消し。これがTCGの醍醐味です！", "turn": "A", "chance": "A", "focus": "A", "stage": [], "stagePlayers": [], "empty": true, "talk": true, "mood": {"A": "泣き", "B": "得意"}, "say": {"by": "B", "text": "（どやっ！）", "reply": "・・・（泣）"}},
+    {"chapter": 0, "caption": "割り込みと打ち消し。これがBlackPokerの醍醐味です！", "turn": "A", "chance": "A", "focus": "A", "stage": [], "stagePlayers": [], "empty": true, "talk": true, "mood": {"A": "泣き", "B": "得意"}, "say": {"by": "B", "text": "（どやっ！）", "reply": "・・・（泣）"}},
     {"chapter": 1, "caption": "真ん中に、ステージマットを置きます。3つの札も用意します。", "turn": "", "chance": "", "focus": "", "stage": [], "empty": true, "notes": {"mat": "ステージ：行動を積んで待つ所", "system": "ルールシステム：実行する係（人ではない）"}},
     {"chapter": 1, "caption": "先に動く人がAです。3つの札を、Aに合わせます。", "turn": "A", "chance": "A", "focus": "A", "stage": [], "empty": true, "notes": {"turn": "ターン：Aの番", "chance": "チャンス：今、動ける人", "focus": "フォーカス：この人から、パスを数える"}},
     {"chapter": 1, "caption": "Aがリクエスト。「アップします」のように、宣言します。", "turn": "A", "chance": "A", "focus": "A", "stage": ["リクエスト"], "stagePlayers": ["A"], "empty": true, "say": {"by": "A", "text": "リクエスト"}, "moves": {"ask-1": "ステージ"}, "notes": {"ask-1": ["リクエストが、ステージに乗る", "仮想：まだ、現実には起きていない"], "focus": "リクエストしたAの向きのまま"}},
