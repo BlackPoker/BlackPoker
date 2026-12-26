@@ -56,7 +56,7 @@
 \contentsline {section}{\numberline {4.5}よくある質問}{25}{section.4.5}%
 \contentsline {chapter}{\numberline {第5章}共通ルール: アクション}{27}{chapter.5}%
 \contentsline {section}{\numberline {5.1}アクションが持つ項目}{27}{section.5.1}%
-\contentsline {subsection}{\numberline {5.1.1}トリガー,スピード,タイミングの表記}{28}{subsection.5.1.1}%
+\contentsline {subsection}{\numberline {5.1.1}スタイル}{28}{subsection.5.1.1}%
 \contentsline {subsection}{\numberline {5.1.2}記載されていないアクションの項目}{28}{subsection.5.1.2}%
 \contentsline {subsection}{\numberline {5.1.3}スクリプトの読み方}{29}{subsection.5.1.3}%
 \contentsline {section}{\numberline {5.2}コストの種類}{29}{section.5.2}%
@@ -481,100 +481,101 @@
 \contentsline {subsubsection}{スクリプトの読み方}{164}{subsubsection*.325}%
 \contentsline {subsubsection}{リセットの順番}{165}{subsubsection*.326}%
 \contentsline {subsubsection}{「魔術」タイプの追加}{165}{subsubsection*.327}%
-\contentsline {subsubsection}{プリセットの防壁の向き}{165}{subsubsection*.328}%
-\contentsline {subsubsection}{一覧 PDF の見やすさ}{165}{subsubsection*.329}%
-\contentsline {subsubsection}{周年大会記録の更新}{165}{subsubsection*.330}%
-\contentsline {subsubsection}{表記の統一}{165}{subsubsection*.331}%
-\contentsline {section}{第9.1版 変更履歴}{165}{section*.332}%
-\contentsline {subsection}{第9.1版}{165}{subsection*.333}%
-\contentsline {subsubsection}{第9.1版アップデートの要点}{165}{subsubsection*.334}%
-\contentsline {subsubsection}{文書構成の変更}{166}{subsubsection*.335}%
-\contentsline {paragraph}{対戦レギュレーション章の増補}{166}{paragraph*.336}%
-\contentsline {paragraph}{フレーム章の増補}{166}{paragraph*.337}%
-\contentsline {paragraph}{コアルール章の整理}{166}{paragraph*.338}%
-\contentsline {paragraph}{付録Dの追加}{166}{paragraph*.339}%
-\contentsline {subsubsection}{対戦レギュレーション・構築概念の変更}{167}{subsubsection*.340}%
-\contentsline {paragraph}{デッキ構築の定義追加}{167}{paragraph*.341}%
-\contentsline {paragraph}{シナリオ構築の定義追加}{167}{paragraph*.342}%
-\contentsline {paragraph}{対戦準備の流れの整理}{167}{paragraph*.343}%
-\contentsline {paragraph}{シナリオ手札の定義追加}{167}{paragraph*.344}%
-\contentsline {subsubsection}{用語の変更}{168}{subsubsection*.345}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {ストラテジー}} から \sphinxstyleliteralintitle {\sphinxupquote {シナリオ手札}} への改名}{168}{paragraph*.346}%
-\contentsline {subsubsection}{フレームの変更}{168}{subsubsection*.347}%
-\contentsline {paragraph}{フレーム対応表の変更}{168}{paragraph*.348}%
-\contentsline {paragraph}{ドラフトフレームの追加}{168}{paragraph*.349}%
-\contentsline {paragraph}{ストラテジーフレームの表記変更}{169}{paragraph*.350}%
-\contentsline {paragraph}{エクストラフレームの表記変更}{169}{paragraph*.351}%
-\contentsline {paragraph}{フレームアクション・コンポーネント対応表の変更}{169}{paragraph*.352}%
-\contentsline {subsubsection}{共通ルールの変更}{169}{subsubsection*.353}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {エンドアクション}} の \sphinxstyleliteralintitle {\sphinxupquote {フォグ}} 処理修正}{169}{paragraph*.354}%
-\contentsline {subsubsection}{コアルールの変更}{169}{subsubsection*.355}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {能力の適用順}} の配置変更}{169}{paragraph*.356}%
-\contentsline {subsubsection}{設計ノートの追加}{170}{subsubsection*.357}%
-\contentsline {paragraph}{BDRの追加}{170}{paragraph*.358}%
-\contentsline {subsubsection}{プレイヤー向け確認チェックリスト}{170}{subsubsection*.359}%
-\contentsline {subsection}{第9.1.1版}{170}{subsection*.360}%
-\contentsline {subsubsection}{第9.1.1版アップデートの要点}{170}{subsubsection*.361}%
-\contentsline {subsubsection}{共通ルールの変更}{171}{subsubsection*.362}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {墓地の一番上のカードの扱い}} の追加}{171}{paragraph*.363}%
-\contentsline {subsubsection}{対戦レギュレーションの変更}{171}{subsubsection*.364}%
-\contentsline {paragraph}{推奨レギュレーションへの位置づけ変更とマトリクスの整理}{171}{paragraph*.365}%
-\contentsline {paragraph}{推奨レギュレーションの進み方の追加}{171}{paragraph*.366}%
-\contentsline {subsubsection}{切札アクションの変更}{171}{subsubsection*.367}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {革命ドロー}} の誘発条件の明確化}{171}{paragraph*.368}%
-\contentsline {subsubsection}{エクストラアクションの変更}{172}{subsubsection*.369}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {転生召喚}} の即時・クイック化}{172}{paragraph*.370}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {追撃}} の即時化}{172}{paragraph*.371}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {粉砕}} の即時・クイック化}{172}{paragraph*.372}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {虚脱}} の即時化}{172}{paragraph*.373}%
-\contentsline {subsubsection}{付録の変更}{173}{subsubsection*.374}%
-\contentsline {paragraph}{周年大会記録の更新}{173}{paragraph*.375}%
-\contentsline {subsubsection}{表記揺れの修正}{173}{subsubsection*.376}%
-\contentsline {paragraph}{全角括弧および比較演算子の半角統一}{173}{paragraph*.377}%
-\contentsline {subsubsection}{プレイヤー向け確認チェックリスト}{173}{subsubsection*.378}%
-\contentsline {section}{第9.0版 変更履歴}{174}{section*.379}%
-\contentsline {subsection}{文書構成の変更}{174}{subsection*.380}%
-\contentsline {subsection}{対戦レギュレーション・入門導線の変更}{175}{subsection*.381}%
-\contentsline {subsection}{フレーム定義の変更}{175}{subsection*.382}%
-\contentsline {subsubsection}{エントリー}{175}{subsubsection*.383}%
-\contentsline {subsection}{共通ルールの変更}{175}{subsection*.384}%
-\contentsline {subsubsection}{プリセット配置}{175}{subsubsection*.385}%
-\contentsline {subsubsection}{ドロー}{176}{subsubsection*.386}%
-\contentsline {subsubsection}{攻撃・防御ラベル}{176}{subsubsection*.387}%
-\contentsline {subsubsection}{パス}{176}{subsubsection*.388}%
-\contentsline {subsubsection}{FAQで明文化された点}{176}{subsubsection*.389}%
-\contentsline {subsection}{アクションリスト・用語体系の変更}{176}{subsection*.390}%
-\contentsline {subsubsection}{@ 記法の追加}{176}{subsubsection*.391}%
-\contentsline {subsubsection}{魔法分類の再編}{176}{subsubsection*.392}%
-\contentsline {subsection}{レアカード操作・切札操作の変更}{177}{subsection*.393}%
-\contentsline {subsubsection}{罠カウンター}{177}{subsubsection*.394}%
-\contentsline {subsection}{エクストラ全体の傾向}{177}{subsection*.395}%
-\contentsline {subsection}{スペード系の変更}{178}{subsection*.396}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} 2 スラッシュ}}}{178}{subsubsection*.397}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} 4 威圧}}}{178}{subsubsection*.398}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} 5 蘇生}}}{178}{subsubsection*.399}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} J リアニメーター}}}{178}{subsubsection*.400}%
-\contentsline {subsection}{ハート系の変更}{178}{subsection*.401}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 3 激励}} \(\rightarrow \) \sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 3 誘惑}}}{178}{subsubsection*.402}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 5 追撃}}}{178}{subsubsection*.403}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 8 救済}}}{179}{subsubsection*.404}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} J チャリオット}} \(\rightarrow \) \sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} J 破砕士}}}{179}{subsubsection*.405}%
-\contentsline {subsection}{ダイヤ系の変更}{179}{subsection*.406}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} A 防壁追加}}}{179}{subsubsection*.407}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 3 交渉}}}{179}{subsubsection*.408}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 4 相殺}}}{179}{subsubsection*.409}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 5 喪失}}}{180}{subsubsection*.410}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 8 修繕}}}{180}{subsubsection*.411}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} J 策士}}}{180}{subsubsection*.412}%
-\contentsline {subsection}{クラブ系の変更}{180}{subsection*.413}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 4 スイッチ}}}{180}{subsubsection*.414}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 7 手札補充}}}{180}{subsubsection*.415}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 8 リセット}}}{181}{subsubsection*.416}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 9 要塞}}}{181}{subsubsection*.417}%
-\contentsline {subsection}{プレイヤー向け確認チェックリスト}{181}{subsection*.418}%
-\contentsline {chapter}{あとがき}{183}{chapter*.419}%
-\contentsline {section}{第9版アップデートの要点}{183}{section*.420}%
-\contentsline {section}{ロゴと名前の由来}{184}{section*.421}%
-\contentsline {section}{さらなる楽しみ方}{184}{section*.422}%
-\contentsline {section}{最後に}{184}{section*.423}%
-\contentsline {chapter}{索引}{185}{chapter*.424}%
+\contentsline {subsubsection}{「スタイル」という呼び名の追加}{165}{subsubsection*.328}%
+\contentsline {subsubsection}{プリセットの防壁の向き}{165}{subsubsection*.329}%
+\contentsline {subsubsection}{一覧 PDF の見やすさ}{165}{subsubsection*.330}%
+\contentsline {subsubsection}{周年大会記録の更新}{165}{subsubsection*.331}%
+\contentsline {subsubsection}{表記の統一}{165}{subsubsection*.332}%
+\contentsline {section}{第9.1版 変更履歴}{165}{section*.333}%
+\contentsline {subsection}{第9.1版}{165}{subsection*.334}%
+\contentsline {subsubsection}{第9.1版アップデートの要点}{165}{subsubsection*.335}%
+\contentsline {subsubsection}{文書構成の変更}{166}{subsubsection*.336}%
+\contentsline {paragraph}{対戦レギュレーション章の増補}{166}{paragraph*.337}%
+\contentsline {paragraph}{フレーム章の増補}{166}{paragraph*.338}%
+\contentsline {paragraph}{コアルール章の整理}{166}{paragraph*.339}%
+\contentsline {paragraph}{付録Dの追加}{167}{paragraph*.340}%
+\contentsline {subsubsection}{対戦レギュレーション・構築概念の変更}{167}{subsubsection*.341}%
+\contentsline {paragraph}{デッキ構築の定義追加}{167}{paragraph*.342}%
+\contentsline {paragraph}{シナリオ構築の定義追加}{167}{paragraph*.343}%
+\contentsline {paragraph}{対戦準備の流れの整理}{167}{paragraph*.344}%
+\contentsline {paragraph}{シナリオ手札の定義追加}{168}{paragraph*.345}%
+\contentsline {subsubsection}{用語の変更}{168}{subsubsection*.346}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {ストラテジー}} から \sphinxstyleliteralintitle {\sphinxupquote {シナリオ手札}} への改名}{168}{paragraph*.347}%
+\contentsline {subsubsection}{フレームの変更}{168}{subsubsection*.348}%
+\contentsline {paragraph}{フレーム対応表の変更}{168}{paragraph*.349}%
+\contentsline {paragraph}{ドラフトフレームの追加}{168}{paragraph*.350}%
+\contentsline {paragraph}{ストラテジーフレームの表記変更}{169}{paragraph*.351}%
+\contentsline {paragraph}{エクストラフレームの表記変更}{169}{paragraph*.352}%
+\contentsline {paragraph}{フレームアクション・コンポーネント対応表の変更}{169}{paragraph*.353}%
+\contentsline {subsubsection}{共通ルールの変更}{169}{subsubsection*.354}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {エンドアクション}} の \sphinxstyleliteralintitle {\sphinxupquote {フォグ}} 処理修正}{169}{paragraph*.355}%
+\contentsline {subsubsection}{コアルールの変更}{170}{subsubsection*.356}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {能力の適用順}} の配置変更}{170}{paragraph*.357}%
+\contentsline {subsubsection}{設計ノートの追加}{170}{subsubsection*.358}%
+\contentsline {paragraph}{BDRの追加}{170}{paragraph*.359}%
+\contentsline {subsubsection}{プレイヤー向け確認チェックリスト}{170}{subsubsection*.360}%
+\contentsline {subsection}{第9.1.1版}{171}{subsection*.361}%
+\contentsline {subsubsection}{第9.1.1版アップデートの要点}{171}{subsubsection*.362}%
+\contentsline {subsubsection}{共通ルールの変更}{171}{subsubsection*.363}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {墓地の一番上のカードの扱い}} の追加}{171}{paragraph*.364}%
+\contentsline {subsubsection}{対戦レギュレーションの変更}{171}{subsubsection*.365}%
+\contentsline {paragraph}{推奨レギュレーションへの位置づけ変更とマトリクスの整理}{171}{paragraph*.366}%
+\contentsline {paragraph}{推奨レギュレーションの進み方の追加}{172}{paragraph*.367}%
+\contentsline {subsubsection}{切札アクションの変更}{172}{subsubsection*.368}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {革命ドロー}} の誘発条件の明確化}{172}{paragraph*.369}%
+\contentsline {subsubsection}{エクストラアクションの変更}{172}{subsubsection*.370}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {転生召喚}} の即時・クイック化}{172}{paragraph*.371}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {追撃}} の即時化}{172}{paragraph*.372}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {粉砕}} の即時・クイック化}{173}{paragraph*.373}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {虚脱}} の即時化}{173}{paragraph*.374}%
+\contentsline {subsubsection}{付録の変更}{173}{subsubsection*.375}%
+\contentsline {paragraph}{周年大会記録の更新}{173}{paragraph*.376}%
+\contentsline {subsubsection}{表記揺れの修正}{173}{subsubsection*.377}%
+\contentsline {paragraph}{全角括弧および比較演算子の半角統一}{173}{paragraph*.378}%
+\contentsline {subsubsection}{プレイヤー向け確認チェックリスト}{173}{subsubsection*.379}%
+\contentsline {section}{第9.0版 変更履歴}{174}{section*.380}%
+\contentsline {subsection}{文書構成の変更}{174}{subsection*.381}%
+\contentsline {subsection}{対戦レギュレーション・入門導線の変更}{175}{subsection*.382}%
+\contentsline {subsection}{フレーム定義の変更}{175}{subsection*.383}%
+\contentsline {subsubsection}{エントリー}{175}{subsubsection*.384}%
+\contentsline {subsection}{共通ルールの変更}{175}{subsection*.385}%
+\contentsline {subsubsection}{プリセット配置}{175}{subsubsection*.386}%
+\contentsline {subsubsection}{ドロー}{176}{subsubsection*.387}%
+\contentsline {subsubsection}{攻撃・防御ラベル}{176}{subsubsection*.388}%
+\contentsline {subsubsection}{パス}{176}{subsubsection*.389}%
+\contentsline {subsubsection}{FAQで明文化された点}{176}{subsubsection*.390}%
+\contentsline {subsection}{アクションリスト・用語体系の変更}{176}{subsection*.391}%
+\contentsline {subsubsection}{@ 記法の追加}{176}{subsubsection*.392}%
+\contentsline {subsubsection}{魔法分類の再編}{176}{subsubsection*.393}%
+\contentsline {subsection}{レアカード操作・切札操作の変更}{177}{subsection*.394}%
+\contentsline {subsubsection}{罠カウンター}{177}{subsubsection*.395}%
+\contentsline {subsection}{エクストラ全体の傾向}{177}{subsection*.396}%
+\contentsline {subsection}{スペード系の変更}{178}{subsection*.397}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} 2 スラッシュ}}}{178}{subsubsection*.398}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} 4 威圧}}}{178}{subsubsection*.399}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} 5 蘇生}}}{178}{subsubsection*.400}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} J リアニメーター}}}{178}{subsubsection*.401}%
+\contentsline {subsection}{ハート系の変更}{178}{subsection*.402}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 3 激励}} \(\rightarrow \) \sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 3 誘惑}}}{178}{subsubsection*.403}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 5 追撃}}}{178}{subsubsection*.404}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 8 救済}}}{179}{subsubsection*.405}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} J チャリオット}} \(\rightarrow \) \sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} J 破砕士}}}{179}{subsubsection*.406}%
+\contentsline {subsection}{ダイヤ系の変更}{179}{subsection*.407}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} A 防壁追加}}}{179}{subsubsection*.408}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 3 交渉}}}{179}{subsubsection*.409}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 4 相殺}}}{179}{subsubsection*.410}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 5 喪失}}}{180}{subsubsection*.411}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 8 修繕}}}{180}{subsubsection*.412}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} J 策士}}}{180}{subsubsection*.413}%
+\contentsline {subsection}{クラブ系の変更}{180}{subsection*.414}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 4 スイッチ}}}{180}{subsubsection*.415}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 7 手札補充}}}{180}{subsubsection*.416}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 8 リセット}}}{181}{subsubsection*.417}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 9 要塞}}}{181}{subsubsection*.418}%
+\contentsline {subsection}{プレイヤー向け確認チェックリスト}{181}{subsection*.419}%
+\contentsline {chapter}{あとがき}{183}{chapter*.420}%
+\contentsline {section}{第9版アップデートの要点}{183}{section*.421}%
+\contentsline {section}{ロゴと名前の由来}{184}{section*.422}%
+\contentsline {section}{さらなる楽しみ方}{184}{section*.423}%
+\contentsline {section}{最後に}{184}{section*.424}%
+\contentsline {chapter}{索引}{185}{chapter*.425}%
