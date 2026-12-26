@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { frames, tableErrors } from "../src/lib/table.mjs";
+import { judge } from "../src/lib/judge.mjs";
 import { validate } from "../src/lib/validate.mjs";
 import { actions, entryDeck, shortKey } from "../src/lib/actions.mjs";
 
@@ -147,17 +148,24 @@ test("使ってみる：盤面に食い違いがなく、1本の対戦として�
   assert.deepEqual([...new Set(story.steps.map((s) => s.chapter))], story.chapters.map((_, i) => i));
   assert.ok(story.steps.every((s) => s.caption.trim() && s.caption.length <= 33));
   // 再生の前に見せる説明があり、まとまりの長さがそろっている。
-  assert.ok(story.chapters.every(({ name, text }, i) => name.trim() && text.trim() && text.length <= 60 && story.steps.filter((s) => s.chapter === i).length <= ([8, 7, 9][i] ?? 7)));
+  assert.ok(story.chapters.every(({ name, text }, i) => name.trim() && text.trim() && text.length <= 60 && story.steps.filter((s) => s.chapter === i).length <= ([8, 7, 9][i] ?? (i === story.chapters.length - 1 ? 8 : 7))));
   // 教材と同じ進み方になる。
   const flow = (steps) => steps.map((s) => [s.turn, s.chance, s.focus, ...s.stage].join(" "));
   const all = flow(story.steps);
-  assert.deepEqual(all.slice(24, 29), flow(find("soldier").steps));
+  // 「アクション」と「コスト」の手順は、説明だけで、盤面は変わらない。
+  assert.equal(all[25], all[24]);
+  assert.deepEqual(all.slice(25, 30), flow(find("soldier").steps));
   // 「割り込めるのはクイックだけ」の手順は、説明だけで、盤面は変わらない。
-  assert.equal(all[31], all[30]);
-  assert.deepEqual([...all.slice(28, 31), ...all.slice(32, 36)], flow(find("counter").steps));
-  assert.deepEqual(all.slice(35, 45), flow(find("turn").steps));
+  assert.equal(all[32], all[31]);
+  assert.deepEqual([...all.slice(29, 32), ...all.slice(33, 37)], flow(find("counter").steps));
+  assert.deepEqual(all.slice(36, 46), flow(find("turn").steps));
   // 即時は、ステージに置かず、解決した後に、フォーカスがリクエストした人へ移る。誘発では、済むまで何も移らない。
-  assert.deepEqual(all.slice(45), ["B B B 兵士召喚", "B A B 兵士召喚", "B A B 兵士召喚", "B A B 兵士召喚", "B A A 兵士召喚", "B A A ダウン 兵士召喚", "B B A ダウン 兵士召喚", "B ルールシステム A ダウン 兵士召喚", "B ルールシステム A 兵士召喚", "B ルールシステム A 兵士召喚", "B B B 兵士召喚"]);
+  assert.deepEqual(all.slice(46), ["B B B 兵士召喚", "B A B 兵士召喚", "B A B 兵士召喚", "B A B 兵士召喚", "B A A 兵士召喚", "B A A ダウン 兵士召喚", "B B A ダウン 兵士召喚", "B ルールシステム A ダウン 兵士召喚", "B ルールシステム A 兵士召喚", "B ルールシステム A 兵士召喚", "B B B 兵士召喚", "B B B", "B B B"]);
+  // 最後の1手順は「まとめ」。盤面は動かさない。
+  assert.deepEqual([story.steps.map((s, n) => s.sum && n).filter(Boolean), frames(story).at(-1).beats], [[story.steps.length - 1], []]);
+  // 図はAの側から見ているので、相手のライフは、10枚以上なら正確には書かない（公式ルールの「よくある質問」）。
+  assert.ok(rst("common/common-etc.rst").includes("10枚未満であれば枚数を答え、10枚以上の場合「10枚以上です」と答えてください。"));
+  assert.deepEqual([...new Set(frames(story).map((f) => f.text["ライフB"]))], ["ライフ\n10枚以上", "ライフ 9", "ライフ 6"]);
   // 1つ目のまとまりは、始めのやり取り。次の2つは、カードを出さずに、3つの札と、仮想のリクエストだけを動かす。
   assert.deepEqual(story.steps.map((s) => Boolean(s.talk)), story.steps.map((s) => s.chapter < 1));
   assert.deepEqual(story.steps.map((s) => Boolean(s.empty)), story.steps.map((s) => s.chapter < 3));
@@ -167,7 +175,7 @@ test("使ってみる：盤面に食い違いがなく、1本の対戦として�
   // 仮想の札は、配った後の場面に残らない。カードは、配る前のステージに置けない。
   const stays = structuredClone(story), early = structuredClone(story);
   delete stays.steps[21].moves;
-  early.steps[25].empty = true;
+  early.steps[26].empty = true;
   for (const [wrong, id] of [[stays, "ask-2"], [early, "five"]]) assert.ok(tableErrors(wrong).some((text) => text.includes(id + " は、カードを配る前だけ")), id);
   // ルールシステムへ行くのは、1周したとき（フォーカス）。戻るのは、ターンを持つ人。どちらも、先に理由の札を指す。
   const told = frames(story).map(notes);
@@ -178,7 +186,7 @@ test("使ってみる：盤面に食い違いがなく、1本の対戦として�
   const last = frames(story).at(-1);
   assert.deepEqual([last.text["ライフA"], last.text["ライフB"], last.text["手札B"], places(last).five, places(last).four], ["ライフ 5", "ライフ 6", "手札 2", "チャージ", "墓地"]);
   // 残りのリクエストは、誘発が済むまで解決しない。世代交代は、A・J・Q・K・Jokerが場から墓地へ移ったときに起こり、次の1枚が出るまで墓地へ移す。
-  assert.deepEqual([52, 53, 54, 55].map((n) => frames(story)[n].cards[n === 52 ? "eight" : "draw-1"]["data-resolving"]), ["1", "", "", ""]);
+  assert.deepEqual([53, 54, 55, 56].map((n) => frames(story)[n].cards[n === 53 ? "eight" : "draw-1"]["data-resolving"]), ["1", "", "", ""]);
   const { cards } = story.table, character = (id) => /[AJQK]/.test(cards[id].face);
   assert.ok(character("b-soldier") && !character("heir-1") && !character("heir-2"));
   assert.ok(1 - cards.eight.face.slice(1) <= 0);
@@ -247,6 +255,23 @@ test("始めのやり取り：公式ルールの会話と同じ順に重なり�
   const size = (id) => Number(story.table.cards[id].face.slice(1));
   assert.ok(size("stop") >= size("down") && size("stop-2") >= size("stop") && size("hero") - size("down") <= 0);
   assert.ok(all.slice(8).every((f) => !f.board["data-talk"] && !f.text.reply));
+});
+
+test("ダメージ判定のまとめ：公式の文のとおり", () => {
+  const act = original("act.yaml");
+  for (const text of ["アタッカーとブロッカーの数字を比較し、小さい方を墓地に移す。数字が同じ場合は両方を墓地に移す。1体のアタッカーに対して複数のブロッカーがいる場合、ブロッカーの合計数字と比較する。", "-1. 防壁を表にし、防壁が次の条件に当てはまる場合、アタッカーを墓地に移す。\n        --A. 防壁がJokerの場合\n        --B. 防壁のカードに記載されている数字と同じ数字がアタッカーのカードに含まれている場合\n        -2. 防壁を墓地に移す。", "3. アタッカーをブロックするブロッカーが場に存在しない場合、アタッカーの数字だけ対戦相手にダメージを与える。", "・兵士でブロックする場合、1アタッカーに対して複数の兵士を指定できる。", "Joker,A,J,Q,Kのカードが自分の場から墓地に移るたびに1枚につき1回誘発する。"]) assert.ok(act.includes(text), "公式の文が変わりました。src/lib/judge.mjs と src/components/Judge.astro を見直します：" + text);
+  const lost = (...pair) => { const { attack, block, damage } = judge(...pair); return [attack, block, damage]; };
+  assert.deepEqual([lost(["♦9"], ["♠6"]), lost(["♦6"], ["♠9"]), lost(["♦9"], ["♣9"])], [[false, true, 0], [true, false, 0], [true, true, 0]]);
+  assert.deepEqual([lost(["♦9"], ["♥6", "♥8"]), lost(["♦9"], ["♥4", "♠5"]), lost(["♦9"], ["♥2", "♣3"])], [[true, false, 0], [true, true, 0], [false, true, 0]]);
+  assert.deepEqual([lost(["♦9"], ["♦3"], true), lost(["♦9"], ["♠K"], true), lost(["♦9"], ["♣9"], true), lost(["♦9"], ["Joker"], true), lost(["♠J", "♠A"], ["♦A"], true), lost(["♠J", "♠A"], ["♦Q"], true)], [[false, true, 0], [false, true, 0], [true, true, 0], [true, true, 0], [true, true, 0], [false, true, 0]]);
+  assert.deepEqual([lost(["♦9"], []), lost(["♠J", "♠A"], [])], [[false, false, 9], [false, false, 12]]);
+  // 装備の例は、公式の条件（同じスート）に合う組にする。
+  assert.ok(act.includes("actTarget: キーカードとスートが等しい自分の兵士1体"));
+  const gears = [...readFileSync(new URL("../src/components/Judge.astro", import.meta.url), "utf8").matchAll(/attack: \["(.)[^"]*", "(.)/g)];
+  assert.ok(gears.length && gears.every(([, under, over]) => under === over));
+  // 攻撃の例も、同じ結果になる。
+  const { battle, table, steps } = find("attack"), gone = Object.keys(steps.at(-1).moves), face = (id) => table.cards[id].face;
+  for (const { attacker, blocker } of battle) assert.deepEqual(lost([face(attacker)], [face(blocker)], table.cards[blocker].kind === "防壁").slice(0, 2), [gone.includes(attacker), gone.includes(blocker)]);
 });
 
 test("アクションリストの読み方：公式のデータと手順のとおり", () => {

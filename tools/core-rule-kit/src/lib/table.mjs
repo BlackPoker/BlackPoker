@@ -6,6 +6,10 @@ export const PLACES = ["ライフ", "手札", "ステージ", "チャージ", "�
 const UNSEEN = ["これから", "実行済み", "打ち消し"];
 /** カードを配る前の場面だけで使う札か。 */
 const early = (card) => Boolean(card.virtual || card.talk);
+/** ライフの枚数の書き方。図はAの側から見ているので、相手のBのライフは、公式ルールの「よくある質問」のとおり、10枚以上なら正確には書かない。 */
+const lifeOf = (owner, n) => (owner === "B" && n >= 10 ? "10枚以上" : String(n));
+/** 盤面の名札。長いときは、隣の札にかからないように、2行にする。 */
+const lifeTag = (owner, n) => "ライフ" + (lifeOf(owner, n).length > 2 ? "\n" : " ") + lifeOf(owner, n);
 const onField = (place) => place === "チャージ" || place === "ドライブ";
 
 /** 基礎アクションカード。1枚の紙の表と裏。 */
@@ -40,8 +44,8 @@ function rowsOf(stage, pile) {
   return new Map(pile.map((id, i) => [id, rows[i] ?? -1]));
 }
 
-/** 手札と墓地の、ずらす幅。手札は3枚から、2枚分の幅に収める。墓地は、上の3枚だけをずらす。 */
-const spread = (place, i, n) => place === "手札" && n > 2 ? ";--f:" + ((i / (n - 1)).toFixed(2)) : place === "墓地" && n > 3 ? ";--f:" + Math.max(0, i - n + 3) : "";
+/** 手札と墓地の、ずらす幅。手札は、何枚でも少し重ね、3枚からは同じ幅に収める。墓地は、上の3枚だけをずらす。 */
+const spread = (place, i, n) => place === "手札" && n > 1 ? ";--f:" + ((i / (n - 1) * (n > 2 ? 1 : .74)).toFixed(2)) : place === "墓地" && n > 3 ? ";--f:" + Math.max(0, i - n + 3) : "";
 
 /** 札の動きに付ける吹き出し。n は一緒に動く枚数、pay はコストとして動くとき。 */
 const MOVE_NOTES = {
@@ -78,13 +82,15 @@ export function frames(c) {
     }
   };
   lay();
+  /** 今の、ライフと手札の枚数。 */
+  const heldNow = () => Object.fromEntries(["A", "B"].flatMap((owner) => [["ライフ" + owner, count[owner]], ["手札" + owner, piles[owner].手札.length]]));
   const papers = Object.keys(PAPERS).filter((id) => c.steps.some((s) => paperUse(s, PAPERS[id].names)));
   let last;
 
   return c.steps.map((step, n) => {
     const before = c.steps[n - 1];
     if (step.scene) lay(step.scene);
-    const was = { ...at }, wasRows = rowsOf(before?.stage ?? [], ステージ);
+    const held = heldNow(), was = { ...at }, wasRows = rowsOf(before?.stage ?? [], ステージ);
     const moves = Object.entries(step.moves ?? {}), moved = new Set(moves.map(([id]) => id));
     for (const [id, to] of moves) {
       const own = piles[cards[id].owner], from = own[at[id]];
@@ -108,7 +114,7 @@ export function frames(c) {
     const resolving = step.chance === "ルールシステム" && step.stage.length > 0 && !step.checking;
     const text = { speech: step.say?.text ?? (step.passBy ? "パス" : ""), reply: step.say?.reply ?? "" };
     for (const owner of ["A", "B"]) {
-      text["ライフ" + owner] = "ライフ " + count[owner];
+      text["ライフ" + owner] = lifeTag(owner, count[owner]);
       text["手札" + owner] = "手札 " + piles[owner].手札.length;
       // 墓地は、この教材で動いた札だけを見せるので、枚数は書かない。
       text["墓地" + owner] = "墓地";
@@ -151,7 +157,7 @@ export function frames(c) {
       ...(step.scene && { scene: true }),
     };
     // 新しい場面では、前の盤面から動かさずに、並べ直した盤面を指して説明する。
-    frame.beats = last && !step.scene ? beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame, last }) : pointing(step.notes);
+    frame.beats = last && !step.scene ? beatsOf({ c, step, before, held, was, wasRows, moves, resolving, rows, frame, last }) : pointing(step.notes);
     last = frame;
     return frame;
   });
@@ -161,7 +167,7 @@ export function frames(c) {
 const pointing = (notes = {}) => Object.entries(notes).flatMap(([at, list]) => [list].flat().map((note) => ({ at, note, set: {}, text: {} })));
 
 /** 1手順の中で動く順番。set は変える物と属性の名前（空なら全部）、text は変える文字、note は at の物に付けて一緒に動かす吹き出し。 */
-function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame, last }) {
+function beatsOf({ c, step, before, held, was, wasRows, moves, resolving, rows, frame, last }) {
   const { cards } = c.table, beats = [], notes = { ...step.notes };
   // 教材の notes に同じ名前があれば、その文を使う。
   const words = (...names) => Object.fromEntries(names.map((name) => [name, frame.text[name]]));
@@ -210,17 +216,19 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
     if (group?.way === way && group.owner === owner && was[id] !== "ステージ" && !notes[id]) group.ids.push(id);
     else groups.push({ way, owner, ids: [id] });
   }
-  const count = Object.fromEntries(["ライフA", "手札A", "ライフB", "手札B"].map((zone) => [zone, Number(last.text[zone].split(" ")[1])]));
+  const count = { ...held };
   for (const { way, owner, ids } of groups) {
     const [first] = ids, counts = {}, before = count["ライフ" + owner];
     way.split(">").forEach((place, to) => {
       const zone = place + owner;
-      if (zone in count) counts[zone] = `${place} ${(count[zone] += to ? ids.length : -ids.length)}`;
+      if (!(zone in count)) return;
+      count[zone] += to ? ids.length : -ids.length;
+      counts[zone] = place === "ライフ" ? lifeTag(owner, count[zone]) : `${place} ${count[zone]}`;
     });
     const note = way === "ステージ>墓地" ? (wasRows.get(first) === 0 ? "使い終わって墓地へ" : "無効になって墓地へ")
       : way === "手札>チャージ" && step.instant ? "即時：すぐ場に出る"
       : way === "チャージ>ドライブ" && step.combatPhase ? "横向きにして攻撃"
-      : MOVE_NOTES[way]?.({ n: ids.length, pay, kind: cards[first].kind, over: wasRows.size > 0, life: `（ライフ${before}→${count["ライフ" + owner]}）` }) ?? "墓地へ";
+      : MOVE_NOTES[way]?.({ n: ids.length, pay, kind: cards[first].kind, over: wasRows.size > 0, life: `（ライフ${lifeOf(owner, before)}→${lifeOf(owner, count["ライフ" + owner])}）` }) ?? "墓地へ";
     beat(first, note, Object.fromEntries(ids.map((id) => [id, []])), { ...words(...ids.map((id) => "tag-" + id)), ...counts });
   }
 
