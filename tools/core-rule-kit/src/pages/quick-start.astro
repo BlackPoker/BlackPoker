@@ -3,6 +3,7 @@ import Layout from "../layouts/Layout.astro";
 import Player from "../components/Player.astro";
 import ActionList from "../components/ActionList.astro";
 import Kinds from "../components/Kinds.astro";
+import FocusWhy from "../components/FocusWhy.astro";
 import Relation from "../components/Relation.astro";
 import StageCompare from "../components/StageCompare.astro";
 import TurnOrder from "../components/TurnOrder.astro";
@@ -102,6 +103,7 @@ const parts = story.chapters.map(({ name, text }, i) => ({ name, text, at: story
                 <p>図は、公式ルールの<a href={rules + "common/common-action.html"}>「アクション」の始めにある会話</a>を、カードで動かしたものです（数字は例です）。</p>
               </>}
               {texts[i].body.map((body) => <p set:html={rich(body)} />)}
+              {name === "3つの札の動き" && <p><a href="#focus-why">なぜ、フォーカスで「全員パス」が分かる？ →</a></p>}
               {name === "次の人の番" && <TurnOrder />}
               {texts[i].words.length > 0 && <Words list={texts[i].words} />}
             </details>
@@ -110,7 +112,7 @@ const parts = story.chapters.map(({ name, text }, i) => ({ name, text, at: story
       }
     </ol>
     <p class="fine">カードの置き場所は、<a href={field}>公式の配置図</a>と同じです（この例で使わない場所は省いています）。キットがなくても、<a href="#without-kit">トランプだけの置き方</a>で遊べます。</p>
-  </Player><Relation part={story.chapters.findIndex(({ name }) => name === "3つの札の動き")} /><Kinds /><ActionList /><h2>次に見る</h2><div class="links">
+  </Player><FocusWhy part={story.chapters.findIndex(({ name }) => name === "割り込んだとき")} /><Relation part={story.chapters.findIndex(({ name }) => name === "3つの札の動き")} /><Kinds /><ActionList /><h2>次に見る</h2><div class="links">
     <a href={casePath("chain")}>割り込みが3件重なったとき →</a>
     <a href={casePath("attack")}>攻撃してみる →</a>
     <a href={base + "reference/"}>ほかの例 →</a>
