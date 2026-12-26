@@ -502,7 +502,30 @@ class リクエスト&lt;&lt;生成されたもの&gt;&gt; {
 <p>能力を持つことができるものには、プレイヤーの他に、駒やカードなどのゲームに登場するコンポーネントも含まれます。
 (<a class="reference internal" href="#ability-image"><span class="std std-numref">Fig. 9.5</span></a>)</p>
 <figure class="align-default" id="id39">
-<span id="ability-image"></span><figcaption>
+<span id="ability-image"></span><p class="plantuml">
+<img src="../_images/plantuml-09edc303f57e170618708ea0f43f0b33233dab50.svg" alt="&#64;startuml
+skinparam defaultFontName &quot;Droid Sans Fallback&quot;
+
+skinparam defaultTextAlignment center
+
+!define ICONURL https://raw.githubusercontent.com/tupadr3/plantuml-icon-font-sprites/v2.2.0
+!includeurl ICONURL/common.puml
+!includeurl ICONURL/font-awesome-5/chess_pawn.puml
+
+FA5_CHESS_PAWN(P1C,コンポーネント)
+:プレイヤー1: as Player1
+:プレイヤー2: as Player2
+(自分のすべての兵士を+1する) as Act1 &lt;&lt;能力&gt;&gt;
+(自分はダメージを受けなくなる) as Act2 &lt;&lt;能力&gt;&gt;
+(魔術を起こす際に\nコストを支払わなくてよい) as Act3 &lt;&lt;能力&gt;&gt;
+Player1 ---&gt; (Act1) : &quot;能力&quot;
+Player1 ---&gt; (Act2) : &quot;能力&quot;
+P1C --&gt; (Act3) : &quot;能力&quot;
+Player2 ---&gt; (Act1) : &quot;能力&quot;
+Player1 ..&gt; P1C : &quot;所有&quot;
+
+&#64;enduml"/></p>
+<figcaption>
 <p><span class="caption-number">Fig. 9.5 </span><span class="caption-text">能力のイメージ</span><a class="headerlink" href="#id39" title="この画像へのパーマリンク">¶</a></p>
 </figcaption>
 </figure>
