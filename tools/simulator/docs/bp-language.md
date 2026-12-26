@@ -43,7 +43,7 @@ VS Code では、YAML 拡張機能（Red Hat）を入れると、書いている
 actions:
   - id: action.counter
     name: カウンター
-    type: magic
+    type: sorcery
 
     request:
       trigger: direct
@@ -142,7 +142,7 @@ actions:
 | `id` | 文字 | **必ず書く** | アクションの名前（コードと記録が使う）。ほかと重なると、読み込むときにエラーになる。 |
 | `name` | 文字 | **必ず書く** | 画面に出る名前。 |
 | `ruby` | 文字 |  | **書いても読まれない。** 読みがな。 |
-| `type` | `basic`：基本<br>`summon`：召喚<br>`magic`：魔法<br>`triggered`：誘発魔法<br>`packOperation`：パック操作<br>`rareCardOperation`：レアカード操作<br>`trumpOperation`：切札操作<br>`soldierOrigin`：兵士起因 | **必ず書く** | アクションの種類。<br>`triggered` にすると、`request.trigger` が何でも誘発として扱い、プレイヤーは選べない。<br>魔術士の能力（コスト D をなくす）は、ここが `magic` のアクションにだけ効く。 |
+| `type` | `basic`：基本<br>`summon`：召喚<br>`magic`：魔法<br>`sorcery`：魔術<br>`triggered`：誘発魔法<br>`packOperation`：パック操作<br>`rareCardOperation`：レアカード操作<br>`trumpOperation`：切札操作<br>`soldierOrigin`：兵士起因 | **必ず書く** | アクションの種類。<br>`triggered` にすると、`request.trigger` が何でも誘発として扱い、プレイヤーは選べない。<br>魔術士の能力（自分のコスト D をなくす）は、ここが `sorcery` のアクションにだけ効く。 |
 | `uncounterable` | `true`・`false` | カウンターの対象になる | `true` なら、カウンターの対象にならない。 |
 | `request` | [リクエスト（`request`）](#request) | **必ず書く** | リクエストのしかた。 |
 | `cost` | 文字 | コストなし | コスト。次の記号を並べて書く（例：`BBL`）。`B`：防壁を1体ドライブする。`L`：1点ダメージを受ける。`D`：手札を1枚捨てる。`S`：キャラクター1体を墓地に移す。`C`：キーユニットをドライブする。<br>`C` は `keyUnit` と一緒に書く。どちらか片方だけでは書けない。チャージ状態のキーユニットだけが払える。<br>誘発したアクションでは、即時なら払い、通常なら払わない。 |
@@ -1780,7 +1780,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | `requireAction.before` | 文字 | **必ず書く** | 先に `actionId` をリクエストするまで、選べないアクション。 |
 | `costModifier` | 項目の集まり |  | 自分の場にいる間、自分のアクションのコストを減らす。`filter` の `actionType`（アクションの種類）と `timing`（タイミング）に合うアクションから、`remove.symbol` のコストを全部なくす。 |
 | `costModifier.filter` | 項目の集まり | 全部のアクション | 対象のアクション。 |
-| `costModifier.filter.actionType` | `basic`・`summon`・`magic`・`triggered`・`packOperation`・`rareCardOperation`・`trumpOperation`・`soldierOrigin` |  | アクションの種類。 |
+| `costModifier.filter.actionType` | `basic`・`summon`・`magic`・`sorcery`・`triggered`・`packOperation`・`rareCardOperation`・`trumpOperation`・`soldierOrigin` |  | アクションの種類。 |
 | `costModifier.filter.timing` | `main`・`quick`・`block`・`damageJudge` |  | タイミング。 |
 | `costModifier.remove` | 項目の集まり | **必ず書く** | なくすコスト。 |
 | `costModifier.remove.symbol` | `B`・`L`・`D`・`S` | **必ず書く** | コストの記号。 |

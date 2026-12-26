@@ -46,6 +46,10 @@ on:
         required: false
         type: string
         default: ''
+  push:
+    branches: [develop]
+    paths:
+      - 'tools/core-rule-kit/**'
   schedule:
     - cron: '0 19 * * *'
   pull_request:
@@ -60,6 +64,7 @@ jobs:
     if: |
       github.event_name == 'pull_request' ||
       (github.event_name == 'schedule' && github.ref == 'refs/heads/develop') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/develop' && inputs.deploy_scope == '') ||
       (inputs.deploy_scope != '' && inputs.deploy_scope != 'simulator-only')
     runs-on: ubuntu-latest
     outputs:

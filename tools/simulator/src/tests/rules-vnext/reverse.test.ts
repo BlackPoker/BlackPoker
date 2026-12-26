@@ -1448,12 +1448,12 @@ describe("action.reverse (リバース) & Generic Character Transform Tests [BP-
   // 12. Magician Ability Functional Removal (Section 15)
   // ---------------------------------------------------------------------------
   describe("12. Magician Ability Functional Removal (Section 15)", () => {
-    it("12.1: Magician reduces Quick Magic cost D to 0; when transformed to Bulwark, cost reduction is removed", () => {
+    it("12.1: Magician reduces Sorcery cost D to 0; when transformed to Bulwark, cost reduction is removed", () => {
       const costEvaluator = new ActionCostEvaluator();
       const twistAction = rulePackage.actions.find((a) => a.id === "action.twist")!;
       expect(twistAction.cost).toBe("D");
       expect(twistAction.request.timing).toBe("quick");
-      expect(twistAction.type).toBe("magic");
+      expect(twistAction.type).toBe("sorcery");
 
       const magician = {
         unitId: "magician-1",

@@ -103,8 +103,7 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
     const mod = comp!.abilities!.find((a: any) => a.costModifier);
     expect(mod).toBeDefined();
     expect(mod.costModifier.filter).toEqual({
-      actionType: "magic",
-      timing: "quick",
+      actionType: "sorcery",
     });
     expect(mod.costModifier.remove).toEqual({
       symbol: "D",
@@ -112,7 +111,7 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
 
     // text
     expect(comp!.text?.summary).toContain("Jokerのカードは魔術士として扱う");
-    expect(comp!.text?.ability).toContain("コストDを無しとする");
+    expect(comp!.text?.ability).toContain("タイプが「魔術」の自分のアクションのコストDを無しとする");
   });
 
   // =========================================================================
@@ -639,17 +638,17 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
     };
 
     const actionDD: ActionDefinition = {
-      id: "synthetic.quickMagicDD",
-      name: "合成速攻魔法DD",
-      type: "magic",
+      id: "synthetic.sorceryDD",
+      name: "合成魔術DD",
+      type: "sorcery",
       request: { trigger: "direct", speed: "normal", timing: "quick" },
       cost: "DD",
     };
 
     const actionBD: ActionDefinition = {
-      id: "synthetic.quickMagicBD",
-      name: "合成速攻魔法BD",
-      type: "magic",
+      id: "synthetic.sorceryBD",
+      name: "合成魔術BD",
+      type: "sorcery",
       request: { trigger: "direct", speed: "normal", timing: "quick" },
       cost: "BD",
     };
@@ -661,7 +660,7 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
   // =========================================================================
   // Test O, P, Q, R: Synthetic actions boundary checks
   // =========================================================================
-  it("Test O: Synthetic Quick Magic DD -> no D", () => {
+  it("Test O: Synthetic Sorcery DD -> no D", () => {
     const state = {
       players: {
         p1: {
@@ -670,16 +669,16 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
       },
     };
     const action: ActionDefinition = {
-      id: "syn.qm.dd",
-      name: "QM DD",
-      type: "magic",
+      id: "syn.sorcery.dd",
+      name: "Sorcery DD",
+      type: "sorcery",
       request: { trigger: "direct", speed: "normal", timing: "quick" },
       cost: "DD",
     };
     expect(costEvaluator.resolveEffectiveCost(action, state, "p1", standardRulePackage.components)).toBe("");
   });
 
-  it("Test P: Synthetic Quick Magic BD -> B", () => {
+  it("Test P: Synthetic Sorcery BD -> B", () => {
     const state = {
       players: {
         p1: {
@@ -688,16 +687,16 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
       },
     };
     const action: ActionDefinition = {
-      id: "syn.qm.bd",
-      name: "QM BD",
-      type: "magic",
+      id: "syn.sorcery.bd",
+      name: "Sorcery BD",
+      type: "sorcery",
       request: { trigger: "direct", speed: "normal", timing: "quick" },
       cost: "BD",
     };
     expect(costEvaluator.resolveEffectiveCost(action, state, "p1", standardRulePackage.components)).toBe("B");
   });
 
-  it("Test Q: Synthetic Main Magic D -> D (Main timing NOT affected)", () => {
+  it.each(["main", "quick"])("Test Q: Synthetic Magic D (%s) -> D (Magic type NOT affected)", (timing) => {
     const state = {
       players: {
         p1: {
@@ -706,13 +705,32 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
       },
     };
     const action: ActionDefinition = {
-      id: "syn.mm.d",
-      name: "MM D",
+      id: "syn.magic.d",
+      name: "Magic D",
       type: "magic",
-      request: { trigger: "direct", speed: "normal", timing: "main" },
+      request: { trigger: "direct", speed: "normal", timing },
       cost: "D",
     };
     expect(costEvaluator.resolveEffectiveCost(action, state, "p1", standardRulePackage.components)).toBe("D");
+  });
+
+  // 能力の文が見るのは、タイプだけ。タイミングは見ない (#711)
+  it("Test Q2: Synthetic Main Sorcery D -> no D (only the type matters)", () => {
+    const state = {
+      players: {
+        p1: {
+          field: [{ unitId: "m1", componentId: "character.magician", face: "up" }],
+        },
+      },
+    };
+    const action: ActionDefinition = {
+      id: "syn.sorcery.main_d",
+      name: "Main Sorcery D",
+      type: "sorcery",
+      request: { trigger: "direct", speed: "normal", timing: "main" },
+      cost: "D",
+    };
+    expect(costEvaluator.resolveEffectiveCost(action, state, "p1", standardRulePackage.components)).toBe("");
   });
 
   it("Test R: Synthetic Quick Summon D -> D (Summon type NOT affected)", () => {
@@ -1012,9 +1030,9 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
   });
 
   // =========================================================================
-  // Test AC: Summon Integration: Magician Summon -> 正常解決 -> その後のQuick Magic D removed
+  // Test AC: Summon Integration: Magician Summon -> 正常解決 -> その後のSorcery D removed
   // =========================================================================
-  it("Test AC: End-to-end integration: executing action.summonMagician directly activates D cost reduction for subsequent Quick Magic", () => {
+  it("Test AC: End-to-end integration: executing action.summonMagician directly activates D cost reduction for subsequent Sorcery", () => {
     const registry = new CommandRegistry();
     const jokerCard = { id: "joker-1", suit: "J", rank: "Joker", value: 0 };
     const discardCard = { id: "d-1", suit: "S", rank: "2", value: 2 };
@@ -1111,7 +1129,7 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
     const actionDBL: ActionDefinition = {
       id: "syn.dbl",
       name: "DBL",
-      type: "magic",
+      type: "sorcery",
       request: { trigger: "direct", speed: "normal", timing: "quick" },
       cost: "DBL",
     };
@@ -1120,7 +1138,7 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
     const actionBDD: ActionDefinition = {
       id: "syn.bdd",
       name: "BDD",
-      type: "magic",
+      type: "sorcery",
       request: { trigger: "direct", speed: "normal", timing: "quick" },
       cost: "BDD",
     };
@@ -1129,7 +1147,7 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
     const actionDLD: ActionDefinition = {
       id: "syn.dld",
       name: "DLD",
-      type: "magic",
+      type: "sorcery",
       request: { trigger: "direct", speed: "normal", timing: "quick" },
       cost: "DLD",
     };
@@ -1408,7 +1426,7 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
     expect(costEvaluator.resolveEffectiveCost(actionSpaces, {}, "p1", standardRulePackage.components)).toBe("");
   });
 
-  it("Test AM: Magician regression: Quick Magic D becomes cost-free with Magician", () => {
+  it("Test AM: Magician regression: Sorcery D becomes cost-free with Magician", () => {
     const state = {
       players: {
         p1: {
@@ -1422,7 +1440,7 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
     expect(effCost).toBe("");
   });
 
-  it("Test AN: Magician regression: Quick Magic BD becomes 'B' with Magician", () => {
+  it("Test AN: Magician regression: Sorcery BD becomes 'B' with Magician", () => {
     const state = {
       players: {
         p1: {
@@ -1430,14 +1448,14 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
         },
       },
     };
-    const quickBD: ActionDefinition = {
-      id: "syn.quick_bd",
-      name: "Quick BD",
-      type: "magic",
+    const sorceryBD: ActionDefinition = {
+      id: "syn.sorcery_bd",
+      name: "Sorcery BD",
+      type: "sorcery",
       request: { trigger: "direct", speed: "normal", timing: "quick" },
       cost: "BD",
     };
-    const effCost = costEvaluator.resolveEffectiveCost(quickBD, state, "p1", standardRulePackage.components);
+    const effCost = costEvaluator.resolveEffectiveCost(sorceryBD, state, "p1", standardRulePackage.components);
     expect(effCost).toBe("B");
   });
 
@@ -1445,7 +1463,7 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
     const validAction: ActionDefinition = {
       id: "syn.valid_dbl",
       name: "DBL",
-      type: "magic",
+      type: "sorcery",
       request: { trigger: "direct", speed: "normal", timing: "quick" },
       cost: "DBL",
     };
@@ -1578,7 +1596,7 @@ describe("Official Regulation Phase 3.0-B - Magician & Generic Cost Modifier Tes
     expect(attackPat).toBeDefined();
   });
 
-  it("Test AS: Magician regression: Quick Magic D becomes no-cost with Magician", () => {
+  it("Test AS: Magician regression: Sorcery D becomes no-cost with Magician", () => {
     const state = {
       players: {
         p1: {
