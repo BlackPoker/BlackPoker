@@ -47,7 +47,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
     </div>)}
     {cards.map(([id, card]) => <div class="card" data-key={id} data-owner={card.owner} data-kind={card.kind} data-slot={card.slot} data-virtual={card.virtual && ""} data-early={card.talk && ""} {...now.cards[id]}>
       <div class="body"><div class="faces">
-        <div class="front">{card.virtual && <small>仮想</small>}{card.face && <b class:list={{ joker: card.face === "Joker" }} set:html={rich(card.face)} />}</div>
+        <div class="front">{card.virtual && <small>仮想</small>}{card.face && <b class:list={{ joker: card.face === "Joker", ten: card.face.endsWith("10") }} set:html={rich(card.face)} />}</div>
         <div class="back" />
       </div></div>
       <span class="tag" data-text={"tag-" + id}>{now.text["tag-" + id]}</span>
@@ -110,7 +110,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   [data-owner="B"][data-zone="手札"] { --x: var(--b-hand); }
   /* 場所と種類の名前は、カードの下の端に重ねて書く。数字とマークは、その上に見える。 */
   .zone { left: var(--x); top: calc(var(--y) + var(--card-h) / 2 - .5cqw); z-index: 25; }
-  .zone, .tag { transform: translate(-50%, -100%); padding: 0 .3em; border-radius: .25em; background: #fff; color: var(--color); line-height: 1.2; letter-spacing: -.04em; white-space: nowrap; }
+  .zone, .tag { transform: translate(-50%, -100%); padding: 0 .3em; border-radius: .25em; background: #fff; color: var(--color); line-height: 1.2; letter-spacing: -.04em; white-space: pre; text-align: center; }
   /* AとBのカードは、別の持ち物だと分かるように、裏の模様と表の枠の色を変える。 */
   .pile, .back { background: var(--back-side); }
   .pile { box-shadow: .3cqw .3cqw 0 #8b9a8e, .6cqw .6cqw 0 #6f8074; }
@@ -165,6 +165,8 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .card .back { transform: rotateY(180deg); }
   .card .front { display: grid; place-items: center; background: #fff; color: #151515; font-size: 5.6cqw; line-height: 1; }
   .card .front .joker { font-size: 3.5cqw; letter-spacing: -.05em; }
+  /* 2文字の「10」は、マークと合わせてカードの幅に収める。 */
+  .card .front .ten { font-size: .82em; letter-spacing: -.08em; }
   .card .front :global(.pip i) { font-size: 1.15em; line-height: 0; }
   /* 縦向きのカードの数字とマークは、Bのものも正面から読める向きにする。横向きにすると、カードと一緒に倒れる。 */
   .card .front b { transform: rotate(var(--upright, 0deg)) translateY(-1.9cqw); transition: transform .7s ease-in-out; }
@@ -179,7 +181,7 @@ const hands = (["A", "B"] as const).filter(owner => cards.some(([id, card]) => c
   .tag { position: absolute; left: 50%; top: calc(100% - .5cqw); width: max-content; text-align: center; white-space: pre-line; transition: top .7s ease-in-out; }
   .tag:empty { display: none; }
   /* 横向きでは、倒れた数字と重ならないように、数字を上へ、名前を下へ少しずらす。 */
-  .card[data-place="ドライブ"] .front b { transform: rotate(var(--upright, 0deg)) translateX(-1.15cqw); }
+  .card[data-place="ドライブ"] .front b { transform: rotate(var(--upright, 0deg)) translateX(-1cqw) scale(.8); }
   .card[data-place="ドライブ"] .tag { top: calc(100% + .4cqw); }
   /* ステージのカードには、誰の何かを書く。攻撃の間は、アタッカーとブロッカーも同じ形の帯にする。 */
   :is(.card[data-place="ステージ"], .card[data-virtual], .card[data-role="1"], .paper) .tag { background: var(--color); color: #fff; line-height: 1.12; }

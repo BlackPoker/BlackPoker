@@ -176,4 +176,9 @@ export function act(board: HTMLElement, frame: Frame, { set, text, at, note }: B
   speech.toggleAttribute("data-quiet", shared(now, { left: speech.offsetLeft, top: speech.offsetTop, right: speech.offsetLeft + speech.offsetWidth, bottom: speech.offsetTop + speech.offsetHeight }) > 0);
 }
 
+/** 今始まった動きを、再生の速さに合わせる。動きの長さは、1倍速のときの値で書いておく。 */
+export const hasten = (board: HTMLElement, speed: number) => {
+  if (speed !== 1) for (const move of board.getAnimations({ subtree: true })) move.updatePlaybackRate(speed);
+};
+
 export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
