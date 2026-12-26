@@ -14,7 +14,7 @@ interface Props {
   parts: { name: string; at: number; text: string; title?: string; ask?: string; eg?: { name: string; style: string } }[];
   /** 番号ではなく、名前で選ぶ。まとまりは、どこから見てもよい。 */
   named?: boolean;
-  /** 最後の「まとめ」に出す、次に見るページ */
+  /** 最後の「まとめ」に出す、次に見る所 */
   next?: { text: string; link: string; href: string };
 }
 const { c, captions, parts, named, next } = Astro.props;
@@ -254,8 +254,8 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       /** 札も吹き出しも、その場に残して止める。 */
       const stop = () => {
         cancel();
-        // まとまりが終わっていれば、続きの動きは残っていない。
-        if (!moving && at.includes(this.index + 1)) {
+        // まとまりが終わっていれば、続きの動きは残っていない。最後まで見て下へ進んだ人が戻ったときは、「まとめ」を見せたままにする。
+        if (!moving && (this.index === last || at.includes(this.index + 1))) {
           rest = undefined;
           auto = false;
         }
@@ -361,7 +361,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       for (const more of list<HTMLDetailsElement>("[data-more]")) more.open = wide.matches;
       open(0);
       this.observer = new IntersectionObserver(([entry]) => {
-        const seen = entry.intersectionRatio > .45;
+        const seen = entry.intersectionRatio >= .5;
         if (seen && auto && !playing) start();
         else if (!seen && (playing || moving || talking())) stop();
       }, { threshold: 0.5 });
@@ -410,6 +410,8 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
   .sum > div { gap: .5rem; border: 3px solid #d98200; }
   .sum b { padding: .1rem .9rem; border-radius: 2rem; background: #ffd968; color: #231c05; font-size: 1rem; }
   .sum p { font-size: 1.3rem; line-height: 1.5; text-align: center; text-wrap: balance; word-break: auto-phrase; }
+  /* 同じページの下へは、動かして見せて、下に続いていると分かるようにする。 */
+  @media (prefers-reduced-motion: no-preference) { :global(html:has(.sum:not([hidden]) .next)) { scroll-behavior: smooth; } }
   .next { display: grid; justify-items: center; gap: .4rem; padding-top: .5rem; border-top: 1px solid #bdc6bb; font-size: .95rem; line-height: 1.5; }
   .next span { text-wrap: balance; word-break: auto-phrase; } .next a { padding-block: .5rem; border-radius: 2rem; }
   /* 図が小さい画面では、ボタンだけにして、図の中に収める。 */

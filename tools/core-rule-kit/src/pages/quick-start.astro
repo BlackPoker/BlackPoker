@@ -90,7 +90,7 @@ const parts = story.chapters.map(({ name, text }, i) => ({ name, text, at: story
 ---
 
 <Layout title="使ってみる"
-  ><h1 id="top">使ってみる</h1><Player c={story} captions={story.steps.map((s) => s.caption)} parts={parts} next={{ text: "次は、兵士で攻撃します。数字の比べ方も、表で見られます。", link: "攻撃してみる →", href: casePath("attack") }}>
+  ><h1 id="top">使ってみる</h1><Player c={story} captions={story.steps.map((s) => s.caption)} parts={parts} next={{ text: "続きは、この下です。アクションリストを見ながら遊ぶ方法もあります。", link: "この下を見る ↓", href: "#focus-why" }}>
     <p>「再生する」を押すと動き、まとまりごとに止まります。<strong>手前がA、奥がBです。</strong>止まったら、2人で同じように手元のカードを動かしてみましょう。</p>
     <h2>文で読む</h2>
     <ol class="numbered">
@@ -115,13 +115,17 @@ const parts = story.chapters.map(({ name, text }, i) => ({ name, text, at: story
       }
     </ol>
     <p class="fine">カードの置き場所は、<a href={field}>公式の配置図</a>と同じです（この例で使わない場所は省いています）。キットがなくても、<a href="#without-kit">トランプだけの置き方</a>で遊べます。</p>
-  </Player><FocusWhy part={story.chapters.findIndex(({ name }) => name === "割り込んだとき")} /><Relation part={story.chapters.findIndex(({ name }) => name === "3つの札の動き")} /><Kinds /><ActionList /><h2>次に見る</h2><div class="links">
-    <a href={casePath("chain")}>割り込みが3件重なったとき →</a>
-    <a href={casePath("attack")}>攻撃してみる →</a>
-    <a href={casePath("attack") + "#judge"}>ダメージ判定のまとめ →</a>
-    <a href={base + "reference/"}>ほかの例 →</a>
-    <a href={base + "retrace/"}>混乱したとき →</a>
-  </div><StageCompare /></Layout
+  </Player><FocusWhy part={story.chapters.findIndex(({ name }) => name === "割り込んだとき")} /><Relation part={story.chapters.findIndex(({ name }) => name === "3つの札の動き")} /><Kinds /><ActionList /><StageCompare /><section class="after">
+    <h2>次に見る</h2>
+    <p>次は、兵士で攻撃します。数字の比べ方も、表で見られます。</p>
+    <a class="button" href={casePath("attack")}>攻撃してみる →</a>
+    <div class="links">
+      <a href={casePath("attack") + "#judge"}>ダメージ判定のまとめ →</a>
+      <a href={casePath("chain")}>割り込みが3件重なったとき →</a>
+      <a href={base + "reference/"}>ほかの例 →</a>
+      <a href={base + "retrace/"}>混乱したとき →</a>
+    </div>
+  </section></Layout
 >
 <style>
   h1 { font-size: clamp(1.25rem, 4vw, 2.4rem); margin-bottom: .3em; }
@@ -134,6 +138,10 @@ const parts = story.chapters.map(({ name, text }, i) => ({ name, text, at: story
   details p { margin: .5rem 0; line-height: 1.65; }
   blockquote { margin: .5rem 0; padding: .6rem .8rem; border-left: 4px solid #bdc6bb; background: #f1f1eb; line-height: 1.65; }
   .fine { font-size: .9rem; }
+  /* 下まで読み終わった人が、次へ進む所。 */
+  .after { padding: 1rem 1.1rem; border: 3px solid #d98200; border-radius: .6rem; background: #fff; }
+  .after h2 { margin-top: 0; }
+  .after .links { gap: .4rem 1.25rem; margin-bottom: 0; }
   /* スマートフォンでは、上の「使ってみる」が見出しの代わりになる。 */
   @media (max-width: 600px), (max-height: 500px) { h1 { position: absolute; clip-path: inset(50%); } }
 </style>
