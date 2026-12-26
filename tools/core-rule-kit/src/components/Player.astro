@@ -48,7 +48,10 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
     </div>
     <div class="controls">
       <button data-prev>← 前へ</button><button data-play>▶ 再生</button><button data-next>次へ →</button>
-      <label><input type="checkbox" data-voice />音で解説する<small>（合成音声）</small></label>
+      <div class="options">
+        <label><input type="checkbox" data-voice /><span>音で解説<span class="do">する</span></span><small>（合成音声）</small></label>
+        <select data-speed aria-label="再生の速さ">{[1, 1.5, 2].map((speed) => <option value={speed}>{speed}倍速</option>)}</select>
+      </div>
       <p data-mute role="status" hidden></p>
     </div>
   </div>
@@ -56,7 +59,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
 </case-player>
 <noscript><style is:inline>[data-part], .controls, .chapters { display: none !important; }</style></noscript>
 <script>
-  import { act, framesOf, reducedMotion, settle, speak } from "../lib/board";
+  import { act, framesOf, hasten, reducedMotion, settle, speak } from "../lib/board";
 
   /** 音声のファイルの名前と、秒数。 */
   type Clip = [string, number] | null | undefined;
@@ -77,6 +80,8 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
     halt!: () => void;
     /** ほかの図で、音で解説するかどうかが変わったので、合わせる。 */
     listen!: (on: boolean) => void;
+    /** ほかの図で、再生の速さが変わったので、合わせる。 */
+    pace!: (speed: number) => void;
     disconnectedCallback() {
       window.clearTimeout(this.timer);
       this.audio.pause();
@@ -99,6 +104,14 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       let through = false;
       /** 止めている間の、次の動き。再生すると、ここから続ける。 */
       let rest: (() => void) | undefined;
+      /** 再生の速さ。時間は、どれも1倍速の長さで数え、待つときに割る。 */
+      let speed = 1;
+      /** 次の動きまで待っているときの、動く時刻。待っていなければ0。 */
+      let due = 0;
+      const cancel = () => {
+        window.clearTimeout(this.timer);
+        due = 0;
+      };
       // 自分で開いた説明は、図に合わせて閉じない。
       let follow = true;
 
@@ -109,7 +122,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       let speech: Clip, limit = 0;
       const talking = () => !!speech && !audio.paused && !audio.ended && performance.now() < limit;
       const sound = () => {
-        limit = performance.now() + (speech![1] - audio.currentTime) * 1000 + 4000;
+        limit = performance.now() + ((speech![1] - audio.currentTime) * 1000) / speed + 4000;
         audio.play().catch(({ name }) => {
           // 鳴らせない端末では、文を読む速さに戻す。次の文に替えたときの中断は、そのままでよい。
           if (name === "AbortError") return;
@@ -165,7 +178,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
         captions[0].parentElement!.setAttribute("aria-live", playing ? "off" : "polite");
       };
       const show = (this.show = (i) => {
-        window.clearTimeout(this.timer);
+        cancel();
         hush();
         rest = ready = undefined;
         moving = false;
@@ -182,14 +195,16 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
         label();
       });
       const later = (time: number, next: () => void) => {
-        window.clearTimeout(this.timer);
+        cancel();
         rest = next;
+        due = performance.now() + time / speed;
         this.timer = window.setTimeout(() => {
+          due = 0;
           // 音声が遅れて始まったときは、読み終わるまで待つ。
           if (talking()) return later(100, next);
           rest = undefined;
           next();
-        }, time);
+        }, time / speed);
       };
       /** 1つ先の手順へ。まとまりの始めなら、先に、何をするかを見せる。 */
       const go = (i: number) => {
@@ -209,24 +224,27 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       const run = (i: number) => {
         const frame = frames[i], { beats } = frame;
         if (moving) show(this.index);
-        window.clearTimeout(this.timer);
+        cancel();
         rest = ready = undefined;
         if (frame.scene) {
           settle(board, frame, false);
           // まとまりの途中で場面が替わるときは、暗くしてから見せて、続きの動きではないと分かるようにする。
-          if (!at.includes(i)) board.closest(".view")!.animate({ opacity: [1, 1, 0] }, { duration: 700, pseudoElement: "::after" });
+          if (!at.includes(i)) board.closest(".view")!.animate({ opacity: [1, 1, 0] }, { duration: 700 / speed, pseudoElement: "::after" });
         }
         moving = true;
         mark(i);
         speak(board, frame);
+        hasten(board, speed);
         say(clips.captions[i]);
         const beat = (n: number) => {
           if (n < beats.length) {
             act(board, frame, beats[n]);
+            hasten(board, speed);
             if (beats[n].note) say(clips.notes[beats[n].note!]);
             return later(hold(beats[n].note), () => beat(n + 1));
           }
           settle(board, frame, true);
+          hasten(board, speed);
           moving = false;
           label();
           if (playing) later(after(i), () => ended(i));
@@ -235,7 +253,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       };
       /** 札も吹き出しも、その場に残して止める。 */
       const stop = () => {
-        window.clearTimeout(this.timer);
+        cancel();
         // まとまりが終わっていれば、続きの動きは残っていない。
         if (!moving && at.includes(this.index + 1)) {
           rest = undefined;
@@ -298,7 +316,7 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       for (const button of list("[data-through]")) button.onclick = by(() => { through = true; start(); });
       const times = () => covers.forEach((cover, part) => {
         const total = frames.reduce((sum, _, i) => (i >= at[part] && i < (at[part + 1] ?? frames.length) ? sum + time(i) : sum), 0);
-        cover.querySelector("[data-time]")!.textContent = `約${Math.max(5, Math.round(total / 5000) * 5)}秒`;
+        cover.querySelector("[data-time]")!.textContent = `約${Math.max(5, Math.round(total / speed / 5000) * 5)}秒`;
       });
       // 音で解説するかどうかは、次に開いたページでも覚えておく。覚えられない設定の端末では、毎回選ぶ。
       const KEY = "kit-voice";
@@ -319,7 +337,25 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
         say(ready === undefined ? shown ?? clips.captions[this.index] : clips.parts[ready]);
         times();
       };
-      times();
+      // 再生の速さ。途中で変えたら、待っている残りの時間と、今の動きと、鳴っている音も合わせる。声の高さは変わらない。
+      const PACE = "kit-speed", fast = get<HTMLSelectElement>("speed");
+      this.pace = (value) => {
+        const left = due && (due - performance.now()) * speed;
+        speed = value;
+        fast.value = String(value);
+        audio.defaultPlaybackRate = audio.playbackRate = value;
+        for (const move of board.getAnimations({ subtree: true })) move.updatePlaybackRate(value);
+        if (speech) limit = performance.now() + ((speech[1] - audio.currentTime) * 1000) / speed + 4000;
+        if (due && rest) later(Math.max(left, 0), rest);
+        times();
+      };
+      fast.onchange = () => {
+        for (const player of [this, ...others(this)]) player.pace(Number(fast.value));
+        try { localStorage.setItem(PACE, fast.value); } catch {}
+      };
+      let kept = 1;
+      try { kept = Number(localStorage.getItem(PACE)); } catch {}
+      this.pace([...fast.options].some(({ value }) => Number(value) === kept) ? kept : 1);
       for (const text of texts) text.querySelector("summary")!.addEventListener("click", () => (follow = false));
 
       for (const more of list<HTMLDetailsElement>("[data-more]")) more.open = wide.matches;
@@ -382,7 +418,18 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
   .controls { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: .4rem; margin: 0; padding: .45rem 0; background: #faf9f5; }
   .controls button { min-height: 46px; padding: .3rem; }
   .controls button:not([data-play]) { background: #fff; color: #242522; }
-  .controls label { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: .45rem; min-height: 32px; font-size: .95rem; font-weight: bold; cursor: pointer; }
+  .options { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 .8rem; }
+  /* iPhone では、16px より小さい選ぶ欄を押すと、画面が大きくなってしまう。 */
+  .options select { height: 32px; padding: 0 .2rem; border: 1px solid #252620; border-radius: .3rem; background: #fff; color: #242522; font: inherit; font-size: 16px; font-weight: bold; cursor: pointer; }
+  .controls label { display: flex; align-items: center; justify-content: center; gap: .45rem; min-height: 32px; font-size: .95rem; font-weight: bold; cursor: pointer; }
+  /* 図が小さい画面では、1行に収まるように詰める。 */
+  @media (max-width: 374px), (max-height: 500px), (min-width: 900px) and (max-height: 700px) {
+    .options, .controls .options label { gap: 0 .2rem; }
+    .options select { padding: 0; }
+    .options .do { display: none; }
+    .controls .options small { font-size: .75rem; }
+    .controls button { padding-inline: .1rem; }
+  }
   .controls label input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: #31483c; }
   .controls [data-mute] { grid-column: 1 / -1; margin: 0; color: #8a3b00; font-size: .85rem; line-height: 1.45; text-align: center; word-break: auto-phrase; text-wrap: balance; }
   .controls label small { margin-left: -.45rem; font-size: .8rem; font-weight: normal; }
