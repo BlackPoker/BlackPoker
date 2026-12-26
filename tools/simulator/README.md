@@ -38,6 +38,8 @@ docker compose run --rm app npm run rules:docs
 
 ルールの YAML（`src/data/rules-vnext/`）の書き方は、[BP言語の仕様書](docs/bp-language.md)にあります。
 
+AI を何のために、どんな考えで作るのかは、[BlackPoker AI 開発思想](docs/ai/AI_PHILOSOPHY.md)にあります。
+
 Open:
 
 ```text

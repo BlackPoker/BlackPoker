@@ -5,6 +5,9 @@
 - すべての実装ロジックおよび検証は **TypeScript / Node.js**（および Docker, npm, npx, shell command）へ統一してください。
 - 「一時的な確認用」であっても Python スクリプトの作成や実行は禁止します。
 
+## AI の開発思想
+- AI（Policy、特徴量、学習、評価）を設計・変更するときは、先に [BlackPoker AI 開発思想](docs/ai/AI_PHILOSOPHY.md) を読み、その考えに沿って判断してください。
+
 ## Commit Message Rules
 - コミットメッセージは常に日本語で記述してください。
 - フォーマット: `<type>: <日本語での説明>`
