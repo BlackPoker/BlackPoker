@@ -26,7 +26,8 @@
 \setlength{\marginparsep}{0pt}
 \setlength{\marginparwidth}{0pt}
 \setlength{\headheight}{5pt}
-\setlength{\textheight}{19cm}
+\setlength{\textheight}{19.4cm}
+\addtolength{\footskip}{-0.4cm} %ページ番号の位置は変えない
 \setlength{\textwidth}{13.8cm}
 
 \setlength\intextsep{0pt} %図の余白をなくす
@@ -40,6 +41,21 @@
 
 \setstretch{1} % ページ全体の行間を設定
 \parindent = 0pt %インデントを無効化
+
+% アクションなどの1つ分を、段やページの境で分けないための囲み。
+% 次の囲みと離したくないとき(帯や見出し)は、直後に \nobreak を書く
+\newenvironment{oneblock}{\par\vskip0pt\nointerlineskip\vbox\bgroup}{\par\egroup}
+\raggedbottom %段の下の余りは、間を広げずに下に残す
+
+% 箇条書きの余白を縮ませない(段の下端で縮むと、行が重なるため)
+\makeatletter
+\def\@listi{\leftmargin\leftmargini
+  \parsep 3\p@ \topsep 6\p@ \itemsep 1\p@}
+\let\@listI\@listi
+\def\@listii{\leftmargin\leftmarginii
+  \labelwidth\leftmarginii \advance\labelwidth-\labelsep
+  \topsep 4\p@ \parsep 2\p@ \itemsep\parsep}
+\makeatother
 
 \title{\empty}
 \author{\empty}
@@ -100,8 +116,12 @@
 \item ★：キーカード/キーユニット条件
 \item ☆：ユニット条件
 \end{itemize}
+
+\vspace{1mm}%余白追加
+※読み方は公式ルールの「スクリプトの読み方」を参照。
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%% ActionList %%%%%
+\begin{oneblock}
 \begin{center}
 \begin{center}
 \hrule height 1mm depth 0mm width 66.5mm %罫線
@@ -112,6 +132,8 @@
 \end{center}
 \end{center}
 \vspace{-1zh}%余白削除
+\end{oneblock}
+\nobreak
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 #foreach( $acts in ${actList})
@@ -127,6 +149,7 @@
 %\newpage %改段
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%% TrumpList %%%%%
+\begin{oneblock}
 \begin{center}
 \begin{center}
 \hrule height 1mm depth 0mm width 66.5mm %罫線
@@ -137,6 +160,8 @@
 \end{center}
 \end{center}
 \vspace{-2zh}%余白削除
+\end{oneblock}
+\nobreak
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %\tcbset{top=1mm, left=1mm, bottom=1mm, left=1mm}
@@ -149,10 +174,20 @@
 
 %%%%% Trump %%%%%
 \vspace{6mm} %余白追加
+\begin{oneblock}
 \hrule height 1mm depth 0mm width 66.5mm %太い罫線
 \vspace{2mm} %余白追加
 {\Large\bf ${texFn.cnv(${row.trumpKey.replace('切札', '')}).replace('\normalsize', '\Large')}} {\Large\bf ${texFn.cnv(${row.trumpName})}} %Trumpタイトル
 \vspace{1mm} %余白追加
+
+#if(${row.trumpNote})
+%特記事項
+\vspace{1mm}%余白追加
+\hrule height 0.1mm depth 0mm width 66.5mm %罫線
+\vspace{1mm}%余白追加
+
+${texFn.cnv(${row.trumpNote})}
+#end
 
 \vspace{1mm}%余白追加
 \hrule height 0.1mm depth 0mm width 66.5mm %罫線
@@ -161,10 +196,12 @@
 {\bf（能力）}
 
 ${texFn.cnv(${row.trumpAbility})}
+\end{oneblock}
 
 #set($rel = $trumpRelations.get($nestList.type))
 %%%%% Trumpアクション %%%%%
 #if($rel && $rel.acts && $rel.acts.size() > 0)
+\nobreak %切札の題名と、初めのアクションを離さない
 #foreach($act in $rel.acts)
 #if(${texFn.isAvailable(${act}, 'エクストラ', $frames)})
 #renderAction($act "all")

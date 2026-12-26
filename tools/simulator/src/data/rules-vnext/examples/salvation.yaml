@@ -1,0 +1,53 @@
+components:
+  - id: trump.h8
+    name: 救済
+    ruby: きゅうさい
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: heart
+        rank: "8"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.salvation
+
+actions:
+  - id: action.salvation
+    name: 救済
+    ruby: きゅうさい
+    type: magic
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: quick
+
+    key:
+      id: key
+      condition:
+        card:
+          suit: heart
+          rank: "A..K"
+          zone: hand
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.h8
+
+    text:
+      effect: サイズがこのリクエストのキーカードの数字以上である全ての兵士を、各オーナーのライフの一番上に移す。各オーナーは、戻す兵士を構成するカードを好きな順に並べる。
+
+    effect:
+      # 並べる順は、カードを動かす前に、オーナーごとに聞く
+      - moveMatchingUnitsToLife:
+          componentType: soldier
+          minSize: key.rankValue
+          position: top

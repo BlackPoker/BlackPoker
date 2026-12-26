@@ -1,0 +1,58 @@
+components:
+  - id: trump.h2
+    name: 援軍
+    ruby: えんぐん
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: heart
+        rank: "2"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.summonReinforcement
+
+actions:
+  - id: action.summonReinforcement
+    name: 援軍
+    ruby: えんぐん
+    type: magic
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: main
+
+    cost: BL
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.h2
+
+    text:
+      effect: ライフの一番上から2枚を見て、1枚を兵士として表向きかつチャージ状態で場に出し、残りをライフの一番下に移す。
+
+    effect:
+      - selectCards:
+          id: reinforcement
+          zone: life
+          top: 2
+          count: 1
+      - deploySelectedCardsAsUnits:
+          selection: reinforcement
+          fromZone: life
+          face: up
+          state: charge
+      # 残る1枚。選んだ1枚が抜けたので、ライフの一番上にある。ライフが1枚だったときは、もうないので動かない
+      - moveCard:
+          from: life
+          fromPosition: top
+          to: life
+          position: bottom

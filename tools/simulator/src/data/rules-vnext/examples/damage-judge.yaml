@@ -5,16 +5,19 @@ actions:
     type: basic
 
     request:
-      trigger: direct
+      trigger: triggered
       speed: normal
-      timing: damageJudge
+      timing: main
 
     triggerCondition:
       event: actionResolved
       condition:
+        turnRelation:
+          relation: turnPlayer
         actionId: action.block
 
     text:
+      trigger: ターンプレイヤーであり、かつ、ブロックアクションが解決した時に誘発する。
       effect: ブロック済み戦闘のダメージ判定を行い、サイズ比較に基づいて敗北したユニットを墓地へ送る。
 
     effect:

@@ -5,26 +5,30 @@ actions:
     type: basic
 
     request:
-      trigger: direct
+      trigger: triggered
       speed: normal
-      timing: block
+      timing: main
 
     triggerCondition:
       event: actionResolved
       condition:
+        turnRelation:
+          relation: nonTurnPlayer
         actionId: action.attack
         hasAttacker: true
 
-    targets:
-      - id: targetUnit
-        type: unit
-        condition:
-          componentType: character
-          relation: self
-
     text:
-      effect: アタッカーをブロックするキャラクター(ブロッカー)を指定する。
+      trigger: 非ターンプレイヤーであり、かつ、アタックアクションが解決した時にアタッカーが1体以上いる場合、誘発する。
+      effect: アタッカー毎にそれをブロックするキャラクター(ブロッカー)を指定する。
 
     effect:
+      - selectBlockAssignments:
+          id: blocks
+          relation: self
+          attackers: battle.attackers
+          condition:
+            label: 防御
+            state: charge
+            componentType: character
       - declareBlock:
-          blocker: targetUnit
+          assignments: selection.blocks

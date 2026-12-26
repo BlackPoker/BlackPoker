@@ -1,7 +1,7 @@
 actions:
   - id: action.twist
     name: ツイスト
-    type: magic
+    type: sorcery
     request:
       trigger: direct
       speed: normal
@@ -20,8 +20,15 @@ actions:
         condition:
           componentType: character
     effect:
-      - toggleUnitState:
+      - selectOption:
+          id: twistState
+          chooser: controller
+          options:
+            - value: charge
+              label: チャージ状態
+            - value: drive
+              label: ドライブ状態
+
+      - setUnitState:
           target: target
-          states:
-            - charge
-            - drive
+          state: selection.twistState

@@ -1,0 +1,72 @@
+components:
+  - id: trump.revolution
+    name: 革命
+    ruby: かくめい
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: spade
+        rank: "A"
+      face: up
+
+    text:
+      ability: |-
+        ・自分の兵士は <革命ドロー> を持つ。
+        ・この能力が有効な場合、対戦相手も含めた全ての「ダメージ判定」アクションの「1. 兵士(アタッカー)と兵士(ブロッカー)の場合」を次のように変更する。
+
+        1. 兵士(アタッカー)と兵士(ブロッカー)の場合、アタッカーとブロッカーの数字を比較し、大きい方を墓地に移す。数字が同じ場合は両方を墓地に移す。数字の差分のダメージを、兵士を墓地に移した側のプレイヤーに与える。1体のアタッカーに対して複数のブロッカーがいる場合、ブロッカーの合計数字と比較する。
+
+    actions:
+      - action.revolutionDraw
+
+    abilities:
+      - damageJudgeModifier:
+          matchup: soldierVsSoldiers
+          rule: revolution
+
+      - grantAbility:
+          target:
+            relation: self
+            characterType: soldier
+          ability: revolutionDraw
+
+actions:
+  - id: action.revolutionDraw
+    name: 革命ドロー
+    ruby: かくめいどろー
+    type: triggered
+
+    request:
+      trigger: triggered
+      speed: immediate
+      timing: quick
+
+    triggerCondition:
+      event: actionResolved
+      condition:
+        actionId: action.damageJudge
+
+        activeComponent:
+          relation: self
+          zone: trump
+          component: trump.revolution
+          face: up
+
+        forEach:
+          path: payload.result.damageJudge.combats
+          as: combat
+          where:
+            combatType: unblocked
+            attackerPlayerKey: self
+            attackerCharacterType: soldier
+
+    text:
+      trigger: 自分の表切札に「革命」があり、かつ、自分の <革命ドロー> を持つ兵士がアタッカーであり、かつ「ダメージ判定」アクションにてブロックされていない時にその兵士1体につき1回誘発する。
+      effect: ライフの一番上からカードを1枚引き、手札に加える。
+
+    effect:
+      - drawFromLife:
+          amount: 1

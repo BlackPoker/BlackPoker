@@ -46,21 +46,17 @@
 
 ---
 
-## 3. definitionOwner と controller の分離設計 (TCG拡張性)
+## 3. 誘発したリクエストのコントローラー
 
-TCGシステムとしての拡張性を担保するため、アクションリクエストおよび誘発リクエストには以下の概念を分けて定義・保持します。
+公式ルール（`source/core/core.rst` の「オーナー」「誘発チェック」）では、アクションの定義はプレイヤーごとに持ち、誘発条件に該当したら、そのアクションのオーナーがコントローラーになります（#625、#722）。
 
-- `definitionOwner`: どのプレイヤーのアクションリスト上の定義として誘発したか
-- `controller`: そのリクエストを実際に操作・解決するプレイヤー
-- `sourceEvent`: 誘発のトリガーとなったイベント
+- 出来事が起きるたびに、ターンプレイヤーから順に、その人のアクションの一覧（`getPlayerActions`）を見る。条件に合えば、その人がコントローラーになる。
+- YAML に `controller` と `definitionOwner` は書かない。「ターンプレイヤーであり」などは、`triggerCondition` に書く。
+- リクエストと記録に残る `definitionOwner` は、どのプレイヤーの一覧から誘発したか。誘発したときは、いつも `controller` と同じ。
 
-### ブロック・ダメージ判定アクションにおける設定
-- **ブロック (`action.block`)**:
-  - `definitionOwner`: ターンプレイヤー (`state.turnPlayer` / "p1")
-  - `controller`: 防御側プレイヤー (相手プレイヤー / "p2")
-- **ダメージ判定 (`action.damageJudge`)**:
-  - `definitionOwner`: ターンプレイヤー ("p1")
-  - `controller`: ターンプレイヤー ("p1")
+### ブロック・ダメージ判定アクション
+- **ブロック (`action.block`)**: 誘発条件は「非ターンプレイヤーであり」。コントローラーは非ターンプレイヤー（防御側）
+- **ダメージ判定 (`action.damageJudge`)**: 誘発条件は「ターンプレイヤーであり」。コントローラーはターンプレイヤー
 
 ---
 
@@ -99,7 +95,7 @@ TCGシステムとしての拡張性を担保するため、アクションリ�
 - **目的**: 世代交代・ブロック・ダメージ判定を特別扱いせず、YAMLの `triggerCondition` 定義で統一評価し、公式用語「リクエストバッファ (`state.requestBuffer`)」へ蓄積する汎用エンジンを実証する。
 - **実施内容**:
   - `TriggerResolver.ts` の新規追加。YAML アクションの `triggerCondition` 定義に基づき、イベント（`cardMoved`, `actionResolved`）発生時に誘発条件を型安全に評価。
-  - 同一 `resolveTriggers` 呼び出し内に限定した 6-D-9 メイン系アクション排他判定（`isMainTriggeredRequest`）を実装し、2件目以降を `status: "discarded"` として理由付きで `history` に記録する安全弁を実装。
+  - 同一 `resolveTriggers` 呼び出し内に限定した 6-D-9 メイン系アクション排他判定（`isMainTriggeredRequest`）を実装し、2件目以降を `status: "discarded"` として理由付きで `history` に記録する安全弁を実装。（#722 で、公式ルールの [5-D-6]〜[5-D-9] のとおり、ステージに乗せるときに、ステージが空でなければ捨てる形に変えた）
   - コントローラーの自動特定（ブロックは防御側、ダメージ判定はターンプレイヤー）を実装。
   - キャンセル時の誤誘発を完全に防止するため、`actionResolved` イベントの発行を `request.status === "resolved"` の時のみに厳密に制限。
   - 既存の即時解決処理と二重で動作（二重ライフめくり等）しないよう、今回のフェーズではリクエストバッファの自動消費・解決は行わない安全な最小実装にとどめ、既存テストおよび CLI フローへの影響ゼロを保証。
@@ -112,8 +108,9 @@ TCGシステムとしての拡張性を担保するため、アクションリ�
   - `moveNextToStage(context: CommandContext)` をシグネチャとし、`GameState` / `CommandContext` 型を適用（`state: any` は使わず `context.state` を参照）。
   - `definitionOwner` (定義所有者) と `controller` (解決操作者) を導入し、リクエストバッファからステージへ移送された `ActionRequest` へと確実に引き継ぐロジックを実装。
   - `context.triggered === true` （または `source: "requestBuffer"`）である場合に、タイミングバリデーション（timing）および移送時点では未確定の対象バリデーション（targets）を安全にバイパスさせる処理を `ActionRequestValidator` に実装。
+  - 効果解決時における盤面整合性（ブロッカーが自軍フィールドに存在し、チャージ状態で防御ラベルを持つこと）の検証を `declareBlockHandler` 側で実施。
   - `action.damageJudge` の誘発条件を「ブロックアクション解決時」に修正し（`hasAttackerAndBlocker` は削除）、ブロッカー不在時の処理（アタッカーのサイズ分の直接ダメージを防御側に適用）を効果解決側（`judgeDamageHandler`）に実装。
-  - 統合テスト `requestBufferProcessor.test.ts` (ケース A〜H) を新規追加し、CLI シナリオ7を手動解決フローからバッファ移送解決フローへと拡張・実証。
+  - 統合テスト `requestBufferProcessor.test.ts` (ケース A〜K) を新規追加し、CLI シナリオ7を手動解決フローからバッファ移送解決フローへと拡張・実証。
 
 ---
 
@@ -123,9 +120,9 @@ TCGシステムとしての拡張性を担保するため、アクションリ�
 
 1. **プレイヤー別 actionList / componentList の分離**:
    - 現状は共通の `actions` 定義を参照していますが、将来的には各プレイヤーが個別にアクション/コンポーネント定義リストを保持するモデル（`state.players[p1].actionList` / `state.players[p1].componentList` 等）へ分離します。
-2. **対象選択（ブロック宣言時ブロッカー指定）の整理**:
+2. **対象選択（ブロック宣言時ブロッカー指定）の整理と「効果解決時選択」モデルへの移行**:
    - `action.block` は本来、リクエスト（ステージ移行）時点では対象を必要とせず、効果解決時（`declareBlock` コマンド実行時）に選択されます。
-   - 既存 `block.yaml` に `targetUnit` の targets 定義が残っている点や、`declareBlock` が現在 `targetUnit` 前提になっている部分については、将来的に「効果解決時選択（selection / choiceProvider / context.selection）」へ移行・整理します。
+   - 現時点では既存の `targetComponent` を流用して受け渡していますが、将来的にアクション定義上で「リクエスト時に必要な対象（request targets）」と「効果解決時に選ぶ対象（effect selection）」を分離し、`selection` / `choiceProvider` / `context.selection` を介して選択するモデルへ移行します。
 3. **リクエストバッファの完全自動解決統合**:
    - 現在はバッファからステージへ手動・明示的に移送していますが、最終的にはコアフロー側で自動的にバッファをフラッシュ（消費・自動解決）し、既存の即時イベント解決（世代交代など）の消費フローと安全に統合する必要があります。
 4. **戦闘割り込み時のアタッカー状態変化の裁定**:

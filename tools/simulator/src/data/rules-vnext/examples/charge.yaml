@@ -1,0 +1,28 @@
+actions:
+  - id: action.charge
+    name: チャージ
+    ruby: ちゃーじ
+    type: basic
+
+    request:
+      trigger: triggered
+      speed: immediate
+      timing: main
+
+    triggerCondition:
+      event: actionResolved
+      condition:
+        turnRelation:
+          relation: turnPlayer
+        actionId: action.end
+
+    text:
+      trigger: ターンプレイヤーであり、かつ、エンドアクションが解決した時に誘発する。
+      effect: 自分の場にいるキャラクターを全てチャージ状態にする。
+
+    effect:
+      - setAllUnitState:
+          relation: self
+          zone: field
+          componentType: character
+          state: charge

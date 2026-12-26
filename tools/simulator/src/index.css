@@ -1,3 +1,209 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  :root {
+    --bp-font-scale: 1;
+  }
+
+  body {
+    @apply bg-white text-zinc-950 font-sans antialiased selection:bg-zinc-950 selection:text-white;
+    color-scheme: light;
+  }
+}
+
+/* Playtest Typography Scaling Tokens */
+@layer utilities {
+  .bp-scale-text-nano {
+    font-size: calc(9.5px * var(--bp-font-scale, 1));
+    line-height: 1.2;
+  }
+  .bp-scale-text-micro {
+    font-size: calc(10.5px * var(--bp-font-scale, 1));
+    line-height: 1.25;
+  }
+  .bp-scale-text-caption {
+    font-size: calc(11.5px * var(--bp-font-scale, 1));
+    line-height: 1.3;
+  }
+  .bp-scale-text-body-sm {
+    font-size: calc(12.5px * var(--bp-font-scale, 1));
+    line-height: 1.35;
+  }
+  .bp-scale-text-body {
+    font-size: calc(14px * var(--bp-font-scale, 1));
+    line-height: 1.4;
+  }
+  .bp-scale-text-heading {
+    font-size: calc(16px * var(--bp-font-scale, 1));
+    line-height: 1.4;
+  }
+}
+
+/* Playtest Responsive Font Scaling via --bp-font-scale (Safe Container-Scoped) */
+[data-testid="playtest-root-container"] .text-xs,
+[data-testid="playtest-settings-menu-modal"] .text-xs,
+[data-testid="mobile-bottom-sheet"] .text-xs,
+[data-testid="mobile-decision-dock"] .text-xs {
+  font-size: calc(0.75rem * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-sm,
+[data-testid="playtest-settings-menu-modal"] .text-sm,
+[data-testid="mobile-bottom-sheet"] .text-sm,
+[data-testid="mobile-decision-dock"] .text-sm {
+  font-size: calc(0.875rem * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-base,
+[data-testid="playtest-settings-menu-modal"] .text-base {
+  font-size: calc(1rem * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-\[7\.5px\],
+[data-testid="mobile-bottom-sheet"] .text-\[7\.5px\] {
+  font-size: calc(7.5px * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-\[8px\],
+[data-testid="mobile-bottom-sheet"] .text-\[8px\] {
+  font-size: calc(8px * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-\[8\.5px\],
+[data-testid="mobile-bottom-sheet"] .text-\[8\.5px\] {
+  font-size: calc(8.5px * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-\[9px\],
+[data-testid="playtest-settings-menu-modal"] .text-\[9px\],
+[data-testid="mobile-bottom-sheet"] .text-\[9px\],
+[data-testid="mobile-decision-dock"] .text-\[9px\] {
+  font-size: calc(9px * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-\[9\.5px\],
+[data-testid="mobile-bottom-sheet"] .text-\[9\.5px\] {
+  font-size: calc(9.5px * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-\[10px\],
+[data-testid="playtest-settings-menu-modal"] .text-\[10px\],
+[data-testid="mobile-bottom-sheet"] .text-\[10px\],
+[data-testid="mobile-decision-dock"] .text-\[10px\] {
+  font-size: calc(10px * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-\[10\.5px\],
+[data-testid="mobile-bottom-sheet"] .text-\[10\.5px\] {
+  font-size: calc(10.5px * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-\[11px\],
+[data-testid="mobile-bottom-sheet"] .text-\[11px\],
+[data-testid="mobile-decision-dock"] .text-\[11px\] {
+  font-size: calc(11px * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-\[11\.5px\],
+[data-testid="mobile-bottom-sheet"] .text-\[11\.5px\] {
+  font-size: calc(11.5px * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-\[12px\],
+[data-testid="mobile-bottom-sheet"] .text-\[12px\] {
+  font-size: calc(12px * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-\[13px\],
+[data-testid="mobile-bottom-sheet"] .text-\[13px\] {
+  font-size: calc(13px * var(--bp-font-scale, 1));
+}
+
+[data-testid="playtest-root-container"] .text-\[14px\],
+[data-testid="mobile-bottom-sheet"] .text-\[14px\] {
+  font-size: calc(14px * var(--bp-font-scale, 1));
+}
+
+/* BlackPoker Title Typography */
+.bp-brand-title {
+  font-family: "Times New Roman", Times, serif;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+/* Official BlackPoker Suit Webfont */
+@font-face {
+  font-family: "BlackPoker Suit";
+  src: url("./assets/fonts/suit-regular.woff") format("woff");
+  font-style: normal;
+  font-weight: 400;
+}
+
+@layer components {
+  /* Card Typography for Enhanced Legibility */
+  .bp-card-suit {
+    font-family: "BlackPoker Suit", "Open Sans", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1;
+    position: relative;
+    top: -0.08em;
+  }
+
+  /* Official ActionList Red for Heart and Diamond Suits */
+  .bp-card-suit-red {
+    color: #a22041;
+  }
+
+  .bp-card-rank {
+    font-family:
+      "Times New Roman",
+      "Yu Mincho",
+      "Hiragino Mincho ProN",
+      serif;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  /* Card Glyph Typography (Legacy Alias) */
+  .bp-card-glyph {
+    font-family:
+      "Times New Roman",
+      "Yu Mincho",
+      "Hiragino Mincho ProN",
+      serif;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+}
+
+/* Custom Scrollbar for Light Monotone Theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f4f4f5;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d4d4d8;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a1a1aa;
+}
+
+/* Focus outline for accessibility */
+*:focus-visible {
+  outline: 2px solid #18181b;
+  outline-offset: 2px;
+}
+
+

@@ -1,0 +1,6 @@
+id: mast-extra
+name: マスター + エクストラ
+formatId: mast
+frameId: extra
+sourceRulesVersion: 9.2.0
+description: 公式BlackPoker レギュレーション (マスターフォーマット + エクストラフレーム)

@@ -1,0 +1,100 @@
+components:
+  - id: trump.h7
+    name: ファントム
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: heart
+        rank: "7"
+      face: up
+
+    abilities:
+      - grantLabel:
+          target:
+            relation: self
+            characterType: bulwark
+          label: ファントム
+
+    text:
+      ability: 自分の場にいる防壁は <ファントム> を持つ。
+
+    actions:
+      - action.phantomReverse
+      - action.illusion
+
+actions:
+  - id: action.phantomReverse
+    name: ファントムリバース
+    type: magic
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: main
+
+    cost: C
+
+    keyUnit:
+      characterType: bulwark
+      label: ファントム
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.h7
+
+    text:
+      effect: キーユニットの防壁をチャージ状態の兵士にする。
+
+    effect:
+      # 一般兵・英雄・エース・魔術士のどれになるかは、カードから決まる
+      - transformCharacter:
+          target: keyUnit
+          destination: soldier
+          state: charge
+
+  - id: action.illusion
+    name: 幻影
+    ruby: げんえい
+    type: triggered
+
+    request:
+      trigger: triggered
+      speed: immediate
+      timing: quick
+
+    triggerCondition:
+      event: actionRequested
+      condition:
+        actionId: action.end
+        sourceController: self
+        activeComponent:
+          relation: self
+          component: trump.h7
+
+    text:
+      trigger: 自分の表切札に「ファントム」があり、かつ、自分がエンドアクションをリクエストした時に誘発する。
+      effect: |-
+        1. 自分の場にいる兵士を好きな数だけ選び、チャージ状態の防壁にする。兵士の時に受けた効果、能力は無くなる。兵士が複数のカードから成る場合、1枚ずつ防壁にする。
+        2. 自分の場にいる防壁の順番を任意の順番に並び替えてもよい。
+
+    effect:
+      - selectUnits:
+          id: soldiers
+          condition:
+            characterType: soldier
+          min: 0
+          askAtOnce: 8
+      - transformSelectedUnits:
+          units: selection.soldiers
+          destination: bulwark
+          state: charge
+      - selectUnitOrder:
+          id: bulwarkOrder
+          condition:
+            characterType: bulwark
+      - reorderUnits:
+          order: selection.bulwarkOrder
