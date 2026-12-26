@@ -280,7 +280,7 @@
 <section id="id14">
 <h4><span class="section-number">4.2.3.1. </span>キャラクターのサイズ<a class="headerlink" href="#id14" title="この見出しへのパーマリンク">¶</a></h4>
 <p>トランプの数字は、キャラクターの強さを示します。
-基本はカードに記載された数字に準じますが、魔法などのアクションを使うことで
+基本はカードに記載された数字に準じますが、魔術などのアクションを使うことで
 加算や減算されることがあります。</p>
 </section>
 </section>
@@ -313,7 +313,8 @@
 <h2><span class="section-number">4.4. </span>切札<a class="headerlink" href="#id18" title="この見出しへのパーマリンク">¶</a></h2>
 <p id="index-10">切札は、切札領域に置かれたカードを示します。
 各切札には固有の能力が割り当てられており、表にするとその能力が発動します。
-一度表になった切札は、裏返すか破壊されるまで能力が持続します。</p>
+一度表になった切札は、裏返すか破壊されるまで能力が持続します。
+個別の定義がないカードも、表向きなら <a class="reference internal" href="../auto/frameActionlist.html#trump-unassignedtrump"><span class="std std-ref">未割当の切札</span></a> という表切札になります。</p>
 <section id="id19">
 <h3><span class="section-number">4.4.1. </span>スクリプト一覧<a class="headerlink" href="#id19" title="この見出しへのパーマリンク">¶</a></h3>
 <p>次のリストで定義されています。</p>
@@ -331,6 +332,10 @@
 <dl class="simple" id="index-12">
 <dt>能力</dt><dd><p>切札が表になった際に発揮する特殊効果を記載します。
 能力の内容や発動条件は、エクストラリスト(切札リスト)に定義されています。</p>
+</dd>
+</dl>
+<dl class="simple" id="index-13">
+<dt>特記事項</dt><dd><p>特記事項は※を使って表記し、その他の項目では書き表せない条件を示します。</p>
 </dd>
 </dl>
 </section>

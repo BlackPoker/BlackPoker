@@ -184,10 +184,10 @@
 </li>
 <li><p><a class="reference internal" href="#id13" id="id65">基礎魔法</a></p>
 <ul>
-<li><p><a class="reference internal" href="#d" id="id66">アップ (魔法) &#64;直接-通常-クイック | $ D</a></p></li>
-<li><p><a class="reference internal" href="#act-down" id="id67">ダウン (魔法) &#64;直接-通常-クイック | $ D</a></p></li>
-<li><p><a class="reference internal" href="#act-twist" id="id68">ツイスト (魔法) &#64;直接-通常-クイック | $ D</a></p></li>
-<li><p><a class="reference internal" href="#act-counter" id="id69">カウンター (魔法) &#64;直接-通常-クイック | $ D</a></p></li>
+<li><p><a class="reference internal" href="#d" id="id66">アップ (魔術) &#64;直接-通常-クイック | $ D</a></p></li>
+<li><p><a class="reference internal" href="#act-down" id="id67">ダウン (魔術) &#64;直接-通常-クイック | $ D</a></p></li>
+<li><p><a class="reference internal" href="#act-twist" id="id68">ツイスト (魔術) &#64;直接-通常-クイック | $ D</a></p></li>
+<li><p><a class="reference internal" href="#act-counter" id="id69">カウンター (魔術) &#64;直接-通常-クイック | $ D</a></p></li>
 </ul>
 </li>
 <li><p><a class="reference internal" href="#id17" id="id70">中級魔法</a></p>
@@ -242,12 +242,14 @@
 </table>
 <p><strong>効果:</strong></p>
 <ol class="arabic simple">
-<li><p>手札が7枚を越えた場合、7枚になるよう手札を捨てる。</p></li>
-<li><p>すべてのフォグにあるカードを全て墓地に移す。</p></li>
+<li><p>手札が7枚を超えた場合、7枚になるよう手札を捨てる。</p></li>
+<li><p>全員のフォグのカードを、持ち主の墓地に同時に移す。</p></li>
 <li><p>自分のターンを終了し、対戦相手にターンを渡す。</p></li>
 </ol>
 <p><strong>導入バージョン:</strong>  v0.2</p>
-<p><strong>更新バージョン:</strong>  v8.0</p>
+<p><strong>更新バージョン:</strong>  v8.0, v9.2</p>
+<p><strong>補足:</strong></p>
+<p>v9.2: フォグのカードの移し先と移し方が不明確だったため、全員の分を持ち主の墓地に同時に移すことを明記。あわせて、手順1の「越えた」を「超えた」に直した。</p>
 <hr class="docutils" />
 </section>
 <section id="act-charge">
@@ -271,11 +273,12 @@
 <p><strong>誘発条件:</strong></p>
 <p>ターンプレイヤーであり、かつ、エンドアクションが解決した時に誘発する。</p>
 <p><strong>効果:</strong></p>
-<p>ターンを持っているプレイヤーの場にいるキャラクターを全てチャージ状態にする。</p>
+<p>自分の場にいるキャラクターを全てチャージ状態にする。</p>
 <p><strong>導入バージョン:</strong>  v4.0</p>
-<p><strong>更新バージョン:</strong>  v8.0</p>
+<p><strong>更新バージョン:</strong>  v8.0, v9.2</p>
 <p><strong>補足:</strong></p>
-<p>第3版以前は、チャージ&amp;ドローという名称でターンの構成に含まれていましたが、第4版からアクションに分離</p>
+<p>第3版以前は、チャージ&amp;ドローという名称でターンの構成に含まれていましたが、第4版からアクションに分離。
+v9.2: 誘発したリクエストのコントローラーの決め方の変更に合わせ、「ターンを持っているプレイヤーの場」を「自分の場」に変更。</p>
 <hr class="docutils" />
 </section>
 <section id="act-draw">
@@ -329,13 +332,14 @@
 <p>プレイヤーは、1ターンに1回までこのアクションを起こすことができる。</p>
 <p><strong>効果:</strong></p>
 <p>対戦相手を攻撃するアタッカーをドライブして指定する。</p>
-<p>・アタッカーは &lt;攻撃&gt; を持っているキャラクターを指定できる。</p>
+<p>・アタッカーは &lt;攻撃&gt; を持っている自分のキャラクターを指定できる。</p>
 <p>・アタッカーは複数指定可能。ドライブ状態のキャラクターは指定できない。</p>
-<p>・このターン場に出たキャラクターは指定できない、ただし &lt;速攻&gt; があるキャラクターは指定できる。</p>
+<p>・このターンに場に出たキャラクターは指定できない。ただし &lt;速攻&gt; があるキャラクターは指定できる。</p>
 <p><strong>導入バージョン:</strong>  v0.2</p>
-<p><strong>更新バージョン:</strong>  v8.0, v8.1, v9.0</p>
+<p><strong>更新バージョン:</strong>  v8.0, v8.1, v9.0, v9.2</p>
 <p><strong>補足:</strong></p>
-<p>v9.0: &lt;アタッカー&gt;を&lt;攻撃&gt;に変更。関連するキャラクターのラベルも変更。</p>
+<p>v9.0: &lt;アタッカー&gt;を&lt;攻撃&gt;に変更。関連するキャラクターのラベルも変更。
+v9.2: 指定できるのが自分のキャラクターであることを明記。あわせて、指定条件の句点と助詞を直した。</p>
 <hr class="docutils" />
 </section>
 <section id="act-block">
@@ -357,15 +361,17 @@
 </tbody>
 </table>
 <p><strong>誘発条件:</strong></p>
-<p>ターンプレイヤーであり、かつ、アタックアクションが解決した時にアタッカーが1体以上いる場合、誘発する。</p>
+<p>非ターンプレイヤーであり、かつ、アタックアクションが解決した時にアタッカーが1体以上いる場合、誘発する。</p>
 <p><strong>効果:</strong></p>
-<p>対戦相手はアタックアクションにて指定されたアタッカー毎にそれをブロックするキャラクター(ブロッカー)を指定する。</p>
-<p>・ブロッカーは &lt;防御&gt; を持っているキャラクターを指定できる。</p>
+<p>アタックアクションにて指定されたアタッカー毎にそれをブロックするキャラクター(ブロッカー)を指定する。</p>
+<p>・ブロッカーは &lt;防御&gt; を持っている自分のキャラクターを指定できる。</p>
 <p>・兵士でブロックする場合、1アタッカーに対して複数の兵士を指定できる。ドライブ状態のキャラクターは指定できない。</p>
 <p><strong>導入バージョン:</strong>  v0.2</p>
-<p><strong>更新バージョン:</strong>  v8.0, v8.1, v9.0</p>
+<p><strong>更新バージョン:</strong>  v8.0, v8.1, v9.0, v9.2</p>
 <p><strong>補足:</strong></p>
-<p>v9.0: &lt;ブロッカー&gt;を&lt;防御&gt;に変更。関連するキャラクターのラベルも変更。</p>
+<p>v9.0: &lt;ブロッカー&gt;を&lt;防御&gt;に変更。関連するキャラクターのラベルも変更。
+v9.2: ブロッカーを指定する非ターンプレイヤーをコントローラーにするため、誘発条件を「非ターンプレイヤーであり」に変更し、効果の「対戦相手は」を削除。
+v9.2: 指定できるのが自分のキャラクターであることを明記。</p>
 <hr class="docutils" />
 </section>
 <section id="ruby-rt-rt-ruby-protect-ruby-g">
@@ -389,7 +395,7 @@
 <p><strong>誘発条件:</strong></p>
 <p>ターンプレイヤーであり、かつ、ブロックアクションが解決した時に誘発する。</p>
 <p><strong>効果:</strong></p>
-<p>アタッカーとブロッカーを比較する</p>
+<p>アタッカーとブロッカーを比較する。</p>
 <ol class="arabic simple">
 <li><p>兵士(アタッカー)と兵士(ブロッカー)の場合、アタッカーとブロッカーの数字を比較し、小さい方を墓地に移す。数字が同じ場合は両方を墓地に移す。1体のアタッカーに対して複数のブロッカーがいる場合、ブロッカーの合計数字と比較する。</p></li>
 <li><p>兵士(アタッカー)と防壁(ブロッカー)の場合、次を行う。</p>
@@ -491,7 +497,7 @@
 <p><strong>効果:</strong></p>
 <p>キーカードを一般兵として表向きかつチャージ状態で場に出す。</p>
 <p><strong>ストーリー:</strong></p>
-<p>兵士をいきない戦場に出すことはできません。防衛拠点に受け入れてもらい、休息をとってから戦場に出ます。当然民の支援も必要です。</p>
+<p>兵士をいきなり戦場に出すことはできません。防衛拠点に受け入れてもらい、休息をとってから戦場に出ます。当然民の支援も必要です。</p>
 <p><strong>フレーバー:</strong></p>
 <p><em>「防壁の次は兵士を出します。これが戦術の基本です。」</em></p>
 <p>~ 再現者の心得第二章より ~</p>
@@ -656,7 +662,7 @@
 <section id="id13">
 <h2><a class="toc-backref" href="#id65" role="doc-backlink"><span class="section-number">7.3.1.3. </span>基礎魔法</a><a class="headerlink" href="#id13" title="この見出しへのパーマリンク">¶</a></h2>
 <section id="d">
-<span id="act-up"></span><span id="index-14"></span><h3><a class="toc-backref" href="#id66" role="doc-backlink"><span class="section-number">7.3.1.3.1. </span>アップ (魔法) &#64;直接-通常-クイック | $ D</a><a class="headerlink" href="#d" title="この見出しへのパーマリンク">¶</a></h3>
+<span id="act-up"></span><span id="index-14"></span><h3><a class="toc-backref" href="#id66" role="doc-backlink"><span class="section-number">7.3.1.3.1. </span>アップ (魔術) &#64;直接-通常-クイック | $ D</a><a class="headerlink" href="#d" title="この見出しへのパーマリンク">¶</a></h3>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>ライト</p></th>
@@ -678,11 +684,13 @@
 <p><strong>効果:</strong></p>
 <p>対象とした兵士のサイズは、このターンが終わるまでキーカードの数字分加算される。その印としてフォグにキーカードを置き、アップとする。</p>
 <p><strong>導入バージョン:</strong>  v0.1</p>
-<p><strong>更新バージョン:</strong>  v8.0, v8.1</p>
+<p><strong>更新バージョン:</strong>  v8.0, v8.1, v9.2</p>
+<p><strong>補足:</strong></p>
+<p>v9.2: 魔術士の能力の対象だと分かるよう、タイプを「魔法」から「魔術」に変更。使い方と効果は変わらない。</p>
 <hr class="docutils" />
 </section>
 <section id="act-down">
-<span id="index-15"></span><span id="id14"></span><h3><a class="toc-backref" href="#id67" role="doc-backlink"><span class="section-number">7.3.1.3.2. </span>ダウン (魔法) &#64;直接-通常-クイック | $ D</a><a class="headerlink" href="#act-down" title="この見出しへのパーマリンク">¶</a></h3>
+<span id="index-15"></span><span id="id14"></span><h3><a class="toc-backref" href="#id67" role="doc-backlink"><span class="section-number">7.3.1.3.2. </span>ダウン (魔術) &#64;直接-通常-クイック | $ D</a><a class="headerlink" href="#act-down" title="この見出しへのパーマリンク">¶</a></h3>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>ライト</p></th>
@@ -706,11 +714,13 @@
 <p>もし対象のサイズが0以下となった場合、対象を墓地に移す。</p>
 <p>もし対象のサイズが0以下とならなかった場合、その印としてフォグにキーカードを置き、ダウンとする。</p>
 <p><strong>導入バージョン:</strong>  v0.1</p>
-<p><strong>更新バージョン:</strong>  v8.0, v8.1</p>
+<p><strong>更新バージョン:</strong>  v8.0, v8.1, v9.2</p>
+<p><strong>補足:</strong></p>
+<p>v9.2: 魔術士の能力の対象だと分かるよう、タイプを「魔法」から「魔術」に変更。使い方と効果は変わらない。</p>
 <hr class="docutils" />
 </section>
 <section id="act-twist">
-<span id="index-16"></span><span id="id15"></span><h3><a class="toc-backref" href="#id68" role="doc-backlink"><span class="section-number">7.3.1.3.3. </span>ツイスト (魔法) &#64;直接-通常-クイック | $ D</a><a class="headerlink" href="#act-twist" title="この見出しへのパーマリンク">¶</a></h3>
+<span id="index-16"></span><span id="id15"></span><h3><a class="toc-backref" href="#id68" role="doc-backlink"><span class="section-number">7.3.1.3.3. </span>ツイスト (魔術) &#64;直接-通常-クイック | $ D</a><a class="headerlink" href="#act-twist" title="この見出しへのパーマリンク">¶</a></h3>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>ライト</p></th>
@@ -732,13 +742,14 @@
 <p><strong>効果:</strong></p>
 <p>対象のキャラクターをドライブ状態またはチャージ状態にする。</p>
 <p><strong>導入バージョン:</strong>  v0.2</p>
-<p><strong>更新バージョン:</strong>  v8.0, v8.1</p>
+<p><strong>更新バージョン:</strong>  v8.0, v8.1, v9.2</p>
 <p><strong>補足:</strong></p>
-<p>v0.1でドライブという名称だったが、0.2からツイストとなった</p>
+<p>v0.1でドライブという名称だったが、0.2からツイストとなった。
+v9.2: 魔術士の能力の対象だと分かるよう、タイプを「魔法」から「魔術」に変更。使い方と効果は変わらない。</p>
 <hr class="docutils" />
 </section>
 <section id="act-counter">
-<span id="index-17"></span><span id="id16"></span><h3><a class="toc-backref" href="#id69" role="doc-backlink"><span class="section-number">7.3.1.3.4. </span>カウンター (魔法) &#64;直接-通常-クイック | $ D</a><a class="headerlink" href="#act-counter" title="この見出しへのパーマリンク">¶</a></h3>
+<span id="index-17"></span><span id="id16"></span><h3><a class="toc-backref" href="#id69" role="doc-backlink"><span class="section-number">7.3.1.3.4. </span>カウンター (魔術) &#64;直接-通常-クイック | $ D</a><a class="headerlink" href="#act-counter" title="この見出しへのパーマリンク">¶</a></h3>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>ライト</p></th>
@@ -758,11 +769,14 @@
 <p><strong>キーカード条件:</strong> ♣A〜10</p>
 <p><strong>対象:</strong> キーカードが1枚または2枚のリクエスト</p>
 <p><strong>効果:</strong></p>
-<p>次のいずれかの場合、対象のリクエストを無効にする。その場合、対象リクエストをステージから取り除き、対象リクエストのキーカードを墓地に移す。</p>
-<p>・対象リクエストのキーカードが1枚かつこのリクエストのキーカードの数字が対象リクエストのキーカードの数字以上</p>
-<p>・対象リクエストのキーカードが2枚</p>
+<p>次のいずれかの場合、対象のリクエストを無効にする。</p>
+<p>・対象のリクエストのキーカードが1枚かつこのリクエストのキーカードの数字が対象のリクエストのキーカードの数字以上</p>
+<p>・対象のリクエストのキーカードが2枚</p>
 <p><strong>導入バージョン:</strong>  v0.1</p>
-<p><strong>更新バージョン:</strong>  v8.0, v8.1</p>
+<p><strong>更新バージョン:</strong>  v8.0, v8.1, v9.2</p>
+<p><strong>補足:</strong></p>
+<p>v9.2: 共通ルール「リクエストを無効にする」に合わせ、効果の書き方をそろえた。
+v9.2: 魔術士の能力の対象だと分かるよう、タイプを「魔法」から「魔術」に変更。使い方と効果は変わらない。</p>
 </section>
 </section>
 <hr class="docutils" />
@@ -791,7 +805,7 @@
 <p><strong>効果:</strong></p>
 <p>対象の防壁を場から墓地に移す。</p>
 <p><strong>ストーリー:</strong></p>
-<p>防壁はとても後ろ向きで心が弱い。愛♡と金♢に目移りして簡単に籠絡してしまうことも。</p>
+<p>防壁はとても後ろ向きで心が弱い。愛♡と金♢に目移りして簡単に籠絡されてしまうことも。</p>
 <p><strong>フレーバー:</strong></p>
 <p><em>「あれ？いつの間にかなくなってるよ？」</em></p>
 <p>~ かくれんぼしていた子供より ~</p>
@@ -855,7 +869,7 @@
 <p><strong>効果:</strong></p>
 <p>対象の兵士のサイズが0以外であり、かつ、キーカードの♢カードの数字で割り切れる場合、次を行う。</p>
 <ol class="arabic simple">
-<li><p>対象の兵士をオーナーのライフの一番上に裏向きで移す。兵士が複数のカードから成る場合、任意の順でライフの一番上に裏向きで移す。</p></li>
+<li><p>対象の兵士をオーナーのライフの一番上に裏向きで移す。対象の兵士が複数枚のカードで構成されている場合、その兵士のオーナーがカードの順番を決め、決めた順番でライフの一番上に置く。</p></li>
 <li><p>対象の兵士のオーナーにX点のダメージを与える。Xはキーカードの♠カードの数字に等しい。</p></li>
 </ol>
 <p><strong>ストーリー:</strong></p>
@@ -864,7 +878,9 @@
 <p><em>「この槍は非常に厄介な槍だ。刺さったら急に自国に戻り力尽きるまで暴れ回る。迷惑にも程がある。」</em></p>
 <p>~ 再現者の心得第十二章より ~</p>
 <p><strong>導入バージョン:</strong>  v2.0</p>
-<p><strong>更新バージョン:</strong>  v3.0, v8.0, v8.1</p>
+<p><strong>更新バージョン:</strong>  v3.0, v8.0, v8.1, v9.2</p>
+<p><strong>補足:</strong></p>
+<p>v9.2: 複数枚のカードで構成される兵士をライフに戻すとき、誰が順番を決めるかが不明確だったため、その兵士のオーナーが決めることを明記。</p>
 <hr class="docutils" />
 </section>
 <section id="act-addbulwark">
@@ -888,7 +904,7 @@
 <p><strong>キーカード条件:</strong> ♡A〜K と ♣A〜K</p>
 <p><strong>効果:</strong></p>
 <p>自分のライフの一番上から1枚を防壁として裏向きかつチャージ状態で場に出す。もしくは、自分のライフの一番上から2枚を防壁として裏向きかつドライブ状態で場に出す。防壁の能力はキャラクターリスト参照。</p>
-<p>防壁の置き方は「防壁の置き方」参照</p>
+<p>防壁の置き方は「防壁の置き方」参照。</p>
 <p><strong>ストーリー:</strong></p>
 <p>愛する人♡を守るため知恵♣を絞った結果守りを固めることにした。</p>
 <p><strong>フレーバー:</strong></p>
@@ -1027,9 +1043,11 @@
 <p><strong>キーカード条件:</strong> ♢A〜10 を 2枚</p>
 <p><strong>対象:</strong> ダメージ判定アクションのリクエスト</p>
 <p><strong>効果:</strong></p>
-<p>対象のリクエストを無効にし、対象のリクエストをステージから取り除く。</p>
+<p>対象のリクエストを無効にする。</p>
 <p><strong>導入バージョン:</strong>  v1.0</p>
-<p><strong>更新バージョン:</strong>  v8.0, v8.1</p>
+<p><strong>更新バージョン:</strong>  v8.0, v8.1, v9.2</p>
+<p><strong>補足:</strong></p>
+<p>v9.2: 共通ルール「リクエストを無効にする」に合わせ、効果の書き方をそろえた。</p>
 <hr class="docutils" />
 </section>
 <section id="act-changetarget">
@@ -1106,7 +1124,7 @@
 <p><strong>効果:</strong></p>
 <ol class="arabic simple">
 <li><p>必要であれば、対象のキャラクターをチャージ状態またはドライブ状態にする。</p></li>
-<li><p>対象が兵士の場合、兵士を防壁にする。兵士の時に受けた効果、能力は無くなる。兵士が複数のカードから成る場合、1枚ずつ防壁にする。防壁の置き方は「防壁の置き方」参照</p></li>
+<li><p>対象が兵士の場合、兵士を防壁にする。兵士の時に受けた効果、能力は無くなる。兵士が複数のカードから成る場合、1枚ずつ防壁にする。防壁の置き方は「防壁の置き方」参照。</p></li>
 <li><p>対象が防壁の場合、防壁を兵士にする。防壁の時に受けた効果、能力は無くなる。このターンに場に出た防壁を兵士にする場合、その兵士はこのターンに出た兵士と同様に扱う。</p></li>
 <li><p>対象がアタッカーもしくは、ブロッカーの場合、それを解除する。</p></li>
 </ol>
@@ -1234,7 +1252,7 @@
 <p><strong>フレーバー:</strong></p>
 <p><em>「君はどう？兵士になる？...あっそう。」
 「君はどう？兵士になる？...あっそう。」
-「はぁ。金がなけれりゃ誰も来やしねぇ」</em></p>
+「はぁ。金がなけりゃ誰も来やしねぇ」</em></p>
 <p>~ 孤独な徴募兵より ~</p>
 <p><strong>導入バージョン:</strong>  v3.0</p>
 <p><strong>更新バージョン:</strong>  v8.0</p>
@@ -1290,14 +1308,14 @@
 <p><strong>キーカード条件:</strong> A と J</p>
 <p><strong>効果:</strong></p>
 <ol class="arabic">
-<li><p>合計点 を 0 とし、自分のライフの山札から1枚めくり表向きにする。公開したカードをまとめて 公開カード と呼ぶ。</p></li>
-<li><p>めくったカードの点数を合計点に加える。</p>
-<p>・A は 11 点として扱う。ただし合計点が 22 点以上になる場合は 1 点として扱う。</p>
+<li><p>自分のライフの一番上から1枚を公開する。公開したカードをまとめて 公開カード と呼ぶ。</p></li>
+<li><p>すべての公開カードの点数を合計し、合計点とする。</p>
+<p>・A は 1 点として扱う。ただし 1 枚だけは、11 点としても合計点が 21 点以下なら 11 点として扱う。</p>
 <p>・J,Q,K は 10 点、Joker は 0 点、2〜10 は数字どおりとして扱う。</p>
 </li>
 <li><p>合計点が 22 点以上になった場合、公開カードをすべて墓地に置き、効果を終了する。</p></li>
 <li><p>合計点が 21 点以下の場合、ヒット もしくは、スタンドを行う。</p>
-<p>・ヒット: さらに 1 枚めくり、手順 2 に戻る。</p>
+<p>・ヒット: さらに 1 枚を公開し、手順 2 に戻る。</p>
 <p>・スタンド: 公開カードすべてを手札に加え、効果を終了する。</p>
 </li>
 </ol>
@@ -1307,9 +1325,10 @@
 <p><em>「悪しき習慣を捨て去り、新しい風を吹き込む」</em></p>
 <p>~ 革命者より ~</p>
 <p><strong>導入バージョン:</strong>  v3.0</p>
-<p><strong>更新バージョン:</strong>  v8.0, v8.1</p>
+<p><strong>更新バージョン:</strong>  v8.0, v8.1, v9.2</p>
 <p><strong>補足:</strong></p>
-<p>v8.1で効果の内容を大きく変更した。今までライフから2枚持ってくる効果となっていたが、利用率が低いため、ブラックジャックを意識しつつ、使いやすい効果に変更となった。</p>
+<p>v8.1で効果の内容を大きく変更した。今までライフから2枚持ってくる効果となっていたが、利用率が低いため、ブラックジャックを意識しつつ、使いやすい効果に変更となった。
+v9.2: A の点数がめくった時点で決まるとも読めたため、ヒットのたびにすべての公開カードの点数を合計し直すことを明記。あわせて、手順1の要らない言葉を省き、「めくる」を「公開する」にそろえた。</p>
 <hr class="docutils" />
 </section>
 <section id="ruby-rsf-rt-rt-ruby-protect-ruby-g-rsf-bb">
@@ -1491,9 +1510,11 @@
 <p><strong>サイズ:</strong> 0</p>
 <p><strong>ラベル:</strong> 攻撃, 防御, 速攻</p>
 <p><strong>能力:</strong></p>
-<p>・魔力増加(このキャラクターが場にいる間、タイプが「魔法」かつ、タイミングが「クイック」のアクションのコストDを無しとする。)</p>
+<p>・魔力増加(このキャラクターが場にいる間、タイプが「魔術」の自分のアクションのコストDを無しとする。)</p>
 <p><strong>導入バージョン:</strong>  v3.0</p>
-<p><strong>更新バージョン:</strong>  v8.0</p>
+<p><strong>更新バージョン:</strong>  v8.0, v9.2</p>
+<p><strong>補足:</strong></p>
+<p>v9.2: 誰のアクションか分かるよう、自分のアクションだけであることを明記。対象はタイプ「魔術」で示す。コストDが無しになるアクションは変わらない。</p>
 <hr class="docutils" />
 <span class="target" id="char-armedsoldier"></span></section>
 <section id="index-41">

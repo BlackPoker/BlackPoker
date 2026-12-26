@@ -1,4 +1,4 @@
-This is e-pTeX, Version 3.141592653-p3.9.0-210218-2.6 (utf8.euc) (TeX Live 2021) (preloaded format=platex 2021.7.14)  2 AUG 2026 10:00
+This is e-pTeX, Version 3.141592653-p3.9.0-210218-2.6 (utf8.euc) (TeX Live 2021) (preloaded format=platex 2021.7.14)  26 DEC 2026 19:56
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -792,19 +792,19 @@ LaTeX Font Info:    Font shape `JY1/gt/m/n' will be
 (Font)              scaled to size 9.60999pt on input line 74.
 [2]
 LaTeX Font Info:    Font shape `JT1/mc/m/n' will be
-(Font)              scaled to size 4.805pt on input line 95.
-[3] [4] [5] [6] [7] [8] [9] [10] [11]
-LaTeX Font Info:    Trying to load font information for T1+txtt on input line 4
-57.
+(Font)              scaled to size 4.805pt on input line 97.
+[3] [4] [5] [6] [7] [8] [9] [10] [11] [12]
+LaTeX Font Info:    Trying to load font information for T1+txtt on input line 5
+03.
 (/usr/local/texlive/2021/texmf-dist/tex/latex/txfonts/t1txtt.fd
 File: t1txtt.fd 2000/12/15 v3.1
-) [12] [13])
+) [13] [14])
 \tf@toc=\write6
 \openout6 = `blackpoker.toc'.
 
-[14] [1
+[15] [16
 
-] [2
+] [1] [2
 
 ]
 第1章
@@ -977,81 +977,81 @@ Overfull \hbox (152.52876pt too wide) in paragraph at lines 1067--1070
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1075--1077
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1075--1078
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1082--1084
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1083--1085
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1089--1091
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1090--1092
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1096--1098
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1097--1099
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1103--1106
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1111--1114
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1104--1107
 []
  []
 
 [15]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1119--1121
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1112--1115
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1132--1135
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1120--1122
 []
  []
 
-File: plantuml-0277597f1fe8b18352cb5b3b41a13aa564f71311.pdf Graphic file (type 
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1133--1136
+[]
+ []
+
+File: plantuml-ecafe9d1b52d67718faf7a0301c077262d9b8129.pdf Graphic file (type 
 pdf)
-<plantuml-0277597f1fe8b18352cb5b3b41a13aa564f71311.pdf>
+<plantuml-ecafe9d1b52d67718faf7a0301c077262d9b8129.pdf>
 [16] [17]
 LaTeX Font Info:    Font shape `JT1/gt/m/it' in size <10> not available
-(Font)              Font shape `JT1/gt/m/n' tried instead on input line 1278.
+(Font)              Font shape `JT1/gt/m/n' tried instead on input line 1279.
 LaTeX Font Info:    Font shape `JT1/gt/m/n' will be
-(Font)              scaled to size 9.60999pt on input line 1278.
+(Font)              scaled to size 9.60999pt on input line 1279.
 LaTeX Font Info:    Font shape `JY1/gt/m/it' in size <10> not available
-(Font)              Font shape `JY1/gt/m/n' tried instead on input line 1278.
+(Font)              Font shape `JY1/gt/m/n' tried instead on input line 1279.
 LaTeX Font Info:    Font shape `JY1/gt/m/n' will be
-(Font)              scaled to size 9.60999pt on input line 1278.
+(Font)              scaled to size 9.60999pt on input line 1279.
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1294--1299
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1295--1300
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1301--1306
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1302--1307
 []
  []
 
 File: abstract_editable_fixed.pdf Graphic file (type pdf)
 <abstract_editable_fixed.pdf>
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1345--1347
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1346--1348
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1349--1351
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1350--1352
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1353--1355
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1354--1356
 []
  []
 
@@ -1060,52 +1060,52 @@ Overfull \hbox (152.52876pt too wide) in paragraph at lines 1353--1355
 ]
 第4章
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1428--1432
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1429--1433
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1437--1439
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1438--1440
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1444--1447
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1445--1448
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1460--1462
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1461--1463
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1464--1467
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1465--1468
 []
  []
 
 [21]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1477--1481
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1478--1482
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1483--1486
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1484--1487
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1518--1520
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1519--1521
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1522--1524
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1523--1525
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1526--1528
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1527--1529
 []
  []
 
@@ -1115,42 +1115,47 @@ File: character.pdf Graphic file (type pdf)
 File: charge&drive.pdf Graphic file (type pdf)
 <charge&drive.pdf>
 [23]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1633--1635
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1634--1636
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1640--1642
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1641--1643
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1647--1650
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1648--1651
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1655--1657
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1656--1658
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1662--1664
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1663--1665
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1713--1715
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1714--1716
 []
  []
 
 [24]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1747--1749
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1749--1751
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1754--1757
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1756--1759
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1764--1766
 []
  []
 
@@ -1159,42 +1164,37 @@ Overfull \hbox (152.52876pt too wide) in paragraph at lines 1754--1757
 ]
 第5章
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1845--1847
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1854--1856
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1852--1854
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1861--1863
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1859--1862
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1868--1871
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1870--1874
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1879--1883
 []
  []
 
 
-Overfull \hbox (148.09035pt too wide) in paragraph at lines 1875--1878
+Overfull \hbox (148.09035pt too wide) in paragraph at lines 1884--1887
 []
  []
 
 
-Overfull \hbox (148.09035pt too wide) in paragraph at lines 1880--1882
+Overfull \hbox (148.09035pt too wide) in paragraph at lines 1889--1891
 []
  []
 
 [27]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1892--1895
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1903--1907
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1901--1904
 []
  []
 
@@ -1204,65 +1204,69 @@ Overfull \hbox (152.52876pt too wide) in paragraph at lines 1912--1916
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1921--1924
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1921--1925
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1929--1931
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1930--1933
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1936--1938
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1938--1940
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1943--1945
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1945--1947
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1950--1952
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1952--1954
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 1957--1959
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1959--1961
 []
  []
 
-[28]
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 1966--1968
+[]
+ []
+
+[28] [29]
 File: plantuml-8fc2394adc50c732a67d8e146f59a878f83db7f6.pdf Graphic file (type 
 pdf)
 <plantuml-8fc2394adc50c732a67d8e146f59a878f83db7f6.pdf>
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2174--2176
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2181--2183
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2188--2190
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2195--2197
-[]
- []
-
-[29]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2202--2205
-[]
- []
-
 [30]
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2244--2246
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2251--2253
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2258--2260
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2265--2267
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2272--2277
+[]
+ []
+
 File: action-request1.pdf Graphic file (type pdf)
 <action-request1.pdf>
 File: action-request2.pdf Graphic file (type pdf)
@@ -1273,30 +1277,30 @@ File: action-request3.pdf Graphic file (type pdf)
 File: plantuml-cb9fd2d1334b3cabcd0fd4de0ac3ea76b2c5530d.pdf Graphic file (type 
 pdf)
 <plantuml-cb9fd2d1334b3cabcd0fd4de0ac3ea76b2c5530d.pdf>
-[32]
-File: plantuml-7a9b36752e6075b8875ba8580e620f32df549a3b.pdf Graphic file (type 
+[32] [33]
+File: plantuml-f48f8dabb86a6c51292d8ab790f7cfc9430a4018.pdf Graphic file (type 
 pdf)
-<plantuml-7a9b36752e6075b8875ba8580e620f32df549a3b.pdf>
-[33] [34] [35] [36
-
-]
+<plantuml-f48f8dabb86a6c51292d8ab790f7cfc9430a4018.pdf>
+[34] [35] [36]
 第6章
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2548--2551
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2648--2651
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2553--2555
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2653--2655
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2557--2559
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2657--2659
 []
  []
 
-[37]
+[37
+
+]
 File: set-bulwork.pdf Graphic file (type pdf)
 <set-bulwork.pdf>
 File: set-fog.pdf Graphic file (type pdf)
@@ -1307,37 +1311,37 @@ File: set-stage.pdf Graphic file (type pdf)
 [39] [40]
 第7章
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2847--2849
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2950--2952
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2851--2853
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2954--2956
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2855--2857
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2958--2960
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2867--2869
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2970--2972
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2871--2873
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2974--2976
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2875--2877
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2978--2980
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 2879--2881
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 2982--2984
 []
  []
 
@@ -1345,67 +1349,67 @@ Overfull \hbox (152.52876pt too wide) in paragraph at lines 2879--2881
 
 ]
 LaTeX Font Info:    Font shape `JT1/gt/m/it' in size <5> not available
-(Font)              Font shape `JT1/gt/m/n' tried instead on input line 2978.
+(Font)              Font shape `JT1/gt/m/n' tried instead on input line 3081.
 LaTeX Font Info:    Font shape `JT1/gt/m/n' will be
-(Font)              scaled to size 4.805pt on input line 2978.
+(Font)              scaled to size 4.805pt on input line 3081.
 LaTeX Font Info:    Font shape `JY1/gt/m/it' in size <5> not available
-(Font)              Font shape `JY1/gt/m/n' tried instead on input line 2978.
+(Font)              Font shape `JY1/gt/m/n' tried instead on input line 3081.
 LaTeX Font Info:    Font shape `JY1/gt/m/n' will be
-(Font)              scaled to size 4.805pt on input line 2978.
+(Font)              scaled to size 4.805pt on input line 3081.
 [42] [43] [44]
 LaTeX Font Info:    Font shape `JT1/gt/b/n' in size <5> not available
-(Font)              Font shape `JT1/gt/bx/n' tried instead on input line 3510.
+(Font)              Font shape `JT1/gt/bx/n' tried instead on input line 3623.
 LaTeX Font Info:    Font shape `JT1/gt/bx/n' in size <5> not available
-(Font)              Font shape `JT1/gt/m/n' tried instead on input line 3510.
+(Font)              Font shape `JT1/gt/m/n' tried instead on input line 3623.
 LaTeX Font Info:    Font shape `JT1/gt/m/n' will be
-(Font)              scaled to size 4.805pt on input line 3510.
+(Font)              scaled to size 4.805pt on input line 3623.
 LaTeX Font Info:    Font shape `JY1/gt/b/n' in size <5> not available
-(Font)              Font shape `JY1/gt/bx/n' tried instead on input line 3510.
+(Font)              Font shape `JY1/gt/bx/n' tried instead on input line 3623.
 LaTeX Font Info:    Font shape `JY1/gt/bx/n' in size <5> not available
-(Font)              Font shape `JY1/gt/m/n' tried instead on input line 3510.
+(Font)              Font shape `JY1/gt/m/n' tried instead on input line 3623.
 LaTeX Font Info:    Font shape `JY1/gt/m/n' will be
-(Font)              scaled to size 4.805pt on input line 3510.
+(Font)              scaled to size 4.805pt on input line 3623.
 [45] [46] [47] [48] [49] [50] [51] [52] [53] [54] [55] [56] [57] [58] [59] [60]
-[61] [62
-
-]
+[61] [62]
 第8章
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 6693--6696
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 6845--6848
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 6698--6700
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 6850--6852
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 6702--6704
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 6854--6856
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 6706--6708
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 6858--6860
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 6710--6712
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 6862--6864
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 6714--6716
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 6866--6868
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 6718--6720
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 6870--6872
 []
  []
 
-[63]
+[63
+
+]
 File: entry.pdf Graphic file (type pdf)
 <entry.pdf>
 [64]
@@ -1424,343 +1428,141 @@ File: extra.pdf Graphic file (type pdf)
 File: extra.pdf Graphic file (type pdf)
 <extra.pdf>
 [70] [71]
-Underfull \vbox (badness 1603) detected at line 8098
+Underfull \vbox (badness 1603) detected at line 8250
  []
 
 [72]
-Underfull \vbox (badness 10000) detected at line 8098
+Underfull \vbox (badness 10000) detected at line 8250
  []
 
 
-Underfull \vbox (badness 10000) detected at line 8098
+Underfull \vbox (badness 10000) detected at line 8250
  []
 
 
 Overfull \vbox (2.23927pt too high) has occurred while \output is active []
 
 [73] [74] [75] [76] [77] [78] [79] [80] [81] [82] [83] [84] [85] [86] [87] [88]
-[89] [90] [91] [92] [93] [94] [95] [96] [97] [98] [99] [100] [101]
-Underfull \vbox (badness 10000) detected at line 14539
+[89] [90] [91] [92] [93] [94] [95] [96] [97] [98] [99] [100] [101] [102]
+Underfull \vbox (badness 10000) detected at line 14772
  []
 
 
-Underfull \vbox (badness 10000) detected at line 14539
+Underfull \vbox (badness 10000) detected at line 14772
  []
 
 
 Overfull \vbox (2.23927pt too high) has occurred while \output is active []
 
-[102]
+[103]
 File: Pictorial_Key_to_the_Tarot_Swords_01.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Swords_01.jpg>
-[103]
+[104]
 File: Pictorial_Key_to_the_Tarot_Swords_02.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Swords_02.jpg>
+[105]
 File: Pictorial_Key_to_the_Tarot_Swords_03.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Swords_03.jpg>
-[104]
+[106]
 File: Pictorial_Key_to_the_Tarot_Swords_04.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Swords_04.jpg>
 File: Pictorial_Key_to_the_Tarot_Swords_05.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Swords_05.jpg>
-[105]
+[107]
 File: Pictorial_Key_to_the_Tarot_Swords_07.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Swords_07.jpg>
 File: Pictorial_Key_to_the_Tarot_20_Judgement.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_20_Judgement.jpg>
-[106]
+[108]
 File: Pictorial_Key_to_the_Tarot_04_The_Emperor.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_04_The_Emperor.jpg>
 File: Pictorial_Key_to_the_Tarot_Cups_02.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Cups_02.jpg>
-[107]
+[109]
 File: Pictorial_Key_to_the_Tarot_Cups_03.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Cups_03.jpg>
 File: Pictorial_Key_to_the_Tarot_Cups_04.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Cups_04.jpg>
-[108]
+[110]
 File: Pictorial_Key_to_the_Tarot_Cups_05.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Cups_05.jpg>
 File: Pictorial_Key_to_the_Tarot_Cups_07.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Cups_07.jpg>
-[109]
+[111]
 File: Pictorial_Key_to_the_Tarot_Cups_08.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Cups_08.jpg>
 File: Pictorial_Key_to_the_Tarot_07_The_Chariot.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_07_The_Chariot.jpg>
-[110]
+[112]
 File: Pictorial_Key_to_the_Tarot_08_Strength.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_08_Strength.jpg>
 File: Pictorial_Key_to_the_Tarot_Pentacles_01.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Pentacles_01.jpg>
-[111]
+[113]
 File: Pictorial_Key_to_the_Tarot_Pentacles_03.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Pentacles_03.jpg>
 File: Pictorial_Key_to_the_Tarot_Pentacles_04.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Pentacles_04.jpg>
-[112]
+[114]
 File: Pictorial_Key_to_the_Tarot_Pentacles_05.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Pentacles_05.jpg>
 File: Pictorial_Key_to_the_Tarot_Pentacles_08.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Pentacles_08.jpg>
-[113]
+[115]
 File: Pictorial_Key_to_the_Tarot_Pentacles_09.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Pentacles_09.jpg>
 File: Pictorial_Key_to_the_Tarot_02_The_High_Priestess.jpg Graphic file (type b
 mp)
 <Pictorial_Key_to_the_Tarot_02_The_High_Priestess.jpg>
-[114]
+[116]
 File: Pictorial_Key_to_the_Tarot_Wands_04.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Wands_04.jpg>
 File: Pictorial_Key_to_the_Tarot_Wands_05.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Wands_05.jpg>
-[115]
+[117]
 File: Pictorial_Key_to_the_Tarot_Wands_07.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Wands_07.jpg>
 File: Pictorial_Key_to_the_Tarot_Wands_08.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Wands_08.jpg>
-[116]
+[118]
 File: Pictorial_Key_to_the_Tarot_Wands_09.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Wands_09.jpg>
 File: Pictorial_Key_to_the_Tarot_Wands_10.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_Wands_10.jpg>
-[117]
+[119]
 File: Pictorial_Key_to_the_Tarot_13_Death.jpg Graphic file (type bmp)
 <Pictorial_Key_to_the_Tarot_13_Death.jpg>
-[118]
+[120] [121] [122
+
+]
 第9章
 File: plantuml-a48ae812b7928018b87aae8625516edb5582f1c3.pdf Graphic file (type 
 pdf)
 <plantuml-a48ae812b7928018b87aae8625516edb5582f1c3.pdf>
-[119
-
-] [120]
+[123] [124]
 File: abstract.pdf Graphic file (type pdf)
 <abstract.pdf>
+[125]
 File: plantuml-23dc00db4b4de1657caa1d69096791c744461298.pdf Graphic file (type 
 pdf)
 <plantuml-23dc00db4b4de1657caa1d69096791c744461298.pdf>
-[121]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18416--18418
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 18923--18925
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18420--18422
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18436--18438
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18440--18442
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18458--18461
-[]
- []
-
-
-Overfull \hbox (148.09035pt too wide) in paragraph at lines 18461--18462
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18482--18485
-[]
- []
-
-
-Overfull \hbox (148.09035pt too wide) in paragraph at lines 18485--18486
-[]
- []
-
-[122]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18539--18540
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18566--18568
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18570--18572
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18574--18576
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18578--18580
-[]
- []
-
-[123]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18591--18594
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18596--18598
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18609--18611
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18616--18619
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18624--18627
-[]
- []
-
-File: plantuml-f054e590a564faf99144812faf8134b519ac3b3c.pdf Graphic file (type 
-pdf)
-<plantuml-f054e590a564faf99144812faf8134b519ac3b3c.pdf>
-[124]
-File: plantuml-5e71291ebc7e6c2d8f01e965121a5a06f8f0bda4.pdf Graphic file (type 
-pdf)
-<plantuml-5e71291ebc7e6c2d8f01e965121a5a06f8f0bda4.pdf>
-[125]
-Overfull \hbox (143.65193pt too wide) in paragraph at lines 18745--18747
-[]
- []
-
-
-Overfull \hbox (143.65193pt too wide) in paragraph at lines 18752--18754
-[]
- []
-
-
-Overfull \hbox (143.65193pt too wide) in paragraph at lines 18759--18761
-[]
- []
-
-
-Overfull \hbox (148.09035pt too wide) in paragraph at lines 18784--18786
-[]
- []
-
-
-Overfull \hbox (148.09035pt too wide) in paragraph at lines 18791--18793
-[]
- []
-
-
-Overfull \hbox (148.09035pt too wide) in paragraph at lines 18798--18800
-[]
- []
-
-
-Overfull \hbox (148.09035pt too wide) in paragraph at lines 18805--18807
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 18927--18929
 []
  []
 
 [126]
-File: plantuml-7c9994aa40110a332ad4ea7418609bbeec92151d.pdf Graphic file (type 
-pdf)
-<plantuml-7c9994aa40110a332ad4ea7418609bbeec92151d.pdf>
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18838--18840
-[]
- []
-
-[127]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18842--18844
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 18943--18945
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18846--18849
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18851--18853
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18855--18860
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18866--18870
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18872--18874
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18878--18882
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18890--18892
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18894--18896
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18898--18900
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18902--18904
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18906--18908
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18910--18912
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18914--18919
-[]
- []
-
-[128]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18926--18929
-[]
- []
-
-File: plantuml-db20683e56afd11564804a24593b1871a9c0a1d3.pdf Graphic file (type 
-pdf)
-<plantuml-db20683e56afd11564804a24593b1871a9c0a1d3.pdf>
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18960--18963
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 18947--18949
 []
  []
 
@@ -1770,90 +1572,37 @@ Overfull \hbox (152.52876pt too wide) in paragraph at lines 18965--18968
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18970--18974
+Overfull \hbox (148.09035pt too wide) in paragraph at lines 18968--18969
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18976--18980
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 18989--18992
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18982--18985
+Overfull \hbox (148.09035pt too wide) in paragraph at lines 18992--18993
+[]
+ []
+
+[127]
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19046--19047
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18987--18990
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19073--19075
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18992--18995
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19077--19079
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 18997--19001
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19003--19007
-[]
- []
-
-[129] [130]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19009--19012
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19014--19017
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19019--19022
-[]
- []
-
-File: plantuml-02291886d50a3eb3c98eef25815b7b266ee92b52.pdf Graphic file (type 
-pdf)
-<plantuml-02291886d50a3eb3c98eef25815b7b266ee92b52.pdf>
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19048--19051
-[]
- []
-
-[131]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19053--19057
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19059--19062
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19064--19067
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19069--19072
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19074--19078
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19080--19083
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19081--19083
 []
  []
 
@@ -1863,252 +1612,511 @@ Overfull \hbox (152.52876pt too wide) in paragraph at lines 19085--19087
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19089--19091
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19093--19096
-[]
- []
-
-
 Overfull \hbox (152.52876pt too wide) in paragraph at lines 19098--19101
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19103--19106
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19103--19105
 []
  []
 
-[132] [133] [134
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19116--19118
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19123--19126
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19131--19134
+[]
+ []
+
+[128]
+File: plantuml-f054e590a564faf99144812faf8134b519ac3b3c.pdf Graphic file (type 
+pdf)
+<plantuml-f054e590a564faf99144812faf8134b519ac3b3c.pdf>
+File: plantuml-09edc303f57e170618708ea0f43f0b33233dab50.pdf Graphic file (type 
+pdf)
+<plantuml-09edc303f57e170618708ea0f43f0b33233dab50.pdf>
+[129]
+Overfull \hbox (143.65193pt too wide) in paragraph at lines 19252--19254
+[]
+ []
+
+
+Overfull \hbox (143.65193pt too wide) in paragraph at lines 19259--19261
+[]
+ []
+
+
+Overfull \hbox (143.65193pt too wide) in paragraph at lines 19266--19268
+[]
+ []
+
+[130]
+Overfull \hbox (148.09035pt too wide) in paragraph at lines 19291--19293
+[]
+ []
+
+
+Overfull \hbox (148.09035pt too wide) in paragraph at lines 19298--19300
+[]
+ []
+
+
+Overfull \hbox (148.09035pt too wide) in paragraph at lines 19305--19307
+[]
+ []
+
+
+Overfull \hbox (148.09035pt too wide) in paragraph at lines 19312--19314
+[]
+ []
+
+File: plantuml-29148b1c37afa4a8fffd4e20fcf0dde2c38d873a.pdf Graphic file (type 
+pdf)
+<plantuml-29148b1c37afa4a8fffd4e20fcf0dde2c38d873a.pdf>
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19345--19347
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19349--19352
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19366--19369
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19371--19374
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19376--19379
+[]
+ []
+
+[131]
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19381--19383
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19387--19392
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19396--19398
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19400--19402
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19404--19407
+[]
+ []
+
+[132]
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19409--19411
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19413--19415
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19417--19421
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19423--19426
+[]
+ []
+
+File: plantuml-57cd9e888fc385e24f0699f8a5990304dca7da87.pdf Graphic file (type 
+pdf)
+<plantuml-57cd9e888fc385e24f0699f8a5990304dca7da87.pdf>
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19458--19461
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19463--19466
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19468--19472
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19474--19478
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19480--19483
+[]
+ []
+
+[133] [134]
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19485--19488
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19490--19493
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19495--19499
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19501--19505
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19507--19510
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19512--19515
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19517--19520
+[]
+ []
+
+File: plantuml-7705d471fb2cf5019c266803f8b7f7f83e496a5a.pdf Graphic file (type 
+pdf)
+<plantuml-7705d471fb2cf5019c266803f8b7f7f83e496a5a.pdf>
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19546--19549
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19551--19555
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19557--19560
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19562--19565
+[]
+ []
+
+[135]
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19567--19570
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19572--19576
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19578--19581
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19583--19585
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19587--19589
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19591--19594
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19596--19599
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19601--19604
+[]
+ []
+
+[136] [137] [138
 
 ]
 第10章
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19126--19128
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19624--19626
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19130--19132
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19628--19630
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19146--19148
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19644--19646
 []
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 19146--19148
+Underfull \hbox (badness 10000) in paragraph at lines 19644--19646
 [][]$\T1/qtm/m/n/10 https : / / blackpoker . github . io / BlackPoker / 9th / a
 ctionlist / html / all . html ? format = %E3 % 83 % A9 % E3 %
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19150--19152
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19648--19650
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19162--19164
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19660--19662
 []
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 19162--19164
+Underfull \hbox (badness 10000) in paragraph at lines 19660--19662
 [][]$\T1/qtm/m/n/10 https : / / blackpoker . github . io / BlackPoker / 9th / a
 ctionlist / html / all . html ? format = %E3 % 83 % 9E % E3 %
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19166--19168
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19664--19666
 []
  []
 
-[135]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19182--19184
+[139]
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19680--19682
 []
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 19182--19184
+Underfull \hbox (badness 10000) in paragraph at lines 19680--19682
 [][]$\T1/qtm/m/n/10 https : / / blackpoker . github . io / BlackPoker / 9th / a
 ctionlist / html / all . html ? format = %E3 % 83 % 9E % E3 %
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 19182--19184
+Underfull \hbox (badness 10000) in paragraph at lines 19680--19682
 \T1/qtm/m/n/10 82 % B9 % E3 % 82 % BF % E3 % 83 % BC & frame = %E3 % 82 % A8 % 
 E3 % 82 % AF % E3 % 82 % B9 % E3 % 83 %
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19194--19196
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19692--19694
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19198--19200
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 19696--19698
 []
  []
 
-[136]
+[140]
 第11章
-[137
+[141
 
-] [138]
+] [142]
 第12章
-[139
+[143
 
-] [140] [141]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19713--19715
+] [144] [145]
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20223--20225
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19717--19719
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20227--20229
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19726--19728
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20236--20238
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19730--19732
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20240--20242
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19739--19741
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20249--20251
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19743--19749
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20253--20259
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19756--19758
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20266--20269
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19760--19762
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20271--20275
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19769--19771
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20282--20284
 []
  []
 
 
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19773--19777
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20286--20288
 []
  []
-
-[142]
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19787--19789
-[]
- []
-
-
-Overfull \hbox (152.52876pt too wide) in paragraph at lines 19791--19793
-[]
- []
-
-[143] [144] [145]
-
-Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
-(hyperref)                removing `math shift' on input line 20050.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
-(hyperref)                removing `\rightarrow' on input line 20050.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
-(hyperref)                removing `math shift' on input line 20050.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
-(hyperref)                removing `\rightarrow' on input line 20050.
 
 [146]
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20295--20297
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20299--20303
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20313--20315
+[]
+ []
+
+
+Overfull \hbox (152.52876pt too wide) in paragraph at lines 20317--20319
+[]
+ []
+
+[147] [148] [149]
+
+Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
+(hyperref)                removing `math shift' on input line 20581.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
+(hyperref)                removing `\rightarrow' on input line 20581.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
+(hyperref)                removing `math shift' on input line 20581.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
+(hyperref)                removing `\rightarrow' on input line 20581.
+
+[150] [151] [152
+
+]
 第13章
-[147
+[153] [154] [155] [156] [157] [158] [159] [160
 
-] [148] [149] [150] [151] [152
+] [161
 
-] [153
-
-] [154]
+] [162] [163] [164] [165] [166] [167]
 LaTeX Font Info:    Font shape `T1/txtt/b/n' in size <10> not available
-(Font)              Font shape `T1/txtt/bx/n' tried instead on input line 20730
+(Font)              Font shape `T1/txtt/bx/n' tried instead on input line 21820
 .
-[155] [156] [157] [158] [159] [160] [161] [162] [163] [164] [165]
+[168] [169] [170] [171] [172] [173] [174] [175] [176] [177]
 
 Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
-(hyperref)                removing `math shift' on input line 22082.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
-(hyperref)                removing `\rightarrow' on input line 22082.
-
-[166]
-
-Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
-(hyperref)                removing `math shift' on input line 22163.
+(hyperref)                removing `math shift' on input line 23172.
 
 
 Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
-(hyperref)                removing `\rightarrow' on input line 22163.
+(hyperref)                removing `\rightarrow' on input line 23172.
 
-[167] [168] [169] [170
+[178]
 
-] [171]
+Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
+(hyperref)                removing `math shift' on input line 23253.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (PDFDocEncoding):
+(hyperref)                removing `\rightarrow' on input line 23253.
+
+[179] [180] [181] [182
+
+] [183]
 File: blackpoker_logo.pdf Graphic file (type pdf)
 <blackpoker_logo.pdf>
-(./blackpoker.ind [172] [173
+(./blackpoker.ind [184] [185
 
 
-] [174])
+]
+Overfull \vbox (0.32265pt too high) has occurred while \output is active []
+
+[186])
 LaTeX Font Info:    Font shape `JT1/mc/b/n' in size <12> not available
-(Font)              Font shape `JT1/mc/bx/n' tried instead on input line 22655.
+(Font)              Font shape `JT1/mc/bx/n' tried instead on input line 23745.
 
 LaTeX Font Info:    Font shape `JT1/mc/bx/n' in size <12> not available
-(Font)              Font shape `JT1/gt/m/n' tried instead on input line 22655.
+(Font)              Font shape `JT1/gt/m/n' tried instead on input line 23745.
 LaTeX Font Info:    Font shape `JT1/gt/m/n' will be
-(Font)              scaled to size 11.53198pt on input line 22655.
+(Font)              scaled to size 11.53198pt on input line 23745.
 LaTeX Font Info:    Font shape `JY1/mc/b/n' in size <12> not available
-(Font)              Font shape `JY1/mc/bx/n' tried instead on input line 22655.
+(Font)              Font shape `JY1/mc/bx/n' tried instead on input line 23745.
 
 LaTeX Font Info:    Font shape `JY1/mc/bx/n' in size <12> not available
-(Font)              Font shape `JY1/gt/m/n' tried instead on input line 22655.
+(Font)              Font shape `JY1/gt/m/n' tried instead on input line 23745.
 LaTeX Font Info:    Font shape `JY1/gt/m/n' will be
-(Font)              scaled to size 11.53198pt on input line 22655.
+(Font)              scaled to size 11.53198pt on input line 23745.
 LaTeX Font Info:    Font shape `JY1/mc/m/n' will be
-(Font)              scaled to size 5.76599pt on input line 22659.
-[175
+(Font)              scaled to size 5.76599pt on input line 23749.
+[187
 
 
 ] (./blackpoker.aux)
 Package rerunfilecheck Info: File `blackpoker.out' has not changed.
-(rerunfilecheck)             Checksum: DCCCF52954F3FDD9C0C9E5E6EB2B4F56;49190.
+(rerunfilecheck)             Checksum: 3742EB804A5D84A913960E97E89C9D68;53310.
  ) 
 Here is how much of TeX's memory you used:
- 17186 strings out of 480496
- 291643 string characters out of 5899437
- 703079 words of memory out of 5000000
- 34778 multiletter control sequences out of 15000+600000
+ 17254 strings out of 480496
+ 293557 string characters out of 5899437
+ 709433 words of memory out of 5000000
+ 34846 multiletter control sequences out of 15000+600000
  515199 words of font info for 131 fonts, out of 8000000 for 9000
  20 hyphenation exceptions out of 8191
- 72i,15n,80p,586b,724s stack positions out of 5000i,500n,10000p,200000b,80000s
+ 72i,15n,80p,637b,797s stack positions out of 5000i,500n,10000p,200000b,80000s
 
-Output written on blackpoker.dvi (191 pages, 1168888 bytes).
+Output written on blackpoker.dvi (205 pages, 1270464 bytes).
