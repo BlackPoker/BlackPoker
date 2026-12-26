@@ -246,7 +246,7 @@ function beatsOf({ c, step, before, was, wasRows, moves, resolving, rows, frame,
   };
   if (moved.includes("turn")) piece("turn");
   // チャンスが、フォーカスの指す人に戻る所で、ルールシステムに移る。先に、フォーカスを指して理由を見せる。
-  if (moved.includes("chance") && step.chance === "ルールシステム") beat("focus", `次は${step.focus}。フォーカスも${step.focus}＝1周した`, {});
+  if (moved.includes("chance") && step.chance === "ルールシステム") beat("focus", `次は${step.focus}。フォーカスも${step.focus}＝全員パス`, {});
   if (shown) beat("turn", `ターンを持つのは${step.turn}`, {});
   if (paper && !instant) showPaper();
   for (const k of ["chance", "focus"]) if (moved.includes(k)) piece(k);

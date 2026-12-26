@@ -6,7 +6,7 @@ const lessons = [
   [
     "ターンとチャンス",
     "ターンを持つ人 → チャンスを持つ人が行動",
-    "ターンは手番、チャンスは次の行動を選ぶ権利です。パスの巡回がフォーカスに戻ると全員パスになります。",
+    "ターンは手番、チャンスは次の行動を選ぶ権利です。フォーカスは、パスを数えるときの、始めの人です。パスが順番に回って、次がフォーカスの人になると、全員パスになります。",
     "coreflow-2",
     "counter",
   ],
@@ -60,6 +60,7 @@ const lessons = [
             <>
               <a href={core + "#" + anchor}>公式ルールの該当箇所 ↗</a>
               <a href={casePath(id)}>ケースで確かめる →</a>
+              {title === "ターンとチャンス" && <a href={base + "quick-start/#focus-why"}>なぜ、フォーカスで「全員パス」が分かる？ →</a>}
               {title === "ターンとチャンス" && <a href={base + "quick-start/#relation"}>3つの札と、ルールシステムの関係 →</a>}
               {title === "ステージと解決" && <><a href={base + "retrace/"}>混乱したとき →</a><a href={base + "quick-start/#without-kit"}>キットがないときの置き方 →</a></>}
             </>

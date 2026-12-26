@@ -1,0 +1,54 @@
+---
+import { core } from "../lib/catalog";
+/** なぜ、フォーカスで「全員パス」が分かるのか。同じ場面を、一覧で数えるときと、フォーカスを使うときで並べる。
+ *  進み方は、公式ルールの「フォーカス」「パス」に合わせる。next は、パスした後に、順番で次の人（全員パスなら、その人には移らず、ルールシステムへ移る）。 */
+interface Props { /** 同じ動きを見せる、動く図のまとまりの番号 */ part: number }
+const steps = [
+  { by: "A", did: "リクエスト", passed: "", focus: "A", list: "印は、まだない", arrow: "Aに向ける" },
+  { by: "A", did: "パス", passed: "A", focus: "A", next: "B", list: "Bが、まだ", arrow: "次はB。まだ" },
+  { by: "B", did: "割り込み", passed: "", focus: "B", list: "印を全部消す", arrow: "Bに向け直す", reset: true },
+  { by: "B", did: "パス", passed: "B", focus: "B", next: "A", list: "Aが、まだ", arrow: "次はA。まだ" },
+  { by: "A", did: "パス", passed: "AB", focus: "B", next: "B", list: "そろった", arrow: "次はB。矢印もB", done: true },
+] as const;
+---
+<section id="focus-why">
+  <h2>なぜ、フォーカスで「全員パス」が分かる？</h2>
+  <p>決まりは、<strong>「全員が続けてパスしたら、一番上の1件を実行する」</strong>です。だれがパスしたかを一覧で覚える代わりに、<strong>数え始めの人（この場面では、リクエストした人）を、フォーカスの矢印で指しておきます。</strong>同じ場面で比べてみます。</p>
+  <table>
+    <thead><tr><th scope="col">起きたこと</th><th scope="col">一覧で数えると</th><th scope="col">フォーカスだと</th></tr></thead>
+    <tbody>{steps.map((s) => <tr class:list={{ reset: "reset" in s, done: "done" in s }}>
+      <th scope="row"><b data-who={s.by}>{s.by}</b><span>{s.did}</span></th>
+      <td><span class="list" role="img" aria-label={`Aは${s.passed.includes("A") ? "パスした" : "まだ"}、Bは${s.passed.includes("B") ? "パスした" : "まだ"}`}>{["A", "B"].map((who) => <span><b data-who={who}>{who}</b><i>{s.passed.includes(who) ? "✓" : ""}</i></span>)}</span><small>{s.list}{"done" in s && <><br />＝全員パス</>}</small></td>
+      <td><svg viewBox="0 0 104 44" role="img" aria-label={`矢印は${s.focus}を指す${"next" in s ? `。次は${s.next}` : ""}`}>
+        {(["A", "B"] as const).map((who, i) => <g transform={`translate(${i ? 86 : 18} 22)`}>
+          {"next" in s && s.next === who && <circle r="15" class="next" />}<circle r="11" class={who} /><text y="4.5">{who}</text></g>)}
+        <path d="M-15-3H3V-9L15 0 3 9V3H-15z" transform={`translate(52 22)${s.focus === "A" ? " rotate(180)" : ""}`} />
+      </svg><small>{s.arrow}{"done" in s && <><br />＝全員パス</>}</small></td>
+    </tr>)}</tbody>
+  </table>
+  <p class="key"><svg viewBox="0 0 24 12" aria-hidden="true"><path d="M1 4.500H13V1L23 6 13 11V7.500H1z" /></svg><span>フォーカスの矢印</span><i class="ring" />順番で、次の人</p>
+  <p>パスは、順番に回ります。途中でだれかがリクエストすれば、矢印はその人に移ります。だから、<strong>次が矢印の人になったら（1周したら）、そこまで、だれもリクエストしていません。全員がパスした、ということです。</strong></p>
+  <p>印を全部消すことが、矢印を向け直すこと。印がそろうことが、次が矢印の人になること。やっていることは同じで、覚えるのは1人で済みます。ステージの1件を実行した後は、矢印をターンを持つ人に向けて、また数え直します。</p>
+  <div class="links"><button data-replay={Astro.props.part} hidden>▶ 割り込んだときの動きを、上の図で見る</button><a href={core + "#coreflowsec"}>公式ルールのコアフロー ↗</a></div>
+</section>
+<style>
+  section { margin-top: 2.5rem; scroll-margin-top: 1rem; }
+  section > p { max-width: 60ch; line-height: 1.65; }
+  table { width: 100%; max-width: 34rem; margin: .9rem 0 .4rem; border-collapse: collapse; table-layout: fixed; background: #fff; text-align: center; }
+  th, td { padding: .4rem .2rem; border: 1px solid #bdc6bb; font-size: .9rem; line-height: 1.35; }
+  thead th { background: #eef1ec; }
+  tbody th { background: #f8f9f6; } tbody th span { display: block; margin-top: .15rem; }
+  small { display: block; margin-top: .2rem; font-size: .8rem; font-weight: normal; letter-spacing: 0; }
+  b { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; color: #fff; font-size: .9rem; }
+  b[data-who="A"], .A { background: #1c6b48; fill: #1c6b48; } b[data-who="B"], .B { background: #46438c; fill: #46438c; }
+  .list { display: inline-flex; gap: .7rem; } .list > span { display: inline-flex; align-items: center; gap: .2rem; }
+  .list i { display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border: 1.5px solid #69736b; border-radius: 3px; font-style: normal; font-weight: bold; }
+  td svg { display: block; width: 104px; max-width: 100%; margin: auto; }
+  td path, .key path { fill: #151515; } text { font-size: 13px; font-weight: bold; text-anchor: middle; fill: #fff; }
+  .next { fill: none; stroke: #d98200; stroke-width: 3; }
+  .reset td { background: #f1f1eb; } .done td, .done th { background: #ffe9ad; } .done small { font-weight: bold; }
+  /* 狭いスマートフォンでは、印が欄に収まるように詰める。 */
+  @media (max-width: 380px) { thead th { font-size: .8rem; } .list { gap: .3rem; } .list > span { gap: .1rem; } .list b { width: 1.35rem; height: 1.35rem; font-size: .8rem; } .list i { width: 1.15rem; height: 1.15rem; font-size: .8rem; } }
+  .key { display: flex; align-items: center; gap: .3rem; margin: 0 0 1rem; font-size: .85rem; }
+  .key svg { width: 24px; } .ring { margin-left: .8rem; width: 15px; height: 15px; border: 3px solid #d98200; border-radius: 50%; }
+</style>
