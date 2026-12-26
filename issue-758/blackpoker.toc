@@ -105,10 +105,10 @@
 \contentsline {paragraph}{\numberline {7.3.1.2.6}\ruby [g]{魔術士召喚}{まじゅつししょうかん} (召喚) @直接\sphinxhyphen {}通常\sphinxhyphen {}メイン | \$ BD}{48}{paragraph.7.3.1.2.6}%
 \contentsline {paragraph}{\numberline {7.3.1.2.7}\ruby [g]{装備}{そうび} (召喚) @直接\sphinxhyphen {}通常\sphinxhyphen {}メイン | \$ BL}{49}{paragraph.7.3.1.2.7}%
 \contentsline {subsubsection}{\numberline {7.3.1.3}基礎魔法}{49}{subsubsection.7.3.1.3}%
-\contentsline {paragraph}{\numberline {7.3.1.3.1}アップ (魔法) @直接\sphinxhyphen {}通常\sphinxhyphen {}クイック | \$ D}{49}{paragraph.7.3.1.3.1}%
-\contentsline {paragraph}{\numberline {7.3.1.3.2}ダウン (魔法) @直接\sphinxhyphen {}通常\sphinxhyphen {}クイック | \$ D}{50}{paragraph.7.3.1.3.2}%
-\contentsline {paragraph}{\numberline {7.3.1.3.3}ツイスト (魔法) @直接\sphinxhyphen {}通常\sphinxhyphen {}クイック | \$ D}{50}{paragraph.7.3.1.3.3}%
-\contentsline {paragraph}{\numberline {7.3.1.3.4}カウンター (魔法) @直接\sphinxhyphen {}通常\sphinxhyphen {}クイック | \$ D}{50}{paragraph.7.3.1.3.4}%
+\contentsline {paragraph}{\numberline {7.3.1.3.1}アップ (魔術) @直接\sphinxhyphen {}通常\sphinxhyphen {}クイック | \$ D}{49}{paragraph.7.3.1.3.1}%
+\contentsline {paragraph}{\numberline {7.3.1.3.2}ダウン (魔術) @直接\sphinxhyphen {}通常\sphinxhyphen {}クイック | \$ D}{50}{paragraph.7.3.1.3.2}%
+\contentsline {paragraph}{\numberline {7.3.1.3.3}ツイスト (魔術) @直接\sphinxhyphen {}通常\sphinxhyphen {}クイック | \$ D}{50}{paragraph.7.3.1.3.3}%
+\contentsline {paragraph}{\numberline {7.3.1.3.4}カウンター (魔術) @直接\sphinxhyphen {}通常\sphinxhyphen {}クイック | \$ D}{50}{paragraph.7.3.1.3.4}%
 \contentsline {subsubsection}{\numberline {7.3.1.4}中級魔法}{51}{subsubsection.7.3.1.4}%
 \contentsline {paragraph}{\numberline {7.3.1.4.1}\ruby [g]{防壁破壊}{ぼうへきはかい} (魔法) @直接\sphinxhyphen {}通常\sphinxhyphen {}メイン}{51}{paragraph.7.3.1.4.1}%
 \contentsline {paragraph}{\numberline {7.3.1.4.2}\ruby [g]{投擲}{とうてき} (魔法) @直接\sphinxhyphen {}通常\sphinxhyphen {}メイン}{51}{paragraph.7.3.1.4.2}%
@@ -139,11 +139,11 @@
 \contentsline {paragraph}{\numberline {7.3.2.1.5}\ruby [g]{装備兵}{そうびへい} (兵士)}{60}{paragraph.7.3.2.1.5}%
 \contentsline {subsubsection}{\numberline {7.3.2.2}防壁}{60}{subsubsection.7.3.2.2}%
 \contentsline {paragraph}{\numberline {7.3.2.2.1}\ruby [g]{防壁}{ぼうへき} (防壁)}{60}{paragraph.7.3.2.2.1}%
-\contentsline {subsection}{\numberline {7.3.3}フォグリスト}{60}{subsection.7.3.3}%
+\contentsline {subsection}{\numberline {7.3.3}フォグリスト}{61}{subsection.7.3.3}%
 \contentsline {subsubsection}{\numberline {7.3.3.1}滞留魔法}{61}{subsubsection.7.3.3.1}%
 \contentsline {paragraph}{\numberline {7.3.3.1.1}アップ (滞留魔法)}{61}{paragraph.7.3.3.1.1}%
 \contentsline {paragraph}{\numberline {7.3.3.1.2}ダウン (滞留魔法)}{61}{paragraph.7.3.3.1.2}%
-\contentsline {paragraph}{\numberline {7.3.3.1.3}フォース (滞留魔法)}{61}{paragraph.7.3.3.1.3}%
+\contentsline {paragraph}{\numberline {7.3.3.1.3}フォース (滞留魔法)}{62}{paragraph.7.3.3.1.3}%
 \contentsline {chapter}{\numberline {第8章}フレーム}{63}{chapter.8}%
 \contentsline {section}{\numberline {8.1}フレームとは}{63}{section.8.1}%
 \contentsline {section}{\numberline {8.2}定義項目}{63}{section.8.2}%
@@ -217,7 +217,7 @@
 \contentsline {paragraph}{\numberline {8.3.2.21.1}\ruby [g]{交渉}{こうしょう} (兵士起因) @直接\sphinxhyphen {}即時\sphinxhyphen {}クイック | \$ C}{89}{paragraph.8.3.2.21.1}%
 \contentsline {paragraph}{\numberline {8.3.2.21.2}\ruby [g]{クイック兵士召喚\diamondsym {} }{クイックへいししょうかんダイヤ} (召喚) @直接\sphinxhyphen {}通常\sphinxhyphen {}クイック | \$ D}{89}{paragraph.8.3.2.21.2}%
 \contentsline {subsubsection}{\numberline {8.3.2.22}切札\diamondsym {} 4 相殺}{89}{subsubsection.8.3.2.22}%
-\contentsline {paragraph}{\numberline {8.3.2.22.1}\ruby [g]{相殺}{そうさい} (魔法) @直接\sphinxhyphen {}即時\sphinxhyphen {}クイック | \$ D}{89}{paragraph.8.3.2.22.1}%
+\contentsline {paragraph}{\numberline {8.3.2.22.1}\ruby [g]{相殺}{そうさい} (魔術) @直接\sphinxhyphen {}即時\sphinxhyphen {}クイック | \$ D}{89}{paragraph.8.3.2.22.1}%
 \contentsline {subsubsection}{\numberline {8.3.2.23}切札\diamondsym {} 5 喪失}{90}{subsubsection.8.3.2.23}%
 \contentsline {paragraph}{\numberline {8.3.2.23.1}\ruby [g]{虚脱}{きょだつ} (魔法) @直接\sphinxhyphen {}即時\sphinxhyphen {}クイック}{90}{paragraph.8.3.2.23.1}%
 \contentsline {subsubsection}{\numberline {8.3.2.24}切札\diamondsym {} 8 修繕}{90}{subsubsection.8.3.2.24}%
@@ -360,220 +360,221 @@
 \contentsline {subsection}{\numberline {9.3.1}能力の適用順}{130}{subsection.9.3.1}%
 \contentsline {subsubsection}{\numberline {9.3.1.1}考え方の原則}{130}{subsubsection.9.3.1.1}%
 \contentsline {subsubsection}{\numberline {9.3.1.2}能力の適用ルール}{130}{subsubsection.9.3.1.2}%
-\contentsline {subsubsection}{\numberline {9.3.1.3}運用上の注意}{131}{subsubsection.9.3.1.3}%
+\contentsline {subsubsection}{\numberline {9.3.1.3}運用上の注意}{130}{subsubsection.9.3.1.3}%
 \contentsline {section}{\numberline {9.4}コアフロー}{131}{section.9.4}%
 \contentsline {subsection}{\numberline {9.4.1}誘発チェック}{133}{subsection.9.4.1}%
 \contentsline {subsubsection}{\numberline {9.4.1.1}誘発アクション処理}{135}{subsubsection.9.4.1.1}%
-\contentsline {section}{\numberline {9.5}まとめ}{137}{section.9.5}%
-\contentsline {chapter}{\numberline {第10章}付録A: PDF版ルール・リスト}{139}{chapter.10}%
-\contentsline {section}{\numberline {10.1}PDF版ルール}{139}{section.10.1}%
-\contentsline {section}{\numberline {10.2}アクションリスト}{139}{section.10.2}%
-\contentsline {subsection}{\numberline {10.2.1}ライト}{139}{subsection.10.2.1}%
-\contentsline {subsection}{\numberline {10.2.2}マスター}{139}{subsection.10.2.2}%
-\contentsline {subsection}{\numberline {10.2.3}マスター+エクストラ}{140}{subsection.10.2.3}%
-\contentsline {section}{\numberline {10.3}エクストラリスト}{140}{section.10.3}%
-\contentsline {chapter}{\numberline {第11章}付録B: 周年大会記録}{141}{chapter.11}%
-\contentsline {section}{\numberline {11.1}13周年記念交流会 大会ルール}{141}{section.11.1}%
-\contentsline {subsection}{\numberline {11.1.1}対戦レギュレーション}{141}{subsection.11.1.1}%
-\contentsline {subsubsection}{\numberline {11.1.1.1}レギュレーションの決定}{142}{subsubsection.11.1.1.1}%
-\contentsline {subsection}{\numberline {11.1.2}対戦および勝点}{142}{subsection.11.1.2}%
-\contentsline {subsubsection}{\numberline {11.1.2.1}参加人数6名以下の場合}{142}{subsubsection.11.1.2.1}%
-\contentsline {subsubsection}{\numberline {11.1.2.2}参加人数7名以上の場合}{142}{subsubsection.11.1.2.2}%
-\contentsline {chapter}{\numberline {第12章}付録C: ガイドライン}{143}{chapter.12}%
-\contentsline {section}{\numberline {12.1}BlackPoker二次創作ガイドライン}{143}{section.12.1}%
-\contentsline {subsection}{\numberline {12.1.1}はじめに}{143}{subsection.12.1.1}%
-\contentsline {subsection}{\numberline {12.1.2}二次創作の範囲}{143}{subsection.12.1.2}%
-\contentsline {subsection}{\numberline {12.1.3}創作の自由と制限}{144}{subsection.12.1.3}%
-\contentsline {subsection}{\numberline {12.1.4}クレジット表記について}{144}{subsection.12.1.4}%
-\contentsline {subsection}{\numberline {12.1.5}禁止事項}{144}{subsection.12.1.5}%
-\contentsline {subsection}{\numberline {12.1.6}商用利用について}{145}{subsection.12.1.6}%
-\contentsline {subsection}{\numberline {12.1.7}ガイドラインにないケースについて}{145}{subsection.12.1.7}%
-\contentsline {section}{\numberline {12.2}BlackPoker アクション・ルールガイドライン}{145}{section.12.2}%
-\contentsline {subsection}{\numberline {12.2.1}はじめに}{145}{subsection.12.2.1}%
-\contentsline {subsection}{\numberline {12.2.2}アクションを追加する際のルール}{146}{subsection.12.2.2}%
-\contentsline {subsubsection}{\numberline {12.2.2.1}アクションの対象は単対象 (必須)}{146}{subsubsection.12.2.2.1}%
-\contentsline {subsubsection}{\numberline {12.2.2.2}キーカード条件なしの通常\sphinxhyphen {}クイックアクションを作らない (必須)}{146}{subsubsection.12.2.2.2}%
-\contentsline {subsubsection}{\numberline {12.2.2.3}誘発アクションは即時 (推奨)}{146}{subsubsection.12.2.2.3}%
-\contentsline {subsubsection}{\numberline {12.2.2.4}エンドのリクエスト時に誘発するアクションは即時 (必須)}{146}{subsubsection.12.2.2.4}%
-\contentsline {subsubsection}{\numberline {12.2.2.5}先攻1ターン目に確実に勝利できる効果を作らない (必須)}{146}{subsubsection.12.2.2.5}%
-\contentsline {subsubsection}{\numberline {12.2.2.6}誘発\sphinxhyphen {}メインは同時に2つ以上誘発しないように制限 (必須)}{147}{subsubsection.12.2.2.6}%
-\contentsline {subsection}{\numberline {12.2.3}キャラクターを追加する際のルール}{147}{subsection.12.2.3}%
-\contentsline {subsubsection}{\numberline {12.2.3.1}場のキャラクターは一目でわかるように定義 (必須)}{147}{subsubsection.12.2.3.1}%
-\contentsline {section}{\numberline {12.3}BlackPoker 対戦進行上のショートカット指針}{147}{section.12.3}%
-\contentsline {subsection}{\numberline {12.3.1}目的}{147}{subsection.12.3.1}%
-\contentsline {subsection}{\numberline {12.3.2}本文ルールとの関係}{147}{subsection.12.3.2}%
-\contentsline {subsection}{\numberline {12.3.3}用語の定義}{147}{subsection.12.3.3}%
-\contentsline {subsection}{\numberline {12.3.4}ショートカットの原則}{148}{subsection.12.3.4}%
-\contentsline {subsubsection}{\numberline {12.3.4.1}原則1：反応がなければパスとみなす}{148}{subsubsection.12.3.4.1}%
-\contentsline {subsubsection}{\numberline {12.3.4.2}原則2：連続する手順をまとめて進行できる}{148}{subsubsection.12.3.4.2}%
-\contentsline {subsubsection}{\numberline {12.3.4.3}原則3：割り込みの権利は常に保障される}{148}{subsubsection.12.3.4.3}%
-\contentsline {subsubsection}{\numberline {12.3.4.4}原則4：認識のずれは巻き戻す}{148}{subsubsection.12.3.4.4}%
-\contentsline {subsection}{\numberline {12.3.5}運用上の注意}{148}{subsection.12.3.5}%
-\contentsline {subsection}{\numberline {12.3.6}標準ショートカット}{149}{subsection.12.3.6}%
-\contentsline {subsubsection}{\numberline {12.3.6.1}メインアクションの実行}{149}{subsubsection.12.3.6.1}%
-\contentsline {subsubsection}{\numberline {12.3.6.2}アタックの進行}{149}{subsubsection.12.3.6.2}%
-\contentsline {subsubsection}{\numberline {12.3.6.3}ターンの受け渡し(エンド\(\rightarrow \)チャージ\(\rightarrow \)ドロー)}{150}{subsubsection.12.3.6.3}%
-\contentsline {chapter}{\numberline {第13章}付録D: BlackPoker設計ノート}{153}{chapter.13}%
-\contentsline {section}{\numberline {13.1}BDR\sphinxhyphen {}1: カードと効果の分離(スクリプトベースの採用)}{153}{section.13.1}%
-\contentsline {subsection}{\numberline {13.1.1}状態}{153}{subsection.13.1.1}%
-\contentsline {subsection}{\numberline {13.1.2}背景}{153}{subsection.13.1.2}%
-\contentsline {subsection}{\numberline {13.1.3}判断}{154}{subsection.13.1.3}%
-\contentsline {subsection}{\numberline {13.1.4}理由}{154}{subsection.13.1.4}%
-\contentsline {subsection}{\numberline {13.1.5}影響}{154}{subsection.13.1.5}%
-\contentsline {section}{\numberline {13.2}BDR\sphinxhyphen {}2: フェイズ概念の廃止とコアフロー(ステージ)の採用}{154}{section.13.2}%
-\contentsline {subsection}{\numberline {13.2.1}状態}{154}{subsection.13.2.1}%
-\contentsline {subsection}{\numberline {13.2.2}背景}{154}{subsection.13.2.2}%
-\contentsline {subsection}{\numberline {13.2.3}判断}{154}{subsection.13.2.3}%
-\contentsline {subsection}{\numberline {13.2.4}理由}{154}{subsection.13.2.4}%
-\contentsline {subsection}{\numberline {13.2.5}影響}{155}{subsection.13.2.5}%
-\contentsline {section}{\numberline {13.3}BDR\sphinxhyphen {}3: ダメージのプレイヤー限定化とキャラクターへのダメージ廃止}{155}{section.13.3}%
-\contentsline {subsection}{\numberline {13.3.1}状態}{155}{subsection.13.3.1}%
-\contentsline {subsection}{\numberline {13.3.2}背景}{155}{subsection.13.3.2}%
-\contentsline {subsection}{\numberline {13.3.3}判断}{155}{subsection.13.3.3}%
-\contentsline {subsection}{\numberline {13.3.4}理由}{155}{subsection.13.3.4}%
-\contentsline {subsection}{\numberline {13.3.5}影響}{155}{subsection.13.3.5}%
-\contentsline {section}{\numberline {13.4}BDR\sphinxhyphen {}4: 「世代交代」ルールによるストーリー性とデッキ枚数差の緩和}{155}{section.13.4}%
-\contentsline {subsection}{\numberline {13.4.1}状態}{155}{subsection.13.4.1}%
-\contentsline {subsection}{\numberline {13.4.2}背景}{156}{subsection.13.4.2}%
-\contentsline {subsection}{\numberline {13.4.3}判断}{156}{subsection.13.4.3}%
-\contentsline {subsection}{\numberline {13.4.4}理由}{156}{subsection.13.4.4}%
-\contentsline {subsection}{\numberline {13.4.5}影響}{156}{subsection.13.4.5}%
-\contentsline {section}{\numberline {13.5}BDR\sphinxhyphen {}5: デッキ構築とシナリオ構築の分離、およびシナリオ構築の公式化}{156}{section.13.5}%
-\contentsline {subsection}{\numberline {13.5.1}状態}{156}{subsection.13.5.1}%
-\contentsline {subsection}{\numberline {13.5.2}背景}{156}{subsection.13.5.2}%
-\contentsline {subsection}{\numberline {13.5.3}判断}{157}{subsection.13.5.3}%
-\contentsline {subsection}{\numberline {13.5.4}理由}{157}{subsection.13.5.4}%
-\contentsline {subsection}{\numberline {13.5.5}影響}{157}{subsection.13.5.5}%
-\contentsline {subsection}{\numberline {13.5.6}本文ルールとの関係}{157}{subsection.13.5.6}%
-\contentsline {section}{\numberline {13.6}BDR\sphinxhyphen {}6: エンドのリクエスト時に誘発するアクションの即時化}{157}{section.13.6}%
-\contentsline {subsection}{\numberline {13.6.1}状態}{157}{subsection.13.6.1}%
-\contentsline {subsection}{\numberline {13.6.2}背景}{158}{subsection.13.6.2}%
-\contentsline {subsection}{\numberline {13.6.3}判断}{158}{subsection.13.6.3}%
-\contentsline {subsection}{\numberline {13.6.4}理由}{158}{subsection.13.6.4}%
-\contentsline {subsection}{\numberline {13.6.5}影響}{158}{subsection.13.6.5}%
-\contentsline {subsection}{\numberline {13.6.6}本文ルールとの関係}{158}{subsection.13.6.6}%
-\contentsline {section}{\numberline {13.7}BDR\sphinxhyphen {}7: 救済でライフに戻すカードの並べ方}{158}{section.13.7}%
-\contentsline {subsection}{\numberline {13.7.1}状態}{158}{subsection.13.7.1}%
-\contentsline {subsection}{\numberline {13.7.2}背景}{158}{subsection.13.7.2}%
-\contentsline {subsection}{\numberline {13.7.3}判断}{159}{subsection.13.7.3}%
-\contentsline {subsection}{\numberline {13.7.4}理由}{159}{subsection.13.7.4}%
-\contentsline {subsection}{\numberline {13.7.5}影響}{159}{subsection.13.7.5}%
-\contentsline {chapter}{変更履歴}{161}{chapter*.305}%
-\contentsline {section}{第9.2版 変更履歴}{161}{section*.306}%
-\contentsline {subsection}{第9.2版}{161}{subsection*.307}%
-\contentsline {subsubsection}{空ステージでのパス禁止}{161}{subsubsection*.308}%
-\contentsline {subsubsection}{即時アクション後の応答機会}{161}{subsubsection*.309}%
-\contentsline {subsubsection}{ステージの1件解決ごとに応答を確認}{161}{subsubsection*.310}%
-\contentsline {subsubsection}{フォーカスの新設と進行管理の整理}{162}{subsubsection*.311}%
-\contentsline {subsubsection}{処理番号と説明文の整理}{162}{subsubsection*.312}%
-\contentsline {subsubsection}{救済の判定基準}{162}{subsubsection*.313}%
-\contentsline {subsubsection}{エンドのリクエスト時の誘発アクションを即時に統一}{163}{subsubsection*.314}%
-\contentsline {subsubsection}{救済でライフに戻すカードの並べ方}{163}{subsubsection*.315}%
-\contentsline {subsubsection}{死の槍でライフに戻すカードの順番}{163}{subsubsection*.316}%
-\contentsline {subsubsection}{B・JのAの点数の数え直し}{163}{subsubsection*.317}%
-\contentsline {subsubsection}{ブロックのコントローラーを非ターンプレイヤーに変更}{163}{subsubsection*.318}%
-\contentsline {subsubsection}{未割当の切札を追加}{163}{subsubsection*.319}%
-\contentsline {subsubsection}{援軍で見るカードの公開範囲}{164}{subsubsection*.320}%
-\contentsline {subsubsection}{追撃のアタックと「1ターンに1回まで」}{164}{subsubsection*.321}%
-\contentsline {subsubsection}{リクエストを無効にする処理の共通化}{164}{subsubsection*.322}%
-\contentsline {subsubsection}{対象が不正な場合の「不発」}{164}{subsubsection*.323}%
-\contentsline {subsubsection}{エンドで墓地に移すフォグのカード}{164}{subsubsection*.324}%
-\contentsline {subsubsection}{スクリプトの読み方}{164}{subsubsection*.325}%
-\contentsline {subsubsection}{リセットの順番}{165}{subsubsection*.326}%
-\contentsline {subsubsection}{プリセットの防壁の向き}{165}{subsubsection*.327}%
-\contentsline {subsubsection}{一覧 PDF の見やすさ}{165}{subsubsection*.328}%
-\contentsline {subsubsection}{周年大会記録の更新}{165}{subsubsection*.329}%
-\contentsline {subsubsection}{表記の統一}{165}{subsubsection*.330}%
-\contentsline {section}{第9.1版 変更履歴}{165}{section*.331}%
-\contentsline {subsection}{第9.1版}{165}{subsection*.332}%
-\contentsline {subsubsection}{第9.1版アップデートの要点}{165}{subsubsection*.333}%
-\contentsline {subsubsection}{文書構成の変更}{166}{subsubsection*.334}%
-\contentsline {paragraph}{対戦レギュレーション章の増補}{166}{paragraph*.335}%
-\contentsline {paragraph}{フレーム章の増補}{166}{paragraph*.336}%
-\contentsline {paragraph}{コアルール章の整理}{166}{paragraph*.337}%
-\contentsline {paragraph}{付録Dの追加}{166}{paragraph*.338}%
-\contentsline {subsubsection}{対戦レギュレーション・構築概念の変更}{167}{subsubsection*.339}%
-\contentsline {paragraph}{デッキ構築の定義追加}{167}{paragraph*.340}%
-\contentsline {paragraph}{シナリオ構築の定義追加}{167}{paragraph*.341}%
-\contentsline {paragraph}{対戦準備の流れの整理}{167}{paragraph*.342}%
-\contentsline {paragraph}{シナリオ手札の定義追加}{167}{paragraph*.343}%
-\contentsline {subsubsection}{用語の変更}{168}{subsubsection*.344}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {ストラテジー}} から \sphinxstyleliteralintitle {\sphinxupquote {シナリオ手札}} への改名}{168}{paragraph*.345}%
-\contentsline {subsubsection}{フレームの変更}{168}{subsubsection*.346}%
-\contentsline {paragraph}{フレーム対応表の変更}{168}{paragraph*.347}%
-\contentsline {paragraph}{ドラフトフレームの追加}{168}{paragraph*.348}%
-\contentsline {paragraph}{ストラテジーフレームの表記変更}{169}{paragraph*.349}%
-\contentsline {paragraph}{エクストラフレームの表記変更}{169}{paragraph*.350}%
-\contentsline {paragraph}{フレームアクション・コンポーネント対応表の変更}{169}{paragraph*.351}%
-\contentsline {subsubsection}{共通ルールの変更}{169}{subsubsection*.352}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {エンドアクション}} の \sphinxstyleliteralintitle {\sphinxupquote {フォグ}} 処理修正}{169}{paragraph*.353}%
-\contentsline {subsubsection}{コアルールの変更}{169}{subsubsection*.354}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {能力の適用順}} の配置変更}{169}{paragraph*.355}%
-\contentsline {subsubsection}{設計ノートの追加}{170}{subsubsection*.356}%
-\contentsline {paragraph}{BDRの追加}{170}{paragraph*.357}%
-\contentsline {subsubsection}{プレイヤー向け確認チェックリスト}{170}{subsubsection*.358}%
-\contentsline {subsection}{第9.1.1版}{170}{subsection*.359}%
-\contentsline {subsubsection}{第9.1.1版アップデートの要点}{170}{subsubsection*.360}%
-\contentsline {subsubsection}{共通ルールの変更}{171}{subsubsection*.361}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {墓地の一番上のカードの扱い}} の追加}{171}{paragraph*.362}%
-\contentsline {subsubsection}{対戦レギュレーションの変更}{171}{subsubsection*.363}%
-\contentsline {paragraph}{推奨レギュレーションへの位置づけ変更とマトリクスの整理}{171}{paragraph*.364}%
-\contentsline {paragraph}{推奨レギュレーションの進み方の追加}{171}{paragraph*.365}%
-\contentsline {subsubsection}{切札アクションの変更}{171}{subsubsection*.366}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {革命ドロー}} の誘発条件の明確化}{171}{paragraph*.367}%
-\contentsline {subsubsection}{エクストラアクションの変更}{172}{subsubsection*.368}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {転生召喚}} の即時・クイック化}{172}{paragraph*.369}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {追撃}} の即時化}{172}{paragraph*.370}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {粉砕}} の即時・クイック化}{172}{paragraph*.371}%
-\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {虚脱}} の即時化}{172}{paragraph*.372}%
-\contentsline {subsubsection}{付録の変更}{173}{subsubsection*.373}%
-\contentsline {paragraph}{周年大会記録の更新}{173}{paragraph*.374}%
-\contentsline {subsubsection}{表記揺れの修正}{173}{subsubsection*.375}%
-\contentsline {paragraph}{全角括弧および比較演算子の半角統一}{173}{paragraph*.376}%
-\contentsline {subsubsection}{プレイヤー向け確認チェックリスト}{173}{subsubsection*.377}%
-\contentsline {section}{第9.0版 変更履歴}{174}{section*.378}%
-\contentsline {subsection}{文書構成の変更}{174}{subsection*.379}%
-\contentsline {subsection}{対戦レギュレーション・入門導線の変更}{175}{subsection*.380}%
-\contentsline {subsection}{フレーム定義の変更}{175}{subsection*.381}%
-\contentsline {subsubsection}{エントリー}{175}{subsubsection*.382}%
-\contentsline {subsection}{共通ルールの変更}{175}{subsection*.383}%
-\contentsline {subsubsection}{プリセット配置}{175}{subsubsection*.384}%
-\contentsline {subsubsection}{ドロー}{176}{subsubsection*.385}%
-\contentsline {subsubsection}{攻撃・防御ラベル}{176}{subsubsection*.386}%
-\contentsline {subsubsection}{パス}{176}{subsubsection*.387}%
-\contentsline {subsubsection}{FAQで明文化された点}{176}{subsubsection*.388}%
-\contentsline {subsection}{アクションリスト・用語体系の変更}{176}{subsection*.389}%
-\contentsline {subsubsection}{@ 記法の追加}{176}{subsubsection*.390}%
-\contentsline {subsubsection}{魔法分類の再編}{176}{subsubsection*.391}%
-\contentsline {subsection}{レアカード操作・切札操作の変更}{177}{subsection*.392}%
-\contentsline {subsubsection}{罠カウンター}{177}{subsubsection*.393}%
-\contentsline {subsection}{エクストラ全体の傾向}{177}{subsection*.394}%
-\contentsline {subsection}{スペード系の変更}{178}{subsection*.395}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} 2 スラッシュ}}}{178}{subsubsection*.396}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} 4 威圧}}}{178}{subsubsection*.397}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} 5 蘇生}}}{178}{subsubsection*.398}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} J リアニメーター}}}{178}{subsubsection*.399}%
-\contentsline {subsection}{ハート系の変更}{178}{subsection*.400}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 3 激励}} \(\rightarrow \) \sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 3 誘惑}}}{178}{subsubsection*.401}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 5 追撃}}}{178}{subsubsection*.402}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 8 救済}}}{179}{subsubsection*.403}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} J チャリオット}} \(\rightarrow \) \sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} J 破砕士}}}{179}{subsubsection*.404}%
-\contentsline {subsection}{ダイヤ系の変更}{179}{subsection*.405}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} A 防壁追加}}}{179}{subsubsection*.406}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 3 交渉}}}{179}{subsubsection*.407}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 4 相殺}}}{179}{subsubsection*.408}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 5 喪失}}}{180}{subsubsection*.409}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 8 修繕}}}{180}{subsubsection*.410}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} J 策士}}}{180}{subsubsection*.411}%
-\contentsline {subsection}{クラブ系の変更}{180}{subsection*.412}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 4 スイッチ}}}{180}{subsubsection*.413}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 7 手札補充}}}{180}{subsubsection*.414}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 8 リセット}}}{181}{subsubsection*.415}%
-\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 9 要塞}}}{181}{subsubsection*.416}%
-\contentsline {subsection}{プレイヤー向け確認チェックリスト}{181}{subsection*.417}%
-\contentsline {chapter}{あとがき}{183}{chapter*.418}%
-\contentsline {section}{第9版アップデートの要点}{183}{section*.419}%
-\contentsline {section}{ロゴと名前の由来}{184}{section*.420}%
-\contentsline {section}{さらなる楽しみ方}{184}{section*.421}%
-\contentsline {section}{最後に}{184}{section*.422}%
-\contentsline {chapter}{索引}{185}{chapter*.423}%
+\contentsline {section}{\numberline {9.5}まとめ}{136}{section.9.5}%
+\contentsline {chapter}{\numberline {第10章}付録A: PDF版ルール・リスト}{137}{chapter.10}%
+\contentsline {section}{\numberline {10.1}PDF版ルール}{137}{section.10.1}%
+\contentsline {section}{\numberline {10.2}アクションリスト}{137}{section.10.2}%
+\contentsline {subsection}{\numberline {10.2.1}ライト}{137}{subsection.10.2.1}%
+\contentsline {subsection}{\numberline {10.2.2}マスター}{137}{subsection.10.2.2}%
+\contentsline {subsection}{\numberline {10.2.3}マスター+エクストラ}{138}{subsection.10.2.3}%
+\contentsline {section}{\numberline {10.3}エクストラリスト}{138}{section.10.3}%
+\contentsline {chapter}{\numberline {第11章}付録B: 周年大会記録}{139}{chapter.11}%
+\contentsline {section}{\numberline {11.1}13周年記念交流会 大会ルール}{139}{section.11.1}%
+\contentsline {subsection}{\numberline {11.1.1}対戦レギュレーション}{139}{subsection.11.1.1}%
+\contentsline {subsubsection}{\numberline {11.1.1.1}レギュレーションの決定}{140}{subsubsection.11.1.1.1}%
+\contentsline {subsection}{\numberline {11.1.2}対戦および勝点}{140}{subsection.11.1.2}%
+\contentsline {subsubsection}{\numberline {11.1.2.1}参加人数6名以下の場合}{140}{subsubsection.11.1.2.1}%
+\contentsline {subsubsection}{\numberline {11.1.2.2}参加人数7名以上の場合}{140}{subsubsection.11.1.2.2}%
+\contentsline {chapter}{\numberline {第12章}付録C: ガイドライン}{141}{chapter.12}%
+\contentsline {section}{\numberline {12.1}BlackPoker二次創作ガイドライン}{141}{section.12.1}%
+\contentsline {subsection}{\numberline {12.1.1}はじめに}{141}{subsection.12.1.1}%
+\contentsline {subsection}{\numberline {12.1.2}二次創作の範囲}{141}{subsection.12.1.2}%
+\contentsline {subsection}{\numberline {12.1.3}創作の自由と制限}{142}{subsection.12.1.3}%
+\contentsline {subsection}{\numberline {12.1.4}クレジット表記について}{142}{subsection.12.1.4}%
+\contentsline {subsection}{\numberline {12.1.5}禁止事項}{142}{subsection.12.1.5}%
+\contentsline {subsection}{\numberline {12.1.6}商用利用について}{143}{subsection.12.1.6}%
+\contentsline {subsection}{\numberline {12.1.7}ガイドラインにないケースについて}{143}{subsection.12.1.7}%
+\contentsline {section}{\numberline {12.2}BlackPoker アクション・ルールガイドライン}{143}{section.12.2}%
+\contentsline {subsection}{\numberline {12.2.1}はじめに}{143}{subsection.12.2.1}%
+\contentsline {subsection}{\numberline {12.2.2}アクションを追加する際のルール}{144}{subsection.12.2.2}%
+\contentsline {subsubsection}{\numberline {12.2.2.1}アクションの対象は単対象 (必須)}{144}{subsubsection.12.2.2.1}%
+\contentsline {subsubsection}{\numberline {12.2.2.2}キーカード条件なしの通常\sphinxhyphen {}クイックアクションを作らない (必須)}{144}{subsubsection.12.2.2.2}%
+\contentsline {subsubsection}{\numberline {12.2.2.3}誘発アクションは即時 (推奨)}{144}{subsubsection.12.2.2.3}%
+\contentsline {subsubsection}{\numberline {12.2.2.4}エンドのリクエスト時に誘発するアクションは即時 (必須)}{144}{subsubsection.12.2.2.4}%
+\contentsline {subsubsection}{\numberline {12.2.2.5}先攻1ターン目に確実に勝利できる効果を作らない (必須)}{144}{subsubsection.12.2.2.5}%
+\contentsline {subsubsection}{\numberline {12.2.2.6}誘発\sphinxhyphen {}メインは同時に2つ以上誘発しないように制限 (必須)}{145}{subsubsection.12.2.2.6}%
+\contentsline {subsection}{\numberline {12.2.3}キャラクターを追加する際のルール}{145}{subsection.12.2.3}%
+\contentsline {subsubsection}{\numberline {12.2.3.1}場のキャラクターは一目でわかるように定義 (必須)}{145}{subsubsection.12.2.3.1}%
+\contentsline {section}{\numberline {12.3}BlackPoker 対戦進行上のショートカット指針}{145}{section.12.3}%
+\contentsline {subsection}{\numberline {12.3.1}目的}{145}{subsection.12.3.1}%
+\contentsline {subsection}{\numberline {12.3.2}本文ルールとの関係}{145}{subsection.12.3.2}%
+\contentsline {subsection}{\numberline {12.3.3}用語の定義}{145}{subsection.12.3.3}%
+\contentsline {subsection}{\numberline {12.3.4}ショートカットの原則}{146}{subsection.12.3.4}%
+\contentsline {subsubsection}{\numberline {12.3.4.1}原則1：反応がなければパスとみなす}{146}{subsubsection.12.3.4.1}%
+\contentsline {subsubsection}{\numberline {12.3.4.2}原則2：連続する手順をまとめて進行できる}{146}{subsubsection.12.3.4.2}%
+\contentsline {subsubsection}{\numberline {12.3.4.3}原則3：割り込みの権利は常に保障される}{146}{subsubsection.12.3.4.3}%
+\contentsline {subsubsection}{\numberline {12.3.4.4}原則4：認識のずれは巻き戻す}{146}{subsubsection.12.3.4.4}%
+\contentsline {subsection}{\numberline {12.3.5}運用上の注意}{146}{subsection.12.3.5}%
+\contentsline {subsection}{\numberline {12.3.6}標準ショートカット}{147}{subsection.12.3.6}%
+\contentsline {subsubsection}{\numberline {12.3.6.1}メインアクションの実行}{147}{subsubsection.12.3.6.1}%
+\contentsline {subsubsection}{\numberline {12.3.6.2}アタックの進行}{147}{subsubsection.12.3.6.2}%
+\contentsline {subsubsection}{\numberline {12.3.6.3}ターンの受け渡し(エンド\(\rightarrow \)チャージ\(\rightarrow \)ドロー)}{148}{subsubsection.12.3.6.3}%
+\contentsline {chapter}{\numberline {第13章}付録D: BlackPoker設計ノート}{151}{chapter.13}%
+\contentsline {section}{\numberline {13.1}BDR\sphinxhyphen {}1: カードと効果の分離(スクリプトベースの採用)}{151}{section.13.1}%
+\contentsline {subsection}{\numberline {13.1.1}状態}{151}{subsection.13.1.1}%
+\contentsline {subsection}{\numberline {13.1.2}背景}{151}{subsection.13.1.2}%
+\contentsline {subsection}{\numberline {13.1.3}判断}{152}{subsection.13.1.3}%
+\contentsline {subsection}{\numberline {13.1.4}理由}{152}{subsection.13.1.4}%
+\contentsline {subsection}{\numberline {13.1.5}影響}{152}{subsection.13.1.5}%
+\contentsline {section}{\numberline {13.2}BDR\sphinxhyphen {}2: フェイズ概念の廃止とコアフロー(ステージ)の採用}{152}{section.13.2}%
+\contentsline {subsection}{\numberline {13.2.1}状態}{152}{subsection.13.2.1}%
+\contentsline {subsection}{\numberline {13.2.2}背景}{152}{subsection.13.2.2}%
+\contentsline {subsection}{\numberline {13.2.3}判断}{152}{subsection.13.2.3}%
+\contentsline {subsection}{\numberline {13.2.4}理由}{152}{subsection.13.2.4}%
+\contentsline {subsection}{\numberline {13.2.5}影響}{153}{subsection.13.2.5}%
+\contentsline {section}{\numberline {13.3}BDR\sphinxhyphen {}3: ダメージのプレイヤー限定化とキャラクターへのダメージ廃止}{153}{section.13.3}%
+\contentsline {subsection}{\numberline {13.3.1}状態}{153}{subsection.13.3.1}%
+\contentsline {subsection}{\numberline {13.3.2}背景}{153}{subsection.13.3.2}%
+\contentsline {subsection}{\numberline {13.3.3}判断}{153}{subsection.13.3.3}%
+\contentsline {subsection}{\numberline {13.3.4}理由}{153}{subsection.13.3.4}%
+\contentsline {subsection}{\numberline {13.3.5}影響}{153}{subsection.13.3.5}%
+\contentsline {section}{\numberline {13.4}BDR\sphinxhyphen {}4: 「世代交代」ルールによるストーリー性とデッキ枚数差の緩和}{153}{section.13.4}%
+\contentsline {subsection}{\numberline {13.4.1}状態}{153}{subsection.13.4.1}%
+\contentsline {subsection}{\numberline {13.4.2}背景}{154}{subsection.13.4.2}%
+\contentsline {subsection}{\numberline {13.4.3}判断}{154}{subsection.13.4.3}%
+\contentsline {subsection}{\numberline {13.4.4}理由}{154}{subsection.13.4.4}%
+\contentsline {subsection}{\numberline {13.4.5}影響}{154}{subsection.13.4.5}%
+\contentsline {section}{\numberline {13.5}BDR\sphinxhyphen {}5: デッキ構築とシナリオ構築の分離、およびシナリオ構築の公式化}{154}{section.13.5}%
+\contentsline {subsection}{\numberline {13.5.1}状態}{154}{subsection.13.5.1}%
+\contentsline {subsection}{\numberline {13.5.2}背景}{154}{subsection.13.5.2}%
+\contentsline {subsection}{\numberline {13.5.3}判断}{155}{subsection.13.5.3}%
+\contentsline {subsection}{\numberline {13.5.4}理由}{155}{subsection.13.5.4}%
+\contentsline {subsection}{\numberline {13.5.5}影響}{155}{subsection.13.5.5}%
+\contentsline {subsection}{\numberline {13.5.6}本文ルールとの関係}{155}{subsection.13.5.6}%
+\contentsline {section}{\numberline {13.6}BDR\sphinxhyphen {}6: エンドのリクエスト時に誘発するアクションの即時化}{155}{section.13.6}%
+\contentsline {subsection}{\numberline {13.6.1}状態}{155}{subsection.13.6.1}%
+\contentsline {subsection}{\numberline {13.6.2}背景}{156}{subsection.13.6.2}%
+\contentsline {subsection}{\numberline {13.6.3}判断}{156}{subsection.13.6.3}%
+\contentsline {subsection}{\numberline {13.6.4}理由}{156}{subsection.13.6.4}%
+\contentsline {subsection}{\numberline {13.6.5}影響}{156}{subsection.13.6.5}%
+\contentsline {subsection}{\numberline {13.6.6}本文ルールとの関係}{156}{subsection.13.6.6}%
+\contentsline {section}{\numberline {13.7}BDR\sphinxhyphen {}7: 救済でライフに戻すカードの並べ方}{156}{section.13.7}%
+\contentsline {subsection}{\numberline {13.7.1}状態}{156}{subsection.13.7.1}%
+\contentsline {subsection}{\numberline {13.7.2}背景}{156}{subsection.13.7.2}%
+\contentsline {subsection}{\numberline {13.7.3}判断}{157}{subsection.13.7.3}%
+\contentsline {subsection}{\numberline {13.7.4}理由}{157}{subsection.13.7.4}%
+\contentsline {subsection}{\numberline {13.7.5}影響}{157}{subsection.13.7.5}%
+\contentsline {chapter}{変更履歴}{159}{chapter*.305}%
+\contentsline {section}{第9.2版 変更履歴}{159}{section*.306}%
+\contentsline {subsection}{第9.2版}{159}{subsection*.307}%
+\contentsline {subsubsection}{空ステージでのパス禁止}{159}{subsubsection*.308}%
+\contentsline {subsubsection}{即時アクション後の応答機会}{159}{subsubsection*.309}%
+\contentsline {subsubsection}{ステージの1件解決ごとに応答を確認}{159}{subsubsection*.310}%
+\contentsline {subsubsection}{フォーカスの新設と進行管理の整理}{160}{subsubsection*.311}%
+\contentsline {subsubsection}{処理番号と説明文の整理}{160}{subsubsection*.312}%
+\contentsline {subsubsection}{救済の判定基準}{160}{subsubsection*.313}%
+\contentsline {subsubsection}{エンドのリクエスト時の誘発アクションを即時に統一}{161}{subsubsection*.314}%
+\contentsline {subsubsection}{救済でライフに戻すカードの並べ方}{161}{subsubsection*.315}%
+\contentsline {subsubsection}{死の槍でライフに戻すカードの順番}{161}{subsubsection*.316}%
+\contentsline {subsubsection}{B・JのAの点数の数え直し}{161}{subsubsection*.317}%
+\contentsline {subsubsection}{ブロックのコントローラーを非ターンプレイヤーに変更}{161}{subsubsection*.318}%
+\contentsline {subsubsection}{未割当の切札を追加}{161}{subsubsection*.319}%
+\contentsline {subsubsection}{援軍で見るカードの公開範囲}{162}{subsubsection*.320}%
+\contentsline {subsubsection}{追撃のアタックと「1ターンに1回まで」}{162}{subsubsection*.321}%
+\contentsline {subsubsection}{リクエストを無効にする処理の共通化}{162}{subsubsection*.322}%
+\contentsline {subsubsection}{対象が不正な場合の「不発」}{162}{subsubsection*.323}%
+\contentsline {subsubsection}{エンドで墓地に移すフォグのカード}{162}{subsubsection*.324}%
+\contentsline {subsubsection}{スクリプトの読み方}{162}{subsubsection*.325}%
+\contentsline {subsubsection}{リセットの順番}{163}{subsubsection*.326}%
+\contentsline {subsubsection}{「魔術」タイプの追加}{163}{subsubsection*.327}%
+\contentsline {subsubsection}{プリセットの防壁の向き}{163}{subsubsection*.328}%
+\contentsline {subsubsection}{一覧 PDF の見やすさ}{163}{subsubsection*.329}%
+\contentsline {subsubsection}{周年大会記録の更新}{163}{subsubsection*.330}%
+\contentsline {subsubsection}{表記の統一}{163}{subsubsection*.331}%
+\contentsline {section}{第9.1版 変更履歴}{163}{section*.332}%
+\contentsline {subsection}{第9.1版}{163}{subsection*.333}%
+\contentsline {subsubsection}{第9.1版アップデートの要点}{163}{subsubsection*.334}%
+\contentsline {subsubsection}{文書構成の変更}{164}{subsubsection*.335}%
+\contentsline {paragraph}{対戦レギュレーション章の増補}{164}{paragraph*.336}%
+\contentsline {paragraph}{フレーム章の増補}{164}{paragraph*.337}%
+\contentsline {paragraph}{コアルール章の整理}{164}{paragraph*.338}%
+\contentsline {paragraph}{付録Dの追加}{164}{paragraph*.339}%
+\contentsline {subsubsection}{対戦レギュレーション・構築概念の変更}{165}{subsubsection*.340}%
+\contentsline {paragraph}{デッキ構築の定義追加}{165}{paragraph*.341}%
+\contentsline {paragraph}{シナリオ構築の定義追加}{165}{paragraph*.342}%
+\contentsline {paragraph}{対戦準備の流れの整理}{165}{paragraph*.343}%
+\contentsline {paragraph}{シナリオ手札の定義追加}{165}{paragraph*.344}%
+\contentsline {subsubsection}{用語の変更}{166}{subsubsection*.345}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {ストラテジー}} から \sphinxstyleliteralintitle {\sphinxupquote {シナリオ手札}} への改名}{166}{paragraph*.346}%
+\contentsline {subsubsection}{フレームの変更}{166}{subsubsection*.347}%
+\contentsline {paragraph}{フレーム対応表の変更}{166}{paragraph*.348}%
+\contentsline {paragraph}{ドラフトフレームの追加}{166}{paragraph*.349}%
+\contentsline {paragraph}{ストラテジーフレームの表記変更}{167}{paragraph*.350}%
+\contentsline {paragraph}{エクストラフレームの表記変更}{167}{paragraph*.351}%
+\contentsline {paragraph}{フレームアクション・コンポーネント対応表の変更}{167}{paragraph*.352}%
+\contentsline {subsubsection}{共通ルールの変更}{167}{subsubsection*.353}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {エンドアクション}} の \sphinxstyleliteralintitle {\sphinxupquote {フォグ}} 処理修正}{167}{paragraph*.354}%
+\contentsline {subsubsection}{コアルールの変更}{167}{subsubsection*.355}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {能力の適用順}} の配置変更}{167}{paragraph*.356}%
+\contentsline {subsubsection}{設計ノートの追加}{168}{subsubsection*.357}%
+\contentsline {paragraph}{BDRの追加}{168}{paragraph*.358}%
+\contentsline {subsubsection}{プレイヤー向け確認チェックリスト}{168}{subsubsection*.359}%
+\contentsline {subsection}{第9.1.1版}{168}{subsection*.360}%
+\contentsline {subsubsection}{第9.1.1版アップデートの要点}{168}{subsubsection*.361}%
+\contentsline {subsubsection}{共通ルールの変更}{169}{subsubsection*.362}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {墓地の一番上のカードの扱い}} の追加}{169}{paragraph*.363}%
+\contentsline {subsubsection}{対戦レギュレーションの変更}{169}{subsubsection*.364}%
+\contentsline {paragraph}{推奨レギュレーションへの位置づけ変更とマトリクスの整理}{169}{paragraph*.365}%
+\contentsline {paragraph}{推奨レギュレーションの進み方の追加}{169}{paragraph*.366}%
+\contentsline {subsubsection}{切札アクションの変更}{169}{subsubsection*.367}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {革命ドロー}} の誘発条件の明確化}{169}{paragraph*.368}%
+\contentsline {subsubsection}{エクストラアクションの変更}{170}{subsubsection*.369}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {転生召喚}} の即時・クイック化}{170}{paragraph*.370}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {追撃}} の即時化}{170}{paragraph*.371}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {粉砕}} の即時・クイック化}{170}{paragraph*.372}%
+\contentsline {paragraph}{\sphinxstyleliteralintitle {\sphinxupquote {虚脱}} の即時化}{170}{paragraph*.373}%
+\contentsline {subsubsection}{付録の変更}{171}{subsubsection*.374}%
+\contentsline {paragraph}{周年大会記録の更新}{171}{paragraph*.375}%
+\contentsline {subsubsection}{表記揺れの修正}{171}{subsubsection*.376}%
+\contentsline {paragraph}{全角括弧および比較演算子の半角統一}{171}{paragraph*.377}%
+\contentsline {subsubsection}{プレイヤー向け確認チェックリスト}{171}{subsubsection*.378}%
+\contentsline {section}{第9.0版 変更履歴}{172}{section*.379}%
+\contentsline {subsection}{文書構成の変更}{172}{subsection*.380}%
+\contentsline {subsection}{対戦レギュレーション・入門導線の変更}{173}{subsection*.381}%
+\contentsline {subsection}{フレーム定義の変更}{173}{subsection*.382}%
+\contentsline {subsubsection}{エントリー}{173}{subsubsection*.383}%
+\contentsline {subsection}{共通ルールの変更}{173}{subsection*.384}%
+\contentsline {subsubsection}{プリセット配置}{173}{subsubsection*.385}%
+\contentsline {subsubsection}{ドロー}{174}{subsubsection*.386}%
+\contentsline {subsubsection}{攻撃・防御ラベル}{174}{subsubsection*.387}%
+\contentsline {subsubsection}{パス}{174}{subsubsection*.388}%
+\contentsline {subsubsection}{FAQで明文化された点}{174}{subsubsection*.389}%
+\contentsline {subsection}{アクションリスト・用語体系の変更}{174}{subsection*.390}%
+\contentsline {subsubsection}{@ 記法の追加}{174}{subsubsection*.391}%
+\contentsline {subsubsection}{魔法分類の再編}{174}{subsubsection*.392}%
+\contentsline {subsection}{レアカード操作・切札操作の変更}{175}{subsection*.393}%
+\contentsline {subsubsection}{罠カウンター}{175}{subsubsection*.394}%
+\contentsline {subsection}{エクストラ全体の傾向}{175}{subsection*.395}%
+\contentsline {subsection}{スペード系の変更}{176}{subsection*.396}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} 2 スラッシュ}}}{176}{subsubsection*.397}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} 4 威圧}}}{176}{subsubsection*.398}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} 5 蘇生}}}{176}{subsubsection*.399}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\spadesym {} J リアニメーター}}}{176}{subsubsection*.400}%
+\contentsline {subsection}{ハート系の変更}{176}{subsection*.401}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 3 激励}} \(\rightarrow \) \sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 3 誘惑}}}{176}{subsubsection*.402}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 5 追撃}}}{176}{subsubsection*.403}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} 8 救済}}}{177}{subsubsection*.404}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} J チャリオット}} \(\rightarrow \) \sphinxstyleliteralintitle {\sphinxupquote {\heartsym {} J 破砕士}}}{177}{subsubsection*.405}%
+\contentsline {subsection}{ダイヤ系の変更}{177}{subsection*.406}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} A 防壁追加}}}{177}{subsubsection*.407}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 3 交渉}}}{177}{subsubsection*.408}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 4 相殺}}}{177}{subsubsection*.409}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 5 喪失}}}{178}{subsubsection*.410}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} 8 修繕}}}{178}{subsubsection*.411}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\diamondsym {} J 策士}}}{178}{subsubsection*.412}%
+\contentsline {subsection}{クラブ系の変更}{178}{subsection*.413}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 4 スイッチ}}}{178}{subsubsection*.414}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 7 手札補充}}}{178}{subsubsection*.415}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 8 リセット}}}{179}{subsubsection*.416}%
+\contentsline {subsubsection}{\sphinxstyleliteralintitle {\sphinxupquote {\clobsym {} 9 要塞}}}{179}{subsubsection*.417}%
+\contentsline {subsection}{プレイヤー向け確認チェックリスト}{179}{subsection*.418}%
+\contentsline {chapter}{あとがき}{181}{chapter*.419}%
+\contentsline {section}{第9版アップデートの要点}{181}{section*.420}%
+\contentsline {section}{ロゴと名前の由来}{182}{section*.421}%
+\contentsline {section}{さらなる楽しみ方}{182}{section*.422}%
+\contentsline {section}{最後に}{182}{section*.423}%
+\contentsline {chapter}{索引}{183}{chapter*.424}%
