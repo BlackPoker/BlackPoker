@@ -1,0 +1,48 @@
+---
+import { cases } from "../lib/catalog";
+/** ターンが渡るときに、3つの札が動く順番。値は、教材「ターンを受け渡す」の手順から取る。 */
+const steps = cases.find((c) => c.id === "turn")!.steps;
+const order = ([
+  [["全員が", "パス"], "全員パス、エンドを解決する"],
+  [["エンドの", "効果"], "エンドを解決し、札を裏返す"],
+  [["誘発の", "処理"], "チャージをすぐに解決する"],
+  [["札を", "合わせる"], "ドローをステージに置く"],
+] as const).map(([[head, tail], heading]) => ({ head, tail, step: steps.find((s) => s.heading === heading)! }));
+const pieces = [["ターン", "turn"], ["チャンス", "chance"], ["フォーカス", "focus"]] as const;
+---
+
+<div class="turn-order">
+  <table>
+    <caption>エンドに割り込みがないときの、札の動き<span>色を付けた所が、動いた札です。</span></caption>
+    <thead><tr><td></td>{pieces.map(([name]) => <th scope="col">{name}</th>)}</tr></thead>
+    <tbody>
+      {order.map(({ head, tail, step }, i) => <tr>
+        <th scope="row">{i > 0 && <small>{i}</small>}{head}<wbr />{tail}</th>
+        {pieces.map(([, key]) => <td data-who={step[key]} data-moved={(i > 0 && step[key] !== order[i - 1].step[key]) || undefined}>{step[key] === "ルールシステム" ? <>ルール<wbr />システム</> : <b>{step[key]}</b>}</td>)}
+      </tr>)}
+    </tbody>
+  </table>
+  <ol>
+    <li>エンドの効果で、<strong>ターンだけが先に</strong>Bへ移ります。</li>
+    <li>誘発したチャージを解決し、ドローをステージに置きます。この間、チャンスとフォーカスは動きません。</li>
+    <li>チャンスとフォーカスを、<strong>今のターンプレイヤー</strong>に合わせます。1で、ターンはBに替わっているので、2つともBになります。</li>
+  </ol>
+  <p>エンドに割り込みがあったときは、3より前から、フォーカスがBのこともあります。3で、2つともBに合わせるのは同じです。</p>
+</div>
+
+<style>
+  .turn-order { max-width: 34rem; margin: .8rem 0; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; background: #fff; text-align: center; }
+  caption { padding-bottom: .4rem; font-weight: bold; text-align: left; }
+  caption span { display: block; font-size: .85rem; font-weight: normal; }
+  th, td { padding: .35rem .15rem; border: 1px solid #bdc6bb; font-size: .82rem; line-height: 1.35; word-break: keep-all; }
+  th { background: #eef1ec; font-weight: bold; }
+  small { margin-right: .3em; font-size: .95rem; }
+  b { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; color: #fff; font-size: .95rem; }
+  [data-who="A"] b { background: #1c6b48; }
+  [data-who="B"] b { background: #46438c; }
+  /* 前の行から動いた所。 */
+  [data-moved] { background: #ffe9ad; }
+  ol { margin: .6rem 0 0; padding-left: 1.5em; line-height: 1.65; }
+  p { margin: .5rem 0; line-height: 1.65; }
+</style>

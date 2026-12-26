@@ -619,6 +619,8 @@
             <li class="list-group-item"><span class="cost-S"></span>&nbsp;:&nbsp;キャラクターを1体墓地に移す</li>
             <li class="list-group-item"><span class="cost-C"></span>&nbsp;:&nbsp;キーユニットのキャラクターをドライブする</li>
           </ul>
+
+          ※読み方(だれがするか、だれのカードか)は、公式ルールの「<a href="../../common/common-action.html#action-text-reading">スクリプトの読み方</a>」を参照。
         </div>
 
       </div>
@@ -709,6 +711,10 @@
                 <span th:if="${#strings.contains(row.trumpKey, '♣')}" class="club-lg"></span>
                 <span th:text="${#sfn.removeSuit(row.trumpKey)}"></span> <span th:text="${row.trumpName}"
                   class="act-title"></span>
+                <small th:if="${not #strings.isEmpty(row.trumpNote)}"><br>
+                  <span class="note-mark"></span>
+                  <span th:text="${#strings.startsWith(row.trumpNote,'※')} ?${#strings.substring(row.trumpNote,1)} :${row.trumpNote}"></span>
+                </small>
               </div>
               <div class="panel-body">
                 (能力)<br> <span th:utext="${#sfn.cnvHtml(row.trumpAbility)}"></span>

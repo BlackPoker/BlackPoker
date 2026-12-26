@@ -1,0 +1,73 @@
+---
+import { actionList } from "../lib/catalog";
+import { judge, total } from "../lib/judge.mjs";
+import { rich } from "../lib/rich";
+/** ダメージ判定のまとめ。どれが墓地へ行くかは、judge が決める。文は、公式のアクションリストの「ブロック」「ダメージ判定」に合わせる。 */
+const groups = [
+  { title: "兵士1体でブロック", rule: "数字の小さいほうが、墓地へ。", note: "アップやダウン、装備で変わった後の数字で比べます。", rows: [
+    { attack: ["♦9"], block: ["♠6"], text: "小さい6だけが、墓地へ。" },
+    { attack: ["♦9"], block: ["♣9"], text: "同じ数字は、相打ち。" },
+  ] },
+  { title: "兵士2体以上でブロック", rule: "ブロッカーの数字を足して、比べる。", note: "2体以上でブロックできるのは、兵士だけです。", rows: [
+    { attack: ["♦9"], block: ["♥6", "♥8"], text: "6＋8＝14が勝つ。9だけが、墓地へ。" },
+    { attack: ["♦9"], block: ["♥4", "♠5"], text: "4＋5＝9で同じ。3体とも、墓地へ。" },
+    { attack: ["♦9"], block: ["♥2", "♣3"], text: "2＋3＝5で負け。ブロッカーは2体とも、墓地へ。" },
+  ] },
+  { title: "防壁でブロック", rule: "防壁を表にして、同じ数字かを見る。防壁は、必ず墓地へ。", wall: true, note: "大きさは比べません。アップなどで変わった数字ではなく、カードに書いてある数字を見ます。", rows: [
+    { attack: ["♦9"], block: ["♦3"], text: "違う数字なら、防壁だけが墓地へ。" },
+    { attack: ["♦9"], block: ["♣9"], text: "同じ数字は、相打ち。" },
+    { attack: ["♦9"], block: ["Joker"], text: "Jokerの防壁は、どの兵士とも相打ち。" },
+    { attack: ["♠J", "♠A"], block: ["♦A"], text: "装備した兵士は、重ねたカードのどれかと同じなら、相打ち。" },
+  ] },
+  { title: "ブロッカーがいない", rule: "アタッカーの数字だけ、相手にダメージ。", note: "ブロッカーがみんな、判定の前に場からいなくなったときも、同じです。", rows: [
+    { attack: ["♦9"], block: [], text: "9点ダメージ。ライフの一番上から9枚が、墓地へ。" },
+  ] },
+];
+const sign = (attack: string[], block: string[], wall?: boolean) => !block.length ? "→" : block[0] === "Joker" ? "対" : wall ? (judge(attack, block, true).attack ? "＝" : "≠") : total(attack) > total(block) ? "＞" : total(attack) < total(block) ? "＜" : "＝";
+---
+<section id="judge">
+  <h2>ダメージ判定のまとめ</h2>
+  <p>アタッカーを1体ずつ、ブロッカー（ブロックした兵士か防壁）と比べます。左がアタッカー、右がブロッカー、<b class="x" role="img" aria-label="ばつ印"></b>は墓地へ行くカードです。<strong>「相打ち」は、両方とも墓地へ行くことです。</strong></p>
+  <div class="groups">{groups.map(({ title, rule, note, rows, wall }) => <section>
+    <h3>{title}</h3><p class="rule">{rule}</p>
+    <ul>{rows.map(({ attack, block, text }) => { const out = judge(attack, block, wall); return <li>
+      <div class="fight" aria-hidden="true">
+        <span class:list={["side", "a", attack.length > 1 && "gear", out.attack && "out"]}>{attack.map((card) => <b class="card" set:html={rich(card)} />)}</span>
+        <i>{sign(attack, block, wall)}</i>
+        <span class:list={["side", "b", wall && "wall", out.block && "out"]}>{block.length ? block.map((card) => <b class:list={["card", card === "Joker" && "joker"]} set:html={rich(card)} />) : <b class="life">ライフ</b>}</span>
+      </div>
+      <p set:html={rich(text)} />
+    </li>; })}</ul>
+    <p class="note">{note}</p>
+  </section>)}</div>
+  <p>A・J・Q・K・Jokerのカードが、自分の場から墓地へ行くと、1枚につき1回、世代交代が起こります。</p>
+  <p><a href={actionList}>公式のアクションリスト（ダメージ判定） ↗</a></p>
+</section>
+<style>
+  #judge { margin: 2rem 0; scroll-margin-top: 1rem; }
+  #judge > p { max-width: 60ch; line-height: 1.65; }
+  .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1rem; margin: 1rem 0; }
+  .groups section { margin: 0; padding: .8rem .9rem; border: 1px solid #bdc6bb; border-radius: .5rem; background: #fff; }
+  h3 { margin: 0 0 .25rem; font-size: 1.08rem; }
+  .rule { margin: 0 0 .5rem; font-weight: bold; color: #a8560a; line-height: 1.5; word-break: auto-phrase; }
+  .note { margin: .5rem 0 0; font-size: .9rem; line-height: 1.55; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { display: grid; grid-template-columns: 10.4rem minmax(0, 1fr); gap: .7rem; align-items: center; padding: .55rem 0 .9rem; border-top: 1px solid #e0e4dd; }
+  li p { margin: 0; line-height: 1.5; word-break: auto-phrase; }
+  .fight { display: grid; grid-template-columns: 4.1rem 1.4rem 1fr; align-items: center; }
+  .fight > i { font-style: normal; font-weight: bold; text-align: center; }
+  .side { display: flex; gap: .15rem; } .a { justify-content: end; }
+  .card { position: relative; display: grid; place-items: center; flex: none; width: 2.35rem; height: 3.25rem; border: 2px solid var(--by); border-radius: .3rem; background: #fff; font-size: 1.15rem; line-height: 1; white-space: nowrap; }
+  .a { --by: #1c6b48; } .b { --by: #46438c; }
+  /* 装備は、重ねて1体にする。下のカードの数字も見せる。 */
+  .gear { gap: 0; } .gear .card { place-items: center start; padding-left: .15rem; } .gear .card + .card { margin-left: -.75rem; }
+  .joker { font-size: .72rem; letter-spacing: -.05em; }
+  .wall .card { background: #ecebf7; }
+  .life { padding: .3rem .4rem; border: 2px dashed var(--by); border-radius: .3rem; color: var(--by); font-size: .85rem; }
+  /* 墓地へ行く印。数字を隠さないように、下の端に付ける。 */
+  .x, .out .card::after { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: linear-gradient(45deg, #0000 44%, #fff 44% 56%, #0000 56%) center / 62% 62% no-repeat, linear-gradient(-45deg, #0000 44%, #fff 44% 56%, #0000 56%) center / 62% 62% no-repeat, #c22a2a; }
+  .x { margin: 0 .2rem; vertical-align: -.25rem; }
+  .out .card { background: #f7e4e2; }
+  .out .card::after { content: ""; position: absolute; left: 50%; bottom: -.6rem; box-shadow: 0 0 0 2px #fff; transform: translateX(-50%); }
+  @media (max-width: 360px) { li { grid-template-columns: 1fr; gap: .8rem; } .groups section { padding: .7rem .6rem; } }
+</style>

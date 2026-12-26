@@ -6,6 +6,7 @@ expected_target=$(python3 "$script_dir/docs-target.py" "$GITHUB_REF")
 [[ "$DOCS_TARGET" == "$expected_target" ]]
 [[ "$(cat site-output/build-sha.txt)" == "$GITHUB_SHA" ]]
 test -s site-output/index.html
+test -s site-output/core-rule-kit/index.html
 test -s site-output/blackpoker.pdf
 test -s site-output/actionlist/html/all.html
 

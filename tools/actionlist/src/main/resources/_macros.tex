@@ -2,6 +2,7 @@
 %%% Action %%%
 %\vspace{1zh} %余白追加
 \vspace{2mm} %余白追加
+\begin{oneblock}
 \hrule height 0.5mm depth 0mm width 66.5mm %罫線
 \vspace{1mm} %余白追加
             #if(${arg0}=='all' || ${row.format.contains(${arg0})})
@@ -103,12 +104,14 @@ ${texFn.cnv(${row.actTarget})}
 
 ${texFn.cnv(${row.actEffect})}
             #end
+\end{oneblock}
 #end
 
 #macro( renderCharacter $row $arg0 )
 %%% Character %%%
 %\vspace{1zh} %余白追加
 \vspace{2mm} %余白追加
+\begin{oneblock}
 \hrule height 0.5mm depth 0mm width 66.5mm %罫線
 \vspace{1mm} %余白追加
             #if(${arg0} == 'all' || ${row.format.contains(${arg0})})
@@ -171,4 +174,5 @@ ${texFn.cnv(${row.charLabel})}
 
 ${texFn.cnv(${row.charAbility})}
             #end
+\end{oneblock}
 #end

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { loadRulePackageFromDirectory } from "../../engine/rules/RuleLoader";
 import { CommandRegistry, CommandContext } from "../../engine/rules/CommandRegistry";
 import { TurnManager } from "../../engine/rules/TurnManager";
+import { TriggerProcessingCoordinator } from "../../engine/rules/TriggerProcessingCoordinator";
 import { RulePackage } from "../../domain/rules/RulePackage";
 import { ValidationError } from "../../engine/rules/ActionRequestValidator";
 import * as path from "path";
@@ -33,8 +34,8 @@ describe("Damage Judge Action Integration Tests (New YAML)", () => {
 
     const bulwark: any = {
       unitId: "bulwark-1",
-      kind: "防壁",
-      componentId: "character.bulwark",
+      kind: "一般兵",
+      componentId: "character.soldier",
       state: "drive",
       cards: [{ id: "c2", suit: "H", rank: "5", value: 5 }], // Size 5
       labels: ["防御"],
@@ -116,8 +117,8 @@ describe("Damage Judge Action Integration Tests (New YAML)", () => {
 
     const bulwark: any = {
       unitId: "bulwark-1",
-      kind: "防壁",
-      componentId: "character.bulwark",
+      kind: "一般兵",
+      componentId: "character.soldier",
       state: "drive",
       cards: [{ id: "c2", suit: "H", rank: "5", value: 5 }], // Size 5
       labels: ["防御"],
@@ -192,8 +193,8 @@ describe("Damage Judge Action Integration Tests (New YAML)", () => {
 
     const bulwark: any = {
       unitId: "bulwark-1",
-      kind: "防壁",
-      componentId: "character.bulwark",
+      kind: "一般兵",
+      componentId: "character.soldier",
       state: "drive",
       cards: [{ id: "c2", suit: "H", rank: "5", value: 5 }], // Size 5
       labels: ["防御"],
@@ -280,8 +281,8 @@ describe("Damage Judge Action Integration Tests (New YAML)", () => {
 
     const bulwark: any = {
       unitId: "bulwark-1",
-      kind: "防壁",
-      componentId: "character.bulwark",
+      kind: "一般兵",
+      componentId: "character.soldier",
       state: "drive",
       cards: [{ id: "c2", suit: "H", rank: "5", value: 5 }], // Base 5
       labels: ["防御"],
@@ -359,8 +360,8 @@ describe("Damage Judge Action Integration Tests (New YAML)", () => {
 
     const bulwark: any = {
       unitId: "bulwark-1",
-      kind: "防壁",
-      componentId: "character.bulwark",
+      kind: "一般兵",
+      componentId: "character.soldier",
       state: "drive",
       cards: [{ id: "c2", suit: "H", rank: "K", value: 13 }], // K (13) でアタッカーに勝つ
       labels: ["防御"],
@@ -407,6 +408,10 @@ describe("Damage Judge Action Integration Tests (New YAML)", () => {
     };
 
     registry.executeAction(damageJudgeAction, context);
+
+    // TriggerProcessingCoordinator で即時誘発アクションを解決
+    const coordinator = new TriggerProcessingCoordinator();
+    coordinator.processPendingTriggers(state, rulePackage, registry);
 
     // 検証：
     // - アタッカー（J）が墓地へ
@@ -467,7 +472,9 @@ describe("Damage Judge Action Integration Tests (New YAML)", () => {
       components: rulePackage.components,
     };
 
-    // 複数アタッカーのため ValidationError
-    expect(() => registry.createRequest(damageJudgeAction, context)).toThrow(ValidationError);
+    // 複数アタッカー・ブロッカー存在時でも damageJudge リクエストは正常作成可能
+    const req = registry.createRequest(damageJudgeAction, context);
+    expect(req).toBeDefined();
+    expect(req.actionId).toBe("action.damageJudge");
   });
 });

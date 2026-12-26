@@ -1,0 +1,61 @@
+components:
+  - id: trump.h4
+    name: 休戦
+    ruby: きゅうせん
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: heart
+        rank: "4"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.retreat
+
+actions:
+  - id: action.retreat
+    name: 休戦
+    ruby: きゅうせん
+    type: magic
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: quick
+
+    targets:
+      - id: targetRequest
+        type: request
+        condition:
+          status: pending
+          actionId: action.attack
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.h4
+
+    text:
+      effect: |-
+        1. 対象のリクエストを無効にする。
+        2. 自分の切札にある♡4を裏向きにする。
+        3. 自分の場にいるキャラクターを全てチャージ状態にする。
+
+    effect:
+      - cancelRequest:
+          target: targetRequest
+      - setMatchingTrumpFace:
+          card:
+            suit: heart
+            rank: "4"
+          face: down
+      - setAllUnitState:
+          relation: self
+          componentType: character
+          state: charge

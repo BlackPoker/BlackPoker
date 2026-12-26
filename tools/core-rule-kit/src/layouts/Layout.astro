@@ -1,0 +1,48 @@
+---
+import { actionList, base, rules, version } from "../lib/catalog";
+import "../style.css";
+import officialLogo from "../../../../source/_static/blackpoker_logo.svg?no-inline";
+const { title } = Astro.props;
+const links = [
+  ["quick-start/", "使ってみる"],
+  ["quick-start/#action-list", "アクションリスト"],
+  ["retrace/", "混乱したとき"],
+  ["reference/", "調べる"],
+];
+---
+
+<!doctype html>
+<html lang="ja">
+  <head
+    ><meta charset="utf-8" /><meta
+      name="viewport"
+      content="width=device-width, initial-scale=1"
+    /><title>{title} | BlackPoker コアルールキット</title></head
+  >
+  <body
+    ><header>
+      <a class="brand" href={base}
+        ><img src={officialLogo} alt="" width="32" height="32" /> BlackPoker <small
+          >Core Rule Kit</small
+        ></a
+      >
+      <nav aria-label="主なページ">
+        {
+          links.map(([path, label]) => (
+            <a
+              href={base + path}
+              aria-current={
+                Astro.url.pathname.startsWith(base + path) ? "page" : undefined
+              }
+            >
+              {label}
+            </a>
+          ))
+        }
+      </nav>
+    </header>
+    <main><slot /></main><footer>
+      <strong class="footer-brand"><img src={officialLogo} alt="" width="24" height="24" /> BlackPoker</strong><a href={rules}>公式ルール {version.ver}</a
+      ><a href={actionList}>アクションリスト（ライト）</a>
+    <a href={base + "learn/"}>深く理解する</a><a href={base + "compatibility/"}>物理キットとの対応表</a><a href={base + "licenses/"}>アイコン・フォント・音声のライセンス</a></footer></body>
+</html>

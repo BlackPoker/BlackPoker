@@ -61,7 +61,7 @@ git -C initial commit -qm initial-pages
 git -C initial push -q origin gh-pages
 git clone -qb gh-pages "$SOURCE_REMOTE" pages
 
-mkdir -p site-output/actionlist/html
+mkdir -p site-output/actionlist/html site-output/core-rule-kit
 printf '%s\n' "$GITHUB_SHA" > site-output/build-sha.txt
 printf 'new\n' > site-output/index.html
 printf 'new\n' > site-output/actionlist/html/all.html
@@ -72,6 +72,11 @@ if bash "$scripts/publish-docs.sh"; then
 fi
 [[ "$(git --git-dir=remote.git rev-parse gh-pages)" == "$before" ]]
 printf 'pdf\n' > site-output/blackpoker.pdf
+if bash "$scripts/publish-docs.sh"; then
+    exit 1
+fi
+[[ "$(git --git-dir=remote.git rev-parse gh-pages)" == "$before" ]]
+printf 'kit\n' > site-output/core-rule-kit/index.html
 
 # 初回のpushの直前に別の公開を反映し、競合時の再試行を確認する。
 mkdir bin
@@ -95,6 +100,7 @@ PATH="$PWD/bin:$PATH" bash "$scripts/publish-docs.sh"
 
 [[ "$(git --git-dir=remote.git show gh-pages:other.html)" == other ]]
 [[ "$(git --git-dir=remote.git show gh-pages:develop/index.html)" == new ]]
+[[ "$(git --git-dir=remote.git show gh-pages:develop/core-rule-kit/index.html)" == kit ]]
 [[ "$(git --git-dir=remote.git show gh-pages:develop/build-sha.txt)" == "$GITHUB_SHA" ]]
 for dir in master 9th develop/playtest develop/tutorial; do
     [[ "$(git --git-dir=remote.git show "gh-pages:$dir/index.html")" == keep ]]

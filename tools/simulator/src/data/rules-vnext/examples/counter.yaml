@@ -1,17 +1,42 @@
 actions:
   - id: action.counter
     name: カウンター
-    type: magic
+    type: sorcery
+
     request:
       trigger: direct
       speed: normal
       timing: quick
+
     cost: D
+
+    key:
+      id: key
+      count: 1
+      condition:
+        card:
+          suit: club
+          rank: "A..10"
+          zone: hand
+
     targets:
       - id: targetRequest
         type: request
         condition:
-          status: pending
+          keyCards:
+            count: [1, 2]
+          counterableOnly: true
+
+    text:
+      effect: |-
+        次のいずれかの場合、対象のリクエストを無効にする。
+        ・対象のリクエストのキーカードが1枚かつこのリクエストのキーカードの数字が対象のリクエストのキーカードの数字以上
+        ・対象のリクエストのキーカードが2枚
+
     effect:
-      - cancelRequest:
-          target: targetRequest
+      - if:
+          condition: "targetRequest.keyCards.count == 2 || key.rankValue >= targetRequest.keyCards.first.rankValue"
+          then:
+            - cancelRequest:
+                target: targetRequest
+

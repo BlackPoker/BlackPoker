@@ -1,0 +1,82 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Player from "../../components/Player.astro";
+import Scene from "../../components/Scene.astro";
+import Judge from "../../components/Judge.astro";
+import TurnOrder from "../../components/TurnOrder.astro";
+import { rich } from "../../lib/rich";
+import { frames } from "../../lib/table.mjs";
+import {
+  cases,
+  base,
+  actionList,
+  core,
+  field,
+  casePath,
+  kits,
+} from "../../lib/catalog";
+export function getStaticPaths() {
+  return cases.map((c) => ({ params: { id: c.id }, props: { c } }));
+}
+const { c } = Astro.props;
+const { steps, battle } = c;
+const all = frames(c);
+const kit = kits.find((k) => k.id === c.kit)!;
+---
+
+<Layout title={c.title}
+  ><p class="top"><a href={base + "reference/"}>← ケース一覧</a><small>{c.category} / CASE STUDY</small></p><h1>{c.title}</h1>
+  <Player c={c} captions={steps.map((s) => s.heading)} parts={[{ name: c.title, at: 0, text: c.goal }]}>
+    <details data-more open><summary>この場面のくわしい説明</summary>
+      {steps.map((s, i) => <article class="snapshot" data-panel hidden={i > 0}>
+        <h2><small>{i + 1}/{steps.length}</small> <span set:html={rich(s.heading)} /></h2>
+        <Scene step={s} frame={all[i]} cards={c.table.cards} />
+        <dl>
+          <dt>手元の操作</dt><dd set:html={rich(s.move)} />
+          <dt>理由</dt><dd set:html={rich(s.reason)} />
+          <dt>場の様子</dt><dd set:html={rich(s.cards)} />
+          {battle && s.combatPhase === "result" && <><dt>判定</dt><dd>{battle.map((pair) => <p set:html={rich(pair.result)} />)}</dd></>}
+        </dl>
+      </article>)}
+    </details>
+    <details><summary>始める前の場面と条件</summary><p set:html={rich(c.setup)} /><p>図のカードの置き場所は、<a href={field}>公式の配置図</a>と同じです（この例で使わない場所は省いています）。</p></details>
+  </Player>{c.id === "turn" && <><h2>札が動く順番</h2><TurnOrder /></>}{c.id === "attack" && <Judge />}<aside set:html={rich(c.note)} /><h2>適用条件と根拠</h2><p
+  >
+    {c.formats.join("／")} · {c.frame}
+  </p><p>
+    <a href={base + "compatibility/#" + kit.id}
+      >物理キットとの対応 · {kit.status}</a>
+  </p><div class="links">
+    <a href={core + "#coreflowsec"}>公式コアフロー ↗</a><a
+      href={actionList}
+      >アクション定義 ({c.actions.join("・")}) ↗</a>
+  </div><h2>関連ケース</h2><div class="links">
+    {
+      cases
+        .filter((r) => c.related.includes(r.id))
+        .map((r) => <a href={casePath(r.id)}>{r.title} →</a>)
+    }<a href={base + "learn/"}>コアルールを学ぶ →</a>
+  </div></Layout
+>
+
+<style>
+  /* 盤面・短い文・ボタンが、1画面に入るようにする。 */
+  .top { display: flex; align-items: baseline; gap: 1.2rem; margin-bottom: .4rem; }
+  h1 { font-size: clamp(1.4rem, 4vw, 2.4rem); margin-bottom: .3em; }
+  summary { font-weight: bold; }
+  .snapshot { margin-top: .6rem; padding: .9rem 1rem; border-color: #bdc6bb; border-radius: .5rem; }
+  .snapshot h2 { margin: 0 0 .6rem; font-size: 1.2rem; }
+  .snapshot dl { grid-template-columns: 5.4em minmax(0, 1fr); gap: .45rem .7rem; margin: 0; line-height: 1.6; }
+  .snapshot dt { color: #31483c; font-size: .9rem; font-weight: bold; }
+  .snapshot dd p { margin: 0; }
+  @media (max-width: 600px) {
+    /* 一覧へは、上の「調べる」から戻れる。 */
+    .top { display: none; }
+    h1 { margin: .2rem 0; }
+  }
+  @media (max-height: 500px) {
+    .top { display: none; }
+    h1 { margin: 0 0 .2rem; font-size: 1.15rem; }
+    :global(case-player) { --rest: 94px; }
+  }
+</style>

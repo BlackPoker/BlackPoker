@@ -1,0 +1,58 @@
+components:
+  - id: trump.d4
+    name: 相殺
+    ruby: そうさい
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: diamond
+        rank: "4"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.reckoning
+
+actions:
+  - id: action.reckoning
+    name: 相殺
+    ruby: そうさい
+    type: sorcery
+
+    request:
+      trigger: direct
+      speed: immediate
+      timing: quick
+
+    cost: D
+
+    # 「カウンターアクションの対象にならない」リクエストも選べる（止めるのは、カウンターだけ）
+    targets:
+      - id: targetRequest
+        type: request
+        condition:
+          status: pending
+          keyCards:
+            min: 1
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.d4
+
+    text:
+      effect: |-
+        1. 対象のリクエストのキーカードの数字の合計値分ダメージを受ける。
+        2. 対象のリクエストを無効にする。
+
+    effect:
+      - dealDamage:
+          target: self
+          amount: targetRequest.keyCards.totalRankValue
+      - cancelRequest:
+          target: targetRequest

@@ -1,0 +1,57 @@
+components:
+  - id: trump.s5
+    name: 蘇生
+    ruby: そせい
+    type: trump
+    zone: trump
+
+    unitCondition:
+      cards:
+        count: 1
+        suit: spade
+        rank: "5"
+      face: up
+
+    text:
+      ability: なし
+
+    actions:
+      - action.resurrection
+
+actions:
+  - id: action.resurrection
+    name: 蘇生
+    ruby: そせい
+    type: magic
+
+    request:
+      trigger: direct
+      speed: normal
+      timing: main
+
+    cost: BL
+
+    activationCondition:
+      activeComponent:
+        relation: self
+        component: trump.s5
+
+    text:
+      effect: 自分の墓地にある♠のカードを1枚選ぶ。選んだカードを兵士としてチャージ状態で場に出す。
+
+    effect:
+      - selectCards:
+          id: resurrectedCard
+          player: self
+          zone: grave
+          count: 1
+          condition:
+            card:
+              suit: spade
+      # 一般兵・英雄・エースのどれになるかは、カードから決まる
+      - deploySelectedCardsAsUnits:
+          selection: resurrectedCard
+          player: self
+          face: up
+          state: charge
+          expectedCount: 1
