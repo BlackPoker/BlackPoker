@@ -7,6 +7,7 @@ import FocusWhy from "../components/FocusWhy.astro";
 import Relation from "../components/Relation.astro";
 import StageCompare from "../components/StageCompare.astro";
 import TurnOrder from "../components/TurnOrder.astro";
+import Unfold from "../components/Unfold.astro";
 import Words from "../components/Words.astro";
 import { base, casePath, field, rules, story } from "../lib/catalog";
 import { rich } from "../lib/rich";
@@ -105,7 +106,7 @@ const parts = story.chapters.map(({ name, text }, i) => ({ name, text, at: story
                 <blockquote>{quote}</blockquote>
                 <p>図は、公式ルールの<a href={rules + "common/common-action.html"}>「アクション」の始めにある会話</a>を、カードで動かしたものです（数字は例です）。</p>
               </>}
-              {texts[i].body.map((body) => <p set:html={rich(body)} />)}
+              {texts[i].body.map((body, n) => <><p set:html={rich(body)} />{name === "3つの札の動き" && n === 0 && <Unfold />}</>)}
               {name === "3つの札の動き" && <p><a href="#focus-why">なぜ、フォーカスで「全員パス」が分かる？ →</a></p>}
               {name === "次の人の番" && <TurnOrder />}
               {texts[i].words.length > 0 && <Words list={texts[i].words} />}

@@ -359,6 +359,13 @@ const clips = { captions: captions.map(clip), parts: parts.map(({ text }) => cli
       for (const text of texts) text.querySelector("summary")!.addEventListener("click", () => (follow = false));
 
       for (const more of list<HTMLDetailsElement>("[data-more]")) more.open = wide.matches;
+      // 「#unfold」のように、説明の中を指すリンクで来たら、その説明を開いたままにする。
+      const target = document.getElementById(location.hash.slice(1)), aimed = texts.find((text) => text.contains(target));
+      if (aimed) {
+        follow = false;
+        aimed.open = true;
+        target!.scrollIntoView();
+      }
       open(0);
       this.observer = new IntersectionObserver(([entry]) => {
         const seen = entry.intersectionRatio >= .5;
