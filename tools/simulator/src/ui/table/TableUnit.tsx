@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import type { FogView, UnitView } from "../../domain/decision/PlayerObservation";
 import { getUnitDisplayName } from "../../engine/rules/characterUtils";
+import { UnitSprite } from "../anime/UnitSprite";
 import { RichCardText } from "../common/RichCardText";
 import type { UnitBattleDisplayInfo } from "../game/BattleRelationPresenter";
 import { cardsText, fogCards, unitMarks } from "../game/TrumpPresenter";
@@ -21,6 +22,8 @@ export interface TableUnitProps {
   readonly tiltName: string;
   /** 今、場に置かれたばかりか。描き始めの1回だけ見る */
   readonly isNew?: boolean;
+  /** アニメーションモードか。札の上に、ドット絵のキャラクターを立たせる */
+  readonly hasSprite?: boolean;
   readonly onSelect?: () => void;
   readonly onOpen: () => void;
 }
@@ -34,7 +37,7 @@ export const SelectionBadge: React.FC<{ marker: { readonly badge: string; readon
   ) : null;
 
 /** 場のユニット。チャージは縦、ドライブは横、伏せた札は裏向きに置く */
-export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCardDetails, marker, battle, owner, tiltName, isNew = false, onSelect, onOpen }) => {
+export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCardDetails, marker, battle, owner, tiltName, isNew = false, hasSprite = false, onSelect, onOpen }) => {
   const [animatesIn] = useState(isNew);
   const { isBulwark, isFaceDown, isDrive, isHidden, displaySize } = describeUnitAppearance(unit, showCardDetails);
   const cards = unit.cards ?? [];
@@ -97,6 +100,8 @@ export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCar
           );
         })}
       </div>
+
+      {hasSprite && <UnitSprite unit={unit} owner={owner} role={role} shift={spread / 2} isAnonymous={!showCardDetails} />}
 
       {marker && <SelectionBadge marker={marker} />}
 

@@ -36,6 +36,8 @@ export interface PlaytestUserPreferences {
   graveTopSelectionMode?: "manual" | "auto";
   /** デスクトップの盤面の見た目。table は実際の対戦のような卓、list は一覧。狭い画面はいつも一覧 */
   boardStyle?: BoardStyle;
+  /** アニメーションモード（卓の盤面だけ）。オフのときは書かない */
+  animeMode?: boolean;
 }
 
 export type BoardStyle = "table" | "list";
@@ -94,6 +96,7 @@ export function validateAndNormalizePreferences(raw: unknown): PlaytestUserPrefe
     fontScale,
     graveTopSelectionMode,
     boardStyle,
+    ...(obj.animeMode === true && { animeMode: true }),
   };
 }
 
