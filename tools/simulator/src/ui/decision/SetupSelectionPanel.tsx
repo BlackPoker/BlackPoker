@@ -4,6 +4,7 @@ import { DecisionResponse } from "../../domain/decision/DecisionResponse";
 import { UnitView } from "../../domain/decision/PlayerObservation";
 import { formatCardLabel } from "../../engine/regulation/PreGameCardSelection";
 import { OPEN_TRUMP_STEP_ID } from "../../engine/session/setup/OpeningCoordinator";
+import { SeatText } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 
 export interface SetupSelectionPanelProps {
@@ -90,7 +91,7 @@ export const SetupSelectionPanel: React.FC<SetupSelectionPanelProps> = ({ reques
             始める前・{isFirst ? "先攻" : "後攻"}
           </span>
           <h2 className="text-sm font-bold mt-0.5 tracking-wide">
-            {nameOf(playerId)} の{texts.title}
+            <SeatText text={`${nameOf(playerId)} の${texts.title}`} />
           </h2>
         </div>
         {onUndo && (
@@ -111,7 +112,7 @@ export const SetupSelectionPanel: React.FC<SetupSelectionPanelProps> = ({ reques
         <div data-testid="setup-selection-opponent" className="rounded border border-zinc-200 bg-zinc-50 p-2 text-xs leading-relaxed">
           {shown.length > 0 && opponent ? (
             <>
-              <div className="font-bold">先攻の {nameOf(opponent.playerId)} が表にしたもの</div>
+              <div className="font-bold"><SeatText text={`先攻の ${nameOf(opponent.playerId)} が表にしたもの`} /></div>
               {shown.map((text, index) => (
                 <div key={index}>
                   <RichCardText text={text} />

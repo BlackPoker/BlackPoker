@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import type { ActionRequest } from "../../domain/rules/RulePackage";
-import { SeatTag, seatWord, withSeatWords } from "../anime/seat";
+import { PLAYER_NAMES, SeatTag, seatWord, useSeatViewer, withSeatTargetWords } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 import { costText } from "../game/StagePanel";
 import { getStageRequestDisplayIndex, StageTargetPresenter } from "../game/StageTargetPresenter";
@@ -18,10 +18,10 @@ export interface TableStageProps {
   readonly anime?: { readonly viewer?: string };
 }
 
-const PLAYER_NAMES = { p1: "Player A", p2: "Player B" } as const;
-
 /** ステージ。キーカードは、場の札と見分けられるように傾けて置く（公式ルール「ステージの置き方」）。先に解決するものから左に並べる */
 export const TableStage: React.FC<TableStageProps> = ({ requests, waitingRequest, highlightedRequestId, battleRelationMap, viewerPlayerId, anime }) => {
+  const seatViewer = useSeatViewer();
+  const viewer = anime?.viewer ?? seatViewer;
   const { requestTargetLabels, targetedRequestIds } = useMemo(
     () => StageTargetPresenter.buildStageTargetPresentation(requests, battleRelationMap, viewerPlayerId, waitingRequest),
     [requests, battleRelationMap, viewerPlayerId, waitingRequest]
@@ -42,8 +42,7 @@ export const TableStage: React.FC<TableStageProps> = ({ requests, waitingRequest
             const isOwn = req.controller === viewerPlayerId;
             const keyCards: readonly any[] = req.keyCards ?? [];
             const playerName = PLAYER_NAMES[req.controller === "p1" ? "p1" : "p2"];
-            // 使った人を「相手」と書くので、対象の「自分」は、使った人のことにも読める。「あなた」にそろえる
-            const targets = requestTargetLabels.get(req.id)?.map((label) => (anime?.viewer ? withSeatWords(label, PLAYER_NAMES, anime.viewer).replace(/^自分 /, "あなたの ").replace(/^相手 /, "相手の ") : label));
+            const targets = requestTargetLabels.get(req.id)?.map((label) => withSeatTargetWords(label, viewer));
             return (
               <div
                 key={req.id}
@@ -66,7 +65,7 @@ export const TableStage: React.FC<TableStageProps> = ({ requests, waitingRequest
                     {targetedRequestIds.has(req.id) && <span className="bp-order bp-order-target">対象</span>}
                   </div>
                   <div>
-                    {anime ? <SeatTag playerKey={req.controller}>{seatWord(req.controller, playerName, anime.viewer)}</SeatTag> : playerName}
+                    {anime || viewer ? <SeatTag playerKey={req.controller}>{seatWord(req.controller, playerName, viewer)}</SeatTag> : playerName}
                     {req.status === "resolving" ? "（解決中）" : ""}
                     {keyCards.length > 0 && <> <RichCardText text={cardsText(keyCards, ", ")} /></>}
                   </div>

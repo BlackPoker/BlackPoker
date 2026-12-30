@@ -1,6 +1,7 @@
 import React from "react";
 import type { PackView } from "../../domain/decision/PlayerObservation";
 import { formatCardDisplay, isJokerCard } from "../../engine/rules/cardUtils";
+import { SeatText } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 import { CardView } from "./CardView";
 import type { PlayerBoardViewModel } from "./PlayerObservationPresenter";
@@ -23,7 +24,7 @@ export const GraveModal: React.FC<{ viewModel: PlayerBoardViewModel; onClose: ()
       <div className="w-full max-w-md bg-white border border-zinc-300 rounded-lg p-4 shadow-2xl">
         <div className="flex items-center justify-between border-b border-zinc-200 pb-2 mb-3">
           <h3 className="text-sm font-bold text-zinc-950 font-serif">
-            {name} の墓地 ({canViewFullGrave ? `${graveCount}枚` : "公開情報"})
+            <SeatText text={`${name} の墓地 (${canViewFullGrave ? `${graveCount}枚` : "公開情報"})`} />
           </h3>
 
           <button
@@ -76,7 +77,7 @@ export const PackModal: React.FC<{ playerName: string; pack: PackView; onClose: 
     <div className="bg-white rounded-lg p-4 max-w-sm w-full shadow-xl">
       <div className="flex justify-between items-center mb-3">
         <h3 className="font-bold text-sm text-zinc-900 font-mono">
-          {`${playerName} のパック (${pack.opened ? "開封済" : "未開封"})`}
+          <SeatText text={`${playerName} のパック (${pack.opened ? "開封済" : "未開封"})`} />
         </h3>
         <button
           onClick={onClose}

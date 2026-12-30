@@ -1,6 +1,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { CardView } from "./CardView";
+import { SeatText } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 import { formatCardCode } from "../../engine/rules/cardUtils";
 import { unitRules } from "./TrumpPresenter";
@@ -182,7 +183,7 @@ export const UnitDetailModal: React.FC<UnitDetailModalProps> = ({
                         </span>
                       )}
                     </span>
-                    {ownerLabel && <span className="text-[9px] text-zinc-400">{`by ${ownerLabel}`}</span>}
+                    {ownerLabel && <span className="text-[9px] text-zinc-400"><SeatText text={`by ${ownerLabel}`} /></span>}
                   </div>
                 );
               })}

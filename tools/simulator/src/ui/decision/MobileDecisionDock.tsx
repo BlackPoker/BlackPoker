@@ -1,6 +1,7 @@
 import React from "react";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { DecisionResponse } from "../../domain/decision/DecisionResponse";
+import { SeatTag, seatWord, useSeatViewer } from "../anime/seat";
 import { SheetMode } from "../game/MobileBottomSheet";
 import { describeDecisionKind } from "./decisionKinds";
 
@@ -22,6 +23,7 @@ export const MobileDecisionDock: React.FC<MobileDecisionDockProps> = ({
   onUndo,
   canUndo,
 }) => {
+  const viewer = useSeatViewer();
 
   if (!request) {
     return null;
@@ -61,7 +63,7 @@ export const MobileDecisionDock: React.FC<MobileDecisionDockProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="w-2 h-2 rounded-full bg-zinc-950 animate-pulse" />
             <span className="font-bold text-zinc-950 whitespace-nowrap">
-              {decisionLabel}
+              {viewer ? <><SeatTag playerKey={request.playerId}>{seatWord(request.playerId, playerPrefix, viewer)}</SeatTag> {decisionKind.dockLabel}</> : decisionLabel}
             </span>
           </div>
 

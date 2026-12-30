@@ -9,7 +9,9 @@ import { isBlockAssignmentRequest } from "./blockAssignmentUtils";
 import { AttackerSelectionEditor, buildUnitSetSelectionModel } from "./AttackerSelectionEditor";
 import { cardSearchOf, EffectChoiceNote, isOneUnitRequest, isRequestChoice, isUnitOrderRequest, nameChoiceUnit, nameOwnUnit, nameSearchZone, RequiredFirstNote, UnitOrderProgress } from "./EffectChoiceNote";
 import { BattleRelationPresenter, type UnitBattleDisplayInfo } from "../game/BattleRelationPresenter";
+import { SeatText, useSeatWords } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
+import { useIsDesktop } from "../hooks/useMediaQuery";
 import { CardView } from "../game/CardView";
 import { findPickableHand, HandCardPicker } from "./HandCardPicker";
 import { withStageNumbers } from "../game/StageTargetPresenter";
@@ -130,6 +132,13 @@ function formatCostSummary(costSel: (PaidCounts & { readonly summary?: string })
   return repeatCostMarks(named, costSel);
 }
 
+/** 箱の中の1つの段が、全部見えるように送る量。段が箱より高ければ、上をそろえる */
+function scrollTopToShow(body: HTMLElement, step: HTMLElement): number {
+  const top = step.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+  if (top < body.scrollTop || step.offsetHeight > body.clientHeight) return top;
+  return Math.max(body.scrollTop, top + step.offsetHeight - body.clientHeight);
+}
+
 export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   request,
   onSubmit,
@@ -151,7 +160,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
 
   const catalog = request.catalog;
   const patterns = request.patterns;
-  const stageText = (text: string) => withStageNumbers(text, request.observation?.stageRequestRefs);
+  const say = useSeatWords();
+  const stageText = (text: string) => say(withStageNumbers(text, request.observation?.stageRequestRefs));
   const decisionKind = describeDecisionKind(request);
   const isChoiceLayout = decisionKind.layout === "choice";
 
@@ -670,7 +680,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       }
 
       // label: バッジ＋人間識別名（例: "① Player B の一般兵（♣3）"）
-      const label = badge ? `${badge} ${humanLabel}`.trim() : humanLabel.trim();
+      const label = say(badge ? `${badge} ${humanLabel}`.trim() : humanLabel.trim());
       const fullLabel = label;
 
       map.set(unitId, {
@@ -682,7 +692,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     });
 
     return map;
-  }, [catalog.effectSelections, request.blockAssignmentStreamMeta, request.observation, request.playerId, effectiveBattleRelationMap, trumpUnits]);
+  }, [catalog.effectSelections, request.blockAssignmentStreamMeta, request.observation, request.playerId, effectiveBattleRelationMap, trumpUnits, say]);
 
   // EFFECT_RESOLUTION 用の人間可読パターンリスト
   const humanReadableEffectPatterns = useMemo(() => {
@@ -708,7 +718,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       const trumpId = selectedTrumpId(eff);
       if (trumpId) {
         const { faceUpName } = describeTrump(trumpUnits.get(trumpId)!);
-        const name = eff.targetSelection?.primaryLabel ?? eff.summary ?? "切札";
+        const name = say(eff.targetSelection?.primaryLabel ?? eff.summary ?? "切札");
         return {
           patternIndex: idx,
           label: `${unitNumberMap.get(trumpId)?.badge ?? ""} ${name}${faceUpName ? `（表にすると ${faceUpName}）` : ""}`.trim(),
@@ -811,7 +821,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         label: `${item.label} [${currentIndex}]`,
       };
     });
-  }, [request, patterns, catalog, unitNumberMap, trumpUnits]);
+  }, [request, patterns, catalog, unitNumberMap, trumpUnits, say]);
 
   // 盤面クリック選択 (selectedUnitIdsFromBoard / lastBoardUnitClick) との連動
   useEffect(() => {
@@ -1055,6 +1065,25 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   const needsCostSelection = availableCostRefs.length > 1 && selectedCostRef === null;
   const needsTargetSelection = availableTargetRefs.length > 1 && selectedTargetRef === null;
 
+  // 狭い画面では、次に選ぶ段（キーカード、コスト、対象）が下のボタンの裏に隠れる。何かを選ぶたびに、次の段が見える所まで送る
+  const isDesktop = useIsDesktop();
+  const scrollBodyRef = useRef<HTMLDivElement>(null);
+  const keyStepRef = useRef<HTMLDivElement>(null);
+  const costStepRef = useRef<HTMLDivElement>(null);
+  const targetStepRef = useRef<HTMLDivElement>(null);
+  const nextStepRef = needsKeySelection ? keyStepRef : needsCostSelection ? costStepRef : needsTargetSelection ? targetStepRef : undefined;
+  const lastStepRef = useRef<{ readonly actionRef: number | null; readonly stepRef: typeof keyStepRef }>();
+  useEffect(() => {
+    if (nextStepRef) lastStepRef.current = { actionRef: selectedActionRef, stepRef: nextStepRef };
+    // 選び終わると、上の知らせが伸びて、選んだ段が下へずれる。最後に選んだ段に、もう一度合わせる
+    const last = lastStepRef.current;
+    const body = scrollBodyRef.current;
+    const step = last?.actionRef === selectedActionRef ? last.stepRef.current : null;
+    if (isDesktop || !body || !step) return;
+    if (!nextStepRef && step.offsetHeight > body.clientHeight) return; // 入りきらない段は、上に合わせると、選んだ物が隠れる
+    body.scrollTop = scrollTopToShow(body, step);
+  }, [isDesktop, nextStepRef, selectedActionRef, selectedKeyRef, selectedCostRef, firstSelectedCardId, costPickRound]);
+
   const nextGuidance = useMemo(() => {
     if (selectedActionRef === null) {
       return "アクションを選択してください";
@@ -1069,10 +1098,10 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       return "対象（ターゲット）を選択してください";
     }
     if (finalMatchedPatternIndex !== null && finalMatchedPatternIndex !== -1) {
-      return "設定完了：決定ボタンまたはEnterで送信できます";
+      return isDesktop ? "設定完了：決定ボタンまたはEnterで送信できます" : "設定完了：下のボタンで送信できます";
     }
     return "";
-  }, [selectedActionRef, needsKeySelection, needsCostSelection, hasKeyUnit, needsTargetSelection, finalMatchedPatternIndex]);
+  }, [selectedActionRef, needsKeySelection, needsCostSelection, hasKeyUnit, needsTargetSelection, finalMatchedPatternIndex, isDesktop]);
 
   const handleActionSubmit = (autoPass: boolean = false) => {
     if (finalMatchedPatternIndex === null || finalMatchedPatternIndex === -1) return;
@@ -1270,11 +1299,11 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           className="sticky top-0 z-10 bg-white flex items-center justify-between border-b border-zinc-200 pb-1.5 mb-2 shrink-0"
         >
           <div>
-            <span className="inline-block rounded bg-zinc-950 text-white px-1.5 py-0.2 text-[10px] font-mono font-black uppercase tracking-wider">
+            <span className="hidden lg:inline-block rounded bg-zinc-950 text-white px-1.5 py-0.2 text-[10px] font-mono font-black uppercase tracking-wider">
               {decisionKind.badge}
             </span>
             <h2 className="text-sm font-bold text-zinc-950 mt-0.5 tracking-wide">
-              {request.playerId === "p1" ? "Player A" : "Player B"}{headerParticle}{headerTitle}
+              <SeatText text={`${request.playerId === "p1" ? "Player A" : "Player B"}${headerParticle}${headerTitle}`} />
             </h2>
           </div>
 
@@ -1373,7 +1402,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           className="shrink-0 sticky bottom-0 z-10 bg-white pt-1.5 mt-1.5 border-t border-zinc-200"
         >
           {!isBlockAssignment && selectedEffectPatternRef !== null && (
-            <div className="pb-1.5 mb-1.5 border-b border-zinc-200 flex items-center justify-between gap-2">
+            <div className="lg:pb-1.5 lg:mb-1.5 lg:border-b border-zinc-200 flex items-center justify-between gap-2">
               <div className="min-w-0 max-h-16 lg:max-h-24 overflow-y-auto text-xs text-zinc-600 font-mono">
                 選択中:{" "}
                 <span className="font-bold text-zinc-950">
@@ -1395,7 +1424,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
             </div>
           )}
 
-          <div className="text-[10px] text-zinc-500 font-mono flex items-center justify-between">
+          <div className="text-[10px] text-zinc-500 font-mono hidden lg:flex items-center justify-between">
             <span className="flex items-center gap-1.5 flex-wrap">
               <span>SHORTCUT:</span>
               <span>
@@ -1428,7 +1457,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         className="sticky top-0 z-10 bg-white flex items-center justify-between border-b border-zinc-200 pb-1.5 mb-2 shrink-0"
       >
         <div>
-          <div className="flex items-center gap-1.5 font-mono">
+          <div className="hidden lg:flex items-center gap-1.5 font-mono">
             <span className="inline-block rounded bg-zinc-100 border border-zinc-300 px-1.5 py-0.2 text-[10px] font-bold uppercase tracking-wider text-zinc-700">
               {decisionKind.badge}
             </span>
@@ -1437,7 +1466,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
             </span>
           </div>
           <h2 className="text-sm font-bold text-zinc-950 mt-0.5 tracking-wide">
-            {request.playerId === "p1" ? "Player A" : "Player B"} の{decisionKind.title}
+            <SeatText text={`${request.playerId === "p1" ? "Player A" : "Player B"} の${decisionKind.title}`} />
           </h2>
         </div>
 
@@ -1469,6 +1498,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
 
       {/* 判断選択スクロール領域 (1.アクション / 2.キーカード / 3.コスト / 4.対象) */}
       <div
+        ref={scrollBodyRef}
         data-testid="decision-panel-scroll-body"
         className="flex-1 min-h-0 overflow-y-auto lg:max-h-[46vh] pr-1 space-y-2"
       >
@@ -1560,7 +1590,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
 
         {/* ステップ1: アクション選択 */}
         <div>
-          <div className="flex items-center justify-between mb-1">
+          <div className={`${selectedActionRef !== null && !isActionListExpanded ? "hidden lg:flex" : "flex"} items-center justify-between mb-1`}>
             <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500">
               1. アクション
             </label>
@@ -1646,7 +1676,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
 
         {/* ステップ2: キーカード選択 */}
         {selectedActionRef !== null && availableKeyRefs.length > 0 && (
-          <div>
+          <div ref={keyStepRef} data-testid="decision-step-key">
             <div className="flex items-center justify-between mb-1">
               <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500">
                 2. キーカード{isKeyOptional ? "（任意）" : ""}
@@ -1808,7 +1838,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
 
         {/* ステップ3: コスト支払い選択 */}
         {selectedActionRef !== null && availableCostRefs.length > 0 && (
-          <div>
+          <div ref={costStepRef} data-testid="decision-step-cost">
             <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500 mb-1">
               3. {hasKeyUnit ? "キーユニット（ドライブしてコストを払う）" : "コスト支払い"}
               {needsCostSelection && (
@@ -1845,7 +1875,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
 
         {/* ステップ4: ターゲット選択 */}
         {selectedActionRef !== null && availableTargetRefs.length > 0 && (
-          <div>
+          <div ref={targetStepRef} data-testid="decision-step-target">
             <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500 mb-1">
               4. 対象（ターゲット）
               {needsTargetSelection && (
@@ -1912,7 +1942,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
             {notice}
           </p>
         )}
-        <div className="pb-1.5 mb-1.5 border-b border-zinc-200 flex flex-col sm:flex-row gap-1.5">
+        <div className="lg:pb-1.5 lg:mb-1.5 lg:border-b border-zinc-200 flex gap-1.5">
           {selectedAction?.speed === "immediate" ? (
             <button
               onClick={() => handleActionSubmit(false)}
@@ -1941,8 +1971,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           )}
         </div>
 
-        {/* ショートカット操作ガイド */}
-        <div className="text-[9px] text-zinc-500 font-mono flex items-center justify-between">
+        {/* ショートカット操作ガイド（広い画面だけ） */}
+        <div className="text-[9px] text-zinc-500 font-mono hidden lg:flex items-center justify-between">
           <span className="flex items-center gap-1.5 flex-wrap">
             <span>SHORTCUT:</span>
             <span>

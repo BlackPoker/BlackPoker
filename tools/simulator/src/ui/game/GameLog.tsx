@@ -1,4 +1,5 @@
 import React from "react";
+import { SeatText } from "../anime/seat";
 
 export interface LogEntry {
   id: string;
@@ -26,34 +27,49 @@ export const GameLog: React.FC<GameLogProps> = ({ logs = [], privateDetails }) =
 
   const [copied, setCopied] = React.useState(false);
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
-  const isNearBottomRef = React.useRef<boolean>(true);
+  /** 最新の行に付いていくか。人が上へ送って読んでいる間は false */
+  const isFollowingRef = React.useRef(true);
+  /** 人が読んでいる位置 */
+  const readTopRef = React.useRef(0);
+  /** 最後に位置を合わせたとき（か、人が動かしたとき）の、送った量と箱の高さ */
+  const placedRef = React.useRef({ top: 0, height: 0 });
+  const lineCountRef = React.useRef(0);
 
-  const scrollToBottom = () => {
+  /** 付いていく間は最新の行に、人が読んでいる間は読んでいた位置に合わせる */
+  const place = () => {
     const el = scrollContainerRef.current;
-    if (el) {
-      el.scrollTop = el.scrollHeight;
-    }
+    if (!el) return;
+    el.scrollTop = isFollowingRef.current ? el.scrollHeight : readTopRef.current;
+    placedRef.current = { top: el.scrollTop, height: el.clientHeight };
   };
 
   const handleScroll = () => {
     const el = scrollContainerRef.current;
     if (!el) return;
+    // 上の選ぶ欄が出たり消えたりすると、箱の高さが変わり、ブラウザが送った量を丸めて scroll イベントを出す。人が動かしたのではないので、合わせ直す
+    if (el.clientHeight !== placedRef.current.height) return place();
+    if (Math.abs(el.scrollTop - placedRef.current.top) < 1) return; // place で動かしたもの
     // 最下部から48px以内を「最下部付近」と判定
-    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
-    isNearBottomRef.current = distance <= 48;
+    isFollowingRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 48;
+    readTopRef.current = el.scrollTop;
+    placedRef.current.top = el.scrollTop;
   };
 
-  // マウント時 / ログモーダルオープン時: 最新ログ（最下部）へ即座にスクロール
+  // 行が増えたら、付いていく。行が減ったら（1つ戻す）、読んでいた行はもうないので、付いていくのに戻す
   React.useEffect(() => {
-    scrollToBottom();
-  }, []);
-
-  // 新規ログ追加時: ユーザーが最下部付近にいる場合のみ自動スクロール追従
-  React.useEffect(() => {
-    if (isNearBottomRef.current) {
-      scrollToBottom();
-    }
+    if (logs.length < lineCountRef.current) isFollowingRef.current = true;
+    lineCountRef.current = logs.length;
+    if (isFollowingRef.current) place();
   }, [logs]);
+
+  // 箱の高さが変わったとき
+  React.useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(place);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const handleCopy = () => {
     // 古い順（時系列順）を保ったままクリップボードにコピー
@@ -107,11 +123,11 @@ export const GameLog: React.FC<GameLogProps> = ({ logs = [], privateDetails }) =
                 <span>{log.timestamp}</span>
               </div>
               <span className={`flex-1 break-words text-[11px] ${levelStyles[log.level] || levelStyles.info}`}>
-                {log.message}
+                <SeatText text={log.message} />
                 {privateDetails?.has(log.id) && (
                   <details data-testid="game-log-private-detail" className="mt-0.5 font-normal text-zinc-700">
                     <summary className="cursor-pointer text-zinc-500">見た札を開く（相手には出ません）</summary>
-                    {privateDetails.get(log.id)}
+                    <SeatText text={privateDetails.get(log.id)!} />
                   </details>
                 )}
               </span>

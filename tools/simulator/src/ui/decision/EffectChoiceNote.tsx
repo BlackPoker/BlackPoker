@@ -5,6 +5,7 @@ import { findPlayerZone } from "../../domain/rules/PlayerZones";
 import { formatCardDisplay, formatOfficialSuitSymbol } from "../../engine/rules/cardUtils";
 import { getUnitDisplayName, isBulwarkType } from "../../engine/rules/characterUtils";
 import { effectStepsOf, effectTextOf, getPresentationRules } from "../../engine/session/playtest/PresentationRules";
+import { SeatText, useSeatViewer } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 
@@ -148,6 +149,7 @@ function describeWhatToChoose(request: Request): string | undefined {
 export const EffectChoiceNote: React.FC<{ request: Request }> = ({ request }) => {
   // 狭い画面では、公式の文を畳んでおく（開いたままだと、選択肢が画面の下に隠れる）
   const isNarrow = useMediaQuery("(max-width: 639px)");
+  const viewer = useSeatViewer();
   const source = sourceRequestOf(request);
   const action = source && getPresentationRules().actions.find((a) => a.id === source.actionId);
   if (!source || !action) return null;
@@ -159,8 +161,9 @@ export const EffectChoiceNote: React.FC<{ request: Request }> = ({ request }) =>
   return (
     <div data-testid="effect-choice-note" className="mb-2 rounded border border-zinc-200 bg-zinc-50 p-2 text-[11px] text-zinc-800 space-y-1">
       <div className="font-bold">
-        {user} の「{action.name}」の効果
-        {controller !== request.playerId && <span className="ml-1.5 rounded bg-zinc-950 text-white px-1.5 py-0.5 text-[10px]">相手のアクション</span>}
+        <SeatText text={`${user} の「${action.name}」の効果`} />
+        {/* AI との対戦では、すぐ左に「相手の」と出ている */}
+        {controller !== request.playerId && !viewer && <span className="ml-1.5 rounded bg-zinc-950 text-white px-1.5 py-0.5 text-[10px]">相手のアクション</span>}
       </div>
       {target && <div data-testid="effect-choice-target">対象：<RichCardText text={nameTargetUnit(target, request)} /></div>}
       {what && <div data-testid="effect-choice-what" className="font-bold text-zinc-950">{what}</div>}

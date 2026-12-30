@@ -9,6 +9,7 @@ import {
   ReconstructMatchParams,
 } from "../../engine/replay/ReplayReconstructionService";
 import type { ReplayPlanV1 } from "../../engine/replay/ReplayTypes";
+import { SeatViewerProvider } from "../anime/seat";
 import { PlayerObservationPresenter } from "../game/PlayerObservationPresenter";
 import { PlayerBoard } from "../game/PlayerBoard";
 import { hasTrumps } from "../game/TrumpPresenter";
@@ -844,8 +845,10 @@ export const ReplayViewerModal: React.FC<ReplayViewerModalProps> = ({
     </div>
   );
 
+  // 再生は、記録のとおりの名前で見せる。今の対戦の「あなた」「相手」は使わない（ほかの対戦の記録も開ける）
+  const content = <SeatViewerProvider value={undefined}>{modalContent}</SeatViewerProvider>;
   if (typeof document === "undefined") {
-    return modalContent;
+    return content;
   }
-  return createPortal(modalContent, document.body);
+  return createPortal(content, document.body);
 };

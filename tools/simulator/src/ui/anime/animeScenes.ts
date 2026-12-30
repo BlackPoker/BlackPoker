@@ -236,7 +236,7 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
 
   // どちらの人のことかが分かるように、名前を、見ている人から見た呼び方に替える。アクションの名前には触れない
   const names = Object.fromEntries(PLAYERS.map((key) => [key, nameOfPlayer(nextState, key)]));
-  const speak = (text: string) => withSeatWords(text, names, viewer);
+  const speak = (text: string, user?: string) => withSeatWords(text, names, viewer, user);
   return scenes
     .filter((s) => s.kind !== "effect" || s.lines.length > 0 || !s.request || (s.request.action?.type !== "basic" && !s.isHalfway))
     .map(({ request, isHalfway, ...scene }) => ({
@@ -244,6 +244,6 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
       ...(scene.actorName && scene.actor && { actorName: seatWord(scene.actor, scene.actorName, viewer) }),
       ...(!request && scene.kind !== "request" && { title: speak(scene.title) }),
       ...(request && { resolved: { requestId: idOf(request), hasResult: scene.lines.length > 0 } }),
-      lines: scene.kind === "effect" && scene.lines.length === 0 ? ["解決した"] : [...new Set(scene.lines.map(speak))],
+      lines: scene.kind === "effect" && scene.lines.length === 0 ? ["解決した"] : [...new Set(scene.lines.map((line) => speak(line, scene.actorName)))],
     }));
 }

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import type { FogView, UnitView } from "../../domain/decision/PlayerObservation";
+import { SeatText } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 import { CardView } from "./CardView";
 import { cardsText, describeFog, describeTrump, fogCards, RuleText, TrumpDescription } from "./TrumpPresenter";
@@ -123,7 +124,7 @@ export const TrumpDetail: React.FC<{ playerName: string; trump: TrumpDescription
   <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" data-testid="trump-detail">
     <div className="w-full max-w-sm max-h-[85vh] overflow-y-auto bg-white border border-zinc-300 rounded-lg p-4 shadow-2xl flex flex-col gap-2 text-xs text-zinc-900">
       <div className="flex items-center justify-between border-b border-zinc-200 pb-2">
-        <h3 className="text-sm font-bold">{`${playerName} の切札`}</h3>
+        <h3 className="text-sm font-bold"><SeatText text={`${playerName} の切札`} /></h3>
         <button type="button" onClick={onClose} className="min-w-[32px] min-h-[32px] rounded bg-zinc-100 hover:bg-zinc-200" aria-label="閉じる">
           ✕
         </button>

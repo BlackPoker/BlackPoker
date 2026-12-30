@@ -5,6 +5,7 @@ import { UnitDetailModal } from "./UnitDetailModal";
 import type { UnitBattleDisplayInfo } from "./BattleRelationPresenter";
 import { getUnitDisplayName } from "../../engine/rules/characterUtils";
 import { formatCardCode, formatOfficialSuitSymbol, isJokerCard, isRedSuit } from "../../engine/rules/cardUtils";
+import { useSeatWords } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 import { cardsText, unitMarks } from "./TrumpPresenter";
 import { describeUnitAppearance } from "./UnitPresenter";
@@ -36,6 +37,7 @@ export const UnitCard: React.FC<UnitCardProps> = ({
   battleDisplayInfo,
   onClick,
 }) => {
+  const say = useSeatWords();
   const { isBulwark, isFaceDown, isDrive, isHidden: isHiddenFromViewer, displaySize, bulwarkRank } = describeUnitAppearance(unit, showCardDetails, propIsBulwark, propIsFaceDown);
   const battleRole = battleDisplayInfo?.role || unit.battle?.role;
   const unitDisplayName = getUnitDisplayName(unit, field);
@@ -215,7 +217,7 @@ export const UnitCard: React.FC<UnitCardProps> = ({
                 <span
                   key={f.fogId || idx}
                   className="text-[8px] font-mono font-medium px-1 py-0 rounded bg-zinc-100 border border-zinc-200 text-zinc-600 inline-flex items-center gap-0.5"
-                  title={`Fog: ${isUp ? "アップ" : "ダウン"} (${amount >= 0 ? `+${amount}` : amount}) ${ownerLabel ? `by Player ${ownerLabel}` : ""}`}
+                  title={say(`Fog: ${isUp ? "アップ" : "ダウン"} (${amount >= 0 ? `+${amount}` : amount}) ${ownerLabel ? `by Player ${ownerLabel}` : ""}`)}
                   data-testid="fog-chip"
                 >
                   <span>{`${isUp ? "↑" : "↓"}${Math.abs(amount)}`}</span>

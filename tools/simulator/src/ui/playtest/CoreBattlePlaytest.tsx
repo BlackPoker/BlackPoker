@@ -52,6 +52,7 @@ import { hasTrumps } from "../game/TrumpPresenter";
 import { StagePanel } from "../game/StagePanel";
 import { TableBoard } from "../table/TableBoard";
 import { AnimeSceneSource, composeAnimeScenes } from "../anime/animeScenes";
+import { SeatText, SeatViewerProvider } from "../anime/seat";
 import { useAnimeQueue } from "../anime/useAnimeQueue";
 import { MatchSetupScreen } from "./MatchSetupScreen";
 import { DecisionPanel, DecisionPanelDraftState } from "../decision/DecisionPanel";
@@ -2158,7 +2159,9 @@ export const CoreBattlePlaytest: React.FC = () => {
   // 卓はデスクトップだけ。狭い画面は、今までどおり一覧の盤面
   const showsTable = isDesktop && userPreferences.boardStyle !== "list";
 
+  // AI との対戦では、画面の名前を「あなた」「相手」にする
   return (
+    <SeatViewerProvider value={activeMatch && activeMatchMode === "humanVsAi" ? activeHumanSeat : undefined}>
     <div
       data-testid="playtest-root-container"
       className={`flex flex-col min-h-screen ${
@@ -2496,7 +2499,7 @@ export const CoreBattlePlaytest: React.FC = () => {
                     </span>
                   </div>
                   <span className="text-xs text-zinc-600">
-                    Challenger: {activeChallenge.challenger === "p1" ? "Player A (P1)" : "Player B (P2)"}
+                    Challenger: <SeatText text={activeChallenge.challenger === "p1" ? "Player A (P1)" : "Player B (P2)"} />
                   </span>
                 </div>
                 <p className="text-xs mt-1">
@@ -2962,6 +2965,6 @@ export const CoreBattlePlaytest: React.FC = () => {
         initialRareCardSelections={pendingSelections.rareCardSelections}
       />
     </div>
-
+    </SeatViewerProvider>
   );
 };

@@ -1,4 +1,5 @@
 import React from "react";
+import { SeatText } from "../anime/seat";
 import { ActionFeedbackItem } from "../../engine/session/playtest/ActionFeedbackComposer";
 
 export interface ActionFeedbackFlashProps {
@@ -84,11 +85,11 @@ export const ActionFeedbackFlash: React.FC<ActionFeedbackFlashProps> = ({ item, 
         )}
         <div className="flex flex-col min-w-0">
           <div className="text-xs sm:text-sm font-bold tracking-wide break-words">
-            {item.mainText}
+            <SeatText text={item.mainText} />
           </div>
           {item.subText && (
             <div className="text-[10px] sm:text-xs opacity-80 font-mono break-words">
-              {item.subText}
+              <SeatText text={item.subText} user={item.actorName} />
             </div>
           )}
         </div>

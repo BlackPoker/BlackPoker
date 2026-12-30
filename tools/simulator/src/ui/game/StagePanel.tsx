@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import type { ActionRequest } from "../../domain/rules/RulePackage";
 import type { UnitBattleDisplayInfo } from "./BattleRelationPresenter";
 import { StageTargetPresenter, getStageRequestDisplayIndex } from "./StageTargetPresenter";
+import { SeatText, useSeatViewer, withSeatTargetWords } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 import { repeatCostMarks } from "../../engine/session/playtest/costNames";
 import { cardsText } from "./TrumpPresenter";
@@ -33,6 +34,7 @@ export const StagePanel: React.FC<StagePanelProps> = ({
   waitingRequest,
 }) => {
   const [showAllMobile, setShowAllMobile] = useState(false);
+  const seatViewer = useSeatViewer();
 
   // Pure StageTargetPresentation を生成 (UnitTarget, RequestTarget, targetedRequestIds)
   const stagePresentation = useMemo(() => {
@@ -121,7 +123,7 @@ export const StagePanel: React.FC<StagePanelProps> = ({
 
             // ターゲット情報の整形 (StageTargetPresenter 由来)
             const targetLabels = stagePresentation.requestTargetLabels.get(req.id);
-            const targetStr = targetLabels && targetLabels.length > 0 ? targetLabels.join(", ") : undefined;
+            const targetStr = targetLabels && targetLabels.length > 0 ? targetLabels.map((label) => withSeatTargetWords(label, seatViewer)).join(", ") : undefined;
             const statusText = isWaiting ? "WAITING" : (req.status || "pending").toUpperCase();
 
             let borderAndBgClass = "bg-white border-zinc-200 text-zinc-800";
@@ -175,7 +177,7 @@ export const StagePanel: React.FC<StagePanelProps> = ({
 
                   <div className="flex items-center gap-1.5 font-mono text-[10px] shrink-0">
                     <span className="text-zinc-600">
-                      {controllerName}
+                      <SeatText text={controllerName} />
                     </span>
                     <span
                       className={`font-bold px-1 py-0.2 rounded border ${
