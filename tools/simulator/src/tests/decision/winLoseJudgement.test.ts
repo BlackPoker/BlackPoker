@@ -303,6 +303,14 @@ describe("勝敗判定（両者ライフ0枚・誘発した即時アクション
     });
 
     describe("誘発した即時アクション（反撃）の解決が墓地TOPの選択待ちで止まる場合", () => {
+      /** [5-D-2] 反撃と世代交代のどちらを先に処理するかを相手（np）に聞かれるので、反撃を選ぶ（#745） */
+      const chooseCounterattack = (session: GameSession, step: any): any => {
+        const { source, playerId, catalog } = step.request;
+        expect([source.type, playerId]).toEqual(["TRIGGER_ORDER", np]);
+        expect(catalog.effectSelections.map((s: any) => s.summary)).toEqual(["反撃", "世代交代"]);
+        return submit(session, step.request, 0);
+      };
+
       /**
        * 相手（np）の場に表向きの要塞と防壁2体、英雄（J）1体を置き、3体のアタッカーをブロックさせる。
        * ダメージ判定の後、相手に「反撃2件（2点ずつ）→ 世代交代1件」が誘発する。
@@ -347,7 +355,7 @@ describe("勝敗判定（両者ライフ0枚・誘発した即時アクション
         expect(bufferedActions(session)).toHaveLength(3);
 
         // 選択待ちの間は、ライフが0枚でも解決が終わっていないので判定しない
-        const waiting: any = session.advance();
+        const waiting = chooseCounterattack(session, session.advance());
         expect(waiting.type).toBe("WAITING_FOR_DECISION");
         expect(waiting.request.source.type).toBe("ZONE_TOP_SELECTION");
         expect(waiting.request.playerId).toBe(tp);
@@ -376,7 +384,7 @@ describe("勝敗判定（両者ライフ0枚・誘発した即時アクション
         );
 
         // 1件目の反撃：2枚が墓地へ移り、墓地TOPの選択待ちで止まる（ライフは残り1枚）
-        const waiting: any = session.advance();
+        const waiting = chooseCounterattack(session, session.advance());
         expect(waiting.type).toBe("WAITING_FOR_DECISION");
         expect(waiting.request.source.type).toBe("ZONE_TOP_SELECTION");
         expect(session.state.players[tp].life).toHaveLength(1);
@@ -384,7 +392,7 @@ describe("勝敗判定（両者ライフ0枚・誘発した即時アクション
         const restored = GameSession.fromSnapshot(session.createSnapshot(), rulePackage);
 
         for (const target of [session, restored]) {
-          const step = submit(target, target.pendingDecision, 0);
+          const step = chooseCounterattack(target, submit(target, target.pendingDecision, 0));
 
           // 2件目の反撃でライフが0枚になって決着し、相手の世代交代は解決しない
           expect(step.type).toBe("FINISHED");

@@ -39,6 +39,14 @@ export interface RequiredFirst {
 export type LifePosition = "top" | "bottom";
 
 /**
+ * 墓地の一番上を選ぶわけ。
+ * - MULTI_CARD_GRAVE_MOVE：2枚以上が同時に墓地へ移った（移ったカードから選ぶ）
+ * - TOP_REMOVED：一番上のカードを取り出した（残り全部から選ぶ）
+ * - CARD_REMOVED：一番上でないカードを取り出した（残り全部から選ぶ。今の一番上のままでもよい）
+ */
+export type GraveTopReason = "MULTI_CARD_GRAVE_MOVE" | "TOP_REMOVED" | "CARD_REMOVED";
+
+/**
  * 判断要求の発生元を識別する型。
  */
 export type DecisionSource =
@@ -64,7 +72,12 @@ export type DecisionSource =
       readonly type: "ZONE_TOP_SELECTION";
       readonly zone: "grave";
       readonly playerId: PlayerKey;
-      readonly reason?: "MULTI_CARD_GRAVE_MOVE" | "TOP_REMOVED";
+      readonly reason?: GraveTopReason;
+    }
+  | {
+      /** 誘発チェックの [5-D-2]：自分の、同じスピードとタイミングの誘発から、次に処理するものを選ぶとき */
+      readonly type: "TRIGGER_ORDER";
+      readonly playerId: PlayerKey;
     }
   | {
       /** ゲームが始まる前の準備で、選ぶことがあるとき。何を選ぶかは stepId（エクストラで表にする切札は "openTrump"） */

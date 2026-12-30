@@ -58,11 +58,15 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
   const wasStaged = new Set(stageOf(prevState).map(idOf));
   // 墓地の一番上にする札を選ぶ間は、結果が先に出て、「解決した」の記録は次の遷移になる。結果が出たときに、解決したものとして見せる
   const isChoosingGraveTop = (state: any): boolean => (state?.pendingGraveTopSelections?.length ?? 0) > 0;
+  /** 墓地から取り出した後の、一番上を選ぶ所か */
+  const hasTakenFromGrave = Boolean(nextState?.pendingGraveTopSelections?.some((p: any) => p.reason !== "MULTI_CARD_GRAVE_MOVE"));
   const known = new Set([...stageOf(nextState), ...historyOf(nextState)].map(idOf));
   const top = stageOf(nextState).at(-1);
   const isTopWorking = top && wasStaged.has(idOf(top)) && isChoosingGraveTop(nextState) &&
     recorded.some((e) => e.kind === "REQUEST_CANCELLED" || e.kind === "UNIT_DEFEATED") &&
-    !recorded.some((e) => e.kind === "ACTION_RESOLVED" || e.kind === "COST_PAID");
+    !recorded.some((e) => e.kind === "ACTION_RESOLVED" || e.kind === "COST_PAID") &&
+    // 墓地から取り出したのが、ステージに積まれない即時のアクション（転生召喚など）なら、下で待っているリクエストの結果にしない。後の halfway で見せる
+    !(hasTakenFromGrave && recorded.some((e) => e.kind !== "REQUEST_CANCELLED" && e.sourceRequestId !== undefined && e.sourceRequestId !== idOf(top)));
   const working = [...stageOf(prevState).filter((r) => !known.has(idOf(r))), ...(isTopWorking ? [top] : [])];
   const events = [
     ...recorded,
@@ -142,7 +146,7 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
   /** 今、解決しているアクションの場面。続く出来事を、その結果として書く */
   let current: Draft | undefined;
   /** 解決の前に書かれた結果。選んだユニットが墓地へ行くときなどは、解決より先に書かれる */
-  let early: string[] = [];
+  let early: { readonly text: string; readonly ev: PlaytestPresentationEvent }[] = [];
   let isPaying = false;
   for (const ev of events) {
     isPaying = ev.kind === "COST_PAID" || (isPaying && ev.kind === "UNIT_STATE_CHANGED");
@@ -169,7 +173,7 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
         cancelled: hits.map(cancelledOf),
         request,
       });
-      current.lines.push(...early);
+      current.lines.push(...early.map((e) => e.text));
       early = [];
     } else if (ev.kind === "DAMAGE") {
       const amount = ev.damageAmount ?? 0;
@@ -182,7 +186,7 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
       const result = resultOf(ev);
       if (!result) continue;
       if (current) current.lines.push(result);
-      else early.push(result);
+      else early.push({ text: result, ev });
     }
   }
   // 効果の途中で選ぶアクション（B・J）は、「解決した」の記録の前に、結果だけが何度か出る。選ぶたびに、そこまでの結果を見せる
@@ -195,10 +199,22 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
       actor: controller,
       actorName: nameOfPlayer(nextState, controller),
       title: actionNameOf(halfway),
-      lines: early,
+      lines: early.map((e) => e.text),
       cards: cardsOf(halfway),
       request: halfway,
       isHalfway: true,
+    });
+  } else if (early.length > 0 && hasTakenFromGrave) {
+    // 墓地から取り出した後に、一番上を選ぶ間も、そこまでの結果を見せる。即時のアクション（修繕など）はステージに積まれないので、上の形では出せない
+    const { ev } = early.find((e) => e.ev.actionName) ?? early[0];
+    add({
+      id: `halfway-${ev.id}`,
+      kind: "effect",
+      actor: ev.actorPlayerId,
+      actorName: ev.actorName,
+      title: ev.actionName ?? "墓地から取り出した",
+      lines: early.map((e) => e.text),
+      ...(ev.sourceRequestId && { resolved: { requestId: ev.sourceRequestId, hasResult: true } }),
     });
   }
 

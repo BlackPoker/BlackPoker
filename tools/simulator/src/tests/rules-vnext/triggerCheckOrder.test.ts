@@ -4,10 +4,12 @@
  * - 直接リクエストしたアクションのコストで誘発したものは、そのアクションの解決（ステージへの追加）より先に処理する：
  *   source/core/coreflow.puml の [4] → [5] → [7]／[9]
  * - 今のプレイヤーの分を全部終えてから、次のプレイヤーに移る：source/core/triggerflow.puml の [5-4]〜[5-7]
+ * - 同じプレイヤーの、同じスピードとタイミングのものは、そのプレイヤーが順番を決める：source/core/core.rst の [5-D-2]（#745）
  */
 import { describe, expect, it } from "vitest";
 import { GameSession } from "../../engine/session/GameSession";
 import { ActionDefinition } from "../../domain/rules/RulePackage";
+import { PlaytestPolicyFactory } from "../../engine/playtest/PlaytestPolicyFactory";
 import { act, clearField, extraGame, extraRules, isActionRequest, passAll, putUnit, refresh, setHand, settle, submit, waiting } from "./extraGame";
 
 const action = (id: string, request: Record<string, string>, rest: Record<string, any> = {}) =>
@@ -47,6 +49,7 @@ describe("[5-4]〜[5-7] 今のプレイヤーの分を、全部終えてから�
       after("mine", "foe1", "turnPlayer"),
     ]);
     act(session, { action: "action.start" });
+    submit(session, 0); // foe1 と foe2 の順番は、相手が選ぶ（[5-D-2]）
     expect(history(session)).toEqual(["start", "foe1", "foe2", "mine"]);
   });
 
@@ -59,6 +62,7 @@ describe("[5-4]〜[5-7] 今のプレイヤーの分を、全部終えてから�
       after("mine", "foe1", "turnPlayer"),
     ]);
     act(session, { action: "action.start" });
+    submit(session, 0); // foe1 と foe2 の順番は、相手が選ぶ（[5-D-2]）
     expect(history(session)).toEqual(["start", "foe1", "foe2", "foeMain", "mine"]);
   });
 
@@ -158,5 +162,96 @@ describe("[4] → [5] → [7]／[9] コストで誘発したものは、もと�
     expect(graveCodes(player)).toEqual(expect.arrayContaining(["H2", "H3"]));
     expect([first.id, second.id]).toContain(player.graveTopCardId);
     expect(history(next)).toEqual(["quickOpen"]);
+  });
+});
+
+describe("[5-D-2] 同じ人の、同じスピードとタイミングの誘発は、その人が、処理する順番を選ぶ（#745）", () => {
+  /** 今聞かれている人と、選べるアクションの名前。順番を聞かれていなければ失敗 */
+  const asked = (session: GameSession) => {
+    const { source, playerId, catalog, patterns } = waiting(session);
+    expect(source.type).toBe("TRIGGER_ORDER");
+    return [playerId, patterns.map((p) => catalog.effectSelections[p.effectSelectionRef!].summary)];
+  };
+  const pickOrder = (session: GameSession, name: string) => submit(session, (asked(session)[1] as string[]).indexOf(name));
+  const reload = (session: GameSession, rules: any) => GameSession.fromSnapshot(JSON.parse(JSON.stringify(session.createSnapshot())), rules);
+
+  it.each([false, true])("1つ処理するごとに、残りから選ぶ。最後の1つは聞かない（途中で保存して戻す: %s）", (saves) => {
+    const table = game([action("start", {}), ...["foe1", "foe2", "foe3"].map((id) => after(id, "start", "nonTurnPlayer")), after("mine", "foe2", "turnPlayer")]);
+    let { session } = table;
+    act(session, { action: "action.start" });
+    expect(asked(session)).toEqual([table.other, ["foe1", "foe2", "foe3"]]);
+    expect(history(session)).toEqual(["start"]);
+    if (saves) session = reload(session, table.rules);
+    pickOrder(session, "foe2");
+    expect(asked(session)).toEqual([table.other, ["foe1", "foe3"]]);
+    if (saves) session = reload(session, table.rules);
+    pickOrder(session, "foe3");
+    expect([history(session), isActionRequest(session)]).toEqual([["start", "foe2", "foe3", "foe1", "mine"], true]);
+  });
+
+  it("自分と相手の誘発、即時と通常、クイックとメインは、順番が決まっているので聞かない", () => {
+    const { session } = game([
+      action("start", {}),
+      after("mine", "start", "turnPlayer"),
+      after("mineMain", "start", "turnPlayer", { timing: "main" }),
+      after("mineNormal", "start", "turnPlayer", { speed: "normal" }),
+      after("foe", "start", "nonTurnPlayer"),
+    ]);
+    act(session, { action: "action.start" });
+    expect(logOf(session)).toEqual(["解決 start", "解決 mineMain", "解決 mine", "解決 foe", "積む mineNormal"]);
+    expect(isActionRequest(session)).toBe(true);
+  });
+
+  it("[5-D-9] 通常のメインが2つなら、選んだほうがステージに積まれ、残りは破棄される。ステージが空でなければ、聞かずに両方とも破棄される", () => {
+    const mains = ["main1", "main2"].map((id) => after(id, "start", "turnPlayer", { speed: "normal", timing: "main" }));
+    const { session } = game([action("start", {}), action("first", { speed: "normal" }), ...mains]);
+    act(session, { action: "action.start" });
+    pickOrder(session, "main2");
+    expect(logOf(session)).toEqual(["解決 start", "積む main2"]);
+    passAll(session);
+    act(session, { action: "action.first" });
+    act(session, { action: "action.start" });
+    expect([isActionRequest(session), session.state.stage.requests.map((r: any) => r.actionId)]).toEqual([true, ["action.first"]]);
+  });
+
+  /** 手札を、1枚捨ててから second 枚捨てる。捨てた枚数×2点の「暴動」が、相手に2回誘発する */
+  const discardTwice = (second: number) => {
+    const discard = (id: string, count: number) => [
+      { selectCards: { id, player: "self", zone: "hand", count } },
+      { discardCards: { player: "self", cards: `selection.${id}` } },
+    ];
+    const table = game([action("start", {}, { effect: [...discard("a", 1), ...discard("b", second)] })], [], ["C5"]);
+    setHand(table.me, ["H2", "H3", "H4", "H6"]);
+    refresh(table.session);
+    act(table.session, { action: "action.start" });
+    while (!["ACTION_REQUEST", "TRIGGER_ORDER"].includes(waiting(table.session).source.type)) submit(table.session, 0);
+    return table;
+  };
+
+  it("どれを先にしても区別がつかない、同じアクションだけのときは聞かない", () => {
+    const { session } = discardTwice(1);
+    expect([isActionRequest(session), history(session)]).toEqual([true, ["start", "riot", "riot"]]);
+  });
+
+  it("同じアクションでも、与えるダメージが違えば聞く", () => {
+    const { session, me, other } = discardTwice(2);
+    expect(asked(session)).toEqual([other, ["暴動", "暴動"]]);
+    const { length } = me.life;
+    submit(session, 1);
+    // 先に選んだほうは、2枚×2点
+    expect([waiting(session).source.type, length - me.life.length]).toEqual(["ZONE_TOP_SELECTION", 4]);
+    settle(session);
+    expect(length - me.life.length).toBe(6);
+  });
+
+  it("対戦画面の AI は、先に誘発したものから選ぶ（今までと同じ順）", () => {
+    const { session } = game([action("start", {}), after("foe1", "start", "nonTurnPlayer"), after("foe2", "start", "nonTurnPlayer")]);
+    act(session, { action: "action.start" });
+    const request = waiting(session);
+    for (const [id, regulation] of [["seededRandom"], ["manualGenericGenome"], ["playtestConservative"], ["extra-student", "mast-extra"]] as const) {
+      for (let seed = 1; seed <= 5; seed++) expect(PlaytestPolicyFactory.createPolicy(id, seed, "p2", regulation).choose(request).selectedPatternRef).toBe(0);
+    }
+    submit(session, 0);
+    expect(history(session)).toEqual(["start", "foe1", "foe2"]);
   });
 });

@@ -358,6 +358,8 @@ describe("エンドアクションをリクエストした時の誘発（幻影�
     drive(me, "S5");
     refresh(session);
     end(session);
+    expect(waiting(session).source.type).toBe("TRIGGER_ORDER"); // どちらを先にするかを選ぶ（[5-D-2]）
+    submit(session, 1);
     expect([me.hand.length, states(me)]).toEqual([3, ["charge"]]);
     expect(session.state.stage.requests.map((r: any) => r.actionId)).toEqual(["action.end"]);
   });
@@ -365,6 +367,7 @@ describe("エンドアクションをリクエストした時の誘発（幻影�
   it("幻影で選んでいる間は、後の誘発は待ち、エンドはまだステージにない。1つ戻して、別の選び方もできる", () => {
     const { session, me, myKey } = board({ trumps: ["H7", "C7"], field: ["S5", "-S6"], hand: ["S2"] });
     end(session);
+    submit(session, 0); // 幻影を先にする（[5-D-2]）
     expect([waiting(session).source.type, waiting(session).playerId, me.hand.length, session.state.stage.requests.length]).toEqual(["EFFECT_RESOLUTION", myKey, 1, 0]);
     const before = saveAndLoad(session);
     choose(session, "S5");

@@ -1,4 +1,4 @@
-import { PlayerKey } from "../../domain/decision/DecisionSource";
+import { GraveTopReason, PlayerKey } from "../../domain/decision/DecisionSource";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { LegalPattern } from "../../domain/decision/LegalPattern";
 import { DecisionCatalog } from "../../domain/decision/DecisionCatalog";
@@ -15,7 +15,7 @@ export interface PendingGraveTopSelection {
   readonly playerId: PlayerKey;
   readonly candidateCardIds: readonly string[];
   readonly previousTopCardId?: string;
-  readonly reason: "MULTI_CARD_GRAVE_MOVE" | "TOP_REMOVED";
+  readonly reason: GraveTopReason;
 }
 
 function formatCardDisplay(card: any): string {
@@ -414,10 +414,11 @@ export class GraveTopCoordinator {
 
   /**
    * 墓地から物理カードを1枚取り出します（リアニメイト等）。
-   * - 非TOP離脱: 墓地TOPは不変 (Decision不要)。
-   * - TOP離脱かつ残存0枚: 墓地TOPは undefined (Decision不要)。
-   * - TOP離脱かつ残存1枚: 残存1枚が自動的に新しいTOPに昇格 (Rule 20: Decision不要)。
+   * 「墓地に残ったカードの中から任意の1枚を選んで一番上に置くことができます。」（source/common/common-etc.rst）
+   * - 残存0枚: 墓地TOPは undefined (Decision不要)。
+   * - 残存1枚: 残存1枚が墓地TOP (Rule 20: Decision不要)。
    * - TOP離脱かつ残存2枚以上: 墓地TOPをクリアし、残存全カードから所有者がTOPを選択するDecisionを登録。
+   * - 非TOP離脱かつ残存2枚以上: 墓地TOPはそのまま残し、残存全カードから所有者がTOPを選び直せるDecisionを登録（今のTOPが先頭）。
    */
   static removeCardFromGrave(
     player: any,
@@ -460,21 +461,24 @@ export class GraveTopCoordinator {
         previousTop,
         newTopId
       );
-    } else if (cardId === previousTop) {
-      // 残存2枚以上で TOP が離脱した場合: 全残存カードから所有者が選択
-      player.graveTopCardId = undefined;
-      const candidateCardIds = remaining.map((c: any) => c.id);
-
-      if (!state.pendingGraveTopSelections) {
-        state.pendingGraveTopSelections = [];
+    } else if (previousTop !== undefined) {
+      const isTopRemoved = cardId === previousTop;
+      // 1つの命令で続けて取り出したときは、前の「選び直し」を、残っているカードで作り直す
+      const pendings: PendingGraveTopSelection[] = (state.pendingGraveTopSelections ?? []).filter(
+        (p: PendingGraveTopSelection) => p.playerId !== playerKey || p.reason !== "CARD_REMOVED"
+      );
+      if (isTopRemoved) player.graveTopCardId = undefined;
+      if (isTopRemoved || !pendings.some((p) => p.playerId === playerKey)) {
+        const others = remaining.map((c: any) => c.id).filter((id: string) => id !== previousTop);
+        pendings.push({
+          playerId: playerKey,
+          candidateCardIds: isTopRemoved ? others : [previousTop, ...others],
+          previousTopCardId: previousTop,
+          reason: isTopRemoved ? "TOP_REMOVED" : "CARD_REMOVED",
+        });
       }
-      state.pendingGraveTopSelections.push({
-        playerId: playerKey,
-        candidateCardIds,
-        previousTopCardId: previousTop,
-        reason: "TOP_REMOVED",
-      });
-    } else if (previousTop === undefined && Array.isArray(state?.pendingGraveTopSelections)) {
+      state.pendingGraveTopSelections = pendings;
+    } else if (Array.isArray(state?.pendingGraveTopSelections)) {
       // pending が存在する場合、候補から除去されたカードを更新
       const pending = state.pendingGraveTopSelections.find((p: any) => p.playerId === playerKey);
       if (pending) {
@@ -535,6 +539,8 @@ export class GraveTopCoordinator {
       }
     }
 
+    if (player.graveTopCardId === selectedCardId) return; // 今の一番上のまま
+
     player.graveTopCardId = selectedCardId;
 
     recordZoneTopChanged(
@@ -566,7 +572,7 @@ export class GraveTopCoordinator {
     pending.candidateCardIds.forEach((cardId, index) => {
       const loc = findPhysicalCardInGrave(player?.grave, cardId);
       const cardName = loc ? formatCardDisplay(loc.card) : cardId;
-      const summary = `墓地TOPを選択: [${cardName}]`;
+      const summary = `墓地TOPを選択: [${cardName}]${cardId === player?.graveTopCardId ? "（今のまま）" : ""}`;
 
       effectSelections.push({
         selectionType: "card",

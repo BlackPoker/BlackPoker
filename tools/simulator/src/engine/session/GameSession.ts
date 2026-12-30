@@ -10,6 +10,7 @@ import { PatternExecutor } from "../decision/PatternExecutor";
 import { CoreFlowCoordinator, CoreFlowEvent } from "./CoreFlowCoordinator";
 import { PassTracker } from "./PassTracker";
 import { TriggerProcessingCoordinator } from "../rules/TriggerProcessingCoordinator";
+import { createTriggerOrderRequest } from "../rules/triggerOrder";
 import { MatchLogRecorder, MatchLogRecorderOptions } from "../log/MatchLogRecorder";
 import { describePendingTargets } from "../log/targetUnitLog";
 import { CanonicalMatchLog } from "../../domain/log/CanonicalMatchLog";
@@ -515,6 +516,11 @@ export class GameSession {
    * ゲームを自動的に進め、プレイヤーの判断が必要な場合は WAITING_FOR_DECISION を返します。
    */
   advance(): GameSessionStep {
+    return this.advanceFrom();
+  }
+
+  /** chosenTriggerId は、誘発を処理する順番を聞かれて（TRIGGER_ORDER）選んだもの */
+  private advanceFrom(chosenTriggerId?: string): GameSessionStep {
     // 0. マッチ開始イベント（初回のみ・コアフロー[1]）
     if (!this.matchStartedRecorded) {
       this.matchStartedRecorded = true;
@@ -642,7 +648,7 @@ export class GameSession {
       this.state,
       this.rulePackage,
       this.registry,
-      { isGameFinished: () => this.checkGameFinished() !== null }
+      { isGameFinished: () => this.checkGameFinished() !== null, asksOrder: true, chosenTriggerId }
     );
 
     // 3.1. 即時誘発の解決が、効果の途中の選択や墓地TOP選択で止まった場合（最優先で意思決定待機へ遷移）
@@ -664,6 +670,17 @@ export class GameSession {
       this.winLoseCheckDue = true;
       const finishedAfterTrigger = this.judgeWinLose();
       if (finishedAfterTrigger) return finishedAfterTrigger;
+    }
+
+    // 3.12. コアフロー[5-D-2]: 同じ人の、同じスピードとタイミングの誘発が2つ以上あれば、次に処理するものを選んでもらう
+    if (triggerResult.orderChoices) {
+      this.pendingDecision = createTriggerOrderRequest(this.state, triggerResult.orderChoices, {
+        stateVersion: this.stateVersion,
+        matchId: this.matchId,
+        components: this.rulePackage.components,
+      });
+      this.recordDecisionRequested(this.pendingDecision);
+      return { type: "WAITING_FOR_DECISION", request: this.pendingDecision };
     }
 
     // 3.15. コアフロー[6]・[7]・[9]: コストで誘発したものの処理を待っていた直接リクエストを進め、もう一度[8]・[5]へ
@@ -822,6 +839,15 @@ export class GameSession {
       applyOpeningSelection(this.state, playerId, catalog.effectSelections[effectSelectionRef!].selectedValues!, this.openingContext());
       this.pendingDecision = undefined;
       return this.advance();
+    }
+
+    // 誘発を処理する順番の選択 (TRIGGER_ORDER) の場合
+    if (this.pendingDecision.source.type === "TRIGGER_ORDER") {
+      const { catalog, patterns } = this.pendingDecision;
+      const { effectSelectionRef } = patterns[response.selectedPatternRef];
+      const [chosenTriggerId] = catalog.effectSelections[effectSelectionRef!].selectedValues!;
+      this.pendingDecision = undefined;
+      return this.advanceFrom(chosenTriggerId);
     }
 
     // 0. 墓地TOP選択 (ZONE_TOP_SELECTION) の場合

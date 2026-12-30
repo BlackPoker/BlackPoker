@@ -499,19 +499,22 @@ describe("転生召喚：墓地のカード1枚を選び、対象のキャラク
     expect([waiting(b.session).source.type, fieldOf(b.me), codes(b.me.grave)]).toEqual(["ACTION_REQUEST", ["SJ+H5"], ["S4"]]);
   });
 
-  it("リアニメーター自身を対象にすると、選んだカードが場に出てから、世代交代と再生が誘発した順に解決し、♠J が表切札に戻る", () => {
+  it.each([
+    ["世代交代", ["action.nextGeneration", "action.reanimatorRevive"]],
+    ["リアニメーター再生", ["action.reanimatorRevive", "action.nextGeneration"]],
+  ])("リアニメーター自身を対象にすると、選んだカードが場に出てから、世代交代と再生が、選んだ順に解決し、♠J が表切札に戻る（先に：%s）", (first, order) => {
     const b = start(["SJ+H5"], ["C7"]);
     const before = structuredClone(b.session.state);
     b.me.life.unshift(takeCard(b.me, "D9"), takeCard(b.me, "DK"));
     refresh(b.session);
     reincarnate(b, "H5");
     choose(b.session, "C7");
-    settle(b.session);
+    settle(b.session, ({ source, catalog }) => (source.type === "TRIGGER_ORDER" ? catalog.effectSelections.findIndex((e) => e.summary === first) : 0));
     expect([fieldOf(b.me), trumpsOf(b.me)]).toEqual([["C7"], ["SJ"]]);
     // 世代交代でめくれた♢Kは、手札に加わる
     expect([codes(b.me.grave).sort(), codes(b.me.hand)]).toEqual([["D9", "H5"], ["DK"]]);
-    const order = b.session.state.stage.history.map((r: any) => r.actionId);
-    expect(order.slice(-3)).toEqual(["action.reincarnationSummon", "action.nextGeneration", "action.reanimatorRevive"]);
+    const history = b.session.state.stage.history.map((r: any) => r.actionId);
+    expect(history.slice(-3)).toEqual(["action.reincarnationSummon", ...order]);
     expectSameCards(b.session, before);
   });
 

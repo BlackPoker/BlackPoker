@@ -1,4 +1,5 @@
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
+import { findDefaultPattern } from "../../domain/decision/defaultPattern";
 import {
   formatCardDisplay,
   formatOfficialSuitSymbol,
@@ -96,6 +97,7 @@ export function extractCandidateCardIds(request: DecisionRequest): {
  * 3. AI Policy の PRNG 状態は一切消費・汚染しません。
  * 4. 同一局面（同一 matchSeed, stateVersion, playerId, 候補ID）で常に 100% 同一のカードが選ばれます。
  * 5. 候補カードIDを安定ソート（昇順）した上でインデックスを決定し、実際の request.patterns の selectedPatternRef を返します。
+ * 6. 今の一番上のままでもよいとき（一番上でないカードを取り出したとき）は、選び直しません。
  */
 export function selectAutoGraveTopCandidate(
   params: GraveTopAutoSelectParams
@@ -122,6 +124,11 @@ export function selectAutoGraveTopCandidate(
       selectedCardId: onlyCardId,
       candidateCardIds,
     };
+  }
+
+  const keptPatternRef = findDefaultPattern(request);
+  if (keptPatternRef !== undefined) {
+    return { selectedPatternRef: keptPatternRef, selectedCardId: candidateCardIds[0], candidateCardIds };
   }
 
   // 候補カードIDを安定した順序（昇順）に正規化

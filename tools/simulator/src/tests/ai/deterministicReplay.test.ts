@@ -143,13 +143,14 @@ describe("Deterministic Replay Gate (決定論的リプレイ検証)", () => {
     // Turn 1 エンド時、p1のFog 2枚が同時墓地移動となり、新仕様に基づき [D-41] で ZONE_TOP_SELECTION が発生。
     // その後の対戦フロー自体は決定論的に完全に同一(7ターン完走、勝者p1)で進行し、総決定数が 124 -> 125 へ遷移する。
     // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。125手・7ターン・p1 → 171手・11ターン・p2
+    // #738 で取り直した（一番上でないカードを墓地から取り出したときも、一番上を選ぶようになったため。source/common/common-etc.rst）。171手・11ターン・p2 → 172手・11ターン・p2
     expect(res1.completed).toBe(true);
     expect(res1.winner).toBe("p2");
-    expect(res1.totalDecisions).toBe(171);
+    expect(res1.totalDecisions).toBe(172);
     expect(res1.turnCount).toBe(11);
-    expect(res1.finalStateHash).toBe("sh3-1712670138266505");
+    expect(res1.finalStateHash).toBe("sh3-3d322ebeee69d682");
     expect(computeTraceDigest(res1)).toBe(
-      "714836d034011cf7c0f09a651d2f6a41cd2737cadfdc2eb8f52381f26eca65d8"
+      "89427c65e6d5cafa8aefb0b1eaa18d8e73100808ef363abd2aed2f6058755909"
     );
   });
 

@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { DecisionResponse } from "../../domain/decision/DecisionResponse";
+import { isGraveTopReselection } from "../../domain/decision/defaultPattern";
 import { PatternExpander } from "../../engine/decision/PatternExpander";
 import { nameSacrificedUnits, PaidCounts, repeatCostMarks } from "../../engine/session/playtest/costNames";
 import { formatCardCode, formatCardDisplay, formatCardList, formatSuitSymbol, formatOfficialSuitSymbol } from "../../engine/rules/cardUtils";
@@ -164,6 +165,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   const stageText = (text: string) => say(withStageNumbers(text, request.observation?.stageRequestRefs));
   const decisionKind = describeDecisionKind(request);
   const isChoiceLayout = decisionKind.layout === "choice";
+  // 墓地の一番上を選び直さないときに、そのまま決められるよう、今の一番上を初めから選んでおく
+  const initialEffectPatternRef = isGraveTopReselection(request) ? 0 : null;
 
   // 同一 decisionId でブレークポイント跨ぎ (1023px <-> 1024px) が発生した場合、draftStateRef から復元
   const matchingDraft =
@@ -185,7 +188,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
     matchingDraft ? matchingDraft.selectedTargetRef : (initialTargetRef ?? null)
   );
   const [selectedEffectPatternRef, setSelectedEffectPatternRef] = useState<number | null>(
-    matchingDraft ? matchingDraft.selectedEffectPatternRef : null
+    matchingDraft ? matchingDraft.selectedEffectPatternRef : initialEffectPatternRef
   );
   const [selectedBlockPatternRef, setSelectedBlockPatternRef] = useState<number | null>(
     matchingDraft ? matchingDraft.selectedBlockPatternRef : null
@@ -1285,6 +1288,10 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       ? "切札を選択（盤面をタップまたは下記から選択）:"
       : isRequestSelection
       ? "ステージのリクエスト:"
+      : request.source?.type === "TRIGGER_ORDER"
+      ? "一緒に誘発したアクション（先に処理するものを選択）:"
+      : isGraveTopReselection(request)
+      ? "カードを取り出したので、残りから一番上を選び直せます:"
       : isUnitSelection && !isOneUnitRequest(request)
       ? "対象ユニットを選択（盤面をタップまたは下記から選択）:"
       : "選択肢（盤面をタップまたは下記から選択）:";

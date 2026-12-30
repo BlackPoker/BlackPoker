@@ -454,7 +454,7 @@ describe("即時の誘発の解決（#719）", () => {
     const state = createState();
     const session = new GameSession(state, packageWith("action.testPick", "action.testPickSecond"), { matchId: "imm-2" });
 
-    let step = endTurn(session);
+    let step = choose(session, endTurn(session), 0); // どちらを先にするかは、p2 が選ぶ（[5-D-2]）
     expectCardChoice(session, step, "action.testPick", "p2");
     // 2つ目と、通常のドローは、まだ取り出されていない
     expect(state.requestBuffer.requests.map((r: any) => r.actionId).sort()).toEqual([
@@ -551,7 +551,7 @@ describe("即時の誘発の解決（#719）", () => {
     state.players.p1.life = [card("p1-l1", "C", 2), card("p1-l2", "C", 3)];
     const session = new GameSession(state, packageWith("action.testSandwich", "action.testPickSecond"), { matchId: "imm-7" });
 
-    let step = endTurn(session);
+    let step = choose(session, endTurn(session), 0); // どちらを先にするかは、p2 が選ぶ（[5-D-2]）
     step = choose(session, step, 0);
     expect(step.type === "WAITING_FOR_DECISION" && step.request.source.type).toBe("ZONE_TOP_SELECTION");
     step = choose(session, step, 0);
@@ -722,14 +722,14 @@ describe("即時の誘発の解決（#719）", () => {
       const sources: string[] = [];
       while (step.type === "WAITING_FOR_DECISION" && step.request.source.type !== "ACTION_REQUEST") {
         sources.push(step.request.source.type);
-        submit(step.request.patterns.length - 1);
+        submit(step.request.source.type === "TRIGGER_ORDER" ? 0 : step.request.patterns.length - 1);
       }
       return { session, step, transcript, hashes, sources };
     }
 
-    it("手札が7枚を超えて選ぶ所・即時の誘発の選択・墓地の一番上の選択が、この順に出る", () => {
+    it("手札が7枚を超えて選ぶ所・誘発の順番の選択・即時の誘発の選択・墓地の一番上の選択が、この順に出る", () => {
       const { sources, session } = play();
-      expect(sources.slice(-2)).toEqual(["EFFECT_RESOLUTION", "ZONE_TOP_SELECTION"]);
+      expect(sources.slice(-3)).toEqual(["TRIGGER_ORDER", "EFFECT_RESOLUTION", "ZONE_TOP_SELECTION"]);
       expect(resolvedCount(session.state, "action.testPick")).toEqual({ stage: 1, buffer: 1 });
       expect(resolvedCount(session.state, "action.testThenDamage")).toEqual({ stage: 1, buffer: 1 });
     });

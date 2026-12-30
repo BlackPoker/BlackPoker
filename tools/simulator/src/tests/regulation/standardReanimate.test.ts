@@ -1141,9 +1141,13 @@ describe("Official Regulation Phase 3.0-E - Reanimate & Grave Physical Card Sele
         (p: any) => p.effectSelectionRef !== undefined && s4.request.catalog.effectSelections[p.effectSelectionRef].selectedValues.includes("c-gBottom")
       );
       expect(bottomPat).toBeGreaterThanOrEqual(0);
-      const s5: any = session.submitDecision({ decisionId: s4.request.decisionId, stateVersion: s4.request.stateVersion, selectedPatternRef: bottomPat });
+      const sKeep: any = session.submitDecision({ decisionId: s4.request.decisionId, stateVersion: s4.request.stateVersion, selectedPatternRef: bottomPat });
+      // 一番上でないカードを取り出したので、残りから一番上を選び直せる（source/common/common-etc.rst、#738）。今の一番上のままにする
+      expect(sKeep.request.source).toMatchObject({ type: "ZONE_TOP_SELECTION", reason: "CARD_REMOVED" });
+      expect(sKeep.request.catalog.effectSelections.map((e: any) => e.selectedValues)).toEqual([["c-target-sol"], ["c-gTop"]]);
+      const s5: any = session.submitDecision({ decisionId: sKeep.request.decisionId, stateVersion: sKeep.request.stateVersion, selectedPatternRef: 0 });
       expect(s5.type).toBe("WAITING_FOR_DECISION");
-      expect(s5.request.source.type).toBe("ZONE_TOP_SELECTION");
+      expect(s5.request.source).toMatchObject({ type: "ZONE_TOP_SELECTION", reason: "MULTI_CARD_GRAVE_MOVE" });
       const kh1Pat = s5.request.patterns.findIndex(
         (p: any) => p.effectSelectionRef !== undefined && s5.request.catalog.effectSelections[p.effectSelectionRef].selectedValues.includes("k-h1")
       );
@@ -1427,8 +1431,9 @@ describe("Official Regulation Phase 3.0-E - Reanimate & Grave Physical Card Sele
       };
 
       // 効果のみを実行 (キーカードのファイナライズ前)
-      const resF1 = effectInterpreter.executeEffectsWithInterruption(action.effect!, contextF1);
-      expect("completed" in resF1 && resF1.completed).toBe(true);
+      const resF1: any = effectInterpreter.executeEffectsWithInterruption(action.effect!, contextF1);
+      // 残った2枚から一番上を選び直せるので、効果の最後で止まる（source/common/common-etc.rst、#738）。選ぶまで、一番上は対象兵士のまま
+      expect(resF1).toMatchObject({ interrupted: true, selectionType: "zoneTop", candidates: ["c-target-single", "c-gB"] });
 
       // graveCardA は場へ配置され、墓地からは除去されている
       expect(stateF1.players.p1.field.some((u: any) => u.cards?.some((c: any) => c.id === "c-gA"))).toBe(true);
@@ -1491,12 +1496,13 @@ describe("Official Regulation Phase 3.0-E - Reanimate & Grave Physical Card Sele
       expect(stateF2.players.p1.graveTopCardId).toBe("c-armed-1");
 
       // 残りの効果（deploySelectedCardsAsUnits）を再開
-      const resF2_resumed = effectInterpreter.executeEffectsWithInterruption(
+      const resF2_resumed: any = effectInterpreter.executeEffectsWithInterruption(
         action.effect!,
         contextF2,
         resF2.resumeNextIndex
       );
-      expect("completed" in resF2_resumed && resF2_resumed.completed).toBe(true);
+      // graveCardC を取り出した後も、残った2枚から選び直せる（source/common/common-etc.rst、#738）。選ぶまで、一番上は armedCard1 のまま
+      expect(resF2_resumed).toMatchObject({ interrupted: true, selectionType: "zoneTop", candidates: ["c-armed-1", "c-armed-2"] });
 
       const p1GraveF2 = stateF2.players.p1.grave;
       expect(p1GraveF2.length).toBe(1); // graveCardC 抜出、armedUnit 追加

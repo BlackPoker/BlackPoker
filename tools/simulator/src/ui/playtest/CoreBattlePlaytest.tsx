@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from "react"
 import { GameSession, GameSessionStep } from "../../engine/session/GameSession";
 import { DecisionResponse } from "../../domain/decision/DecisionResponse";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
+import { isGraveTopReselection } from "../../domain/decision/defaultPattern";
 import { loadRulePackageForBrowser } from "../../engine/rules/BrowserRuleLoader";
 import { getPlaytestRulePackage } from "../../engine/rules/RulePackageSelector";
 import { loadRegulationCatalogForBrowser } from "../../engine/regulation/BrowserRegulationLoader";
@@ -41,6 +42,7 @@ import { PlaytestPolicyFactory } from "../../engine/playtest/PlaytestPolicyFacto
 import {
   advanceAutomatedDecisions,
 } from "../../engine/playtest/HumanVsPolicyController";
+import { createUnaskedAnswerer, submitWithUnaskedChoices } from "../../engine/playtest/submitWithUnaskedChoices";
 import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/ViewerAwareGameEventFormatter";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { describeEmptyChoice, describeSelfDamage } from "../../engine/session/playtest/EmptyChoice";
@@ -93,6 +95,7 @@ import {
   PlaytestDecisionTranscriptEntryV1,
   createDecisionTranscriptEntry,
   createAutomatedDecisionTranscriptEntries,
+  createUnaskedTranscriptEntry,
 } from "./PlaytestDecisionTranscript";
 import {
   selectAutoGraveTopCandidate,
@@ -326,6 +329,9 @@ export const CoreBattlePlaytest: React.FC = () => {
     reset: resetFlashQueue,
     skipCurrent: skipFeedbackFlash,
   } = useActionFeedbackQueue();
+
+  /** 墓地の一番上を自動で選ぶ設定か。選び直しは、画面に出さずに、今の一番上のままにする */
+  const keepsGraveTop = userPreferences.graveTopSelectionMode === "auto";
 
   // アニメーションモード（卓の盤面だけ）。端末の「動きを減らす」がオンなら、演出の代わりに、今までの短い知らせを出す
   const { playing: playingScene, controller: animeController } = useAnimeQueue();
@@ -1246,7 +1252,8 @@ export const CoreBattlePlaytest: React.FC = () => {
       );
 
       const prevLogEventCount = session.logRecorder.getMatchLog().events.length;
-      let nextStep = session.submitDecision(response);
+      const submitted = submitWithUnaskedChoices(session, response, createUnaskedAnswerer(activeSeatControllers, activePolicies, keepsGraveTop));
+      let nextStep = submitted.step;
       let nextState = JSON.parse(JSON.stringify(session.state));
       const matchEvents = session.logRecorder.getMatchLog().events;
 
@@ -1259,14 +1266,14 @@ export const CoreBattlePlaytest: React.FC = () => {
           stateVersion: response.stateVersion,
           response,
         });
-        decisionTranscriptRef.current.push(entry);
+        decisionTranscriptRef.current.push(entry, ...submitted.unasked.map((u) => createUnaskedTranscriptEntry(decisionSeqRef.current++, u)));
       }
 
       // 選択状態をリセット
       setSelectedUnitIds([]);
 
-      // 墓地TOP自動選択時のアクションログ出力
-      if (actorType === "autoGraveTop") {
+      // 墓地TOP自動選択時のアクションログ出力（一番上でないカードを取り出して、そのままにしたときは出さない）
+      if (actorType === "autoGraveTop" && !(currentStep?.type === "WAITING_FOR_DECISION" && isGraveTopReselection(currentStep.request))) {
         const cardDisplay = options?.cardName ? ` [${toLogSuits(options.cardName)}]` : "";
         const source = currentStep?.type === "WAITING_FOR_DECISION" ? currentStep.request.source : undefined;
         const owner = source?.type === "ZONE_TOP_SELECTION" ? `${source.playerId === "p1" ? "Player A" : "Player B"} の` : "";
@@ -1524,6 +1531,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       activePolicies,
       activeMatch,
       enablePassAndPlay,
+      keepsGraveTop,
       currentStep,
       showFeedback,
       animeController,

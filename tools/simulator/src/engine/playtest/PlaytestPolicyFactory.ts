@@ -24,6 +24,7 @@ import { COST_DIAGNOSTIC_WEIGHTS } from "../ai/CostFeatureDiagnosticEngine";
 import { BatchSimulationRunner } from "../simulation/BatchSimulationRunner";
 import { withoutRepeats } from "../simulation/withoutRepeats";
 import { PlaytestPolicyId, PlaytestSeatControllers } from "./PlaytestSeatController";
+import { withDefaultChoices } from "./withDefaultChoices";
 import { withGradualBlocks } from "./withGradualBlocks";
 import { withoutCostOnlyActions } from "./withoutCostOnlyActions";
 import { DecisionDNA } from "../../domain/ai/DecisionDNATypes";
@@ -65,7 +66,7 @@ export class PlaytestPolicyFactory {
     regulationId?: string,
     rulePackage?: RulePackage
   ): DecisionPolicy {
-    return withoutRepeats(this.createBasePolicy(policyId, matchSeed, seat, regulationId, rulePackage));
+    return withoutRepeats(withDefaultChoices(this.createBasePolicy(policyId, matchSeed, seat, regulationId, rulePackage)));
   }
 
   private static createBasePolicy(
