@@ -52,7 +52,7 @@ export function useStoppedClock() {
 export const passTime = (ms: number) => act(async () => void vi.advanceTimersByTime(ms));
 
 /** 対戦の画面の全部を、search の付いた URL で開く。同時にいくつ開いてもよい（押す前に、その画面の window に替える） */
-export async function openPlaytest(search: string, isDesktop = true) {
+export async function openPlaytest(search: string, isDesktop = true, prefersReducedMotion = false) {
   const replaceState = vi.fn();
   const useWindow = () => {
     vi.stubGlobal("navigator", { clipboard: { writeText: async () => {} } });
@@ -61,7 +61,7 @@ export async function openPlaytest(search: string, isDesktop = true) {
       history: { replaceState },
       addEventListener: () => {},
       removeEventListener: () => {},
-      matchMedia: () => ({ matches: isDesktop, addEventListener: () => {}, removeEventListener: () => {} }),
+      matchMedia: (query: string) => ({ matches: query.includes("prefers-reduced-motion") ? prefersReducedMotion : isDesktop, addEventListener: () => {}, removeEventListener: () => {} }),
       localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
       innerWidth: isDesktop ? 1280 : 390,
     });

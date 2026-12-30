@@ -1,0 +1,79 @@
+/*
+ * アニメーションモード。卓（table.css）の上に、アクションの演出を重ねる。
+ * ここの部品は、設定がオンのときだけ描く。オフのときの卓の見た目は、table.css だけで決まる。
+ * 長さの元は、卓と同じ --c と --card（カードの幅）。
+ */
+
+/* だれの動きか。色はその人の色で、手前の人の帯は下の辺が、奥の人の帯は上の辺が太く、矢印がその人の方を指す */
+.bp-seat { padding: 0.05em 0.55em; border-radius: 0.3em; background: var(--team); color: #fff; font-weight: 900; white-space: nowrap; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.bp-cutin { --team: #8a6a1c; --team-deep: #4a3910; --team-light: var(--gold); --card: calc(var(--c) * 0.92); position: absolute; left: 0; right: 0; top: 50%; z-index: 9; translate: 0 -50%; pointer-events: none; }
+.bp-cutin-band {
+  display: flex; align-items: center; justify-content: center; gap: calc(var(--c) * 0.35);
+  width: 100%; height: calc(var(--c) * 1.62); padding: 0 calc(var(--c) * 0.4);
+  border: 0; cursor: pointer; pointer-events: auto;
+  color: #fffaf0; font-size: calc(var(--c) * 0.17); line-height: 1.25; text-align: left;
+  background: linear-gradient(90deg, var(--team-deep) 0, rgba(16, 11, 8, 0.97) 34%, rgba(16, 11, 8, 0.97) 100%);
+  animation: bp-band var(--d) ease-out both;
+}
+.bp-cutin-band::before { content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: 0; border: 0 solid var(--team-light); border-top-width: 2px; border-bottom-width: 2px; }
+.bp-cutin-own .bp-cutin-band::before { border-bottom-width: calc(var(--c) * 0.07); }
+.bp-cutin-foe .bp-cutin-band::before { border-top-width: calc(var(--c) * 0.07); }
+.bp-cutin-damage .bp-cutin-band, .bp-cutin-turn .bp-cutin-band { background: linear-gradient(90deg, var(--team-deep) 0, var(--team) 50%, var(--team-deep) 100%); }
+.bp-cutin-draw .bp-cutin-band, .bp-cutin-turn .bp-cutin-band { height: calc(var(--c) * 0.72); }
+.bp-plate-seated .bp-plate-name { opacity: 0.6; font-weight: 400; }
+.bp-plate-seated .bp-seat { font-size: 1.25em; }
+@keyframes bp-band {
+  0% { opacity: 0; clip-path: inset(48% 0); }
+  12% { opacity: 1; clip-path: inset(0 0); }
+  88% { opacity: 1; clip-path: inset(-50% 0); }
+  100% { opacity: 0; clip-path: inset(-50% 0); }
+}
+
+.bp-cutin-text { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; animation: bp-text calc(var(--d) * 0.28) ease-out backwards; }
+@keyframes bp-text { from { opacity: 0; transform: translateX(-1.2em); } }
+.bp-cutin-foe .bp-cutin-text { animation-name: bp-text-foe; }
+@keyframes bp-text-foe { from { opacity: 0; transform: translateX(1.2em); } }
+.bp-cutin-actor { position: relative; flex: none; font-size: 1.75em; }
+.bp-cutin-actor::after { content: ""; position: absolute; left: 50%; top: 100%; translate: -50% 0.22em; border: 0.42em solid transparent; border-top-color: var(--team-light); border-bottom-width: 0; }
+.bp-cutin-foe .bp-cutin-actor::after { top: auto; bottom: 100%; translate: -50% -0.22em; border-top-width: 0; border-bottom: 0.42em solid var(--team-light); }
+.bp-cutin-title { font-size: 2.5em; font-weight: 900; line-height: 1.1; letter-spacing: 0.02em; text-shadow: 0 0.06em 0 rgba(0, 0, 0, 0.8); }
+.bp-cutin-effect .bp-cutin-title { font-size: 1.6em; }
+.bp-cutin-played.bp-cutin-effect .bp-cutin-title { font-size: 2em; }
+.bp-cutin-draw .bp-cutin-title, .bp-cutin-turn .bp-cutin-title { font-size: 1.7em; }
+.bp-cutin-cancel .bp-cutin-title { color: #ffe39a; }
+.bp-cutin-lines { display: flex; flex-direction: column; font-size: 1.15em; font-weight: 700; }
+.bp-cutin .bp-card-suit-red { color: #ff9fae; }
+.bp-cutin-lines .bp-card-suit { font-size: 1.2em; }
+.bp-cutin-lines .bp-card-rank { font-size: 1.25em; }
+
+/* 使った札は、手元から飛んでくる */
+.bp-cutin-cards { display: flex; flex: none; }
+.bp-cutin-key { transform: rotate(-7deg); }
+.bp-cutin-played .bp-cutin-key { animation: bp-play-own calc(var(--d) * 0.3) cubic-bezier(0.2, 0.8, 0.3, 1.15) backwards; }
+.bp-cutin-foe.bp-cutin-played .bp-cutin-key { animation-name: bp-play-foe; }
+@keyframes bp-play-own { from { transform: translate(calc(var(--c) * -2), calc(var(--c) * 3)) rotate(-60deg) scale(0.8); } }
+@keyframes bp-play-foe { from { transform: translate(calc(var(--c) * 5), calc(var(--c) * -3)) rotate(60deg) scale(0.8); } }
+
+/* 打ち消し。使った札が、となりの札にぶつかり、打ち消された札がはじかれる */
+.bp-cutin-cancel .bp-cutin-actor { order: -2; }
+.bp-cutin-cancel .bp-cutin-text { order: -1; }
+.bp-cutin-cancel .bp-cutin-key { z-index: 1; }
+.bp-cutin-cancel .bp-cutin-key { animation: bp-slam var(--d) ease-in both; }
+@keyframes bp-slam {
+  0%, 18% { transform: rotate(-7deg); }
+  30% { transform: translateX(calc(var(--c) * 0.5)) rotate(12deg) scale(1.12); }
+  44%, 100% { transform: rotate(-7deg); }
+}
+.bp-cutin-hit { position: relative; display: flex; flex: none; align-items: center; justify-content: center; min-width: calc(var(--card) * 1.1); }
+.bp-cutin-hit-card { animation: bp-knocked var(--d) ease-in both; }
+@keyframes bp-knocked {
+  0%, 28% { transform: rotate(5deg); filter: none; }
+  34% { transform: translateX(0.6em) rotate(12deg); filter: brightness(1.8); }
+  52% { transform: rotate(9deg); filter: grayscale(0.9) brightness(0.75); }
+  68% { transform: rotate(9deg); filter: grayscale(0.9) brightness(0.75); opacity: 1; }
+  100% { transform: translate(calc(var(--c) * 2.6), calc(var(--c) * -1.5)) rotate(150deg); filter: grayscale(1) brightness(0.7); opacity: 0; }
+}
+.bp-cutin-hit-name { display: block; padding: 0.4em 0.8em; border: 2px solid #fffaf0; border-radius: 0.4em; font-size: 1.3em; font-weight: 900; }
+.bp-cutin-cross { position: absolute; width: calc(var(--card) * 1.15); height: calc(var(--card) * 1.15); animation: bp-cross var(--d) ease-out both; }
+.bp-cutin-cross path { fill: none; stroke: #ff3b4e; stroke-width: 15; stroke-linecap: round; filter: drop-shadow(0 0 3px #000); }
+@keyframes bp-cross { 0%, 32% { opacity: 0; transform: scale(2); } 42%, 100% { opacity: 1; transform: none; } }

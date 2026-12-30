@@ -51,6 +51,8 @@ import { PlayerBoard } from "../game/PlayerBoard";
 import { hasTrumps } from "../game/TrumpPresenter";
 import { StagePanel } from "../game/StagePanel";
 import { TableBoard } from "../table/TableBoard";
+import { AnimeSceneSource, composeAnimeScenes } from "../anime/animeScenes";
+import { useAnimeQueue } from "../anime/useAnimeQueue";
 import { MatchSetupScreen } from "./MatchSetupScreen";
 import { DecisionPanel, DecisionPanelDraftState } from "../decision/DecisionPanel";
 import { SetupSelectionPanel } from "../decision/SetupSelectionPanel";
@@ -63,7 +65,7 @@ import { MobileDecisionDock } from "../decision/MobileDecisionDock";
 import { MobileVisibleHandStrip } from "../decision/MobileVisibleHandStrip";
 import { MobileBottomSheet, SheetMode } from "../game/MobileBottomSheet";
 import { MobileHeaderMenu } from "../game/MobileHeaderMenu";
-import { useIsDesktop } from "../hooks/useMediaQuery";
+import { useIsDesktop, useMediaQuery } from "../hooks/useMediaQuery";
 import { usePlaytestUserPreferences } from "../preferences/PlaytestUserPreferences";
 import { PlaytestSeedMode, generateAutoSeed, generateNextAutoSeed } from "./PlaytestSeed";
 import { PlayerObservationPresenter } from "../game/PlayerObservationPresenter";
@@ -316,9 +318,35 @@ export const CoreBattlePlaytest: React.FC = () => {
     currentItem: feedbackFlashItem,
     pendingCount: feedbackFlashPendingCount,
     enqueue: enqueueFeedbackFlash,
-    reset: resetFeedbackFlash,
+    reset: resetFlashQueue,
     skipCurrent: skipFeedbackFlash,
   } = useActionFeedbackQueue();
+
+  // アニメーションモード（卓の盤面だけ）。端末の「動きを減らす」がオンなら、演出の代わりに、今までの短い知らせを出す
+  const { playing: playingScene, controller: animeController } = useAnimeQueue();
+  const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const usesAnime = isDesktop && userPreferences.boardStyle !== "list" && userPreferences.animeMode === true;
+  const playsScenes = usesAnime && !prefersReducedMotion;
+
+  /** 起きたことを、短い知らせか、アニメーションモードの演出で見せる */
+  const showFeedback = useCallback((source: AnimeSceneSource) => {
+    if (playsScenes) animeController.enqueue(composeAnimeScenes(source));
+    else enqueueFeedbackFlash(ActionFeedbackComposer.compose(source.events));
+  }, [playsScenes, animeController, enqueueFeedbackFlash]);
+
+  const skipScene = useCallback(() => animeController.skip(), [animeController]);
+  const skipAllScenes = useCallback(() => animeController.clear(), [animeController]);
+  const handleSelectAnimeMode = useCallback((isOn: boolean) => {
+    resetFlashQueue();
+    animeController.clear();
+    updateUserPreferences({ animeMode: isOn });
+  }, [resetFlashQueue, animeController, updateUserPreferences]);
+
+  /** 知らせと演出を全部やめる。盤面がつながらなくなるとき（1つ戻す、対戦をやり直す）に使う */
+  const resetFeedbackFlash = useCallback(() => {
+    resetFlashQueue();
+    animeController.reset();
+  }, [resetFlashQueue, animeController]);
   const [highlightedRequestId, setHighlightedRequestId] = useState<string | null>(null);
 
   // 環境切替時のフラッシュキューリセット
@@ -340,6 +368,8 @@ export const CoreBattlePlaytest: React.FC = () => {
   const [enablePassAndPlay, setEnablePassAndPlay] = useState(true);
   const [isPassAndPlayWaiting, setIsPassAndPlayWaiting] = useState(false);
   const [pendingPlayerKey, setPendingPlayerKey] = useState<string>("p1");
+  // 画面を次の人に渡している間は卓を描かないので、演出は受け取ってから見せる
+  useEffect(() => animeController.setPaused(isPassAndPlayWaiting), [animeController, isPassAndPlayWaiting]);
   const lastActivePlayerRef = useRef<string>("p1");
 
   // デスクトップ用デバッグ表示および右ペイン下部タブ ("log" | "debug")
@@ -660,9 +690,8 @@ export const CoreBattlePlaytest: React.FC = () => {
             }
             if (rec.generatedEvents.length > 0) {
               setLatestEventMessage(rec.generatedEvents[rec.generatedEvents.length - 1].message);
-              const flashItems = ActionFeedbackComposer.compose(rec.generatedEvents);
-              enqueueFeedbackFlash(flashItems);
             }
+            showFeedback({ events: rec.generatedEvents, prevState: rec.prevState, nextState: rec.nextState, viewer: humanSeat, shownStates: [session.state], components: newActiveMatch.rulePackage.components });
           }
 
           if (aiResult.status === "TECHNICAL_ERROR") {
@@ -740,7 +769,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         setCurrentStep(step);
       }
     },
-    [seedMode, seedInput, enablePassAndPlay, enqueueFeedbackFlash, addLog, addTrace]
+    [seedMode, seedInput, enablePassAndPlay, showFeedback, addLog, addTrace]
   );
 
   // 新しい対戦の開始 (Pending 設定を元に対戦開始を試行)
@@ -1181,6 +1210,7 @@ export const CoreBattlePlaytest: React.FC = () => {
 
       // 1. Human / AutoGraveTop の判断を提出
       let prevState = JSON.parse(JSON.stringify(session.state));
+      const shownState = prevState;
       const selectedPattern =
         currentStep?.type === "WAITING_FOR_DECISION"
           ? currentStep.request.patterns[response.selectedPatternRef]
@@ -1191,6 +1221,8 @@ export const CoreBattlePlaytest: React.FC = () => {
           : selectedPattern?.kind === "PASS"
           ? "PASS"
           : "DECISION_SUBMIT";
+      // 次の手を決めたら、前の演出は残さない。2人で1つの画面を使うときのパスでは、まだ流していない演出を残し、渡された人に見せる
+      if (actorType === "human" && !(category === "PASS" && activeMatchMode === "humanVsHuman")) animeController.clear();
       addTrace(
         category,
         actorType === "autoGraveTop"
@@ -1229,6 +1261,7 @@ export const CoreBattlePlaytest: React.FC = () => {
 
       // State 遷移からイベントログを自動生成・蓄積 (Human vs AI では閲覧者視点で非公開情報秘匿)
       const viewer = activeMatchMode === "humanVsAi" ? activeHumanSeat : undefined;
+      const components = activeMatch?.rulePackage.components ?? [];
       const generatedEvents = ViewerAwareGameEventFormatter.formatStateTransition(
         prevState,
         nextState,
@@ -1240,9 +1273,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         addLog(ev.message, ev.level, nextState, ev.privateDetail);
         addTrace("STATE_TRANSITION", ev.message, nextState);
       }
-      if (generatedEvents.length > 0) {
-        enqueueFeedbackFlash(ActionFeedbackComposer.compose(generatedEvents));
-      }
+      showFeedback({ events: generatedEvents, prevState, nextState, viewer, shownStates: viewer ? [shownState] : [shownState, nextState], components });
 
       // Challenge 評価 (Human Decision 直後)
       let isChallengeTerminal = false;
@@ -1347,9 +1378,7 @@ export const CoreBattlePlaytest: React.FC = () => {
             addLog(ev.message, ev.level, nextState, ev.privateDetail);
             addTrace("STATE_TRANSITION", ev.message, nextState);
           }
-          if (autoEvents.length > 0) {
-            enqueueFeedbackFlash(ActionFeedbackComposer.compose(autoEvents));
-          }
+          showFeedback({ events: autoEvents, prevState, nextState, viewer, shownStates: viewer ? [shownState] : [shownState, nextState], components });
 
           if (isChallengeTerminal) {
             setCurrentStep(nextStep);
@@ -1414,9 +1443,8 @@ export const CoreBattlePlaytest: React.FC = () => {
           }
           if (rec.generatedEvents.length > 0) {
             setLatestEventMessage(rec.generatedEvents[rec.generatedEvents.length - 1].message);
-            const aiFlashItems = ActionFeedbackComposer.compose(rec.generatedEvents);
-            enqueueFeedbackFlash(aiFlashItems);
           }
+          showFeedback({ events: rec.generatedEvents, prevState: rec.prevState, nextState: rec.nextState, viewer, shownStates: [shownState, session.state], components });
         }
 
         if (aiResult.status === "TECHNICAL_ERROR") {
@@ -1492,6 +1520,8 @@ export const CoreBattlePlaytest: React.FC = () => {
       activeMatch,
       enablePassAndPlay,
       currentStep,
+      showFeedback,
+      animeController,
       addLog,
       addTrace,
     ]
@@ -2502,6 +2532,7 @@ export const CoreBattlePlaytest: React.FC = () => {
                 unitSelectionMarkers={unitSelectionMarkers}
                 battleRelationMap={battleRelationMap}
                 onUnitClick={handleUnitClick}
+                anime={usesAnime ? { playing: playingScene, viewer: activeMatchMode === "humanVsAi" ? activeHumanSeat : undefined, onSkip: skipScene, onSkipAll: skipAllScenes } : undefined}
               />
             )}
 
@@ -2753,6 +2784,8 @@ export const CoreBattlePlaytest: React.FC = () => {
         graveTopSelectionMode={userPreferences.graveTopSelectionMode}
         boardStyle={userPreferences.boardStyle}
         onSelectBoardStyle={isDesktop ? (style) => updateUserPreferences({ boardStyle: style }) : undefined}
+        animeMode={usesAnime}
+        onSelectAnimeMode={isDesktop && userPreferences.boardStyle !== "list" ? handleSelectAnimeMode : undefined}
         onSelectGraveTopSelectionMode={(mode) => updateUserPreferences({ graveTopSelectionMode: mode })}
       />
 

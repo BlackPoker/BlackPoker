@@ -53,6 +53,9 @@ export interface MobileHeaderMenuProps {
   /** デスクトップだけ。省くと、盤面の見た目の欄を出さない */
   readonly onSelectBoardStyle?: (style: BoardStyle) => void;
   readonly boardStyle?: BoardStyle;
+  /** アニメーションモードの切り替え。使えない画面（狭い画面、一覧の盤面）では渡さない */
+  readonly animeMode?: boolean;
+  readonly onSelectAnimeMode?: (isOn: boolean) => void;
   readonly graveTopSelectionMode?: "manual" | "auto";
   readonly onSelectGraveTopSelectionMode?: (mode: "manual" | "auto") => void;
 }
@@ -99,6 +102,8 @@ export const MobileHeaderMenu: React.FC<MobileHeaderMenuProps> = ({
   onResetFontScale,
   onSelectBoardStyle,
   boardStyle = "table",
+  animeMode = false,
+  onSelectAnimeMode,
   graveTopSelectionMode = "manual",
   onSelectGraveTopSelectionMode,
 }) => {
@@ -268,6 +273,32 @@ export const MobileHeaderMenu: React.FC<MobileHeaderMenuProps> = ({
                   aria-pressed={boardStyle === style}
                   className={`min-h-[36px] py-1 px-1.5 rounded text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border cursor-pointer ${
                     boardStyle === style
+                      ? "bg-zinc-950 text-white border-zinc-950 shadow-sm ring-1 ring-zinc-950 font-black"
+                      : "bg-white text-zinc-800 border-zinc-300 hover:bg-zinc-100"
+                  }`}
+                >
+                  <span>{label}</span>
+                  <span className="text-[9px] opacity-75 font-normal">{note}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* アニメーションモード (卓の盤面だけ) */}
+        {onSelectAnimeMode && (
+          <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-zinc-50 border border-zinc-200">
+            <span className="text-xs font-bold text-zinc-950 font-mono">🎬 アニメーションモード</span>
+            <div className="grid grid-cols-2 gap-1.5 mt-1 font-mono">
+              {([[false, "オフ", "短い知らせを出す"], [true, "オン", "大きな演出を出す"]] as const).map(([isOn, label, note]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => onSelectAnimeMode(isOn)}
+                  data-testid={`anime-mode-${isOn ? "on" : "off"}`}
+                  aria-pressed={animeMode === isOn}
+                  className={`min-h-[36px] py-1 px-1.5 rounded text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border cursor-pointer ${
+                    animeMode === isOn
                       ? "bg-zinc-950 text-white border-zinc-950 shadow-sm ring-1 ring-zinc-950 font-black"
                       : "bg-white text-zinc-800 border-zinc-300 hover:bg-zinc-100"
                   }`}

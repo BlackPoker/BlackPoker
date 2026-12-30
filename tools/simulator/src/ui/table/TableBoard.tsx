@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { FogView } from "../../domain/decision/PlayerObservation";
 import type { ActionRequest } from "../../domain/rules/RulePackage";
 import { getUnitDisplayName } from "../../engine/rules/characterUtils";
+import "../anime/anime.css";
+import { AnimeCutIn } from "../anime/AnimeCutIn";
+import type { PlayingScene } from "../anime/useAnimeQueue";
 import { FogDetailPopover } from "../game/FogDetailPopover";
 import type { PlayerBoardViewModel } from "../game/PlayerObservationPresenter";
 import { describeTrump } from "../game/TrumpPresenter";
@@ -30,6 +33,14 @@ export interface TableBoardProps {
   readonly unitSelectionMarkers?: SelectionMarkers;
   readonly battleRelationMap?: BattleRelationMap;
   readonly onUnitClick?: (unitId: string) => void;
+  /** アニメーションモード。省くと、演出も、どちらの人かの札も描かない */
+  readonly anime?: {
+    readonly playing: PlayingScene | null;
+    /** 画面を見ている人。2人で1つの画面を使うときは省く */
+    readonly viewer?: string;
+    readonly onSkip: () => void;
+    readonly onSkipAll: () => void;
+  };
 }
 
 /** ステージの対象と、ブロックの相手。文でも出しているものを、線でも結ぶ */
@@ -63,6 +74,7 @@ export const TableBoard: React.FC<TableBoardProps> = ({
   unitSelectionMarkers,
   battleRelationMap,
   onUnitClick,
+  anime,
 }) => {
   const [opened, setOpened] = useState<OpenedDetail | null>(null);
   const close = () => setOpened(null);
@@ -87,6 +99,7 @@ export const TableBoard: React.FC<TableBoardProps> = ({
       onUnitClick={onUnitClick}
       onOpen={setOpened}
       isNewUnit={isNewUnit}
+      anime={anime}
     />
   );
 
@@ -97,8 +110,9 @@ export const TableBoard: React.FC<TableBoardProps> = ({
         <div className="bp-table-top">
           {side(top, true)}
           {side(bottom, false)}
-          <TableStage requests={requests} waitingRequest={waitingRequest} highlightedRequestId={highlightedRequestId} battleRelationMap={battleRelationMap} viewerPlayerId={bottom.playerKey} />
+          <TableStage requests={requests} waitingRequest={waitingRequest} highlightedRequestId={highlightedRequestId} battleRelationMap={battleRelationMap} viewerPlayerId={bottom.playerKey} anime={anime} />
           <TableArrows links={links} />
+          {anime?.playing && <AnimeCutIn playing={anime.playing} bottomPlayer={bottom.playerKey} onSkip={anime.onSkip} onSkipAll={anime.onSkipAll} />}
         </div>
       </div>
       {opened && <OpenedWindow opened={opened} viewModel={opened.playerKey === top.playerKey ? top : bottom} allPlayersFog={allPlayersFog} battleRelationMap={battleRelationMap} onClose={close} />}

@@ -1,6 +1,7 @@
 import React from "react";
 import type { FogView, UnitView } from "../../domain/decision/PlayerObservation";
 import { FOG_GROUP_TARGETS } from "../../domain/rules/FogTargets";
+import { SeatTag, seatWord } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 import type { PlayerBoardViewModel } from "../game/PlayerObservationPresenter";
 import { cardsText, describeFog, describeTrump, fogCards } from "../game/TrumpPresenter";
@@ -24,6 +25,8 @@ export interface TableSideProps {
   readonly onOpen: OpenDetail;
   /** 直前まで場になかったユニットか */
   readonly isNewUnit: (unitId: string) => boolean;
+  /** アニメーションモード。viewer は、画面を見ている人 */
+  readonly anime?: { readonly viewer?: string };
 }
 
 const len = (length: number): string => `calc(var(--c) * ${Number(length.toFixed(3))})`;
@@ -53,7 +56,7 @@ const Pile: React.FC<{ count: number | undefined; card?: any; owner: string; nam
   );
 
 /** 卓の片側。自分側の向きで組み立て、相手側は全体を180度回す（公式の配置図と同じ） */
-export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTop, hasTrumpZone, allPlayersFog, markers, battleRelationMap, onUnitClick, onOpen, isNewUnit }) => {
+export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTop, hasTrumpZone, allPlayersFog, markers, battleRelationMap, onUnitClick, onOpen, isNewUnit, anime }) => {
   const { fieldUnits, isViewer, handCount, handCards, pack, rareCount = 0 } = viewModel;
   const fog: readonly FogView[] = viewModel.fog ?? [];
   const trumps = viewModel.trumps ?? [];
@@ -247,8 +250,9 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
         <Label className="bp-hand-name">手札 <b>{handCount}</b></Label>
       </div>
 
-      <div className="bp-label bp-plate" data-testid="player-board-header">
-        <span className="bp-plate-name">{viewModel.name}</span>
+      <div className={`bp-label bp-plate ${anime?.viewer ? "bp-plate-seated" : ""}`.trim()} data-testid="player-board-header">
+        {anime && <SeatTag playerKey={playerKey}>{seatWord(playerKey, viewModel.name, anime.viewer)}</SeatTag>}
+        {(!anime || anime.viewer) && <span className="bp-plate-name">{viewModel.name}</span>}
         <span className="bp-plate-key">{playerKey.toUpperCase()}</span>
         {viewModel.openingOrder && <span className="bp-plate-mark">{viewModel.openingOrder}</span>}
         {viewModel.isTurnPlayer && <span className="bp-plate-mark">TURN</span>}
