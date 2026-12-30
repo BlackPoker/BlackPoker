@@ -1,4 +1,4 @@
-/** アニメーションモード（#792）。札の上のドット絵と、アクションの演出 */
+/** アニメーションモード（#792）。アクションの演出と、どちらの人かの札 */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -10,13 +10,8 @@ import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/Vie
 import { AnimeCutIn } from "../../ui/anime/AnimeCutIn";
 import { AnimeScene, composeAnimeScenes } from "../../ui/anime/animeScenes";
 import * as animeScenes from "../../ui/anime/animeScenes";
-import { goneSpots, isInGrave, LeavingSprites } from "../../ui/anime/LeavingSprites";
-import { PixelSprite } from "../../ui/anime/PixelSprite";
-import { seatWord, withSeatWords } from "../../ui/anime/seat";
-import { PALETTE, SPRITES, SpriteSource, TEAMS } from "../../ui/anime/spriteData";
-import { drawSprite, SpriteKind, spriteKindOf, spritePoseOf } from "../../ui/anime/sprites";
+import { SEAT_COLORS, seatWord, withSeatWords } from "../../ui/anime/seat";
 import { AnimeQueueController, CROWDED, sceneDuration, useAnimeQueue } from "../../ui/anime/useAnimeQueue";
-import { UnitSprite } from "../../ui/anime/UnitSprite";
 import { ActionFeedbackFlash } from "../../ui/game/ActionFeedbackFlash";
 import { BattleRelationPresenter } from "../../ui/game/BattleRelationPresenter";
 import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
@@ -27,7 +22,7 @@ import { resetPreferencesInMemoryForTesting, savePlaytestUserPreferences, valida
 import { TableBoard } from "../../ui/table/TableBoard";
 import { openPlaytest, passTime, useStoppedClock } from "../fixtures/extraOpening/playtestScreen";
 import { board, extraGame, extraRules, pass, play, settle, submit, unitOf } from "../rules-vnext/extraGame";
-import { PAIRS, pairBoard } from "../rules-vnext/extraPairs";
+import { pairBoard } from "../rules-vnext/extraPairs";
 
 /** いつも同じ順の、でたらめな数 */
 const randomOf = (seed: number) => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
@@ -41,7 +36,7 @@ function chooseAny(request: any, random: () => number): number {
   return pick(request.patterns.map((p: any, at: number) => (kindOf(p) === kind ? at : -1)).filter((at: number) => at >= 0));
 }
 
-const ANIME: NonNullable<React.ComponentProps<typeof TableBoard>["anime"]> = { playing: null, epoch: "0", onSkip: () => {}, onSkipAll: () => {} };
+const ANIME: NonNullable<React.ComponentProps<typeof TableBoard>["anime"]> = { playing: null, onSkip: () => {}, onSkipAll: () => {} };
 const copy = (value: any) => JSON.parse(JSON.stringify(value));
 
 function html(session: GameSession, viewer: string, anime?: typeof ANIME): string {
@@ -59,9 +54,6 @@ function html(session: GameSession, viewer: string, anime?: typeof ANIME): strin
     />
   );
 }
-/** 描いたキャラクター。[絵, 姿] の並び */
-const spritesIn = (markup: string) => [...markup.matchAll(/data-sprite="(\w+)" data-pose="(\w+)"/g)].map(([, kind, pose]) => [kind, pose]);
-const spriteParts = (markup: string) => markup.match(/<span class="bp-sprite .*?<\/svg>/gs) ?? [];
 
 /** run の間の1つ1つの判断から、画面と同じやり方で、見る人 viewer の演出を作る */
 function scenesOf(session: GameSession, viewer: "p1" | "p2" | undefined, run: () => void): AnimeScene[] {
@@ -81,63 +73,17 @@ function scenesOf(session: GameSession, viewer: "p1" | "p2" | undefined, run: ()
   session.submitDecision = original;
   return scenes;
 }
-const scene = (over: Partial<AnimeScene> = {}): AnimeScene => ({ id: "s", kind: "effect", title: "アップ", lines: [], cards: [], isPlayed: false, cancelled: [], figures: [], ...over });
+const scene = (over: Partial<AnimeScene> = {}): AnimeScene => ({ id: "s", kind: "effect", title: "アップ", lines: [], cards: [], isPlayed: false, cancelled: [], ...over });
 
-describe("ドット絵", () => {
-  const kinds = Object.keys(SPRITES) as SpriteKind[];
-
-  it("今ある兵士と防壁の全部に、自分の絵がある。知らない種類は、代わりの絵になる", () => {
-    const characters = extraRules.components.filter((c) => c.type === "character");
-    expect(characters.length).toBeGreaterThanOrEqual(12);
-    const used = characters.map((c) => spriteKindOf({ componentId: c.id, face: c.id === "character.bulwark" ? "down" : "up" }));
-    expect(used).not.toContain("unknown");
-    expect(new Set(used).size).toBe(characters.length);
-    for (const componentId of ["character.dragon", "character.toString", "", undefined]) {
-      expect(spriteKindOf({ componentId, face: "up" })).toBe("unknown");
-    }
-    expect(renderToStaticMarkup(<PixelSprite kind="unknown" pose="stand" owner="p9" />)).toContain("<path");
-  });
-
-  it("絵の行はそろっていて、色の文字は全部ある。どの種類も、立つ・寝る・構えるの姿が違う", () => {
-    const inks = new Set(["." , ...Object.keys(PALETTE), ...Object.keys(TEAMS.p1)]);
-    for (const kind of kinds) {
-      const source: SpriteSource = SPRITES[kind];
-      for (const grid of [source.body, source.gear?.rest[2], source.gear?.fight[2]]) {
-        if (!grid) continue;
-        expect(new Set(grid.map((row) => row.length)).size, kind).toBe(1);
-        expect([...grid.join("")].filter((ink) => !inks.has(ink)), kind).toEqual([]);
-      }
-      for (const [row, line] of Object.entries(source.closed)) expect(line.length, `${kind} ${row}`).toBe(source.body[Number(row)].length);
-      const [stand, sleep] = [drawSprite(kind, "stand"), drawSprite(kind, "sleep")];
-      expect(sleep.width).toBeGreaterThan(sleep.height * 0.9); // 横になっている
-      expect(sleep.frames[0]).not.toEqual(stand.frames[0]);
-      for (const { frames } of [stand, sleep]) expect(frames[0]).not.toEqual(frames[1]);
-      if (source.gear) expect(drawSprite(kind, "fight").frames[0]).not.toEqual(stand.frames[0]);
-    }
-    expect(new Set(kinds.map((k) => JSON.stringify(drawSprite(k, "stand").frames[0]))).size).toBe(kinds.length);
-  });
-
-  it("チャージは立ち、ドライブは寝る。アタッカーは札が横向きでも起きて構える", () => {
-    expect(spritePoseOf({ state: "charge" })).toBe("stand");
-    expect(spritePoseOf({ state: "drive" })).toBe("sleep");
-    expect(spritePoseOf({ state: "drive" }, "attacker")).toBe("fight");
-    expect(spritePoseOf({ state: "charge", battle: { role: "blocker" } })).toBe("fight");
-  });
-});
-
-describe("卓のキャラクター", () => {
-  it("オフなら、今までの卓と同じ。オンにしても、増えるのはキャラクターと、どちらの人かの札だけで、カードは変わらない", () => {
+describe("どちらの人か", () => {
+  it("オフなら、今までの卓と同じ。オンにしても、演出の間のほかは、どちらの人かの札が増えるだけで、カードは変わらない", () => {
     const { session, me, myKey } = pairBoard({ field: ["S5", "-H9", "SJ+H5"], trumps: ["-CA"] }, { field: ["H9", "-S8"] });
     unitOf(me, "S5").state = "drive";
     const off = html(session, myKey);
-    expect(off).not.toMatch(/bp-(sprite|pixels|cutin|leaving|snore|seat|plate-seated)/);
+    expect(off).not.toMatch(/bp-(cutin|seat|plate-seated)/);
     const on = html(session, myKey, ANIME);
-    expect(spritesIn(on)).toHaveLength(5);
-    const withoutSprites = on
-      .replace(/<span class="bp-sprite .*?<\/svg>(<span class="bp-snore".*?<\/span>)?<\/span>/gs, "")
-      .replace('<div class="bp-leaving" aria-hidden="true"></div>', "")
-      .replace(/<span class="bp-seat"[^>]*>(.*?)<\/span>/g, '<span class="bp-plate-name">$1</span>');
-    expect(withoutSprites).toBe(off);
+    expect(on.match(/bp-seat/g)).toHaveLength(2);
+    expect(on.replace(/<span class="bp-seat"[^>]*>(.*?)<\/span>/g, '<span class="bp-plate-name">$1</span>')).toBe(off);
   });
 
   it("どちらの人かが、名札とステージで分かる。見る人が決まっていれば「あなた」「相手」、2人で使う画面では名前。色は人で決まり、席で変わらない", () => {
@@ -145,7 +91,7 @@ describe("卓のキャラクター", () => {
     play(session, me, "action.up", ["H3"], unitOf(me, "S5").unitId);
     const seats = (viewer: string, anime: typeof ANIME) => {
       const markup = html(session, viewer, anime);
-      for (const [, key, style] of markup.matchAll(/data-seat="(\w+)" style="([^"]*)"/g)) expect(style).toContain(TEAMS[key].T);
+      for (const [, key, style] of markup.matchAll(/data-seat="(\w+)" style="([^"]*)"/g)) expect(style).toContain(SEAT_COLORS[key].team);
       return { markup, tags: [...markup.matchAll(/data-seat="(\w+)"[^>]*>(.*?)</g)].map(([, key, word]) => [key, word]) };
     };
     // 奥の名札、手前の名札、ステージのリクエストの順
@@ -159,76 +105,6 @@ describe("卓のキャラクター", () => {
     const shared = seats(myKey, ANIME);
     expect(shared.tags).toEqual([[foeKey, foe.name], [myKey, me.name], [myKey, me.name]]);
     expect(shared.markup).not.toContain("あなた");
-  });
-
-  it("姿が変わると、倒れる、起きるの動きが出る。相手が伏せたユニットは、前と同じものか分からないので出さない", () => {
-    for (const isAnonymous of [false, true]) {
-      let renderer!: TestRenderer.ReactTestRenderer;
-      const draw = (state: string) => <UnitSprite unit={{ componentId: "character.bulwark", face: "down", state } as any} owner="p2" shift={0} isAnonymous={isAnonymous} />;
-      const turned = () => (renderer.toJSON() as any).props.className.includes("bp-sprite-turned");
-      act(() => void (renderer = TestRenderer.create(draw("drive"))));
-      expect(turned()).toBe(false);
-      act(() => renderer.update(draw("charge")));
-      expect(turned()).toBe(!isAnonymous);
-      act(() => renderer.unmount());
-    }
-    const { session, myKey, foeKey } = board({ field: ["-S5"] }, { field: ["-S8"] });
-    let table!: TestRenderer.ReactTestRenderer;
-    const observation = ObservationFactory.createObservation(session.state, myKey, { components: extraRules.components });
-    const side = (owner: string) => PlayerObservationPresenter.buildPlayerViewModel(owner, observation, session.state, myKey as any);
-    act(() => void (table = TestRenderer.create(<TableBoard top={side(foeKey)} bottom={side(myKey)} hasTrumpZone allPlayersFog={[]} requests={[]} anime={ANIME} />)));
-    expect(table.root.findAllByType(UnitSprite).map((n) => [n.props.owner, n.props.isAnonymous])).toEqual([[foeKey, true], [myKey, false]]);
-    // 相手が伏せたユニットは、離れたときの絵も出さない
-    expect(table.root.findByType(LeavingSprites).props.units.map((u: any) => u.owner)).toEqual([myKey]);
-    act(() => table.unmount());
-  });
-
-  it("キャラクターの服は、持ち主の色になる", () => {
-    const { session, myKey, foeKey } = board({ field: ["S5"] }, { field: ["D6"] });
-    const parts = spriteParts(html(session, myKey, ANIME)); // 奥、手前の順
-    expect(parts).toHaveLength(2);
-    [foeKey, myKey].forEach((owner, i) => {
-      expect(parts[i]).toContain(TEAMS[owner].T);
-      expect(parts[i]).not.toContain(TEAMS[owner === "p1" ? "p2" : "p1"].T);
-    });
-  });
-
-  it("ドライブ状態のユニットは寝ていて、寝息が出る", () => {
-    const { session, me, foe, myKey } = board({ field: ["S5", "HK"] }, { field: ["-S8", "CA"] });
-    unitOf(me, "S5").state = "drive";
-    unitOf(foe, "S8").state = "drive";
-    const on = html(session, myKey, ANIME);
-    expect(spritesIn(on)).toEqual(expect.arrayContaining([["soldier", "sleep"], ["hero", "stand"], ["bulwark", "sleep"], ["ace", "stand"]]));
-    expect(on.match(/class="bp-snore"/g)).toHaveLength(2);
-  });
-
-  it.each(PAIRS)("2枚組の兵士（$title）は、キーカードの種類でなく、その兵士の絵になる", ({ id, trump, key }) => {
-    const { session, myKey } = pairBoard({ field: [`${trump}+${key}`] });
-    expect(spritesIn(html(session, myKey, ANIME))).toEqual([[id, "stand"]]);
-  });
-
-  it("伏せた札の中身は、絵からも、その部品の属性からも分からない", () => {
-    // 相手の防壁の中身だけが違う2つの盤面。どちらの席から見ても、絵は同じ
-    const look = (card: string, viewer: "myKey" | "foeKey") => {
-      const b = board({ field: ["S5"] }, { field: [`-${card}`] });
-      return spriteParts(html(b.session, b[viewer], ANIME));
-    };
-    for (const viewer of ["myKey", "foeKey"] as const) {
-      const looks = ["S8", "HK", "CA", "JJoker", "D2"].map((card) => look(card, viewer));
-      expect(looks[0]).toHaveLength(2);
-      for (const other of looks) expect(other).toEqual(looks[0]);
-    }
-    // 防壁のほかに伏せたユニットがあっても、種類は出さない
-    expect(spriteKindOf({ componentId: "character.hero", face: "down" })).toBe("unknown");
-  });
-
-  it("場を離れたユニットのいた所だけに、消える絵を出す。墓地へ飛ぶのは、墓地に札が見えているときだけ", () => {
-    const spot = { x: 1, y: 2, kind: "soldier" as const, owner: "p1", cards: [{ suit: "S", rank: "5" }] };
-    expect(goneSpots(new Map([["a", spot], ["b", { ...spot, x: 9 }]]), new Set(["b", "c"]))).toEqual([spot]);
-    expect(isInGrave(spot.cards, [{ suit: "H", rank: "5" }, { suit: "S", rank: 5 }])).toBe(true);
-    expect(isInGrave(spot.cards, [{ suit: "H", rank: "5" }])).toBe(false);
-    expect(isInGrave([{}], [{}])).toBe(false);
-    expect(isInGrave([], [{ suit: "S", rank: "5" }])).toBe(false);
   });
 });
 
@@ -266,8 +142,10 @@ describe("アクションの演出", () => {
     expect(shared.scenes.map((s) => s.actorName)).toEqual([shared.me.name, shared.foe.name, shared.foe.name]);
   });
 
-  it("打ち消しの場面には、アクションの名前、結果、打ち消された札とバツ印が描かれる", () => {
-    const { scenes, foeKey, myKey } = countered("foeKey");
+  it("打ち消しの場面には、アクションの名前、結果、打ち消された札とバツ印が描かれる。演出は、卓の上に出る", () => {
+    const { session, scenes, foeKey, myKey } = countered("foeKey");
+    expect(html(session, myKey, { ...ANIME, playing: { scene: scenes[2], duration: 1700 } })).toContain('data-testid="anime-cutin"');
+    expect(html(session, myKey, ANIME)).not.toContain('data-testid="anime-cutin"');
     const markup = renderToStaticMarkup(<AnimeCutIn playing={{ scene: scenes[2], duration: 1700 }} bottomPlayer={foeKey} onSkip={() => {}} onSkipAll={() => {}} />);
     expect(markup).toContain("カウンター！");
     expect(markup).toContain("相手の「アップ」を打ち消した");
@@ -281,14 +159,14 @@ describe("アクションの演出", () => {
     const { session, me, foe, myKey } = board({ field: ["S5"], hand: ["H3", "C2", "S9", "C3"] }, { field: ["D6"], hand: ["D9"] });
     const use = (action: string, key: string, unit: any) => scenesOf(session, myKey, () => { play(session, me, action, [key], unit.unitId); pass(session); pass(session); settle(session); });
     const up = use("action.up", "H3", unitOf(me, "S5")).at(-1)!;
-    expect(up).toMatchObject({ kind: "effect", title: "アップ", figures: [{ kind: "soldier", owner: myKey, change: "up", note: "+3" }] });
+    expect(up).toMatchObject({ kind: "effect", title: "アップ" });
     expect(up.lines).toEqual(["あなたの 一般兵 ♠5 のサイズ +3"]);
     const down = use("action.down", "S9", unitOf(foe, "D6")).at(-1)!;
-    expect(down).toMatchObject({ kind: "effect", title: "ダウン", figures: [{ kind: "soldier", change: "leave" }] });
+    expect(down).toMatchObject({ kind: "effect", title: "ダウン" });
     expect(down.lines[0]).toMatch(/^相手の 一般兵 [♢♦]6 が墓地へ/);
   });
 
-  it("アクションの結果は、記録で解決より先に書かれていても、そのアクションの場面に出す。コストで寝たことは、結果に書かない", () => {
+  it("アクションの結果は、記録で解決より先に書かれていても、そのアクションの場面に出す。コストでドライブ状態にしたことは、結果に書かない", () => {
     const { session, me, foe, myKey, foeKey } = board({ field: ["S5", "-H9"] }, { field: ["-S8", "D6"] });
     const prevState = copy(session.state);
     const [killed, paid] = [unitOf(foe, "D6"), unitOf(me, "H9")];
@@ -303,7 +181,36 @@ describe("アクションの演出", () => {
         event({ kind: "UNIT_DEFEATED", unitId: killed.unitId, unitLabel: "一般兵 ♦6" }), event({ kind: "ACTION_RESOLVED", requestId: "r1", actionName: "薙払", actorPlayerId: myKey }),
       ],
     });
-    expect(scenes).toMatchObject([{ title: "薙払！", lines: ["一般兵 ♦6 が墓地へ"], figures: [{ kind: "soldier", change: "leave" }] }]);
+    expect(scenes).toMatchObject([{ title: "薙払！", lines: ["一般兵 ♦6 が墓地へ"] }]);
+  });
+
+  it("効果でユニットの向きが変わったら、ドライブ状態かチャージ状態になったと書く", () => {
+    const { session, me, myKey } = board({ field: ["S5"] }, {});
+    const { unitId } = unitOf(me, "S5");
+    const state = copy(session.state);
+    const lines = (toState: string) => composeAnimeScenes({
+      prevState: state, nextState: state, viewer: myKey, shownStates: [], components: extraRules.components,
+      events: [{ kind: "ACTION_RESOLVED", id: "a", message: "", actionName: "ツイスト", actorPlayerId: myKey }, { kind: "UNIT_STATE_CHANGED", id: "b", message: "", unitId, unitLabel: `${me.name} の 一般兵 ♠5`, toState }] as any,
+    })[0].lines;
+    expect([lines("drive"), lines("charge")]).toEqual([["あなたの 一般兵 ♠5 がドライブ状態になった"], ["あなたの 一般兵 ♠5 がチャージ状態になった"]]);
+  });
+
+  it("場に出た防壁は枚数、アタックとブロックは体数を書く。伏せた防壁の中身は、だれが見ても書かない", () => {
+    const { session, me, myKey, foeKey } = board({ field: ["S5"] }, { field: ["D6"] });
+    const prevState = copy(session.state);
+    session.state.stage.history = [...(session.state.stage.history ?? []), { id: "r1", controller: myKey, actionId: "action.x", action: { name: "防壁設置", type: "normal" }, keyCards: [] }];
+    const scenesWith = (rank: string, viewer: "p1" | "p2" | undefined) => {
+      const nextState = copy(session.state);
+      const [mine, foes] = [nextState.players[myKey].field, nextState.players[foeKey].field];
+      mine.push({ ...copy(mine[0]), unitId: "new", componentId: "character.bulwark", face: "down", cards: [{ suit: "C", rank }] });
+      mine[0].battle = { role: "attacker" };
+      foes[0].battle = { role: "blocker" };
+      return composeAnimeScenes({ events: [{ kind: "ACTION_RESOLVED", id: "a", message: "", requestId: "r1", actionName: "防壁設置", actorPlayerId: myKey } as any], prevState, nextState, viewer, shownStates: [prevState, nextState], components: extraRules.components });
+    };
+    const lines = [...scenesWith("8", myKey)[0].lines].sort();
+    expect(lines).toEqual(["あなたの 1体がアタック", "あなたの防壁が 1枚 増えた", "相手の 1体がブロック"].sort());
+    expect(scenesWith("8", undefined)[0].lines).toContain(`${me.name} の防壁が 1枚 増えた`);
+    for (const viewer of [myKey, foeKey, undefined]) expect(scenesWith("K", viewer)).toEqual(scenesWith("8", viewer));
   });
 
   // 上: 使った札を置くとき。下: 打ち消された札を置くときで、カウンターは、まだステージにある
@@ -355,7 +262,7 @@ describe("アクションの演出", () => {
     expect(titles(undefined).map((s) => s.title)).toEqual([`${foe.name} に 2 ダメージ！`, `${foe.name} のターン`, `${me.name} が 2枚 ドロー`]);
     for (const s of titles(myKey)) {
       const markup = renderToStaticMarkup(<AnimeCutIn playing={{ scene: s, duration: 1000 }} bottomPlayer={myKey} onSkip={() => {}} onSkipAll={() => {}} />);
-      expect(markup).toContain(`--team:${TEAMS[s.actor!].T}`);
+      expect(markup).toContain(`--team:${SEAT_COLORS[s.actor!].team}`);
       expect(markup).toContain(s.actor === myKey ? "bp-cutin-own" : "bp-cutin-foe");
     }
   });
@@ -545,21 +452,20 @@ describe("設定と対戦の画面", () => {
     await s.call(() => setup().onStartMatch());
     const menu = () => s.root.findByType(MobileHeaderMenu).props as any;
     const board = () => s.root.findByType(TableBoard).props as any;
-    return { ...s, menu, board, sprites: () => s.root.findAll((n) => n.props["data-testid"] === "unit-sprite").length, flash: () => s.root.findByType(ActionFeedbackFlash).props.item };
+    return { ...s, menu, board, flash: () => s.root.findByType(ActionFeedbackFlash).props.item };
   }
 
-  it("初めはオフ。設定・メニューでオンにすると、場のユニットの数だけキャラクターが出る", async () => {
+  it("初めはオフ。設定・メニューでオンとオフを切り替えられる", async () => {
     expect(validateAndNormalizePreferences({ schemaVersion: 1 }).animeMode ?? false).toBe(false);
     expect(validateAndNormalizePreferences({ schemaVersion: 1, animeMode: "yes" }).animeMode ?? false).toBe(false);
     expect(validateAndNormalizePreferences({ schemaVersion: 1, animeMode: true }).animeMode).toBe(true);
     const s = await start();
-    expect([s.menu().animeMode, s.board().anime, s.sprites()]).toEqual([false, undefined, 0]);
+    expect([s.menu().animeMode, s.board().anime]).toEqual([false, undefined]);
     await s.call(() => s.menu().onSelectAnimeMode(true));
-    const units = [s.board().top, s.board().bottom].flatMap((side: any) => side.fieldUnits).length;
-    expect(units).toBeGreaterThan(0);
-    expect(s.sprites()).toBe(units);
+    expect(s.menu().animeMode).toBe(true);
+    expect(s.board().anime.viewer).toBe(s.board().bottom.playerKey);
     await s.call(() => s.menu().onSelectAnimeMode(false));
-    expect(s.sprites()).toBe(0);
+    expect([s.menu().animeMode, s.board().anime]).toEqual([false, undefined]);
   });
 
   it("一覧の盤面と狭い画面では、切り替えを出さない", async () => {
@@ -590,10 +496,8 @@ describe("設定と対戦の画面", () => {
     expect(s.board().anime.playing.scene.title).toBe("エンド！");
     expect(s.flash()).toBeNull();
     const undo = s.root.findAll((n) => typeof n.props.onUndo === "function")[0].props.onUndo;
-    const { epoch } = s.board().anime;
     await s.call(() => undo());
     expect(s.board().anime.playing).toBeNull();
-    expect(s.board().anime.epoch).not.toBe(epoch); // 戻って消えたユニットを、離れたものとして見せない
   });
 
   /** でたらめに count 回、判断する。1つ決めるごとに、演出を順に見る */
@@ -676,7 +580,7 @@ describe("設定と対戦の画面", () => {
   it("動きを減らす設定なら、演出は出さず、今までの短い知らせを出す", async () => {
     const s = await start({ reducedMotion: true });
     await s.call(() => s.menu().onSelectAnimeMode(true));
-    expect(s.sprites()).toBeGreaterThan(0);
+    expect(s.board().anime.viewer).toBe(s.board().bottom.playerKey); // どちらの人かの札は出る
     for (let i = 0; i < 5 && !s.flash(); i++) await pressEnd(s, () => s.flash() !== null);
     expect(s.flash()).not.toBeNull();
     expect(s.board().anime.playing).toBeNull();

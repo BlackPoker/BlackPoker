@@ -290,7 +290,7 @@ export const MobileHeaderMenu: React.FC<MobileHeaderMenuProps> = ({
           <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-zinc-50 border border-zinc-200">
             <span className="text-xs font-bold text-zinc-950 font-mono">🎬 アニメーションモード</span>
             <div className="grid grid-cols-2 gap-1.5 mt-1 font-mono">
-              {([[false, "オフ", "札だけを並べる"], [true, "オン", "キャラクターと演出を出す"]] as const).map(([isOn, label, note]) => (
+              {([[false, "オフ", "短い知らせを出す"], [true, "オン", "大きな演出を出す"]] as const).map(([isOn, label, note]) => (
                 <button
                   key={label}
                   type="button"

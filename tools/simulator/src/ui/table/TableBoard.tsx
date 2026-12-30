@@ -4,7 +4,6 @@ import type { ActionRequest } from "../../domain/rules/RulePackage";
 import { getUnitDisplayName } from "../../engine/rules/characterUtils";
 import "../anime/anime.css";
 import { AnimeCutIn } from "../anime/AnimeCutIn";
-import { LeavingSprites } from "../anime/LeavingSprites";
 import type { PlayingScene } from "../anime/useAnimeQueue";
 import { FogDetailPopover } from "../game/FogDetailPopover";
 import type { PlayerBoardViewModel } from "../game/PlayerObservationPresenter";
@@ -34,13 +33,11 @@ export interface TableBoardProps {
   readonly unitSelectionMarkers?: SelectionMarkers;
   readonly battleRelationMap?: BattleRelationMap;
   readonly onUnitClick?: (unitId: string) => void;
-  /** アニメーションモード。省くと、キャラクターも演出も描かない */
+  /** アニメーションモード。省くと、演出も、どちらの人かの札も描かない */
   readonly anime?: {
     readonly playing: PlayingScene | null;
     /** 画面を見ている人。2人で1つの画面を使うときは省く */
     readonly viewer?: string;
-    /** 対戦が続いている間は同じ値。1つ戻したときなど、盤面がつながらないときに変える */
-    readonly epoch: string;
     readonly onSkip: () => void;
     readonly onSkipAll: () => void;
   };
@@ -115,13 +112,6 @@ export const TableBoard: React.FC<TableBoardProps> = ({
           {side(bottom, false)}
           <TableStage requests={requests} waitingRequest={waitingRequest} highlightedRequestId={highlightedRequestId} battleRelationMap={battleRelationMap} viewerPlayerId={bottom.playerKey} anime={anime} />
           <TableArrows links={links} />
-          {anime && (
-            <LeavingSprites
-              epoch={`${anime.epoch}/${bottom.playerKey}`}
-              graves={Object.fromEntries([top, bottom].map((side) => [side.playerKey, [...side.graveCards, side.graveTopCard].filter(Boolean)]))}
-              units={[top, bottom].flatMap((side) => side.fieldUnits.filter((u) => side.isViewer || u.face !== "down").map((u) => ({ ...u, owner: side.playerKey })))}
-            />
-          )}
           {anime?.playing && <AnimeCutIn playing={anime.playing} bottomPlayer={bottom.playerKey} onSkip={anime.onSkip} onSkipAll={anime.onSkipAll} />}
         </div>
       </div>

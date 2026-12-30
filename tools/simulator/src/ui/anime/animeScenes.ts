@@ -6,20 +6,9 @@ import { getUnitDisplayName } from "../../engine/rules/characterUtils";
 import type { PlaytestPresentationEvent } from "../../engine/session/playtest/PlaytestPresentationEvent";
 import { cardsText } from "../game/TrumpPresenter";
 import { seatWord, withSeatWords } from "./seat";
-import { SpriteKind, spriteKindOf, SpritePose } from "./sprites";
 
 /** 演出に出す札。見えない札は、裏向き */
 export type SceneCard = { readonly suit: string; readonly rank: string } | { readonly visibility: "HIDDEN" };
-
-/** 演出に出すキャラクターと、起きたこと */
-export interface SceneFigure {
-  readonly kind: SpriteKind;
-  readonly owner: string;
-  readonly pose: SpritePose;
-  readonly change: "enter" | "leave" | "sleep" | "wake" | "up" | "down" | "fight";
-  /** サイズの増減（例: "+5"） */
-  readonly note?: string;
-}
 
 /** 1回の演出。request は使ったとき、effect は解決したとき、cancel は打ち消したとき */
 export interface AnimeScene {
@@ -35,7 +24,6 @@ export interface AnimeScene {
   readonly isPlayed: boolean;
   /** 打ち消されたリクエスト */
   readonly cancelled: readonly { readonly name: string; readonly owner: string; readonly cards: readonly SceneCard[] }[];
-  readonly figures: readonly SceneFigure[];
   /** 解決したリクエスト。hasResult が false なら、書くことがない解決で、先に結果を見せていれば省く */
   readonly resolved?: { readonly requestId: string; readonly hasResult: boolean };
 }
@@ -51,7 +39,6 @@ export interface AnimeSceneSource {
   readonly components: readonly ComponentDefinition[];
 }
 
-const MAX_FIGURES = 3;
 const PLAYERS = ["p1", "p2"] as const;
 const stageOf = (state: any): readonly any[] => state?.stage?.requests ?? [];
 const historyOf = (state: any): readonly any[] => state?.stage?.history ?? [];
@@ -109,11 +96,6 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
   };
   const labelOf = ({ unit, owner, field }: NonNullable<ReturnType<typeof findUnit>>) =>
     [`${nameOfPlayer(nextState, owner)} の`, getUnitDisplayName(unit, field), unit.face === "down" ? "" : cardsText(unit.cards)].filter(Boolean).join(" ");
-  const figure = (unitId: string | undefined, change: SceneFigure["change"], note?: string): SceneFigure[] => {
-    const found = findUnit(unitId);
-    const pose: SpritePose = change === "sleep" ? "sleep" : change === "fight" ? "fight" : "stand";
-    return found ? [{ kind: spriteKindOf(found.unit), owner: found.owner, pose, change, ...(note && { note }) }] : [];
-  };
   const targetText = (request: any): string[] =>
     (request.targets ?? []).flatMap((t: any) => {
       if (t?.type === "request") {
@@ -125,10 +107,10 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
       return [`→ ${PlaytestTargetPresenter.formatTarget(selection, prevState, viewer ?? ("shared" as PlayerKey), components).primaryLabel}`];
     });
 
-  interface Draft extends AnimeScene { readonly lines: string[]; readonly figures: SceneFigure[]; readonly request?: any; readonly isHalfway?: boolean }
+  interface Draft extends AnimeScene { readonly lines: string[]; readonly request?: any; readonly isHalfway?: boolean }
   const scenes: Draft[] = [];
   const add = (scene: Partial<Draft> & Pick<Draft, "id" | "kind" | "title">): Draft => {
-    const draft: Draft = { lines: [], cards: [], isPlayed: false, cancelled: [], figures: [], ...scene };
+    const draft: Draft = { lines: [], cards: [], isPlayed: false, cancelled: [], ...scene };
     scenes.push(draft);
     return draft;
   };
@@ -147,25 +129,24 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
     return { name: cancel.actionName ?? "リクエスト", owner: cancel.actorPlayerId ?? "p1", cards: cardsOf(request) };
   };
 
-  /** 結果の言葉と絵。結果として書かない出来事は undefined */
-  const resultOf = (ev: PlaytestPresentationEvent): { line: string; figures: SceneFigure[] } | undefined => {
+  /** 結果の言葉。結果として書かない出来事は undefined */
+  const resultOf = (ev: PlaytestPresentationEvent): string | undefined => {
     if (ev.kind === "UNIT_STATE_CHANGED") {
       if (findUnit(ev.unitId)?.unit.battle?.role) return undefined; // アタックで横になったことは、「アタック」の行で書く
-      const isSleep = ev.toState === "drive";
-      return { line: `${ev.unitLabel} が${isSleep ? "寝た（ドライブ状態）" : "起きた（チャージ状態）"}`, figures: figure(ev.unitId, isSleep ? "sleep" : "wake") };
+      return `${ev.unitLabel} が${ev.toState === "drive" ? "ドライブ" : "チャージ"}状態になった`;
     }
-    if (ev.kind === "UNIT_DEFEATED" && ev.unitId) return { line: `${ev.unitLabel} が墓地へ`, figures: figure(ev.unitId, "leave") };
-    return ev.flash && { line: ev.flash.text, figures: ev.unitId && ev.flash.isMain ? figure(ev.unitId, "enter") : [] };
+    if (ev.kind === "UNIT_DEFEATED" && ev.unitId) return `${ev.unitLabel} が墓地へ`;
+    return ev.flash?.text;
   };
 
   /** 今、解決しているアクションの場面。続く出来事を、その結果として書く */
   let current: Draft | undefined;
   /** 解決の前に書かれた結果。選んだユニットが墓地へ行くときなどは、解決より先に書かれる */
-  let early: NonNullable<ReturnType<typeof resultOf>>[] = [];
+  let early: string[] = [];
   let isPaying = false;
   for (const ev of events) {
     isPaying = ev.kind === "COST_PAID" || (isPaying && ev.kind === "UNIT_STATE_CHANGED");
-    if (isPaying) continue; // コストで寝た防壁などは、盤面の絵で分かる
+    if (isPaying) continue; // コストでドライブ状態にした防壁などは、盤面で分かる
     if (ev.kind === "TURN_CHANGED") {
       current = undefined;
       add({ id: ev.id, kind: "turn", title: `${ev.actorName ?? "次のプレイヤー"} のターン`, actor: ev.actorPlayerId });
@@ -188,7 +169,7 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
         cancelled: hits.map(cancelledOf),
         request,
       });
-      for (const result of early) { current.lines.push(result.line); current.figures.push(...result.figures); }
+      current.lines.push(...early);
       early = [];
     } else if (ev.kind === "DAMAGE") {
       const amount = ev.damageAmount ?? 0;
@@ -200,7 +181,7 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
     } else {
       const result = resultOf(ev);
       if (!result) continue;
-      if (current) { current.lines.push(result.line); current.figures.push(...result.figures); }
+      if (current) current.lines.push(result);
       else early.push(result);
     }
   }
@@ -214,8 +195,7 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
       actor: controller,
       actorName: nameOfPlayer(nextState, controller),
       title: actionNameOf(halfway),
-      lines: early.map((result) => result.line),
-      figures: early.flatMap((result) => result.figures),
+      lines: early,
       cards: cardsOf(halfway),
       request: halfway,
       isHalfway: true,
@@ -233,19 +213,16 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
         const found = findUnit(fog.bindings?.target);
         const note = `${amount >= 0 ? "+" : "−"}${Math.abs(amount)}`;
         main.lines.push(`${found ? labelOf(found) : `${nameOfPlayer(nextState, owner)} の兵士全て`} のサイズ ${note}`);
-        main.figures.push(...figure(fog.bindings?.target, amount >= 0 ? "up" : "down", note));
       }
       const before = new Map(unitsOf(prevState, owner).map((u) => [u.unitId, u]));
       const hidden = unitsOf(nextState, owner).filter((u) => u.face === "down" && !before.has(u.unitId));
       if (hidden.length > 0) {
         main.lines.push(`${nameOfPlayer(nextState, owner)} の防壁が ${hidden.length}枚 増えた`);
-        main.figures.push(...hidden.flatMap((u) => figure(u.unitId, "enter")));
       }
       for (const [role, word] of [["attacker", "アタック"], ["blocker", "ブロック"]] as const) {
         const started = unitsOf(nextState, owner).filter((u) => u.battle?.role === role && before.get(u.unitId)?.battle?.role !== role);
         if (started.length === 0) continue;
         main.lines.push(`${nameOfPlayer(nextState, owner)} の ${started.length}体が${word}`);
-        main.figures.push(...started.flatMap((u) => figure(u.unitId, "fight")));
       }
     }
   }
@@ -268,6 +245,5 @@ export function composeAnimeScenes({ events: recorded, prevState, nextState, vie
       ...(!request && scene.kind !== "request" && { title: speak(scene.title) }),
       ...(request && { resolved: { requestId: idOf(request), hasResult: scene.lines.length > 0 } }),
       lines: scene.kind === "effect" && scene.lines.length === 0 ? ["解決した"] : [...new Set(scene.lines.map(speak))],
-      figures: scene.figures.slice(0, MAX_FIGURES),
     }));
 }

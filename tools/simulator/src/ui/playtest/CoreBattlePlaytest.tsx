@@ -322,9 +322,8 @@ export const CoreBattlePlaytest: React.FC = () => {
     skipCurrent: skipFeedbackFlash,
   } = useActionFeedbackQueue();
 
-  // アニメーションモード（卓の盤面だけ）。端末の「動きを減らす」がオンなら、キャラクターは止めた絵で出し、演出は今までの短い知らせに任せる
+  // アニメーションモード（卓の盤面だけ）。端末の「動きを減らす」がオンなら、演出の代わりに、今までの短い知らせを出す
   const { playing: playingScene, controller: animeController } = useAnimeQueue();
-  const [animeEpoch, setAnimeEpoch] = useState(0);
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const usesAnime = isDesktop && userPreferences.boardStyle !== "list" && userPreferences.animeMode === true;
   const playsScenes = usesAnime && !prefersReducedMotion;
@@ -347,7 +346,6 @@ export const CoreBattlePlaytest: React.FC = () => {
   const resetFeedbackFlash = useCallback(() => {
     resetFlashQueue();
     animeController.reset();
-    setAnimeEpoch((epoch) => epoch + 1);
   }, [resetFlashQueue, animeController]);
   const [highlightedRequestId, setHighlightedRequestId] = useState<string | null>(null);
 
@@ -2534,7 +2532,7 @@ export const CoreBattlePlaytest: React.FC = () => {
                 unitSelectionMarkers={unitSelectionMarkers}
                 battleRelationMap={battleRelationMap}
                 onUnitClick={handleUnitClick}
-                anime={usesAnime ? { playing: playingScene, viewer: activeMatchMode === "humanVsAi" ? activeHumanSeat : undefined, epoch: String(animeEpoch), onSkip: skipScene, onSkipAll: skipAllScenes } : undefined}
+                anime={usesAnime ? { playing: playingScene, viewer: activeMatchMode === "humanVsAi" ? activeHumanSeat : undefined, onSkip: skipScene, onSkipAll: skipAllScenes } : undefined}
               />
             )}
 

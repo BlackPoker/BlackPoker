@@ -2,7 +2,6 @@ import React, { useEffect } from "react";
 import { RichCardText } from "../common/RichCardText";
 import { PlayingCard } from "../table/PlayingCard";
 import type { SceneCard } from "./animeScenes";
-import { PixelSprite, Snore } from "./PixelSprite";
 import { SeatTag, teamStyle } from "./seat";
 import type { PlayingScene } from "./useAnimeQueue";
 
@@ -76,17 +75,6 @@ export const AnimeCutIn: React.FC<AnimeCutInProps> = ({ playing: { scene, durati
             <svg className="bp-cutin-cross" viewBox="0 0 100 100" aria-hidden="true"><path d="M18 18 L82 82 M82 18 L18 82" /></svg>
           </span>
         ))}
-        {scene.figures.length > 0 && (
-          <span className="bp-cutin-figures">
-            {scene.figures.map((f, i) => (
-              <span key={i} className={`bp-figure bp-figure-${f.change}`}>
-                <PixelSprite kind={f.kind} pose={f.pose} owner={f.owner} />
-                {f.change === "sleep" && <Snore />}
-                {f.note && <span className="bp-figure-note">{f.note}</span>}
-              </span>
-            ))}
-          </span>
-        )}
       </button>
     </div>
   );

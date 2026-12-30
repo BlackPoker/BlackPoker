@@ -92,7 +92,6 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
           battle={battleRelationMap?.get(unit.unitId)}
           owner={playerKey}
           isNew={!isAnonymous(unit) && isNewUnit(unit.unitId)}
-          hasSprite={anime !== undefined}
           tiltName={isAnonymous(unit) ? `${testId}${i}` : unit.unitId}
           onSelect={onUnitClick ? () => onUnitClick(unit.unitId) : undefined}
           onOpen={() => onOpen({ kind: "unit", playerKey, unitId: unit.unitId })}

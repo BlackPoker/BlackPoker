@@ -1,77 +1,12 @@
 /*
- * アニメーションモード。卓（table.css）の上に、ドット絵のキャラクターと、アクションの演出を重ねる。
+ * アニメーションモード。卓（table.css）の上に、アクションの演出を重ねる。
  * ここの部品は、設定がオンのときだけ描く。オフのときの卓の見た目は、table.css だけで決まる。
- * 長さの元は、卓と同じ --c と --card（カードの幅）。--px は、ドット絵の1点の大きさ。
+ * 長さの元は、卓と同じ --c と --card（カードの幅）。
  */
-.bp-sprite, .bp-cutin, .bp-leaving { --dot: calc(var(--card) * 0.035); --px: var(--dot); }
-/* 1点を画面の点の整数倍にそろえると、どの点も同じ大きさになる */
-@supports (width: round(down, 5px, 1px)) {
-  .bp-sprite, .bp-cutin, .bp-leaving { --px: max(1px, round(down, var(--dot), 1px)); }
-}
 
-.bp-pixels { display: block; flex: none; image-rendering: pixelated; overflow: visible; }
-
-/* 2コマを交互に見せる */
-.bp-frame-0 { animation: bp-frame-a 1.1s step-end infinite; }
-.bp-frame-1 { animation: bp-frame-b 1.1s step-end infinite; }
-@keyframes bp-frame-a { 50% { visibility: hidden; } }
-@keyframes bp-frame-b { 0% { visibility: hidden; } 50% { visibility: visible; } }
-.bp-row > :nth-child(2n) .bp-frame-0, .bp-row > :nth-child(2n) .bp-frame-1 { animation-delay: -0.4s; }
-.bp-row > :nth-child(3n) .bp-frame-0, .bp-row > :nth-child(3n) .bp-frame-1 { animation-delay: -0.75s; }
-
-/* ---- 札の上のキャラクター ---- */
-/* 札の左上と右下の数字を隠さない所に立つ。相手側は卓ごと180度回っているので、絵だけ元の向きに戻す */
-.bp-sprite { position: absolute; left: 50%; top: calc(var(--card) * 0.79); z-index: 3; translate: -50% -50%; pointer-events: none; transition: opacity 0.15s; }
-.bp-side-top .bp-sprite { top: calc(var(--card) * 0.6); rotate: 180deg; }
-.bp-sprite-sleep { top: calc(var(--card) * 0.63); }
-/* 相手側は、札の上の辺に、名前と能力の札が付くので、少し下げる */
-.bp-side-top .bp-sprite-sleep { top: calc(var(--card) * 0.56); }
-/* 横向きの札では、左下と右上に数字がある */
-[data-state="drive"] > .bp-sprite-fight, .bp-side-top [data-state="drive"] > .bp-sprite-fight { top: calc(var(--card) * 0.66); }
-/* 札の模様から浮いて見えるように、後ろを明るくする。伏せた札では、暗くする */
-.bp-sprite::before { content: ""; position: absolute; inset: -8%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(251, 248, 240, 0.95) 55%, rgba(251, 248, 240, 0)); }
-.bp-sprite-down::before { background: radial-gradient(closest-side, rgba(10, 8, 6, 0.6) 50%, rgba(10, 8, 6, 0)); }
-/* 重ねると、キャラクターが透けて、札が全部見える */
-.bp-unit:hover > .bp-sprite, .bp-unit:focus-visible > .bp-sprite { opacity: 0.12; }
-
-.bp-sprite-turned.bp-sprite-sleep > .bp-pixels { animation: bp-lie-down 0.45s steps(5) backwards; transform-origin: 0 100%; }
-@keyframes bp-lie-down { from { transform: rotate(60deg) translateY(-20%); opacity: 0.3; } }
-.bp-sprite-turned.bp-sprite-stand > .bp-pixels { animation: bp-get-up 0.3s steps(4) backwards; transform-origin: 50% 100%; }
-@keyframes bp-get-up { from { transform: scaleY(0.55); } }
-.bp-role-attacker > .bp-sprite-fight > .bp-pixels { animation: bp-step-in 0.7s steps(4) infinite alternate; }
-.bp-role-blocker > .bp-sprite-fight > .bp-pixels { animation: bp-brace 0.5s steps(2) infinite alternate; }
-/* 卓の真ん中（相手のいる方）へ踏み出す */
-@keyframes bp-step-in { from { transform: translateY(6%); } to { transform: translateY(-16%); } }
-.bp-side-top .bp-role-attacker > .bp-sprite-fight > .bp-pixels { animation-name: bp-step-in-top; }
-@keyframes bp-step-in-top { from { transform: translateY(-6%); } to { transform: translateY(16%); } }
-@keyframes bp-brace { to { transform: translateX(4%); } }
-
-.bp-snore { position: absolute; left: 38%; top: -0.75em; color: #fff; font: italic 900 calc(var(--card) * 0.17) / 1 "Open Sans", sans-serif; text-shadow: 0 0 2px #17120d, 1px 0 1px #17120d, -1px 0 1px #17120d, 0 1px 1px #17120d, 0 -1px 1px #17120d; white-space: nowrap; }
-.bp-snore > i { display: inline-block; animation: bp-snore 2.4s ease-in-out infinite; }
-.bp-snore > :nth-child(1) { font-size: 0.75em; }
-.bp-snore > :nth-child(2) { font-size: 1em; animation-delay: 0.3s; }
-.bp-snore > :nth-child(3) { font-size: 1.3em; animation-delay: 0.6s; }
-@keyframes bp-snore { 0%, 100% { translate: 0 0.15em; opacity: 0.55; } 50% { translate: 0 -0.25em; opacity: 1; } }
-
-/* ---- 場を離れたキャラクター ---- */
-.bp-leaving { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
-.bp-leaving-sprite { position: absolute; translate: -50% -50%; animation: bp-vanish 1s steps(10) forwards; }
-@keyframes bp-vanish {
-  0%, 25% { filter: brightness(2.4) saturate(0); opacity: 1; }
-  100% { filter: brightness(1.6) saturate(0) blur(1px); opacity: 0; transform: translateY(-55%) scale(0.85, 1.15); }
-}
-
-.bp-leaving-to-grave { animation: bp-to-grave 1s ease-in forwards; }
-@keyframes bp-to-grave {
-  0%, 15% { filter: brightness(2.6) saturate(0); opacity: 1; transform: none; }
-  80% { filter: brightness(1.8) saturate(0); opacity: 0.9; transform: translate(var(--to-x), var(--to-y)) scale(0.7); }
-  100% { filter: brightness(1.8) saturate(0); opacity: 0; transform: translate(var(--to-x), var(--to-y)) scale(0.3); }
-}
-
-/* ---- アクションの演出 ---- */
 /* だれの動きか。色はその人の色で、手前の人の帯は下の辺が、奥の人の帯は上の辺が太く、矢印がその人の方を指す */
 .bp-seat { padding: 0.05em 0.55em; border-radius: 0.3em; background: var(--team); color: #fff; font-weight: 900; white-space: nowrap; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
-.bp-cutin { --team: #8a6a1c; --team-deep: #4a3910; --team-light: var(--gold); --card: calc(var(--c) * 0.92); --dot: calc(var(--c) * 0.05); position: absolute; left: 0; right: 0; top: 50%; z-index: 9; translate: 0 -50%; pointer-events: none; }
+.bp-cutin { --team: #8a6a1c; --team-deep: #4a3910; --team-light: var(--gold); --card: calc(var(--c) * 0.92); position: absolute; left: 0; right: 0; top: 50%; z-index: 9; translate: 0 -50%; pointer-events: none; }
 .bp-cutin-band {
   display: flex; align-items: center; justify-content: center; gap: calc(var(--c) * 0.35);
   width: 100%; height: calc(var(--c) * 1.62); padding: 0 calc(var(--c) * 0.4);
@@ -142,28 +77,3 @@
 .bp-cutin-cross { position: absolute; width: calc(var(--card) * 1.15); height: calc(var(--card) * 1.15); animation: bp-cross var(--d) ease-out both; }
 .bp-cutin-cross path { fill: none; stroke: #ff3b4e; stroke-width: 15; stroke-linecap: round; filter: drop-shadow(0 0 3px #000); }
 @keyframes bp-cross { 0%, 32% { opacity: 0; transform: scale(2); } 42%, 100% { opacity: 1; transform: none; } }
-
-/* キャラクターに起きたこと */
-.bp-cutin-figures { display: flex; flex: none; align-items: flex-end; gap: calc(var(--c) * 0.12); }
-.bp-figure { position: relative; display: block; animation: calc(var(--d) * 0.7) ease-out calc(var(--d) * 0.15) both; }
-.bp-figure-enter { animation-name: bp-enter; }
-.bp-figure-leave { animation-name: bp-leave; }
-.bp-figure-up > .bp-pixels { animation: bp-grow calc(var(--d) * 0.6) steps(6) calc(var(--d) * 0.15) both; transform-origin: 50% 100%; }
-.bp-figure-down > .bp-pixels { animation: bp-shrink calc(var(--d) * 0.6) steps(6) calc(var(--d) * 0.15) both; transform-origin: 50% 100%; }
-.bp-figure-fight { animation-name: bp-charge; }
-.bp-figure-sleep > .bp-pixels { animation: bp-lie-down calc(var(--d) * 0.35) steps(5) both; transform-origin: 0 100%; }
-.bp-figure-wake > .bp-pixels { animation: bp-get-up calc(var(--d) * 0.35) steps(4) both; transform-origin: 50% 100%; }
-@keyframes bp-enter { from { opacity: 0; transform: translateY(-60%); } 50% { opacity: 1; transform: none; } }
-@keyframes bp-leave { 0%, 30% { opacity: 1; filter: none; } 45% { opacity: 1; filter: brightness(2.4) saturate(0); } to { opacity: 0; filter: brightness(1.6) saturate(0); transform: translateY(-45%); } }
-@keyframes bp-grow { from { transform: none; filter: none; } 40% { filter: brightness(1.5); } to { transform: scale(1.18); } }
-@keyframes bp-shrink { from { transform: none; filter: none; } 40% { filter: brightness(0.6); } to { transform: scale(0.8); } }
-@keyframes bp-charge { from { transform: translateX(-0.8em); } 40% { transform: translateX(0.5em); } to { transform: none; } }
-.bp-figure-note { position: absolute; left: 50%; bottom: 86%; translate: -50% 0; font-size: 1.7em; font-weight: 900; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 6px #000; animation: bp-note calc(var(--d) * 0.6) ease-out calc(var(--d) * 0.2) both; }
-.bp-figure-up .bp-figure-note { color: #8fe3a2; }
-.bp-figure-down .bp-figure-note { color: #ffab9c; }
-@keyframes bp-note { from { opacity: 0; transform: translateY(0.8em); } 40% { opacity: 1; transform: none; } }
-
-@media (prefers-reduced-motion: reduce) {
-  .bp-frame-0, .bp-sprite .bp-pixels, .bp-snore > i, .bp-leaving-sprite { animation: none !important; }
-  .bp-frame-1, .bp-leaving { display: none; }
-}
