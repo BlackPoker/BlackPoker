@@ -158,6 +158,8 @@ export class SimulatorDeckProfileResolver {
     if (
       frameId === "pack" ||
       frameId === "rarePack" ||
+      frameId === "strategy" ||
+      frameId === "extra" ||
       regulationId === "light-pack" ||
       regulationId === "standard-pack" ||
       regulationId === "standard-rarePack" ||
