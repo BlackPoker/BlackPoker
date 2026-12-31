@@ -52,6 +52,8 @@ import { GameStatusBar } from "../game/GameStatusBar";
 import { PlayerBoard } from "../game/PlayerBoard";
 import { hasTrumps } from "../game/TrumpPresenter";
 import { StagePanel } from "../game/StagePanel";
+import { PressAnswer, PressTable } from "../press/PressTable";
+import { PressedCard, pressedCardFor } from "../press/pressedCards";
 import { TableBoard } from "../table/TableBoard";
 import { AnimeSceneSource, composeAnimeScenes } from "../anime/animeScenes";
 import { SeatText, SeatViewerProvider } from "../anime/seat";
@@ -283,6 +285,8 @@ export const CoreBattlePlaytest: React.FC = () => {
 
   // 「リクエスト＆PASS」の PASS のうち、選ぶ画面がはさまって、まだしていないもの
   const keptAutoPassRef = useRef<KeptAutoPass | null>(null);
+  /** 「カードを押して遊ぶ」で、リクエストするときに押した札。解決するときに、同じ札をもう一度聞かない */
+  const pressedCardsRef = useRef<readonly PressedCard[]>([]);
 
   // 墓地TOP自動選択の実行制御用 ref
   const autoGraveTopSubmittingRef = useRef<boolean>(false);
@@ -358,6 +362,8 @@ export const CoreBattlePlaytest: React.FC = () => {
     resetFlashQueue();
     animeController.reset();
   }, [resetFlashQueue, animeController]);
+  /** 「カードを押して遊ぶ」で、今回だけ一覧から選んでいる判断 */
+  const [listedAttempt, setListedAttempt] = useState<string>();
   const [highlightedRequestId, setHighlightedRequestId] = useState<string | null>(null);
   // 描き直すたびに新しい関数を渡すと、操作パネルが強調を消してしまう
   const handleHighlightRequest = useCallback((requestId?: string) => setHighlightedRequestId(requestId || null), []);
@@ -506,6 +512,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     decisionSeqRef.current = 1;
     decisionTranscriptRef.current = [];
     keptAutoPassRef.current = null;
+    pressedCardsRef.current = [];
     autoGraveTopSubmittingRef.current = false;
     autoGraveTopConsecutiveCountRef.current = 0;
     lastAutoGraveTopDecisionIdRef.current = null;
@@ -1558,6 +1565,18 @@ export const CoreBattlePlaytest: React.FC = () => {
     [handleDecisionSubmit, activeMatch, reportError]
   );
 
+  // 「カードを押して遊ぶ」で選んだ手も、選ぶ欄と同じ所へ渡す
+  const handlePressAnswer = useCallback(
+    ({ ref, autoPass, laterToken }: PressAnswer) => {
+      const session = sessionRef.current;
+      if (!session || currentStep?.type !== "WAITING_FOR_DECISION") return;
+      const { decisionId, stateVersion, playerId } = currentStep.request;
+      if (laterToken) pressedCardsRef.current = [...pressedCardsRef.current, { token: laterToken, playerId, eventsFrom: session.logRecorder.getMatchLog().events.length }];
+      handleHumanSubmit({ decisionId, stateVersion, selectedPatternRef: ref }, { autoPass });
+    },
+    [currentStep, handleHumanSubmit]
+  );
+
   // 意思決定履歴から取り消し可能な Human Decision が存在するか判定 (Scenario 起点時は未対応のため不可)
   const canUndo = Boolean(
     !isAiProcessing &&
@@ -1652,6 +1671,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     setUnitSelectionMarkers(new Map());
     setHighlightedRequestId(null);
     keptAutoPassRef.current = null;
+    pressedCardsRef.current = [];
     autoGraveTopSubmittingRef.current = false;
     autoGraveTopConsecutiveCountRef.current = 0;
     lastAutoGraveTopDecisionIdRef.current = null;
@@ -2123,9 +2143,10 @@ export const CoreBattlePlaytest: React.FC = () => {
   const p2ViewModel = bottomPlayerKey === "p2" ? bottomViewModel : topViewModel;
 
   // DecisionPanel のコンテンツ生成 (人間待機中のみ表示し、AI Step の patterns は非表示)
+  const attempt = currentStep?.type === "WAITING_FOR_DECISION" ? `${currentStep.request.decisionId}:${submitErrorCount}` : "";
   const decisionPanelContent = isHumanTurnWaiting && currentStep.request.source?.type === "SETUP_SELECTION" ? (
     <SetupSelectionPanel
-      key={`${currentStep.request.decisionId}:${submitErrorCount}`}
+      key={attempt}
       request={currentStep.request}
       onSubmit={handleHumanSubmit}
       onUndo={handleUndo}
@@ -2134,7 +2155,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     />
   ) : isHumanTurnWaiting ? (
     <DecisionPanel
-      key={`${currentStep.request.decisionId}:${submitErrorCount}`}
+      key={attempt}
       request={currentStep.request}
       onSubmit={handleHumanSubmit}
       onSelectionMarkersChange={setUnitSelectionMarkers}
@@ -2166,6 +2187,15 @@ export const CoreBattlePlaytest: React.FC = () => {
   const lockDesktopHeight = Boolean(activeMatch) && !isFontEnlarged;
   // 卓はデスクトップだけ。狭い画面は、今までどおり一覧の盤面
   const showsTable = isDesktop && userPreferences.boardStyle !== "list";
+
+  // カードを押して遊ぶ。始める前の選択と、「一覧から選ぶ」を押した判断だけは、選ぶ欄を出す
+  const canPressCards = showsTable && activeMatchMode === "humanVsAi";
+  const pressesCards = canPressCards && userPreferences.pressCards === true;
+  const isSettingUp = isHumanTurnWaiting && currentStep.request.source?.type === "SETUP_SELECTION";
+  const isListOpen = isHumanTurnWaiting && listedAttempt === attempt;
+  const showsDecisionPanel = !pressesCards || isSettingUp || isListOpen;
+  const showsRightPane = !pressesCards || !userPreferences.hidesSidePane || isSettingUp || isListOpen;
+  const pressRequest = isHumanTurnWaiting && !isSettingUp && !isListOpen ? currentStep.request : undefined;
 
   // AI との対戦では、画面の名前を「あなた」「相手」にする
   return (
@@ -2385,7 +2415,7 @@ export const CoreBattlePlaytest: React.FC = () => {
           {/* 左ペイン: 盤面（Player B / Stage / Player A） - デスクトップ独立スクロール */}
           <div
             data-testid="playtest-left-pane"
-            className="lg:col-span-7 flex flex-col gap-1 lg:gap-1.5 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-0.5"
+            className={`${showsRightPane ? "lg:col-span-7" : "lg:col-span-12"} flex flex-col gap-1 lg:gap-1.5 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-0.5`}
           >
             {/* セットアップ通知バナー (対戦中のみ) */}
             {setupNotice && (
@@ -2527,22 +2557,46 @@ export const CoreBattlePlaytest: React.FC = () => {
             )}
 
             {/* デスクトップの盤面：公式の配置図どおりに並べた卓 */}
-            {showsTable && topViewModel && bottomViewModel && (
-              <TableBoard
-                top={topViewModel}
-                bottom={bottomViewModel}
-                hasTrumpZone={hasTrumpZone}
-                fitsPane={lockDesktopHeight}
-                allPlayersFog={allPlayersFog}
-                requests={stageRequests}
-                waitingRequest={waitingRequestFor(sessionRef.current, bottomPlayerKey)}
-                highlightedRequestId={highlightedRequestId}
-                unitSelectionMarkers={unitSelectionMarkers}
-                battleRelationMap={battleRelationMap}
-                onUnitClick={handleUnitClick}
-                anime={usesAnime ? { playing: playingScene, viewer: activeMatchMode === "humanVsAi" ? activeHumanSeat : undefined, onSkip: skipScene, onSkipAll: skipAllScenes } : undefined}
-              />
-            )}
+            {showsTable && topViewModel && bottomViewModel && (() => {
+              const board = {
+                top: topViewModel,
+                bottom: bottomViewModel,
+                hasTrumpZone,
+                fitsPane: lockDesktopHeight,
+                allPlayersFog,
+                requests: stageRequests,
+                waitingRequest: waitingRequestFor(sessionRef.current, bottomPlayerKey),
+                highlightedRequestId,
+                unitSelectionMarkers,
+                battleRelationMap,
+                onUnitClick: handleUnitClick,
+                anime: usesAnime ? { playing: playingScene, viewer: activeMatchMode === "humanVsAi" ? activeHumanSeat : undefined, onSkip: skipScene, onSkipAll: skipAllScenes } : undefined,
+              };
+              if (!pressesCards) return <TableBoard {...board} />;
+              return (
+                <PressTable
+                  board={board}
+                  request={pressRequest}
+                  attempt={attempt}
+                  isPaused={isModalOpen}
+                  isWaiting={isAiProcessing}
+                  laterToken={pressRequest && pressedCardFor(pressRequest, pressedCardsRef.current, sessionRef.current?.logRecorder.getMatchLog().events ?? [])}
+                  warn={({ ref, actionId, target }) => {
+                    if (!pressRequest) return undefined;
+                    const { patterns, catalog: choices, playerId } = pressRequest;
+                    const { costPaymentRef = -1, keyCardSelectionRef = -1 } = patterns[ref];
+                    return (
+                      describeEmptyChoice(actionId, gameState, playerId, choices.costPayments[costPaymentRef], choices.cardSelections[keyCardSelectionRef]?.cardIds) ||
+                      describeSelfDamage(actionId, target?.startsWith("req:") ? target.slice("req:".length) : undefined, gameState)
+                    );
+                  }}
+                  onAnswer={handlePressAnswer}
+                  list={isHumanTurnWaiting && !isSettingUp ? { isOpen: isListOpen, onToggle: () => setListedAttempt(isListOpen ? undefined : attempt) } : undefined}
+                  onUndo={handleUndo}
+                  canUndo={canUndo}
+                />
+              );
+            })()}
 
             {/* 上部プレイヤー (Top Player: 対戦相手 / 非操作側) の盤面 (Observation 準拠) */}
             {!showsTable && topViewModel && gameState?.players?.[topPlayerKey] && (
@@ -2585,7 +2639,7 @@ export const CoreBattlePlaytest: React.FC = () => {
           </div>
 
         {/* 右ペイン: PC用 操作パネル / 対戦ログ・デバッグ統合タブ - デスクトップ独立スクロール */}
-        <div
+        {showsRightPane && <div
           data-testid="playtest-right-pane"
           className="hidden lg:flex lg:col-span-5 flex-col gap-1.5 lg:h-full lg:min-h-0 lg:overflow-y-auto"
         >
@@ -2612,7 +2666,7 @@ export const CoreBattlePlaytest: React.FC = () => {
           )}
 
           {/* 判断要求パネル (Decision Panel) */}
-          {isDesktop && (
+          {isDesktop && showsDecisionPanel && (
             isHumanTurnWaiting ? (
               <div
                 data-testid="desktop-decision-panel-slot"
@@ -2698,7 +2752,7 @@ export const CoreBattlePlaytest: React.FC = () => {
               )}
             </div>
           </div>
-        </div>
+        </div>}
       </main>
       )}
 
@@ -2794,6 +2848,10 @@ export const CoreBattlePlaytest: React.FC = () => {
         onSelectBoardStyle={isDesktop ? (style) => updateUserPreferences({ boardStyle: style }) : undefined}
         animeMode={usesAnime}
         onSelectAnimeMode={isDesktop && userPreferences.boardStyle !== "list" ? handleSelectAnimeMode : undefined}
+        pressCards={userPreferences.pressCards}
+        onSelectPressCards={canPressCards ? (isOn) => updateUserPreferences({ pressCards: isOn }) : undefined}
+        hidesSidePane={userPreferences.hidesSidePane}
+        onSelectHidesSidePane={(isHidden) => updateUserPreferences({ hidesSidePane: isHidden })}
         onSelectGraveTopSelectionMode={(mode) => updateUserPreferences({ graveTopSelectionMode: mode })}
       />
 

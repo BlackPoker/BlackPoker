@@ -108,7 +108,7 @@ const looksAtTop = ({ source }: Request): boolean =>
   effectStepsOf(source.sourceActionId!).some(([name, args]) => name === source.effectStepId && args.top !== undefined);
 
 /** 何をいくつ選ぶか。書くことがなければ undefined */
-function describeWhatToChoose(request: Request): string | undefined {
+export function describeWhatToChoose(request: Request): string | undefined {
   const search = cardSearchOf(request);
   if (search) {
     const looked = search.lookedZones.length > 0 ? `${search.lookedZones.map(zoneLabel).join("と")}には、ありませんでした。` : "";

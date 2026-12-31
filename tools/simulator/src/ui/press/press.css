@@ -1,0 +1,69 @@
+/* 「カードを押して遊ぶ」。設定がオンのときだけ、卓（table.css）の上に重ねる。長さの元は、卓と同じ --c */
+.bp-pressable { cursor: pointer; }
+.bp-pressable:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.bp-hand-card.bp-selected { translate: 0 calc(var(--c) * -0.24); }
+.bp-hand-card.bp-selected:hover { translate: 0 calc(var(--c) * -0.24); }
+/* 浮いた札が、隣の札の押す所を隠さないように */
+.bp-side-bottom .bp-hand-card.bp-pressable:hover { z-index: auto; }
+.bp-soft .bp-playing-card { outline: 2px solid rgba(244, 197, 66, 0.75); outline-offset: 0; }
+.bp-hand-card.bp-selectable .bp-playing-card, .bp-unit.bp-selectable .bp-playing-card { box-shadow: 0 0 calc(var(--card) * 0.16) var(--gold); }
+
+/* 起きることの名前。札の真ん中に書く */
+.bp-table .bp-badge.bp-press-label {
+  top: 50%; right: auto; left: 50%; translate: -50% -50%;
+  padding: 0.25em 0.7em; border: 2px solid var(--gold); border-radius: 0.5em; background: rgba(18, 13, 9, 0.94); color: #ffe08a; font-size: 1.15em; white-space: nowrap;
+}
+
+/* 切札は、ライフの山から出ている側に書く */
+.bp-trump .bp-badge.bp-press-label { translate: 0 -50%; }
+.bp-side-bottom .bp-trump .bp-badge.bp-press-label { left: auto; right: calc(100% - var(--c) * 0.55); }
+.bp-side-top .bp-trump .bp-badge.bp-press-label { left: calc(100% - var(--c) * 0.55); }
+/* ステージでは、題の板を隠さないように、キーカードの上に書く */
+.bp-request:has(.bp-request-cards) .bp-badge.bp-press-label { left: calc(var(--c) * 0.55); }
+
+.bp-press-zone {
+  position: absolute; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15em;
+  height: calc(var(--c) * 1.32); padding: 0 0.6em; border: 3px dashed var(--gold); border-radius: calc(var(--c) * 0.14); background: rgba(244, 197, 66, 0.17); color: #fff; line-height: 1.2; text-shadow: 0 1px 4px #000; cursor: pointer;
+}
+.bp-press-zone b { font-size: 1.3em; }
+.bp-press-zone small { color: #f3e6c8; }
+.bp-press-zone:hover, .bp-press-zone:focus-visible { background: rgba(244, 197, 66, 0.36); }
+.bp-stage .bp-press-zone { position: static; flex: none; width: calc(var(--c) * 2.2); height: calc(var(--c) * 1.05); margin: 0 auto; pointer-events: auto; }
+
+/* 右のまん中：アタック、エンド、パス */
+.bp-press-side { position: absolute; z-index: 8; right: calc(var(--c) * 0.12); top: calc(50% + var(--c) * 0.08); display: flex; gap: calc(var(--c) * 0.1); }
+.bp-press-big { min-width: calc(var(--c) * 1.25); min-height: calc(var(--c) * 0.62); padding: 0.3em 0.9em; border-radius: 0.5em; background: #fbf8f0; color: #17120d; font-size: 1.4em; font-weight: 700; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55); cursor: pointer; }
+.bp-press-big:hover { background: #ffe9ad; }
+.bp-press-strong, .bp-press-strong:hover { background: #a22041; color: #fff; }
+.bp-press-big:disabled { opacity: 0.45; cursor: default; }
+.bp-press-wait { padding: 0.5em 1em; border-radius: 0.5em; background: rgba(18, 13, 9, 0.8); font-size: 1.15em; }
+.bp-press-required { position: absolute; z-index: 8; right: calc(var(--c) * 0.12); bottom: calc(50% + var(--c) * 0.1); max-width: calc(var(--c) * 4); }
+
+/* 次に押す所の案内。手札と場の札の間に出す */
+.bp-press-guide { position: absolute; z-index: 8; left: 50%; bottom: calc(var(--c) * 1.85); translate: -50% 0; display: flex; align-items: center; gap: 0.7em; width: max-content; max-width: 92%; padding: 0.5em 1em; border-radius: 0.6em; background: rgba(18, 13, 9, 0.94); box-shadow: 0 0 0 2px var(--gold), 0 4px 14px rgba(0, 0, 0, 0.6); font-size: 1.2em; font-weight: 700; pointer-events: none; }
+.bp-press-guide small { display: block; font-weight: 400; color: #d9cdb8; }
+.bp-press-guide button { pointer-events: auto; }
+.bp-press-cancel { flex: none; min-height: 32px; padding: 0.25em 0.9em; border: 1px solid #a59684; border-radius: 0.45em; color: #f7f1e3; font-weight: 400; cursor: pointer; }
+.bp-press-cancel:hover { background: rgba(255, 255, 255, 0.14); }
+
+.bp-press-window { position: absolute; z-index: 10; left: 50%; bottom: calc(var(--c) * 1.9); translate: -50% 0; display: flex; flex-direction: column; gap: 6px; min-width: 210px; max-width: min(92%, 340px); padding: 10px; border-radius: 12px; background: rgba(18, 13, 9, 0.96); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.7), 0 0 0 1px #5c4534; font-size: 1.1em; }
+.bp-press-window p { margin: 0; padding: 0 4px; font-weight: 700; }
+.bp-press-choice { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 42px; padding: 6px 12px; border-radius: 8px; background: #fbf8f0; color: #17120d; text-align: left; cursor: pointer; }
+.bp-press-choice small { color: #6b5a49; white-space: nowrap; }
+.bp-press-choice:hover, .bp-press-choice:focus-visible { background: #ffe9ad; }
+.bp-press-list { top: 50%; bottom: auto; translate: -50% -50%; max-width: min(92%, 760px); max-height: 92%; overflow: auto; }
+.bp-press-items { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; --card: calc(var(--c) * 0.8); }
+.bp-press-card { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px; border-radius: 6px; cursor: pointer; }
+.bp-press-card > span { display: flex; gap: 3px; }
+.bp-press-card:hover, .bp-press-card:focus-visible { outline: 3px solid var(--gold); }
+
+/* 下のまん中：手札と名札の間の、空いている所 */
+.bp-press-tools { position: absolute; z-index: 8; left: 50%; bottom: calc(var(--c) * 0.05); translate: -50% 0; display: flex; gap: 6px; }
+.bp-press-tools button { padding: 0.15em 0.8em; border: 1px solid rgba(247, 241, 227, 0.4); border-radius: 0.4em; background: rgba(18, 13, 9, 0.85); color: #f7f1e3; cursor: pointer; }
+.bp-press-tools button:hover:not(:disabled) { background: #3a2a1e; }
+.bp-press-tools button:disabled { opacity: 0.45; cursor: default; }
+/* 狭い卓では、右下の名札と、札を置く所に重ならないようにする */
+@container (max-width: 1100px) {
+  .bp-press-tools { flex-direction: column; gap: 3px; }
+  .bp-press-guide { left: 2%; bottom: calc(var(--c) * 2.2); translate: 0 0; }
+}

@@ -1,7 +1,9 @@
 import type { FogView, UnitView } from "../../domain/decision/PlayerObservation";
 import type { UnitBattleDisplayInfo } from "../game/BattleRelationPresenter";
 
-export type SelectionMarkers = ReadonlyMap<string, { readonly badge: string; readonly isSelected: boolean }>;
+/** press は、「カードを押して遊ぶ」の印のとき。isQuiet なら、押せるが、光らせない */
+export type SelectionMarker = { readonly badge: string; readonly isSelected: boolean; readonly press?: { readonly isQuiet?: boolean } };
+export type SelectionMarkers = ReadonlyMap<string, SelectionMarker>;
 export type BattleRelationMap = ReadonlyMap<string, UnitBattleDisplayInfo>;
 
 /** 卓の札を押したときに開く窓 */

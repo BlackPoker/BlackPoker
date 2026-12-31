@@ -38,6 +38,10 @@ export interface PlaytestUserPreferences {
   boardStyle?: BoardStyle;
   /** アニメーションモード（卓の盤面だけ）。オフのときは書かない */
   animeMode?: boolean;
+  /** カードを押して遊ぶ（卓の盤面で、AI と対戦するときだけ）。オフのときは書かない */
+  pressCards?: boolean;
+  /** カードを押して遊ぶときに、右の欄（対戦ログなど）を消す。出すときは書かない */
+  hidesSidePane?: boolean;
 }
 
 export type BoardStyle = "table" | "list";
@@ -97,6 +101,8 @@ export function validateAndNormalizePreferences(raw: unknown): PlaytestUserPrefe
     graveTopSelectionMode,
     boardStyle,
     ...(obj.animeMode === true && { animeMode: true }),
+    ...(obj.pressCards === true && { pressCards: true }),
+    ...(obj.hidesSidePane === true && { hidesSidePane: true }),
   };
 }
 
