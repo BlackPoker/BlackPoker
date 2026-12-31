@@ -714,17 +714,25 @@ describe("アクションの途中で、札を押して選ぶ", () => {
     t.unit(b.foe, "D8");
     t.unit(b.foe, "H9"); // 相手を押す前なら、別の札に選び直せる
     expect(["H9", "D8"].map((name) => /bp-selected/.test(t.spotOf(b.foe, name).props.className))).toEqual([true, false]);
+    expect([isLit(t, b.foe, "D8"), isLit(t, b.me, "C6"), isLit(t, b.me, "S5")]).toEqual([false, true, true]); // 光るのは、次に押す相手だけ
     t.unit(b.me, "C6");
     t.unit(b.foe, "D8");
     t.unit(b.me, "S5");
     expect(arrows().sort()).toEqual([[id(b.foe, "H9"), id(b.me, "C6")], [id(b.foe, "D8"), id(b.me, "S5")]].sort());
     expect(guideOf(t.root)).toContain("相手の 一般兵 ♣6 ← 一般兵 ♥9");
     expect(guideOf(t.root)).toContain("相手の 一般兵 ♠5 ← 一般兵 ♦8");
+    // 一覧を開いている間は、組みかけの矢印を出さない（選ぶ欄は、初めから選ぶので）。閉じると、続きから選べる
+    t.update({ request: undefined, list: { isOpen: true, onToggle: () => {} } });
+    expect(arrows()).toEqual([]);
+    t.update({});
+    expect(arrows()).toHaveLength(2);
     t.unit(b.foe, "D8"); // 外して、もう1体のほうへ
     expect(arrows()).toEqual([[id(b.foe, "H9"), id(b.me, "C6")]]);
+    expect(guideOf(t.root)).not.toContain("♠5 ←");
     t.unit(b.foe, "D8");
     t.unit(b.me, "C6");
     expect(guideOf(t.root)).toContain("相手の 一般兵 ♣6 ← 一般兵 ♥9 + 一般兵 ♦8");
+    expect(arrows().sort()).toEqual([[id(b.foe, "H9"), id(b.me, "C6")], [id(b.foe, "D8"), id(b.me, "C6")]].sort());
     t.button("これでブロック");
     expect(t.chosen().blocks).toEqual([[unitOf(b.me, "C6").unitId, [unitOf(b.foe, "H9").unitId, unitOf(b.foe, "D8").unitId]]]);
   });
@@ -968,6 +976,8 @@ describe("AI との対戦で、押して進める", () => {
     };
     const off = await choosing(false);
     const on = await choosing(true);
+    const classes = field(off).map(([className]: string[]) => className).join();
+    expect([classes.includes("bp-selectable"), /bp-(press|soft|lit)/.test(classes)]).toEqual([true, false]); // 押す形だけの印は、オフの卓に付かない
     expect(field(on)).toEqual(field(off));
     for (const s of [off, on]) await s.tap(`unit:${s.players().p1.field[0].unitId}`);
     expect(field(on)).toEqual(field(off));

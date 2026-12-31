@@ -163,8 +163,8 @@ export const PressTable: React.FC<PressTableProps> = ({ board, request, attempt,
     );
   };
 
-  // 一覧を開いている間は、盤面も、設定がオフのときと同じ印に戻す
-  return <TableBoard {...board} press={{ marks: list?.isOpen ? undefined : marks, onPress: press, links, overlay }} />;
+  // 一覧を開いている間は、盤面の印と矢印も、設定がオフのときと同じに戻す
+  return <TableBoard {...board} press={{ ...(!list?.isOpen && { marks, links }), onPress: press, overlay }} />;
 };
 
 interface AskingProps {
