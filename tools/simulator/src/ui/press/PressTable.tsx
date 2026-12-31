@@ -5,8 +5,9 @@ import { effectTextOf, getPresentationRules } from "../../engine/session/playtes
 import { SeatText } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 import { buildUnitSetSelectionModel, describeInvalidSet, describeRequiredUnits, describeUnitParts, emptySelectionWarning, sumUnits } from "../decision/AttackerSelectionEditor";
-import { describeWhatToChoose, EffectChoiceNote, isUnitOrderRequest, nameTargetUnit, RequiredFirstNote, targetUnitOf, UnitOrderProgress } from "../decision/EffectChoiceNote";
+import { describeWhatToChoose, EffectChoiceNote, isOpponentsEffect, isUnitOrderRequest, nameChoiceUnit, nameTargetUnit, RequiredFirstNote, targetUnitOf, UnitOrderProgress } from "../decision/EffectChoiceNote";
 import { cardName, PlayingCard } from "../table/PlayingCard";
+import type { TableLink } from "../table/TableArrows";
 import { TableBoard, TableBoardProps } from "../table/TableBoard";
 import { PACK_TOKEN, PressMark, PressToken, RARE_TOKEN } from "../table/tablePress";
 import type { OpenDetail } from "../table/tableTypes";
@@ -128,6 +129,8 @@ export const PressTable: React.FC<PressTableProps> = ({ board, request, attempt,
     if (isIdle) for (const { cardInstanceId } of bottom.handCards) out.set(`card:${cardInstanceId}`, { isQuiet: true });
     // 選び直しのための、始められる所（何か押した後も押せる）
     if (isIdle) for (const token of nextStarts(question.moves, [])) out.set(token, { isQuiet: true });
+    // ブロックに出す札も、相手を押すまでは選び直せる
+    if (question.kind === "block" && draft.picked.length > 0) for (const token of litTokens(request, question, { ...draft, picked: [] })) out.set(token, { isQuiet: true });
     for (const token of lit) if (!isIdle || draft.picked.length > 0) out.set(token, { isSoft: isIdle });
     for (const token of chosen) out.set(token, { isOn: true });
     for (const [token, moves] of places) {
@@ -137,8 +140,10 @@ export const PressTable: React.FC<PressTableProps> = ({ board, request, attempt,
     return out;
   }, [request, question, draft, warned, isAsking, bottom]);
 
+  const links = useMemo(() => Object.entries(draft.blocks).flatMap(([attacker, blockers]) => blockers.map((blocker): TableLink => ({ from: `unit:${blocker}`, to: `unit:${attacker}`, kind: "block" }))), [draft.blocks]);
+
   const overlay = (open: OpenDetail) => {
-    if (!list?.isOpen && isWaiting) return <div className="bp-press-side"><span className="bp-press-wait" role="status">相手の番</span></div>;
+    if (isWaiting) return <div className="bp-press-side"><span className="bp-press-wait" role="status">相手の番</span></div>;
     return (
       <>
         {/* 真ん中に出る窓は、演出が終わってから */}
@@ -158,7 +163,8 @@ export const PressTable: React.FC<PressTableProps> = ({ board, request, attempt,
     );
   };
 
-  return <TableBoard {...board} press={{ marks, onPress: press, overlay }} />;
+  // 一覧を開いている間は、盤面も、設定がオフのときと同じ印に戻す
+  return <TableBoard {...board} press={{ marks: list?.isOpen ? undefined : marks, onPress: press, links, overlay }} />;
 };
 
 interface AskingProps {
@@ -248,12 +254,12 @@ const Asking: React.FC<AskingProps> = ({ request, question, draft, warned, board
   const isEmpty = question.kind === "block" ? !Object.values(draft.blocks).some((b) => b.length > 0) : draft.picked.length === 0;
   const isBlock = question.kind === "block";
   const canSkip = isEmpty && ref !== undefined;
-  const button = isBlock ? (canSkip ? "ブロックしない" : "これでブロック") : isAttack ? (canSkip ? "アタックしない" : "これでアタック") : canSkip ? "選ばない" : "これに決める";
+  const button = isBlock ? (canSkip ? "ブロックしない" : "これでブロック") : isAttack ? (canSkip ? "アタックしない" : "これでアタック") : canSkip ? (isUnitOrderRequest(request) ? "並べ替えない" : "選ばない") : "これに決める";
   const action = source.type === "EFFECT_RESOLUTION" ? getPresentationRules().actions.find((a) => a.id === source.sourceActionId) : undefined;
-  const guide = isBlock ? (draft.picked.length > 0 ? "ブロックする相手（アタッカー）を押す" : "ブロックに出す札を押す")
+  const guide = isBlock ? (draft.picked.length > 0 ? "ブロックする相手（アタッカー）を押す" : litTokens(request, question, draft).size > 0 ? "ブロックに出す札を押す" : "「これでブロック」を押す")
     : isAttack ? "アタックする兵士を押す"
-    : `${action ? `${action.name}：` : ""}${describeWhatToChoose(request)?.replace("盤面をタップしても選べます。", "") ?? "札を押して選びます。"}`;
-  const notes = isBlock ? [] : notesFor(request, draft, ref !== undefined);
+    : `${isOpponentsEffect(request) ? "相手の" : ""}${action ? `${action.name}：` : ""}${describeWhatToChoose(request)?.replace("盤面をタップしても選べます。", "") ?? "札を押して選びます。"}`;
+  const notes = isBlock ? blockNotes(request, draft) : notesFor(request, draft, ref !== undefined);
   const text = isBlock || isAttack || !action ? undefined : effectTextOf(action);
   return (
     <>
@@ -273,6 +279,13 @@ const Asking: React.FC<AskingProps> = ({ request, question, draft, warned, board
     </>
   );
 };
+
+/** ここまでのブロックの組。例: 相手の 一般兵 ♣6 ← 一般兵 ♥9 */
+function blockNotes(request: Readonly<DecisionRequest>, { blocks }: PressDraft): string[] {
+  const pairs = Object.entries(blocks).filter(([, blockers]) => blockers.length > 0);
+  const name = (id: string) => nameChoiceUnit(request, id);
+  return pairs.length === 0 ? [] : [...pairs.map(([attacker, blockers]) => `${name(attacker)} ← ${blockers.map(name).join(" + ")}`), "押した札をもう一度押すと、外れます"];
+}
 
 /** 途中で選ぶときに、決めるのに要ること。選ぶ欄と同じ計算から出す */
 function notesFor(request: Readonly<DecisionRequest>, draft: PressDraft, canConfirm: boolean): string[] {

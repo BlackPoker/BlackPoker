@@ -1,5 +1,6 @@
 /** 札と行き先を押して遊ぶ（#805）。押す所は、名前（札の印、ボタンの文）で探し、何が渡されたか、対戦がどう進んだかを確かめる */
 import { act as render } from "react-test-renderer";
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import type { ScenarioPlayerV1 } from "../../domain/scenario/ScenarioTypes";
@@ -12,6 +13,7 @@ import { MobileHeaderMenu } from "../../ui/game/MobileHeaderMenu";
 import { MatchSetupScreen } from "../../ui/playtest/MatchSetupScreen";
 import { UnitDetailModal } from "../../ui/game/UnitDetailModal";
 import { TrumpDetail } from "../../ui/game/TrumpZone";
+import { PackModal } from "../../ui/game/ZoneModals";
 import { validateAndNormalizePreferences } from "../../ui/preferences/PlaytestUserPreferences";
 import { pressedCardFor } from "../../ui/press/pressedCards";
 import { PressTable, PressTableProps } from "../../ui/press/PressTable";
@@ -20,6 +22,7 @@ import { act, board, Board, code, fieldOf, pass, passAll, refresh, setGrave, sub
 import { pairBoard } from "../rules-vnext/extraPairs";
 import { card, openScene, soldier } from "../ui/extraStage9Play";
 import { cardName, PlayingCard } from "../../ui/table/PlayingCard";
+import { TableArrows } from "../../ui/table/TableArrows";
 import { button, buttons, event, guideOf, isHost, labelOf, mountPress, spot, tableButtons, windowOf } from "../ui/pressScreen";
 
 /** b の今の判断を、押して選ぶ卓で開く。札は、マークと数字の名前で押す */
@@ -40,6 +43,7 @@ function openTable(b: Board, props: Partial<PressTableProps> = {}) {
     hand: (name: string) => t.press(cardOf(name)),
     unit: (player: any, name: string) => t.press(unitToken(player, name)),
     unitLabel: (player: any, name: string) => labelOf(t.root, unitToken(player, name)),
+    spotOf: (player: any, name: string) => spot(t.root, unitToken(player, name))!,
   };
 }
 
@@ -143,7 +147,7 @@ describe("設定で「カードを押して遊ぶ」を選ぶ", () => {
     await s.call(() => menu().onSelectPressCards(true));
     await s.call(() => menu().onSelectHidesSidePane(true));
     const shown = () => ["playtest-right-pane", "setup-selection-option"].map((id) => s.root.findAll((n) => isHost(n) && n.props["data-testid"] === id).length > 0);
-    expect([shown(), button(s.root, "一覧から選ぶ")]).toEqual([[true, true], undefined]);
+    expect([shown(), button(s.root, "一覧から選ぶ") !== undefined]).toEqual([[true, true], false]);
     await s.press(s.buttons((id) => id === "setup-selection-option")[0], "切札");
     await s.press(s.buttons((id) => id === "setup-selection-submit")[0], "表にする");
     for (let i = 0; i < 20 && !button(s.root, "一覧から選ぶ"); i++) await passTime(500);
@@ -225,6 +229,13 @@ describe("設定で「カードを押して遊ぶ」を選ぶ", () => {
     expect(s.screen()).not.toMatch(/bp-press|press-|一覧から選ぶ/);
     if (name !== "設定がオフ") expect(s.menu().onSelectPressCards).toBeUndefined();
   });
+});
+
+it("押す形の見た目（press.css）は、設定がオフの卓や、一覧を開いた卓に効かない。どの決まりも、押す形だけの印に付いている", () => {
+  const css = readFileSync(new URL("../../ui/press/press.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const selectors = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((x) => !x.startsWith("@")).flatMap((x) => x.split(","));
+  expect(selectors.length).toBeGreaterThan(20);
+  expect(selectors.filter((x) => !/\.bp-(press|soft|lit)/.test(x))).toEqual([]);
 });
 
 describe("札を押して、アクションを始める", () => {
@@ -384,6 +395,35 @@ describe("札を押して、アクションを始める", () => {
     expect(t.chosen()).toMatchObject({ action: "交渉", target: unitOf(b.me, "D5").unitId });
   });
 
+  it("相手のライフとステージのリクエストにも、起きることの名前が出る。読み上げの名前にも入る", () => {
+    const b = board({ hand: ["S9", "C4"] });
+    const t = openTable(b);
+    t.hand("S9");
+    t.hand("C4");
+    const life = `player:${b.foe.key ?? (b.myKey === "p1" ? "p2" : "p1")}`;
+    expect([labelOf(t.root, life), spot(t.root, life)!.props["aria-label"]]).toEqual(["投擲", expect.stringContaining("投擲")]);
+    t.press(life);
+    expect(t.chosen().action).toBe("投擲");
+
+    const c = board({ field: ["-S5"], hand: ["H8"] }, { hand: ["C5", "D9"] });
+    act(c.session, { action: "action.summonSoldier", key: c.me.hand[0].id });
+    pass(c.session);
+    const u = openTable(c);
+    u.hand("C5");
+    const summon = `req:${c.session.state.stage!.requests[0].id}`;
+    expect([labelOf(u.root, summon), spot(u.root, summon)!.props["aria-label"]]).toEqual(["カウンター", expect.stringContaining("カウンター")]);
+    u.press(summon);
+    expect(u.chosen().action).toBe("カウンター");
+  });
+
+  it("自分のパックを押すと、パック開封のほかに、「くわしく見る」も選べる", () => {
+    const t = openTable(board({ hand: ["H8"] }));
+    t.press("pack");
+    expect(buttons(windowOf(t.root)).map(textOf)).toEqual(["パック開封", "くわしく見る", "やめる"]);
+    t.button("くわしく見る");
+    expect(t.root.findAllByType(PackModal)).toHaveLength(1);
+  });
+
   it("押した兵士と切札は、「くわしく見る」で大きく見られる", () => {
     const b = board({ trumps: ["D3"], field: ["D5"] });
     const t = openTable(b);
@@ -438,7 +478,7 @@ describe("札を押して、アクションを始める", () => {
   });
 
   it("何も押していない間は、使える札も兵士も光らない。押すと、続けて押せる所だけが光る", () => {
-    const b = board({ trumps: ["D3"], field: ["-S5", "D5"], hand: ["H8"] });
+    const b = board({ trumps: ["D3", "D8"], field: ["-S5", "D5"], hand: ["H8"] }); // D8（修繕）は、押すだけで始まる切札
     const t = openTable(b);
     const lit = () => t.root.findAll((n) => isHost(n) && /bp-selectable|bp-soft/.test(n.props.className ?? "")).length;
     expect(lit()).toBe(0);
@@ -501,6 +541,17 @@ describe("札を押して、アクションを始める", () => {
     t.hand("SK");
     expect([t.answers, guideOf(t.root)]).toEqual([[], "この札は、今は使えません"]);
   });
+
+  it("「今は使えません」と出ても、場のボタンは押せる。使える札を押すと、行き先の案内に替わる", () => {
+    const b = board({ field: ["S5"], hand: ["H3", "C4"] });
+    act(b.session, { action: "action.attack" }); // アタックにはキーカードがないので、♣のカウンターは使えない
+    const t = openTable(b);
+    t.hand("C4");
+    expect([guideOf(t.root), tableButtons(t.root)]).toEqual(["この札は、今は使えません", ["パス"]]);
+    t.hand("H3");
+    expect(guideOf(t.root)).toContain("♥3：行き先を押す");
+    expect(guideOf(t.root)).not.toContain("使えません");
+  });
 });
 
 /** 2人がパスして、途中の選択を聞かれるまで進める */
@@ -556,7 +607,7 @@ describe("アクションの途中で、札を押して選ぶ", () => {
     const giant = unitOf(b.me, "HK").unitId;
     expect(tableButtons(t.root)).toEqual(["これでアタック"]);
     expect(guideOf(t.root)).toMatch(/は、能力で必ず選びます。外せません/);
-    if (spot(t.root, `unit:${giant}`)) t.press(`unit:${giant}`);
+    t.press(`unit:${giant}`);
     expect(tableButtons(t.root)).toEqual(["これでアタック"]);
     t.unit(b.me, "S5");
     t.button("これでアタック");
@@ -589,9 +640,36 @@ describe("アクションの途中で、札を押して選ぶ", () => {
     expect(waiting(b.session).source).toMatchObject({ effectStepId: "selectUnitOrder" });
     const t = openTable(b);
     expect(guideOf(t.root)).toMatch(/今の並び.*新しい並び/);
+    expect(tableButtons(t.root)).toEqual(["並べ替えない"]);
+    const orderIn = (u: ReturnType<typeof openTable>) => u.request.catalog.orderSelections![u.request.patterns[u.answers[0].ref].orderSelectionRef!].orderedIds;
     t.unit(b.me, "C3");
     t.button("これに決める");
-    expect(t.request.catalog.orderSelections![t.request.patterns[t.answers[0].ref].orderSelectionRef!].orderedIds).toEqual([unitOf(b.me, "C3").unitId]);
+    expect(orderIn(t)).toEqual([unitOf(b.me, "C3").unitId]);
+    submit(b.session, t.answers[0].ref);
+    const second = openTable(b); // 2番目からは、1つ押すと決まる
+    second.unit(b.me, "C4");
+    expect(orderIn(second)).toEqual([unitOf(b.me, "C3").unitId, unitOf(b.me, "C4").unitId]);
+  });
+
+  it("相手のアクションの途中で選ぶときは、「相手の」と出る", () => {
+    const b = board({ trumps: ["C8", "-S4"] }, { hand: ["H2", "H3"] });
+    act(b.session, { action: "action.reset" });
+    while (waiting(b.session).source.type === "ZONE_TOP_SELECTION") submit(b.session, 0);
+    const t = openTable(b);
+    const isMine = t.request.playerId === b.myKey;
+    expect([isMine, guideOf(t.root).startsWith("相手のリセット：")]).toEqual([false, true]);
+  });
+
+  it("相手の伏せた防壁も、盤面で押して選べる（破砕士召喚）", () => {
+    const b = pairBoard({ trumps: ["HJ"], hand: ["D5", "D2"], field: ["-S5"] }, { field: ["-C9", "D9"] });
+    const { patterns, catalog } = waiting(b.session);
+    submit(b.session, patterns.findIndex((p) => catalog.actions[p.actionSelectionRef ?? -1]?.actionName === "破砕士召喚"));
+    passToChoice(b);
+    const t = openTable(b);
+    const [bulwark] = t.request.observation.players.find((p) => p.playerId !== t.request.playerId)!.field.filter((u) => u.face === "down");
+    expect(windowOf(t.root)).toBeUndefined();
+    t.press(`unit:${bulwark.unitId}`);
+    expect(t.chosen().values).toEqual([bulwark.unitId]);
   });
 
   it("アタッカーが1体なら、自分の札を押すだけでブロックになる", () => {
@@ -605,6 +683,59 @@ describe("アクションの途中で、札を押して選ぶ", () => {
     t.unit(b.foe, "H9");
     t.button("これでブロック");
     expect(t.chosen().blocks).toEqual([[unitOf(b.me, "S5").unitId, [unitOf(b.foe, "H9").unitId]]]);
+  });
+
+  const isLit = (t: ReturnType<typeof openTable>, player: any, name: string) => /bp-selectable/.test(t.spotOf(player, name).props.className);
+
+  it("一緒にはブロックできない札は、光らず、押しても付かない。付けた札をもう一度押すと、また選べる", () => {
+    const b = blocking(["S5"], ["H9", "-D3", "-C4"]);
+    const t = openTable(b);
+    const lit = () => ["H9", "D3", "C4"].map((name) => isLit(t, b.foe, name));
+    expect(lit()).toEqual([true, true, true]);
+    t.unit(b.foe, "D3"); // 防壁は、1つだけで止める
+    expect(lit()).toEqual([false, true, false]);
+    expect(guideOf(t.root)).toMatch(/^「これでブロック」を押す.*押した札をもう一度押すと、外れます$/);
+    t.unit(b.foe, "C4");
+    t.unit(b.foe, "H9");
+    expect(lit()).toEqual([false, true, false]);
+    t.unit(b.foe, "D3");
+    expect(lit()).toEqual([true, true, true]);
+    t.unit(b.foe, "H9");
+    t.button("これでブロック");
+    expect(t.chosen().blocks).toEqual([[unitOf(b.me, "S5").unitId, [unitOf(b.foe, "H9").unitId]]]);
+  });
+
+  it("アタッカーが2体のとき、どの札がどのアタッカーを止めるかが、矢印と案内に出る。決める前に、組み直せる", () => {
+    const b = blocking(["S5", "C6"], ["H9", "D8"]);
+    const t = openTable(b);
+    const arrows = () => t.root.findByType(TableArrows).props.links.filter((l: any) => l.kind === "block").map((l: any) => [l.from, l.to]);
+    const id = (player: any, name: string) => `unit:${unitOf(player, name).unitId}`;
+    expect(arrows()).toEqual([]);
+    t.unit(b.foe, "D8");
+    t.unit(b.foe, "H9"); // 相手を押す前なら、別の札に選び直せる
+    expect(["H9", "D8"].map((name) => /bp-selected/.test(t.spotOf(b.foe, name).props.className))).toEqual([true, false]);
+    t.unit(b.me, "C6");
+    t.unit(b.foe, "D8");
+    t.unit(b.me, "S5");
+    expect(arrows().sort()).toEqual([[id(b.foe, "H9"), id(b.me, "C6")], [id(b.foe, "D8"), id(b.me, "S5")]].sort());
+    expect(guideOf(t.root)).toContain("相手の 一般兵 ♣6 ← 一般兵 ♥9");
+    expect(guideOf(t.root)).toContain("相手の 一般兵 ♠5 ← 一般兵 ♦8");
+    t.unit(b.foe, "D8"); // 外して、もう1体のほうへ
+    expect(arrows()).toEqual([[id(b.foe, "H9"), id(b.me, "C6")]]);
+    t.unit(b.foe, "D8");
+    t.unit(b.me, "C6");
+    expect(guideOf(t.root)).toContain("相手の 一般兵 ♣6 ← 一般兵 ♥9 + 一般兵 ♦8");
+    t.button("これでブロック");
+    expect(t.chosen().blocks).toEqual([[unitOf(b.me, "C6").unitId, [unitOf(b.foe, "H9").unitId, unitOf(b.foe, "D8").unitId]]]);
+  });
+
+  it("組み合わせが多くて、全部は並んでいないブロックも、決められる", () => {
+    const b = blocking(["S5", "C6", "S7"], ["H9", "D8", "C4", "H3", "-D3", "-C2"]);
+    const t = openTable(b);
+    expect(t.request.catalog.effectSelections).toEqual([]);
+    t.unit(b.foe, "H9");
+    t.unit(b.me, "C6");
+    expect(tableButtons(t.root)).toEqual(["これでブロック"]);
   });
 
   it("アタッカーが2体なら、自分の札を押してから、相手のアタッカーを押す", () => {
@@ -651,6 +782,15 @@ describe("アクションの途中で、札を押して選ぶ", () => {
     expect(cards).toHaveLength(5); // 5点のダメージで、墓地に行った札
     t.item(2);
     expect(t.request.catalog.effectSelections[t.answers[0].ref].summary).toBe(`墓地TOPを選択: [${cards[2]}]`);
+  });
+
+  it("墓地の一番上を選び直す窓では、今の一番上の札に「今のまま」と出る", () => {
+    const b = resurrecting();
+    submit(b.session, 0);
+    const t = openTable(b);
+    expect(t.request.source.type).toBe("ZONE_TOP_SELECTION");
+    const [first, ...others] = buttons(windowOf(t.root)).map(textOf);
+    expect([first.endsWith("今のまま"), others.some((o) => o.includes("今のまま"))]).toEqual([true, false]);
   });
 
   it("墓地の札の窓は、相手の手の演出が終わってから出る", () => {
@@ -810,6 +950,28 @@ describe("AI との対戦で、押して進める", () => {
     await s.tapButton("相殺");
     expect(textOf(windowOf(s.root))).toContain("自分が 3 ダメージを受けます");
     expect(s.logs().some((m) => m.includes("相殺"))).toBe(false);
+  });
+
+  it("「一覧から選ぶ」を開いている間は、盤面が、設定がオフのときと同じになる。番号が出て、兵士を押すと選べる", async () => {
+    const two: ScenarioPlayerV1 = { field: [soldier("S5"), soldier("C6")] };
+    const field = (s: Awaited<ReturnType<typeof open>>) => s.players().p1.field.map((u: any) => {
+      const shown = spot(s.root, `unit:${u.unitId}`)!;
+      return [shown.props.className, textOf(shown)];
+    });
+    const choosing = async (pressCards: boolean) => {
+      const s = await open(two, {}, pressCards);
+      if (pressCards) await s.tapButton("アタック");
+      else await s.play("action.attack", { autoPass: true });
+      await s.wait();
+      if (pressCards) await s.tapButton("一覧から選ぶ");
+      return s;
+    };
+    const off = await choosing(false);
+    const on = await choosing(true);
+    expect(field(on)).toEqual(field(off));
+    for (const s of [off, on]) await s.tap(`unit:${s.players().p1.field[0].unitId}`);
+    expect(field(on)).toEqual(field(off));
+    expect([textOf(spot(on.root, `unit:${on.players().p1.field[0].unitId}`)!), on.root.findAllByType(UnitDetailModal).filter((n) => n.props.isOpen)]).toEqual([expect.stringContaining("✓"), []]);
   });
 
   it("アタックできる兵士がいないときに「アタック」を押すと、窓で確かめてから、リクエストする", async () => {

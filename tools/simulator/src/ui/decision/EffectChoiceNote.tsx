@@ -20,6 +20,9 @@ function sourceRequestOf(request: Request) {
   return [observation?.effectSourceRequest, ...(observation?.stageRequests ?? [])].find((r) => r?.requestId === source.sourceRequestRef);
 }
 
+/** 相手のリクエストの効果の途中か */
+export const isOpponentsEffect = (request: Request): boolean => (sourceRequestOf(request)?.controller ?? request.playerId) !== request.playerId;
+
 /** 効果を行っているリクエストが対象にしているユニット（瞬殺の、対象の兵士）。切札や、もう場にないものは undefined */
 export function targetUnitOf(request: Request): UnitView | undefined {
   const targetUnitId = sourceRequestOf(request)?.target?.targetUnitId;

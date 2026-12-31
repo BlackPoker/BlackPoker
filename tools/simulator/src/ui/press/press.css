@@ -1,12 +1,13 @@
-/* 「カードを押して遊ぶ」。設定がオンのときだけ、卓（table.css）の上に重ねる。長さの元は、卓と同じ --c */
+/* 「カードを押して遊ぶ」。設定がオンのときだけ、卓（table.css）の上に重ねる。長さの元は、卓と同じ --c。
+   このファイルは設定がオフでも読まれるので、どの決まりも、押す形だけの印（bp-press…、bp-soft、bp-lit）に付ける */
 .bp-pressable { cursor: pointer; }
 .bp-pressable:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.bp-hand-card.bp-selected { translate: 0 calc(var(--c) * -0.24); }
-.bp-hand-card.bp-selected:hover { translate: 0 calc(var(--c) * -0.24); }
+.bp-hand-card.bp-pressable.bp-selected { translate: 0 calc(var(--c) * -0.24); }
+.bp-hand-card.bp-pressable.bp-selected:hover { translate: 0 calc(var(--c) * -0.24); }
 /* 浮いた札が、隣の札の押す所を隠さないように */
 .bp-side-bottom .bp-hand-card.bp-pressable:hover { z-index: auto; }
 .bp-soft .bp-playing-card { outline: 2px solid rgba(244, 197, 66, 0.75); outline-offset: 0; }
-.bp-hand-card.bp-selectable .bp-playing-card, .bp-unit.bp-selectable .bp-playing-card { box-shadow: 0 0 calc(var(--card) * 0.16) var(--gold); }
+.bp-hand-card.bp-pressable.bp-selectable:not(.bp-selected) .bp-playing-card, .bp-lit:not(.bp-selected) .bp-playing-card { box-shadow: 0 0 calc(var(--card) * 0.16) var(--gold); }
 
 /* 起きることの名前。札の真ん中に書く */
 .bp-table .bp-badge.bp-press-label {

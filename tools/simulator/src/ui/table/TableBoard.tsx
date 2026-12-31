@@ -86,7 +86,7 @@ export const TableBoard: React.FC<TableBoardProps> = ({
 }) => {
   const [opened, setOpened] = useState<OpenedDetail | null>(null);
   const close = () => setOpened(null);
-  const links = useMemo(() => tableLinks(waitingRequest ? [...requests, waitingRequest] : requests, battleRelationMap), [requests, waitingRequest, battleRelationMap]);
+  const links = useMemo(() => [...tableLinks(waitingRequest ? [...requests, waitingRequest] : requests, battleRelationMap), ...(press?.links ?? [])], [requests, waitingRequest, battleRelationMap, press?.links]);
 
   // 前に描いたことのあるユニット。最初の画面や視点の入れ替えでは動かさず、後から場に出たものだけを「置く」動きで見せる
   const seen = useRef<ReadonlySet<string> | null>(null);

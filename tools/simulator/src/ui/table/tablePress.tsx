@@ -1,5 +1,6 @@
 /** 「カードを押して遊ぶ」のときに、卓の札と置き場所を押せるようにする部品。設定がオフのときは、卓に何も足さない */
 import React from "react";
+import type { TableLink } from "./TableArrows";
 import type { OpenDetail } from "./tableTypes";
 
 /** 押す所の名前。card:（自分の手札）、unit:（場のユニットと切札）、req:（ステージ）、player:（ライフ）、zone:（札を置く所）と、pack、rare */
@@ -26,6 +27,8 @@ export interface TablePress {
   /** 押せる所。省くと、選ぶ欄の印（unitSelectionMarkers）を使う */
   readonly marks?: ReadonlyMap<PressToken, PressMark>;
   readonly onPress: (token: PressToken) => void;
+  /** まだ決めていない、ブロックの組。決めた後と同じ矢印で結ぶ */
+  readonly links?: readonly TableLink[];
   /** 卓の上に重ねるボタンと窓。open は、札を大きく見る窓を開く */
   readonly overlay: (open: OpenDetail) => React.ReactNode;
 }

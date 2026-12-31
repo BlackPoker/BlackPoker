@@ -68,7 +68,7 @@ export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCar
       data-state={isDrive ? "drive" : "charge"}
       aria-label={[title, known, isBulwark ? "" : `サイズ${isHidden ? "?" : displaySize}`, isDrive ? "ドライブ状態" : "チャージ状態", ...chips.map((c) => `${c.text} ${c.card}`), ...marks, roleText, marker?.press && marker.badge].filter(Boolean).join(" ")}
       aria-pressed={isSelectable ? marker!.isSelected : undefined}
-      className={`bp-unit ${animatesIn ? "bp-new" : ""} ${isSelectable && !marker!.press?.isQuiet ? "bp-selectable" : ""} ${marker?.isSelected ? "bp-selected" : ""} ${role ? `bp-role-${role}` : ""}`}
+      className={`bp-unit ${animatesIn ? "bp-new" : ""} ${isSelectable && !marker!.press?.isQuiet ? `bp-selectable${marker!.press ? " bp-lit" : ""}` : ""} ${marker?.isSelected ? "bp-selected" : ""} ${role ? `bp-role-${role}` : ""}`}
       style={{ width: byCard(unitWidth(cards.length, isDrive)), height: byCard(CARD_HEIGHT) }}
       onClick={(e) => {
         e.currentTarget.blur(); // 押した札にフォーカスを残さない。残すと、次の Enter（決定）が、この札を押したことになる

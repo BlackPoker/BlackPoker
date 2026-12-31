@@ -268,6 +268,9 @@ export interface PressResult {
 
 const toggled = (list: readonly PressToken[], token: PressToken) => (list.includes(token) ? list.filter((t) => t !== token) : [...list, token]);
 const unassigned = (blocks: AttackerBlockMap, blocker: string): AttackerBlockMap => Object.fromEntries(Object.entries(blocks).map(([a, list]) => [a, list.filter((b) => b !== blocker)]));
+/** 今の組み方に足して、このブロッカーを、どれかのアタッカーに付けられるか */
+const canBlock = (request: Request, attackers: readonly string[], blocks: AttackerBlockMap, blocker: string): boolean =>
+  attackers.some((a) => canAssignBlocker(blocks, a, blocker, request.catalog.effectSelections, request.blockAssignmentStream));
 const blocksOf = (attackers: readonly string[], blocks: AttackerBlockMap): AttackerBlockMap => Object.fromEntries(attackers.map((a) => [a, blocks[a] ?? []]));
 
 /** アクションを決める。もう聞くことがなければ、答えになる */
@@ -292,7 +295,7 @@ export function litTokens(request: Request, question: PressQuestion, draft: Pres
     case "block": {
       const { effectSelections } = request.catalog;
       const held = draft.picked[0]?.slice("unit:".length);
-      if (!held) return new Set(question.blockers.filter((b) => !Object.values(draft.blocks).some((list) => list.includes(b))).map((b) => `unit:${b}`));
+      if (!held) return new Set(question.blockers.filter((b) => !Object.values(draft.blocks).some((list) => list.includes(b)) && canBlock(request, question.attackers, draft.blocks, b)).map((b) => `unit:${b}`));
       return new Set(question.attackers.filter((a) => canAssignBlocker(unassigned(draft.blocks, held), a, held, effectSelections, request.blockAssignmentStream)).map((a) => `unit:${a}`));
     }
     case "pick":
@@ -339,8 +342,7 @@ export function pressToken(request: Request, question: PressQuestion, draft: Pre
       if (held && lit.has(token)) return assign(held, id);
       if (!blockers.includes(id)) return undefined;
       if (held === id || Object.values(draft.blocks).some((list) => list.includes(id))) return { draft: { ...base, picked: [], blocks: unassigned(draft.blocks, id) } };
-      if (attackers.length > 1) return { draft: { ...base, picked: [token] } };
-      return canAssignBlocker(draft.blocks, attackers[0], id, request.catalog.effectSelections, request.blockAssignmentStream) ? assign(id, attackers[0]) : undefined;
+      return attackers.length > 1 ? { draft: { ...base, picked: [token] } } : assign(id, attackers[0]);
     }
     case "pick": {
       if (question.isOne) {
