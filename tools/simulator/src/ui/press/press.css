@@ -42,7 +42,11 @@
 /* 次に押す所の案内。手札と場の札の間に出す */
 .bp-press-guide { position: absolute; z-index: 8; left: 50%; bottom: calc(var(--c) * 1.85); translate: -50% 0; display: flex; align-items: center; gap: 0.7em; width: max-content; max-width: 92%; padding: 0.5em 1em; border-radius: 0.6em; background: rgba(18, 13, 9, 0.94); box-shadow: 0 0 0 2px var(--gold), 0 4px 14px rgba(0, 0, 0, 0.6); font-size: 1.2em; font-weight: 700; pointer-events: none; }
 .bp-press-guide small { display: block; font-weight: 400; color: #d9cdb8; }
-.bp-press-guide button { pointer-events: auto; }
+.bp-press-guide button, .bp-press-guide details { pointer-events: auto; }
+.bp-press-order { margin: 0.3em 0; padding: 0.4em 0.6em; border-radius: 0.4em; background: #f7f1e3; color: #18181b; }
+.bp-press-guide details { margin-top: 0.3em; font-size: 0.85em; font-weight: 400; }
+.bp-press-guide details[open] { max-height: 30vh; max-width: 44em; overflow: auto; white-space: pre-line; }
+.bp-press-guide summary { cursor: pointer; color: #d9cdb8; }
 .bp-press-cancel { flex: none; min-height: 32px; padding: 0.25em 0.9em; border: 1px solid #a59684; border-radius: 0.45em; color: #f7f1e3; font-weight: 400; cursor: pointer; }
 .bp-press-cancel:hover { background: rgba(255, 255, 255, 0.14); }
 

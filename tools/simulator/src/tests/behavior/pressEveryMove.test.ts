@@ -12,7 +12,7 @@ import { loadRulePackageForBrowser } from "../../engine/rules/BrowserRuleLoader"
 import type { GameSession } from "../../engine/session/GameSession";
 import { PlayerObservationPresenter } from "../../ui/game/PlayerObservationPresenter";
 import { mountPress, tableButtons, windowOf } from "../ui/pressScreen";
-import { boardTokens, BUTTON_ACTIONS, chooseMove, confirmRef, EMPTY_DRAFT, menuOf, PressQuestion, PressResult, pressToken, questionOf, seatOf, stageOf } from "../../ui/press/pressPlan";
+import { boardTokens, BUTTON_ACTIONS, chooseMove, confirmRef, firstDraft, menuOf, PressQuestion, PressResult, pressToken, questionOf, seatOf, stageOf } from "../../ui/press/pressPlan";
 
 const catalog = loadRegulationCatalogForBrowser();
 const fullRulePackage = loadRulePackageForBrowser();
@@ -49,7 +49,7 @@ function answerByPressing(request: Readonly<DecisionRequest>, question: PressQue
     if (!next || next.draft.isMiss) throw new Error(`押せない: ${token}`);
     return next;
   };
-  let now: PressResult = { draft: EMPTY_DRAFT };
+  let now: PressResult = { draft: firstDraft(question) };
   if (question.kind === "start") {
     if (ref === question.passRef) return steps.push({ name: "パス" }), done(ref);
     const move = question.moves.find((m) => m.ref === ref)!;
@@ -86,7 +86,7 @@ function answerByPressing(request: Readonly<DecisionRequest>, question: PressQue
     steps.push({ name: CONFIRM });
     return done(confirmRef(request, question, now.draft));
   }
-  for (const token of question.items.find((i) => i.ref === ref)!.tokens) now = press(now, token);
+  for (const token of question.items.find((i) => i.ref === ref)!.tokens) if (!now.draft.picked.includes(token)) now = press(now, token); // 必ず選ぶものは、初めから選んである
   if (!now.answer) steps.push({ name: CONFIRM });
   return done(now.answer?.ref ?? confirmRef(request, question, now.draft));
 }
@@ -128,8 +128,9 @@ describe("今できる手は、どれも、盤面を押して選べる", () => {
             const { actionSelectionRef } = request.patterns[ref];
             const action = request.catalog.actions[actionSelectionRef ?? -1]?.actionId;
             if (!answer) {
-              // 押す札がない手だけは、一覧から選ぶ
-              const hasNothing = /setBulwark$/i.test(action) ? bottom.handCards.length === 0 : /open$/i.test(action) && !bottom.trumps?.some((t) => t.face === "down");
+              // 押す札がない手だけは、一覧から選ぶ（防壁設置の、1枚だけの手札をコストで捨てる手も）
+              const { discardedCardIds = [] } = request.catalog.costPayments[request.patterns[ref].costPaymentRef ?? -1] ?? {};
+              const hasNothing = /setBulwark$/i.test(action) ? bottom.handCards.every((c) => discardedCardIds.includes(c.cardInstanceId!)) : /open$/i.test(action) && !bottom.trumps?.some((t) => t.face === "down");
               expect(hasNothing, `${regulationId} ${seed}-${n} ${action}`).toBe(true);
             } else {
               expect(meaning(request, answer.got), `${regulationId} ${seed}-${n} ${action}`).toBe(meaning(request, ref));

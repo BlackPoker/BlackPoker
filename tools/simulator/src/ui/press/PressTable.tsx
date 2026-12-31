@@ -1,16 +1,17 @@
 /** 「カードを押して遊ぶ」の卓。中では、選ぶ欄と同じ「今できる手」から1つを選び、同じ送り方で渡すだけ（計算は pressPlan.ts） */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DecisionRequest } from "../../domain/decision/DecisionRequest";
-import { getPresentationRules } from "../../engine/session/playtest/PresentationRules";
+import { effectTextOf, getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { SeatText } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
-import { describeWhatToChoose, EffectChoiceNote, isUnitOrderRequest, RequiredFirstNote, UnitOrderProgress } from "../decision/EffectChoiceNote";
+import { buildUnitSetSelectionModel, describeInvalidSet, describeRequiredUnits, describeUnitParts, emptySelectionWarning, sumUnits } from "../decision/AttackerSelectionEditor";
+import { describeWhatToChoose, EffectChoiceNote, isUnitOrderRequest, nameTargetUnit, RequiredFirstNote, targetUnitOf, UnitOrderProgress } from "../decision/EffectChoiceNote";
 import { cardName, PlayingCard } from "../table/PlayingCard";
 import { TableBoard, TableBoardProps } from "../table/TableBoard";
 import { PACK_TOKEN, PressMark, PressToken, RARE_TOKEN } from "../table/tablePress";
 import type { OpenDetail } from "../table/tableTypes";
 import "./press.css";
-import { boardTokens, BUTTON_ACTIONS, chooseMove, chosenTokens, confirmRef, EMPTY_DRAFT, isSameSet, litTokens, menuOf, moreNames, nextStarts, PayHow, placesOf, PressDraft, PressItem, PressMove, PressQuestion, PressResult, pressToken, questionOf, seatOf, stageOf } from "./pressPlan";
+import { boardTokens, BUTTON_ACTIONS, chooseMove, chosenTokens, confirmRef, firstDraft, isSameSet, litTokens, menuOf, moreNames, nextStarts, PayHow, placesOf, PressDraft, PressItem, PressMove, PressQuestion, PressResult, pressToken, questionOf, seatOf, stageOf } from "./pressPlan";
 
 export interface PressAnswer {
   readonly ref: number;
@@ -74,10 +75,10 @@ export const PressTable: React.FC<PressTableProps> = ({ board, request, attempt,
   const question = useMemo(() => request && questionOf(request, seatOf(bottom), boardTokens(bottom, top, requests)), [request, bottom, top, requests]);
 
   // 選んでいる途中の様子は、その依頼の間だけ使う。依頼が替われば、初めから
-  const [stored, setStored] = useState<{ readonly attempt: string; readonly draft: PressDraft; readonly warned?: { readonly text: string; readonly answer: PressAnswer } }>({ attempt, draft: EMPTY_DRAFT });
-  const { draft, warned } = stored.attempt === attempt ? stored : { draft: EMPTY_DRAFT, warned: undefined };
+  const [stored, setStored] = useState<{ readonly attempt: string; readonly draft: PressDraft; readonly warned?: { readonly text: string; readonly answer: PressAnswer } }>();
+  const { draft, warned } = stored?.attempt === attempt ? stored : { draft: firstDraft(question), warned: undefined };
   const setDraft = (next: PressDraft) => setStored({ attempt, draft: next });
-  const clear = () => setDraft(EMPTY_DRAFT);
+  const clear = () => setStored(undefined);
 
   // 同じ依頼に2度答えない（続けて2回押したとき）
   const answered = useRef<string>();
@@ -97,7 +98,7 @@ export const PressTable: React.FC<PressTableProps> = ({ board, request, attempt,
     else send(answer);
   };
   const press = (token: PressToken) => {
-    if (request && question && !warned) apply(pressToken(request, question, draft, token));
+    if (request && question) apply(pressToken(request, question, draft, token));
   };
 
   // もう押してある札が答えになるなら、聞かずに進む
@@ -157,7 +158,7 @@ export const PressTable: React.FC<PressTableProps> = ({ board, request, attempt,
     );
   };
 
-  return <TableBoard {...board} press={{ marks: list?.isOpen ? undefined : marks, onPress: press, overlay }} />;
+  return <TableBoard {...board} press={{ marks, onPress: press, overlay }} />;
 };
 
 interface AskingProps {
@@ -249,7 +250,11 @@ const Asking: React.FC<AskingProps> = ({ request, question, draft, warned, board
   const canSkip = isEmpty && ref !== undefined;
   const button = isBlock ? (canSkip ? "ブロックしない" : "これでブロック") : isAttack ? (canSkip ? "アタックしない" : "これでアタック") : canSkip ? "選ばない" : "これに決める";
   const action = source.type === "EFFECT_RESOLUTION" ? getPresentationRules().actions.find((a) => a.id === source.sourceActionId) : undefined;
-  const guide = isBlock ? (draft.picked.length > 0 ? "ブロックする相手（アタッカー）を押す" : "ブロックに出す札を押す") : isAttack ? "アタックする兵士を押す" : `${action ? `${action.name}：` : ""}${describeWhatToChoose(request) ?? "札を押して選びます。"}`;
+  const guide = isBlock ? (draft.picked.length > 0 ? "ブロックする相手（アタッカー）を押す" : "ブロックに出す札を押す")
+    : isAttack ? "アタックする兵士を押す"
+    : `${action ? `${action.name}：` : ""}${describeWhatToChoose(request)?.replace("盤面をタップしても選べます。", "") ?? "札を押して選びます。"}`;
+  const notes = isBlock ? [] : notesFor(request, draft, ref !== undefined);
+  const text = isBlock || isAttack || !action ? undefined : effectTextOf(action);
   return (
     <>
       {(isBlock || !question.isOne) && (
@@ -257,10 +262,35 @@ const Asking: React.FC<AskingProps> = ({ request, question, draft, warned, board
           <button type="button" className={`bp-press-big ${canSkip ? "" : "bp-press-strong"}`} disabled={ref === undefined} onClick={() => ref !== undefined && onAnswer(ref)}>{button}</button>
         </div>
       )}
-      <Guide><span><RichCardText text={guide} /></span></Guide>
+      <Guide>
+        <span>
+          <RichCardText text={guide} />
+          {isUnitOrderRequest(request) && <div className="bp-press-order"><UnitOrderProgress request={request} /></div>}
+          {notes.map((note) => <small key={note}><RichCardText text={note} /></small>)}
+          {text && <details><summary>公式の文</summary><RichCardText text={text} /></details>}
+        </span>
+      </Guide>
     </>
   );
 };
+
+/** 途中で選ぶときに、決めるのに要ること。選ぶ欄と同じ計算から出す */
+function notesFor(request: Readonly<DecisionRequest>, draft: PressDraft, canConfirm: boolean): string[] {
+  const { source } = request;
+  const ids = draft.picked.map((t) => t.slice("unit:".length));
+  const isUnitSet = buildUnitSetSelectionModel(request).isUnitSetSelection;
+  const { count, totalSize, target: sized } = sumUnits(request, ids);
+  const target = targetUnitOf(request);
+  const isEmpty = ids.length === 0;
+  return [
+    target && `対象：${nameTargetUnit(target, request)}`,
+    isUnitSet && sized && `選んだ${count}体のサイズの合計：${totalSize}／対象のサイズ：${sized.currentSize ?? "?"}`,
+    isUnitSet && describeUnitParts(request),
+    source.type === "EFFECT_RESOLUTION" && source.requiredUnitIds?.length && describeRequiredUnits(request),
+    isUnitSet && canConfirm && isEmpty && emptySelectionWarning(request),
+    isUnitSet && !canConfirm && describeInvalidSet(request, ids),
+  ].filter((note): note is string => Boolean(note));
+}
 
 const Guide: React.FC<{ children: React.ReactNode }> = ({ children }) => <div className="bp-press-guide" role="status" data-testid="press-guide">{children}</div>;
 
@@ -271,7 +301,6 @@ const ChoiceWindow: React.FC<{ request: Readonly<DecisionRequest>; items: readon
     <PressWindow title={title} className="bp-press-list">
       <p>{title}</p>
       <EffectChoiceNote request={request} />
-      {isUnitOrderRequest(request) && <UnitOrderProgress request={request} />}
       <div className="bp-press-items">
         {items.map(({ ref, label, cards }) => {
           const note = /（(.+)）$/.exec(label)?.[1]; // 例: 今のまま

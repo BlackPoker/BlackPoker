@@ -67,8 +67,41 @@ export function buildUnitSetSelectionModel(request: Readonly<DecisionRequest>): 
   };
 }
 
+/** 必ず選ぶユニット（アタックするときの巨人） */
+export const requiredUnitsOf = ({ source }: Readonly<DecisionRequest>): readonly string[] => (source.type === "EFFECT_RESOLUTION" && source.requiredUnitIds) || [];
+
+export const describeRequiredUnits = (request: Readonly<DecisionRequest>): string => `${requiredUnitsOf(request).map((id) => nameChoiceUnit(request, id)).join("、")} は、能力で必ず選びます。外せません。`;
+
+/** 何体・合計サイズがいくつか。多くて分けて聞くときは、前に選んだものも入れる。missing は、あと何体選ばなければならないか */
+export function sumUnits(request: Readonly<DecisionRequest>, selectedIds: readonly string[]) {
+  const unitChoice = request.source.type === "EFFECT_RESOLUTION" ? request.source.unitChoice : undefined;
+  const units = (request.observation?.players ?? []).flatMap((p) => p.field);
+  const chosenIds = [...(unitChoice?.chosenUnitIds ?? []), ...selectedIds];
+  return {
+    count: chosenIds.length,
+    totalSize: chosenIds.reduce((sum, id) => sum + (units.find((u) => u.unitId === id)?.currentSize ?? 0), 0),
+    target: unitChoice && targetUnitOf(request),
+    missing: unitChoice ? unitChoice.min - chosenIds.length : 0,
+  };
+}
+
+/** 今の組では決められないときの説明 */
+export function describeInvalidSet(request: Readonly<DecisionRequest>, selectedIds: readonly string[]): string {
+  const unitChoice = request.source.type === "EFFECT_RESOLUTION" ? request.source.unitChoice : undefined;
+  return unitChoice && unitChoice.laterCount === 0 && sumUnits(request, selectedIds).missing > 0
+    ? `${unitChoice.min}体以上を選んでください。`
+    : "この組み合わせはルール上選択できません。別の組み合わせを選択してください。";
+}
+
+/** 多くて分けて聞くときの説明 */
+export function describeUnitParts({ source }: Readonly<DecisionRequest>): string | undefined {
+  const choice = source.type === "EFFECT_RESOLUTION" ? source.unitChoice : undefined;
+  if (!choice || (choice.laterCount === 0 && choice.chosenUnitIds.length === 0)) return undefined;
+  return `数が多いので、分けて選びます（前に選んだのは ${choice.chosenUnitIds.length}体、この後で選ぶのは ${choice.laterCount}体の中から）。`;
+}
+
 /** だれも選ばずに決めると、どうなるか。使える回数に限りがあるアクションなら、その分を使うことも書く（効果でリクエストされた追撃のアタックは、使わない） */
-function emptySelectionWarning({ source, observation }: DecisionRequest): string {
+export function emptySelectionWarning({ source, observation }: Readonly<DecisionRequest>): string {
   const choice = source.type === "EFFECT_RESOLUTION" ? source.unitChoice : undefined;
   if (choice && choice.laterCount > 0) return "0体のまま決定すると、この中からは選ばずに、残りを選ぶ画面へ進みます。";
   if (choice && choice.chosenUnitIds.length > 0) return `0体のまま決定すると、前に選んだ${choice.chosenUnitIds.length}体だけに決まります。`;
@@ -92,8 +125,8 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
 
   const unitChoice = request.source.type === "EFFECT_RESOLUTION" ? request.source.unitChoice : undefined;
 
-  // 必ず選ぶユニット（アタックするときの巨人）。最初の合法パターンはこれだけの組なので、初めから選んである。外せない
-  const requiredIds = (request.source.type === "EFFECT_RESOLUTION" && request.source.requiredUnitIds) || [];
+  // 最初の合法パターンは、必ず選ぶユニットだけの組なので、初めから選んである。外せない
+  const requiredIds = requiredUnitsOf(request);
 
   // 初期選択: 空集合が合法なら空集合、そうでなければ最初の合法パターン。数を選ぶ画面では、勝手に選んでおかない
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
@@ -149,12 +182,9 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
 
   const isCurrentValid = patternMap.has(makeSetKey(selectedIds));
 
-  // 何体・合計サイズがいくつか。多くて分けて聞くときは、前に選んだものも入れる
-  const chosenIds = [...(unitChoice?.chosenUnitIds ?? []), ...selectedIds];
   const units = (request.observation?.players ?? []).flatMap((p) => p.field);
-  const totalSize = chosenIds.reduce((sum, id) => sum + (units.find((u) => u.unitId === id)?.currentSize ?? 0), 0);
-  const target = unitChoice && targetUnitOf(request);
-  const missing = unitChoice ? unitChoice.min - chosenIds.length : 0;
+  const { count, totalSize, target } = sumUnits(request, selectedIds);
+  const parts = describeUnitParts(request);
 
   return (
     <div data-testid="attacker-selection-editor" className="space-y-2">
@@ -183,15 +213,11 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
         </div>
       </div>
 
-      {unitChoice && (unitChoice.laterCount > 0 || unitChoice.chosenUnitIds.length > 0) && (
-        <div data-testid="unit-choice-parts" className="text-[11px] font-mono text-zinc-700">
-          数が多いので、分けて選びます（前に選んだのは {unitChoice.chosenUnitIds.length}体、この後で選ぶのは {unitChoice.laterCount}体の中から）。
-        </div>
-      )}
+      {parts && <div data-testid="unit-choice-parts" className="text-[11px] font-mono text-zinc-700">{parts}</div>}
 
       {target && (
         <div data-testid="unit-choice-total" className="rounded border border-zinc-300 bg-white p-2 text-xs font-mono text-zinc-900 flex flex-wrap gap-x-4 gap-y-1">
-          <span>選んだ {chosenIds.length}体のサイズの合計: <strong className="text-sm">{totalSize}</strong></span>
+          <span>選んだ {count}体のサイズの合計: <strong className="text-sm">{totalSize}</strong></span>
           <span>対象のサイズ: <strong className="text-sm">{target.currentSize ?? "?"}</strong></span>
         </div>
       )}
@@ -204,7 +230,7 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
 
       {requiredIds.length > 0 && (
         <div data-testid="required-units-note" className="text-[11px] font-mono font-bold text-zinc-950">
-          <RichCardText text={`${requiredIds.map((id) => nameChoiceUnit(request, id)).join("、")} は、能力で必ず選びます。外せません。`} />
+          <RichCardText text={describeRequiredUnits(request)} />
         </div>
       )}
 
@@ -268,9 +294,7 @@ export const AttackerSelectionEditor: React.FC<AttackerSelectionEditorProps> = (
 
       {!isCurrentValid && (
         <div data-testid="invalid-selection" className="text-[11px] font-mono text-red-600 font-bold">
-          {missing > 0 && unitChoice!.laterCount === 0
-            ? `${unitChoice!.min}体以上を選んでください。`
-            : "この組み合わせはルール上選択できません。別の組み合わせを選択してください。"}
+          {describeInvalidSet(request, selectedIds)}
         </div>
       )}
     </div>

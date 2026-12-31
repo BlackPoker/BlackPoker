@@ -512,7 +512,6 @@ export const CoreBattlePlaytest: React.FC = () => {
     decisionSeqRef.current = 1;
     decisionTranscriptRef.current = [];
     keptAutoPassRef.current = null;
-    pressedCardsRef.current = [];
     autoGraveTopSubmittingRef.current = false;
     autoGraveTopConsecutiveCountRef.current = 0;
     lastAutoGraveTopDecisionIdRef.current = null;
@@ -613,6 +612,7 @@ export const CoreBattlePlaytest: React.FC = () => {
       decisionSeqRef.current = 1;
       decisionTranscriptRef.current = [];
       keptAutoPassRef.current = null;
+      pressedCardsRef.current = [];
 
       // READY match の確定コミット
       sessionRef.current = session;
@@ -1555,6 +1555,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         await handleDecisionSubmit(response, options);
       } catch (err: any) {
         console.error("handleDecisionSubmit エラー:", err);
+        pressedCardsRef.current = []; // どこまで進んだか分からないので、押した札で決めずに、もう一度聞く
         const message = canStillAnswer(sessionRef.current, response)
           ? "エラーが起きたため、選んだ操作を受け付けませんでした。対戦は続けられます。"
           : "操作の途中でエラーが起きました。";
@@ -1570,8 +1571,8 @@ export const CoreBattlePlaytest: React.FC = () => {
     ({ ref, autoPass, laterToken }: PressAnswer) => {
       const session = sessionRef.current;
       if (!session || currentStep?.type !== "WAITING_FOR_DECISION") return;
-      const { decisionId, stateVersion, playerId } = currentStep.request;
-      if (laterToken) pressedCardsRef.current = [...pressedCardsRef.current, { token: laterToken, playerId, eventsFrom: session.logRecorder.getMatchLog().events.length }];
+      const { decisionId, stateVersion } = currentStep.request;
+      if (laterToken) pressedCardsRef.current = [...pressedCardsRef.current, { token: laterToken, eventsFrom: session.logRecorder.getMatchLog().events.length }];
       handleHumanSubmit({ decisionId, stateVersion, selectedPatternRef: ref }, { autoPass });
     },
     [currentStep, handleHumanSubmit]

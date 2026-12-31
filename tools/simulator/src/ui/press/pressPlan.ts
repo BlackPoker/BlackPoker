@@ -7,6 +7,7 @@ import type { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import type { CardView } from "../../domain/decision/PlayerObservation";
 import { effectStepsOf, getPresentationRules } from "../../engine/session/playtest/PresentationRules";
 import { AttackerBlockMap, canAssignBlocker, findExactMatchPatternRef, isBlockAssignmentRequest } from "../decision/blockAssignmentUtils";
+import { requiredUnitsOf } from "../decision/AttackerSelectionEditor";
 import { cardSearchOf, isUnitOrderRequest, nameSearchZone } from "../decision/EffectChoiceNote";
 import { BULWARKS, FIELD, PACK_TOKEN, PressToken, RARE_TOKEN, STAGE } from "../table/tablePress";
 
@@ -98,12 +99,14 @@ export function movesOf({ catalog, patterns }: Request, me: PressSeat): PressMov
     const setsHandCard = hasNoKey && firstStep === "selectCards" && firstArgs.zone === "hand" && !firstArgs.player && /^summon/.test(action?.type ?? "");
     const opensTrump = hasNoKey && firstStep === "selectTrump" && firstArgs.turnTo === "up";
 
+    const discards = pay?.discardedCardIds ?? [];
     const starts = (): PressToken[][] => {
       if (BUTTON_ACTIONS.includes(actionId)) return [];
       if (isFromHand) return [keyCards.map((id) => `card:${id}`)];
       if (keyCards.length > 0 || action?.type === "rareCardOperation") return [[RARE_TOKEN]];
       if (keyUnits.length > 0) return [keyUnits.map((id) => `unit:${id}`)];
-      if (setsHandCard) return me.handIds.map((id) => [`card:${id}`]);
+      // 防壁にする札は、コストで捨てる札と別のもの
+      if (setsHandCard) return me.handIds.filter((id) => !discards.includes(id)).map((id) => [`card:${id}`]);
       if (opensTrump) return me.trumps.filter((t) => t.face === "down").map((t) => [`unit:${t.unitId}`]);
       if (action?.type === "packOperation") return [[PACK_TOKEN]];
       const names = trumpsIn(action?.activationCondition);
@@ -119,7 +122,7 @@ export function movesOf({ catalog, patterns }: Request, me: PressSeat): PressMov
       pays: [
         ...(pay?.drivenBulwarkUnitIds ?? []).map((id): Pay => ({ token: `unit:${id}`, how: "drive" })),
         ...(pay?.sacrificedUnitIds ?? []).map((id): Pay => ({ token: `unit:${id}`, how: "sacrifice" })),
-        ...(pay?.discardedCardIds ?? []).map((id): Pay => ({ token: `card:${id}`, how: "discard" })),
+        ...discards.map((id): Pay => ({ token: `card:${id}`, how: "discard" })),
       ],
     }];
   });
@@ -195,6 +198,8 @@ export interface PressItem {
 
 export function itemsOf(request: Request): PressItem[] {
   const { catalog, patterns } = request;
+  // 墓地の一番上の選択は、答えに札の中身が付いていない。本人に見えている墓地から探す
+  const graves = request.observation.players.flatMap((p) => p.grave).flatMap((e): readonly CardView[] => ("cards" in e ? e.cards ?? [] : [e as CardView]));
   return patterns.map((p, ref): PressItem => {
     const order = catalog.orderSelections?.[p.orderSelectionRef ?? -1];
     if (order) return { ref, tokens: isUnitOrderRequest(request) ? order.orderedIds.slice(-1).map((id) => `unit:${id}`) : [], label: order.summary ?? "この順番", cards: [] };
@@ -206,7 +211,7 @@ export function itemsOf(request: Request): PressItem[] {
       ref,
       tokens: token ? [token] : kind ? values.map((v) => `${kind}:${v}`) : [],
       label: cardSearchOf(request) ? nameSearchZone(request, values[0]) : effect?.summary || values.join("、") || "選ばない",
-      cards: effect?.cards ?? [],
+      cards: effect?.cards ?? (kind === "card" ? graves.filter((c) => values.includes(c.cardInstanceId!)) : []),
     };
   });
 }
@@ -215,8 +220,8 @@ export function itemsOf(request: Request): PressItem[] {
 export type PressQuestion =
   | { readonly kind: "start"; readonly moves: readonly PressMove[]; readonly passRef?: number }
   | { readonly kind: "block"; readonly attackers: readonly string[]; readonly blockers: readonly string[] }
-  /** 盤面に見えている札を押して選ぶ。isOne は、どの答えも1つだけ選ぶもの */
-  | { readonly kind: "pick"; readonly items: readonly PressItem[]; readonly isOne: boolean }
+  /** 盤面に見えている札を押して選ぶ。isOne は、どの答えも1つだけ選ぶもの。required は、必ず選ぶもの（アタックするときの巨人） */
+  | { readonly kind: "pick"; readonly items: readonly PressItem[]; readonly isOne: boolean; readonly required: readonly PressToken[] }
   /** 盤面に見えていないものがあるので、小さな窓に並べる */
   | { readonly kind: "window"; readonly items: readonly PressItem[] };
 
@@ -234,11 +239,9 @@ export function questionOf(request: Request, me: PressSeat, onBoard: ReadonlySet
     return { kind: "block", attackers: attackerUnitIds ?? unique(assignments.map((a) => a.sourceUnitId)), blockers: candidateBlockerUnitIds ?? unique(assignments.flatMap((a) => a.selectedUnitIds)) };
   }
   const items = itemsOf(request);
-  const isOnBoard =
-    items.some((i) => i.tokens.length > 0) &&
-    items.every((i) => i.tokens.every((t) => onBoard.has(t))) &&
-    unique(items.map((i) => [...i.tokens].sort().join())).length === items.length;
-  return isOnBoard ? { kind: "pick", items, isOne: items.every((i) => i.tokens.length === 1) } : { kind: "window", items };
+  const isOnBoard = items.some((i) => i.tokens.length > 0) && items.every((i) => i.tokens.every((t) => onBoard.has(t)));
+  const required = requiredUnitsOf(request).map((id): PressToken => `unit:${id}`);
+  return isOnBoard ? { kind: "pick", items, isOne: required.length === 0 && items.every((i) => i.tokens.length === 1), required } : { kind: "window", items };
 }
 
 /** 選んでいる途中の様子 */
@@ -254,6 +257,8 @@ export interface PressDraft {
   readonly isMiss?: boolean;
 }
 export const EMPTY_DRAFT: PressDraft = { picked: [], paid: [], blocks: {} };
+/** 選び始めの様子。必ず選ぶものは、初めから選んである */
+export const firstDraft = (question?: PressQuestion): PressDraft => (question?.kind === "pick" && question.required.length > 0 ? { ...EMPTY_DRAFT, picked: question.required } : EMPTY_DRAFT);
 
 /** 押した後の様子。answer があれば、それをエンジンに渡す。move は、アクションを始めるときの手 */
 export interface PressResult {
@@ -315,7 +320,8 @@ export function pressToken(request: Request, question: PressQuestion, draft: Pre
         return settle(question, kind === "pay" ? { ...base, paid: [...draft.paid, token] } : { ...base, target: token });
       }
       const here = placesOf(moves, draft.picked).get(token);
-      if (here) return here.length === 1 ? chooseMove(question, base, here[0]) : { draft: { ...base, place: token } };
+      // 押した札そのものが行き先でもあるとき（自分を対象にする交渉）は、押し直しただけかもしれないので、窓で確かめる
+      if (here) return here.length === 1 && !draft.picked.includes(token) ? chooseMove(question, base, here[0]) : { draft: { ...base, place: token } };
       const picks = (picked: readonly PressToken[]): PressResult => ({ draft: { ...base, place: undefined, picked } });
       if (draft.picked.includes(token)) return picks(toggled(draft.picked, token));
       if (lit.has(token)) return picks([...draft.picked, token]);
@@ -341,6 +347,7 @@ export function pressToken(request: Request, question: PressQuestion, draft: Pre
         const item = question.items.find((i) => i.tokens[0] === token);
         return item && { draft, answer: { ref: item.ref } };
       }
+      if (question.required.includes(token)) return undefined;
       return lit.has(token) || draft.picked.includes(token) ? { draft: { ...base, picked: toggled(draft.picked, token) } } : undefined;
     }
     case "window":
