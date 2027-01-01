@@ -589,14 +589,61 @@ describe("アクションの途中で、札を押して選ぶ", () => {
     expect(t.chosen().values).toEqual([unitOf(b.me, "C6").unitId]);
   });
 
+  /** 場の札の見た目：読み上げの名前に「アタック」があるか、横向きか、前に出ているか、置き場所の幅 */
+  const lookOf = (root: Node, { unitId }: any) => {
+    const [unit] = root.findAll((n) => isHost(n) && n.props["data-testid"] === `unit-card-${unitId}`);
+    const [cards] = unit.findAll((n) => isHost(n) && n.props["data-testid"] === "unit-card-visual-slot");
+    const angle = parseFloat(/rotate\((.*?)deg/.exec(cards.props.style.transform)![1]);
+    return { says: unit.props["aria-label"].endsWith("アタック"), isSideways: angle > 80, isForward: /bp-role-attacker/.test(unit.props.className), width: unit.props.style.width, text: textOf(unit) };
+  };
+
+  it("アタックする兵士を押すと、その兵士だけが、決めた後と同じ形（横向き、前に出る、「アタック」の札）になり、案内にも名前が出る。もう一度押すと戻る", () => {
+    const b = board({ field: ["S5", "C6"] });
+    act(b.session, { action: "action.attack" });
+    passToChoice(b);
+    const t = openTable(b);
+    const look = (name: string) => lookOf(t.root, unitOf(b.me, name));
+    const before = [look("S5"), look("C6")];
+    expect(before.map((l) => [l.says, l.isSideways, l.isForward])).toEqual([[false, false, false], [false, false, false]]);
+    t.unit(b.me, "C6");
+    expect(look("S5")).toEqual(before[0]);
+    expect(look("C6")).toMatchObject({ says: true, isSideways: true, isForward: true, text: expect.stringContaining("アタック") });
+    expect(guideOf(t.root)).toMatch(/アタックする兵士を押す.*♣6.*でアタック/);
+    expect(guideOf(t.root)).not.toContain("♠5");
+    const chosen = look("C6");
+    t.unit(b.me, "C6");
+    expect([look("S5"), look("C6")]).toEqual(before);
+    t.unit(b.me, "C6");
+    t.button("これでアタック");
+    submit(b.session, t.answers[0].ref);
+    expect(lookOf(openTable(b).root, unitOf(b.me, "C6"))).toEqual(chosen);
+  });
+
+  it("兵士が多いときも、全部をアタックに選んだ列は、決めた後と同じ大きさに縮み、枠からはみ出さない", () => {
+    const names = ["S5", "C6", "S7", "C8", "S9", "C10", "S2"];
+    const b = board({ field: names });
+    act(b.session, { action: "action.attack" });
+    passToChoice(b);
+    const t = openTable(b);
+    const cardWidth = (root: Node) => root.findAll((n) => isHost(n) && n.props["data-testid"] === "player-board-soldier-row")[1].props.style["--card"];
+    const before = cardWidth(t.root);
+    names.forEach((name) => t.unit(b.me, name));
+    const chosen = cardWidth(t.root);
+    expect(chosen).not.toBe(before);
+    t.button("これでアタック");
+    submit(b.session, t.answers[0].ref);
+    expect(cardWidth(openTable(b).root)).toBe(chosen);
+  });
+
   it("だれもアタックさせずに決めると、このターンのアタックを使ってしまうことが出る", () => {
     const b = board({ field: ["S5"] });
     act(b.session, { action: "action.attack" });
     passToChoice(b);
     const t = openTable(b);
     expect(guideOf(t.root)).toContain("このターンはもう使えません");
+    expect(guideOf(t.root)).not.toContain("でアタック");
     t.unit(b.me, "S5");
-    expect(guideOf(t.root)).toBe("アタックする兵士を押す");
+    expect(guideOf(t.root)).not.toContain("このターンはもう使えません");
   });
 
   it("巨人がいるアタックでは、巨人は初めから選ばれていて、外せない。そのまま決められる", () => {
@@ -607,6 +654,7 @@ describe("アクションの途中で、札を押して選ぶ", () => {
     const giant = unitOf(b.me, "HK").unitId;
     expect(tableButtons(t.root)).toEqual(["これでアタック"]);
     expect(guideOf(t.root)).toMatch(/は、能力で必ず選びます。外せません/);
+    expect(lookOf(t.root, unitOf(b.me, "HK"))).toMatchObject({ says: true, isSideways: true });
     t.press(`unit:${giant}`);
     expect(tableButtons(t.root)).toEqual(["これでアタック"]);
     t.unit(b.me, "S5");
@@ -625,6 +673,8 @@ describe("アクションの途中で、札を押して選ぶ", () => {
     expect(guideOf(t.root)).toContain("自分の場にいる兵士を1体以上任意の数だけ墓地に移す");
     expect(tableButtons(t.root)).toEqual([]);
     t.unit(b.me, "S5");
+    expect(["S5", "H4"].map((name) => /✓/.test(textOf(t.spotOf(b.me, name))))).toEqual([true, false]); // 押した札だけに ✓ が付く
+    expect(lookOf(t.root, unitOf(b.me, "S5")).isSideways).toBe(false); // アタックではないので、横向きにしない
     t.unit(b.me, "H4");
     expect(guideOf(t.root)).toContain("選んだ2体のサイズの合計：9／対象のサイズ：9");
     expect(guideOf(t.root)).not.toContain("1体以上を選んでください。");
@@ -694,6 +744,7 @@ describe("アクションの途中で、札を押して選ぶ", () => {
     expect(lit()).toEqual([true, true, true]);
     t.unit(b.foe, "D3"); // 防壁は、1つだけで止める
     expect(lit()).toEqual([false, true, false]);
+    expect(textOf(t.root)).not.toContain("✓"); // ブロックの組は、矢印で見せる
     expect(guideOf(t.root)).toMatch(/^「これでブロック」を押す.*押した札をもう一度押すと、外れます$/);
     t.unit(b.foe, "C4");
     t.unit(b.foe, "H9");

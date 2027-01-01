@@ -19,6 +19,8 @@ export interface PressMark {
   readonly isOn?: boolean;
   /** 押せるが、光らせない */
   readonly isQuiet?: boolean;
+  /** アタックする兵士に選んだ。決めた後と同じ形（横向き、前に出る、「アタック」の札）に置く */
+  readonly isAttacker?: boolean;
   /** 細く縁取る（2枚で使う相手の札） */
   readonly isSoft?: boolean;
 }

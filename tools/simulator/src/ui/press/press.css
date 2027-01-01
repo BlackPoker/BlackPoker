@@ -9,6 +9,11 @@
 .bp-soft .bp-playing-card { outline: 2px solid rgba(244, 197, 66, 0.75); outline-offset: 0; }
 .bp-hand-card.bp-pressable.bp-selectable:not(.bp-selected) .bp-playing-card, .bp-lit:not(.bp-selected) .bp-playing-card { box-shadow: 0 0 calc(var(--card) * 0.16) var(--gold); }
 
+/* 選んだアタッカーの「アタック」の札を、狭い卓で「これでアタック」のボタンに隠さない */
+.bp-lit.bp-selected .bp-role { z-index: 9; }
+/* 押した直後はマウスが札の上にある。そのときも、前に出たままにする */
+.bp-lit.bp-role-attacker:hover .bp-unit-cards { translate: 0 calc(var(--c) * -0.14); }
+
 /* 起きることの名前。札の真ん中に書く */
 .bp-table .bp-badge.bp-press-label {
   top: 50%; right: auto; left: 50%; translate: -50% -50%;
@@ -32,7 +37,7 @@
 .bp-stage .bp-press-zone { position: static; flex: none; width: calc(var(--c) * 2.2); height: calc(var(--c) * 1.05); margin: 0 auto; pointer-events: auto; }
 
 /* 右のまん中：アタック、エンド、パス */
-.bp-press-side { position: absolute; z-index: 8; right: calc(var(--c) * 0.12); top: calc(50% + var(--c) * 0.08); display: flex; gap: calc(var(--c) * 0.1); }
+.bp-press-side { position: absolute; z-index: 8; right: calc(var(--c) * 0.12); top: calc(50% + var(--c) * 0.02); display: flex; gap: calc(var(--c) * 0.1); }
 .bp-press-big { min-width: calc(var(--c) * 1.25); min-height: calc(var(--c) * 0.62); padding: 0.3em 0.9em; border-radius: 0.5em; background: #fbf8f0; color: #17120d; font-size: 1.4em; font-weight: 700; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55); cursor: pointer; }
 .bp-press-big:hover { background: #ffe9ad; }
 .bp-press-strong, .bp-press-strong:hover { background: #a22041; color: #fff; }

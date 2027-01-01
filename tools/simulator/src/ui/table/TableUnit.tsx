@@ -38,13 +38,15 @@ export const SelectionBadge: React.FC<{ marker: SelectionMarker }> = ({ marker }
 /** 場のユニット。チャージは縦、ドライブは横、伏せた札は裏向きに置く */
 export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCardDetails, marker, battle, owner, tiltName, isNew = false, onSelect, onOpen }) => {
   const [animatesIn] = useState(isNew);
-  const { isBulwark, isFaceDown, isDrive, isHidden, displaySize } = describeUnitAppearance(unit, showCardDetails);
+  const { isBulwark, isFaceDown, isHidden, displaySize, ...appearance } = describeUnitAppearance(unit, showCardDetails);
+  const isAttacker = Boolean(marker?.press?.isAttacker);
+  const isDrive = appearance.isDrive || isAttacker; // アタッカーは、ドライブして指定する
   const cards = unit.cards ?? [];
   const step = stackStep(cards.length);
   const spread = step * Math.max(0, cards.length - 1);
   const name = getUnitDisplayName(unit as any, field as any);
   const known = isHidden ? "" : cardsText(cards);
-  const role = battle?.role ?? unit.battle?.role;
+  const role = isAttacker ? "attacker" : battle?.role ?? unit.battle?.role;
   const marks = [...(unit.grantedLabels ?? []).map((label) => `<${label}>`), ...(isBulwark || isHidden ? [] : unitMarks(unit))];
   const isSelectable = Boolean(marker && onSelect);
   const title = isBulwark ? `防壁${battle?.bulwarkPosition ?? ""}` : name;

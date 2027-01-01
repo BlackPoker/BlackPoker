@@ -8,7 +8,7 @@ import { cardsText, describeFog, describeTrump, fogCards } from "../game/TrumpPr
 import { trumpLabel } from "../game/TrumpZone";
 import { isBulwarkUnit } from "../game/UnitPresenter";
 import { graveTopLabel } from "../game/ZoneModals";
-import { PlayingCard } from "./PlayingCard";
+import { cardName, PlayingCard } from "./PlayingCard";
 import { fanCards, fogAngle, fogStep, handPlacedTilt, handRoom, PACK, pileLayers, RARE, rowScale, rowWidth, sideRooms, TABLE_WIDTH, TRUMP_PEEK, TRUMP_STEP, unitWidth } from "./tableLayout";
 import { BULWARKS, FIELD, MarkLabel, markClass, PACK_TOKEN, PressMark, pressProps, PressZone, RARE_TOKEN, TablePress } from "./tablePress";
 import { BattleRelationMap, fogsOn, OpenDetail, SelectionMarkers } from "./tableTypes";
@@ -69,13 +69,15 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
   const showsTrumpZone = hasTrumpZone || trumps.length > 0;
   const soldiers = (fieldUnits as readonly UnitView[]).filter((u) => !isBulwarkUnit(u));
   const bulwarks = (fieldUnits as readonly UnitView[]).filter(isBulwarkUnit);
-  const widthOf = (units: readonly UnitView[]) => rowWidth(units.map((u) => unitWidth(u.cards?.length ?? 1, u.state === "drive")));
+  const widthOf = (units: readonly UnitView[]) => rowWidth(units.map((u) => unitWidth(u.cards?.length ?? 1, u.state === "drive" || Boolean(markers?.get(u.unitId)?.press?.isAttacker))));
   const rooms = sideRooms({ hasTrumpZone: showsTrumpZone, hasPack: Boolean(pack), fogCount: fog.length });
   const soldierWidth = Math.min(widthOf(soldiers), rooms.soldiers);
   const bulwarkWidth = Math.min(widthOf(bulwarks), rooms.bulwarks);
   const fan = fanCards(handCount, handRoom(bulwarkWidth, rooms.fieldRight));
   const rareCard = viewModel.canViewRareCards ? viewModel.rareCards?.[0] : undefined;
   const graveTop = graveTopLabel(viewModel);
+  // 開封したパックは裏返すので、一番下だった札が上に見える。始めに混ぜてあるので、どの札になるかは運しだい。未開封のパックと相手のパックは、中身が届かないので、裏のまま
+  const packTop = pack?.cards[pack.cards.length - 1];
   // 場の枠は、フォグの枠の右まで。ユニットが増えたら、並んだ分だけ左へ広げる
   const zoneLeft = Math.min(rooms.fogLeft + 1.35, TABLE_WIDTH - rooms.fieldRight - Math.max(soldierWidth, bulwarkWidth) - 0.12);
   const showsFogZone = fog.length > 0 || zoneLeft >= rooms.fogLeft + 1.25;
@@ -248,11 +250,11 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
       )}
 
       {pack && (
-        <button type="button" className={`bp-spot bp-pack ${markClass(ownMark(PACK_TOKEN))}`.trim()} data-anchor={ownMark(PACK_TOKEN) && PACK_TOKEN} aria-label={say(`${viewModel.name} のパック ${pack.count}枚 ${pack.opened ? "開封済" : "未開封"}`)} style={{ left: len(PACK.left), top: len(PACK.top) }} onClick={() => (ownMark(PACK_TOKEN) ? press!.onPress(PACK_TOKEN) : onOpen({ kind: "pack", playerKey }))}>
+        <button type="button" className={`bp-spot bp-pack ${markClass(ownMark(PACK_TOKEN))}`.trim()} data-anchor={ownMark(PACK_TOKEN) && PACK_TOKEN} aria-label={say(`${viewModel.name} のパック ${pack.count}枚 ${pack.opened ? "開封済" : "未開封"}${packTop ? ` 一番上は ${cardName(packTop)}` : ""}`)} style={{ left: len(PACK.left), top: len(PACK.top) }} onClick={() => (ownMark(PACK_TOKEN) ? press!.onPress(PACK_TOKEN) : onOpen({ kind: "pack", playerKey }))}>
           <div style={{ transform: `rotate(${PACK.angle}deg)` }}>
-            <Pile count={pack.count} owner={playerKey} name="パック" />
+            <Pile count={pack.count} card={packTop} owner={playerKey} name="パック" />
           </div>
-          <Label className="bp-pack-name">パック <b>{pack.count}</b> {pack.opened ? "開封済" : "未開封"}</Label>
+          <Label className={`bp-pack-name ${packTop ? "bp-pack-name-low" : ""}`.trim()}>パック <b>{pack.count}</b> {pack.opened ? "開封済" : "未開封"}</Label>
         </button>
       )}
 

@@ -48,7 +48,7 @@ export interface TableBoardProps {
 
 /** 押せる所のうち、ユニットと切札の分を、選ぶ欄の印と同じ形にする */
 const unitMarkersOf = ({ marks }: TablePress): SelectionMarkers | undefined =>
-  marks && new Map([...marks].flatMap(([token, { label = "", isOn = false, isQuiet }]): [string, SelectionMarker][] => (token.startsWith("unit:") ? [[token.slice("unit:".length), { badge: label, isSelected: isOn, press: { isQuiet } }]] : [])));
+  marks && new Map([...marks].flatMap(([token, { label = "", isOn = false, isQuiet, isAttacker }]): [string, SelectionMarker][] => (token.startsWith("unit:") ? [[token.slice("unit:".length), { badge: label, isSelected: isOn, press: { isQuiet, isAttacker } }]] : [])));
 
 /** ステージの対象と、ブロックの相手。文でも出しているものを、線でも結ぶ */
 export function tableLinks(requests: readonly ActionRequest[], relations?: BattleRelationMap): TableLink[] {

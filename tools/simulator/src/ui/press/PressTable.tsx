@@ -132,7 +132,8 @@ export const PressTable: React.FC<PressTableProps> = ({ board, request, attempt,
     // ブロックに出す札も、相手を押すまでは選び直せる
     if (question.kind === "block" && draft.picked.length > 0) for (const token of litTokens(request, question, { ...draft, picked: [] })) out.set(token, { isQuiet: true });
     for (const token of lit) if (!isIdle || draft.picked.length > 0) out.set(token, { isSoft: isIdle });
-    for (const token of chosen) out.set(token, { isOn: true });
+    // 枠が太くなるだけでは分かりにくいので、選んだ札は形でも見せる。アタッカーは決めた後と同じ形に、ほかは ✓（ブロックは矢印で結ぶ）
+    for (const token of chosen) out.set(token, { isOn: true, ...(question.kind === "pick" && (isAttackRequest(request) ? { isAttacker: true } : { label: "✓" })) });
     for (const [token, moves] of places) {
       const [move] = moves;
       out.set(token, { label: moves.map((m) => m.name).join("／"), note: token.startsWith("zone:") && moves.length === 1 ? costWords(move.cost) : undefined });
@@ -167,6 +168,9 @@ export const PressTable: React.FC<PressTableProps> = ({ board, request, attempt,
   return <TableBoard {...board} press={{ ...(!list?.isOpen && { marks, links }), onPress: press, overlay }} />;
 };
 
+/** アタッカーを選ぶところか */
+const isAttackRequest = ({ source }: Readonly<DecisionRequest>): boolean => source.type === "EFFECT_RESOLUTION" && source.sourceActionId === "action.attack";
+
 interface AskingProps {
   readonly request: Readonly<DecisionRequest>;
   readonly question: PressQuestion;
@@ -187,7 +191,7 @@ interface AskingProps {
 const Asking: React.FC<AskingProps> = ({ request, question, draft, warned, board, places, open, clear, onUse, onChoose, onAnswer, onStart }) => {
   const { bottom } = board;
   const { source } = request;
-  const isAttack = source.type === "EFFECT_RESOLUTION" && source.sourceActionId === "action.attack";
+  const isAttack = isAttackRequest(request);
   const nameOf = (token: PressToken): string => {
     const card = bottom.handCards.find((c) => `card:${c.cardInstanceId}` === token);
     return card ? cardName(card) : "この札";
@@ -296,6 +300,7 @@ function notesFor(request: Readonly<DecisionRequest>, draft: PressDraft, canConf
   const target = targetUnitOf(request);
   const isEmpty = ids.length === 0;
   return [
+    isAttackRequest(request) && !isEmpty && `${ids.map((id) => nameChoiceUnit(request, id)).join("、")} でアタック`,
     target && `対象：${nameTargetUnit(target, request)}`,
     isUnitSet && sized && `選んだ${count}体のサイズの合計：${totalSize}／対象のサイズ：${sized.currentSize ?? "?"}`,
     isUnitSet && describeUnitParts(request),
