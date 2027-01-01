@@ -4,7 +4,7 @@ import { UnitCard } from "./UnitCard";
 import { hasMixedSuits } from "./MultiCardUnitStack";
 import { FogDetailPopover } from "./FogDetailPopover";
 import { PlayerZoneStrip, ZoneSummaryItem } from "./PlayerZoneStrip";
-import { GraveModal, graveTopLabel, PackModal } from "./ZoneModals";
+import { cardLabel, GraveModal, graveTopLabel, PackModal } from "./ZoneModals";
 import { TrumpZone } from "./TrumpZone";
 import { PlayerBoardViewModel } from "./PlayerObservationPresenter";
 import type { UnitBattleDisplayInfo } from "./BattleRelationPresenter";
@@ -90,7 +90,7 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
       id: "pack",
       label: "PACK",
       count: pack.count,
-      badge: pack.opened ? "開封済" : "未開封",
+      badge: pack.opened ? <span>開封済 {pack.topCard && <RichCardText text={cardLabel(pack.topCard)} />}</span> : "未開封",
       onClick: () => setShowPackModal(true),
     });
   }

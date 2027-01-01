@@ -1,20 +1,28 @@
-/** 卓のパックは、開封すると裏返り、中の1枚が表で上に見える。中身を知ってよいのは持ち主だけ（公式ルールの公開レベルの表、source/common/public-level.csv） */
+/**
+ * パックは、開封すると裏返り、墓地のように、一番上の1枚が表で見える。相手にも見える（もりくまの裁定、2027-01-02）。
+ * ほかの中身を知ってよいのは、持ち主だけ（公式ルールの公開レベルの表、source/common/public-level.csv）
+ */
 import React from "react";
 import TestRenderer, { act as render } from "react-test-renderer";
 import { describe, expect, it } from "vitest";
+import { DecisionFeatureEncoder } from "../../engine/ai/DecisionFeatureEncoder";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
+import { PlayerBoard } from "../../ui/game/PlayerBoard";
 import { PlayerObservationPresenter } from "../../ui/game/PlayerObservationPresenter";
 import type { GameSession } from "../../engine/session/GameSession";
 import { cardName } from "../../ui/table/PlayingCard";
 import { TableBoard } from "../../ui/table/TableBoard";
-import { act, board, extraGame, extraRules, pass, submit, waiting } from "../rules-vnext/extraGame";
+import { act, board, extraGame, extraRules, pass, refresh, submit, toFoesTurn, waiting } from "../rules-vnext/extraGame";
 
 const other = (key: string) => (key === "p1" ? "p2" : "p1");
 
+const seenBy = (session: GameSession, viewer: string) => ObservationFactory.createObservation(session.state, viewer, { components: extraRules.components });
+const sideSeenBy = (session: GameSession, viewer: string) => (key: string) =>
+  PlayerObservationPresenter.buildPlayerViewModel(key, seenBy(session, viewer), session.state, viewer as any);
+
 /** viewer から見た卓で、owner のパックに見えている札（裏なら「裏向きカード」）と、読み上げの名前 */
 function packOn(session: GameSession, viewer: string, owner: string) {
-  const observation = ObservationFactory.createObservation(session.state, viewer, { components: extraRules.components });
-  const side = (key: string) => PlayerObservationPresenter.buildPlayerViewModel(key, observation, session.state, viewer as any);
+  const side = sideSeenBy(session, viewer);
   let renderer!: TestRenderer.ReactTestRenderer;
   render(() => void (renderer = TestRenderer.create(<TableBoard top={side(other(viewer))} bottom={side(viewer)} hasTrumpZone />)));
   const packs = renderer.root.findAll((n) => n.type === "button" && /のパック/.test(n.props["aria-label"] ?? "")); // 奥、手前の順
@@ -48,6 +56,8 @@ describe("卓のパック", () => {
     me.pack.cards.splice(0, 3);
     me.pack.count = me.pack.cards.length;
     expect(packOn(session, myKey, myKey).cards).toEqual([bottom]);
+    me.pack.cards.pop(); // 魔王召喚などで、上の札そのものを取り出したら、その下の札が見える
+    expect(packOn(session, myKey, myKey).cards).toEqual([lastCard(me.pack)]);
   });
 
   it("上に見える札は、対戦ごとに違う（始めに混ぜた並びで決まる）", () => {
@@ -59,12 +69,52 @@ describe("卓のパック", () => {
     expect(new Set(tops).size).toBeGreaterThan(3);
   });
 
-  it("相手が開封したパックは、裏のまま。中身は、画面に渡ってもこない", () => {
-    const { session, myKey, foeKey } = board({});
+  it("相手が開封したパックも、一番上の1枚だけが、持ち主に見えるのと同じ表で見える。ほかの札は、画面に渡ってもこない", () => {
+    const { session, me, myKey, foeKey } = board({});
+    const sent = () => JSON.stringify(seenBy(session, foeKey).players.find((p) => p.playerId === myKey)!.pack);
+    const isSent = (c: any) => sent().includes(c.id);
+    expect(me.pack.cards.filter(isSent)).toEqual([]); // 未開封の間は、1枚も渡らない
     openPack(session);
-    expect(packOn(session, foeKey, myKey)).toEqual({ cards: ["裏向きカード"], name: expect.stringMatching(/開封済$/) });
-    const seen = ObservationFactory.createObservation(session.state, foeKey, { components: extraRules.components });
-    expect(seen.players.find((p) => p.playerId === myKey)!.pack!.cards).toEqual([]);
+    expect(packOn(session, foeKey, myKey)).toEqual(packOn(session, myKey, myKey));
+    expect(me.pack.cards.filter(isSent).map(cardName)).toEqual([lastCard(me.pack)]);
+    expect(packOn(session, foeKey, foeKey).cards).toEqual(["裏向きカード"]); // 自分の、まだ開けていないパック
+  });
+
+  it("前からある盤面と、パックの窓でも、相手が開封したパックの一番上が見える。未開封なら見えない", () => {
+    const { session, me, myKey, foeKey } = board({});
+    const look = () => {
+      let renderer!: TestRenderer.ReactTestRenderer;
+      render(() => void (renderer = TestRenderer.create(<PlayerBoard playerKey={myKey} viewModel={sideSeenBy(session, foeKey)(myKey)} />)));
+      const textOf = (node: TestRenderer.ReactTestInstance): string => node.children.map((c) => (typeof c === "string" ? c : textOf(c))).join("");
+      const button = renderer.root.findAll((n) => n.type === "button" && textOf(n).includes("PACK"))[0];
+      const onBoard = textOf(button);
+      render(() => button.props.onClick());
+      return { onBoard, inWindow: textOf(renderer.root).slice(textOf(renderer.root).indexOf(" のパック")) };
+    };
+    const top = lastCard(me.pack);
+    expect(look().onBoard + look().inWindow).not.toContain(top);
+    openPack(session);
+    expect(look().onBoard).toMatch(/開封済/);
+    expect(look().onBoard).toContain(top);
+    expect(look().inWindow).toContain(top);
+    expect(look().inWindow).toContain("ほかは非公開");
+  });
+
+  it("相手のパックの一番上が何でも、対戦 AI に渡る数は同じ", () => {
+    const b = board({});
+    openPack(b.session);
+    toFoesTurn(b);
+    const look = () => {
+      const request = refresh(b.session);
+      expect(request.playerId).toBe(b.foeKey);
+      const { context, patterns } = DecisionFeatureEncoder.encode(request);
+      return [context.values, patterns.map((p) => p.values)];
+    };
+    const before = look();
+    const { cards } = b.me.pack;
+    cards.unshift(cards.pop());
+    expect(packOn(b.session, b.foeKey, b.myKey).cards).toEqual([lastCard(b.me.pack)]);
+    expect(look()).toEqual(before);
   });
 
   it("開封して空になったら、置く場所の枠だけになる", () => {

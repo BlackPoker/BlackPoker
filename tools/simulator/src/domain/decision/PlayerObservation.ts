@@ -49,6 +49,8 @@ export interface FogView {
 export interface PackView {
   readonly count: number;
   readonly opened: boolean;
+  /** 開封したパックの一番上の札。墓地のように表で置くので、相手にも見える */
+  readonly topCard?: KnownCardView;
   readonly cards: readonly CardView[];
   readonly canViewCards: boolean;
 }

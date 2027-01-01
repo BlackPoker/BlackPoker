@@ -1,16 +1,18 @@
 import React from "react";
-import type { PackView } from "../../domain/decision/PlayerObservation";
+import type { KnownCardView, PackView } from "../../domain/decision/PlayerObservation";
 import { formatCardDisplay, isJokerCard } from "../../engine/rules/cardUtils";
 import { SeatText } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 import { CardView } from "./CardView";
 import type { PlayerBoardViewModel } from "./PlayerObservationPresenter";
 
+/** 1枚の札の文 */
+export const cardLabel = (card: KnownCardView): string => (isJokerCard(card) ? "★J" : formatCardDisplay(card));
+
 /** 墓地の一番上の札の文。なければ空 */
 export function graveTopLabel(viewModel: PlayerBoardViewModel): string {
   const top = viewModel.graveTopCard;
-  if (!top) return "";
-  return isJokerCard(top) ? "★J" : formatCardDisplay(top);
+  return top ? cardLabel(top) : "";
 }
 
 /** 墓地の窓。自分の墓地は全部、相手の墓地は一番上の1枚だけを出す */
@@ -71,7 +73,7 @@ export const GraveModal: React.FC<{ viewModel: PlayerBoardViewModel; onClose: ()
   );
 };
 
-/** パックの窓。中身を見てよい人にだけ、札を出す */
+/** パックの窓。持ち主には中身の全部、相手には、開封した後の一番上の1枚だけを出す */
 export const PackModal: React.FC<{ playerName: string; pack: PackView; onClose: () => void }> = ({ playerName, pack, onClose }) => (
   <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
     <div className="bg-white rounded-lg p-4 max-w-sm w-full shadow-xl">
@@ -91,8 +93,9 @@ export const PackModal: React.FC<{ playerName: string; pack: PackView; onClose: 
         <div className="flex flex-col gap-2 p-2 bg-zinc-50 rounded border border-zinc-200">
           <div className="text-xs text-zinc-600 font-mono">
             {`総枚数: `}<span className="font-bold text-zinc-950">{`${pack.count} 枚`}</span>
-            {!pack.opened ? "（未開封のため非公開）" : "（相手のパックの中身は非公開）"}
+            {!pack.opened ? "（未開封のため非公開）" : "（一番上の1枚だけ公開。ほかは非公開）"}
           </div>
+          {pack.topCard && <CardView card={pack.topCard} size="sm" />}
         </div>
       ) : (
         <div className="flex flex-wrap gap-1.5 max-h-60 overflow-y-auto p-2 bg-zinc-50 rounded border border-zinc-200">

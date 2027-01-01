@@ -76,8 +76,7 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
   const fan = fanCards(handCount, handRoom(bulwarkWidth, rooms.fieldRight));
   const rareCard = viewModel.canViewRareCards ? viewModel.rareCards?.[0] : undefined;
   const graveTop = graveTopLabel(viewModel);
-  // 開封したパックは裏返すので、一番下だった札が上に見える。始めに混ぜてあるので、どの札になるかは運しだい。未開封のパックと相手のパックは、中身が届かないので、裏のまま
-  const packTop = pack?.cards[pack.cards.length - 1];
+  const packTop = pack?.topCard;
   // 場の枠は、フォグの枠の右まで。ユニットが増えたら、並んだ分だけ左へ広げる
   const zoneLeft = Math.min(rooms.fogLeft + 1.35, TABLE_WIDTH - rooms.fieldRight - Math.max(soldierWidth, bulwarkWidth) - 0.12);
   const showsFogZone = fog.length > 0 || zoneLeft >= rooms.fogLeft + 1.25;
