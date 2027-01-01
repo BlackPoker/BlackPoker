@@ -138,7 +138,7 @@ export const MobileHeaderMenu: React.FC<MobileHeaderMenuProps> = ({
   onSelectPressCards,
   hidesSidePane = false,
   onSelectHidesSidePane,
-  graveTopSelectionMode = "manual",
+  graveTopSelectionMode = "auto",
   onSelectGraveTopSelectionMode,
 }) => {
   // ESC キー押下時のメニュー終了 & フォーカス復帰
@@ -388,7 +388,7 @@ export const MobileHeaderMenu: React.FC<MobileHeaderMenuProps> = ({
                 onClick={() => onSelectGraveTopSelectionMode("manual")}
                 data-testid="grave-top-mode-manual"
                 className={`min-h-[36px] py-1 px-1.5 rounded text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border cursor-pointer ${
-                  (graveTopSelectionMode || "manual") === "manual"
+                  graveTopSelectionMode === "manual"
                     ? "bg-zinc-950 text-white border-zinc-950 shadow-sm ring-1 ring-zinc-950 font-black"
                     : "bg-white text-zinc-800 border-zinc-300 hover:bg-zinc-100"
                 }`}

@@ -92,7 +92,7 @@ describe("PlaytestUserPreferences (Phase 4A)", () => {
       expect(DEFAULT_PLAYTEST_USER_PREFERENCES).toEqual({
         schemaVersion: 1,
         fontScale: "100%",
-        graveTopSelectionMode: "manual",
+        graveTopSelectionMode: "auto",
         boardStyle: "table",
       });
     });
@@ -148,7 +148,7 @@ describe("PlaytestUserPreferences (Phase 4A)", () => {
       }
     });
 
-    it("不正な graveTopSelectionMode はデフォルトの manual にサニタイズされること", () => {
+    it("不正な graveTopSelectionMode はデフォルトの auto にサニタイズされること", () => {
       const invalidModes = ["random", "smart", 123, null, ""];
       for (const invalid of invalidModes) {
         const result = validateAndNormalizePreferences({
@@ -156,7 +156,7 @@ describe("PlaytestUserPreferences (Phase 4A)", () => {
           fontScale: "115%",
           graveTopSelectionMode: invalid,
         });
-        expect(result.graveTopSelectionMode).toBe("manual");
+        expect(result.graveTopSelectionMode).toBe("auto");
       }
     });
   });
