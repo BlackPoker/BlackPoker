@@ -1141,11 +1141,8 @@ describe("Official Regulation Phase 3.0-E - Reanimate & Grave Physical Card Sele
         (p: any) => p.effectSelectionRef !== undefined && s4.request.catalog.effectSelections[p.effectSelectionRef].selectedValues.includes("c-gBottom")
       );
       expect(bottomPat).toBeGreaterThanOrEqual(0);
-      const sKeep: any = session.submitDecision({ decisionId: s4.request.decisionId, stateVersion: s4.request.stateVersion, selectedPatternRef: bottomPat });
-      // 一番上でないカードを取り出したので、残りから一番上を選び直せる（source/common/common-etc.rst、#738）。今の一番上のままにする
-      expect(sKeep.request.source).toMatchObject({ type: "ZONE_TOP_SELECTION", reason: "CARD_REMOVED" });
-      expect(sKeep.request.catalog.effectSelections.map((e: any) => e.selectedValues)).toEqual([["c-target-sol"], ["c-gTop"]]);
-      const s5: any = session.submitDecision({ decisionId: sKeep.request.decisionId, stateVersion: sKeep.request.stateVersion, selectedPatternRef: 0 });
+      // 一番上でないカードを取り出したが、すぐ後にキーカード2枚が乗るので、選び直しは聞かない（#738）
+      const s5: any = session.submitDecision({ decisionId: s4.request.decisionId, stateVersion: s4.request.stateVersion, selectedPatternRef: bottomPat });
       expect(s5.type).toBe("WAITING_FOR_DECISION");
       expect(s5.request.source).toMatchObject({ type: "ZONE_TOP_SELECTION", reason: "MULTI_CARD_GRAVE_MOVE" });
       const kh1Pat = s5.request.patterns.findIndex(

@@ -10,7 +10,7 @@ import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { PlaytestPolicyFactory } from "../../engine/playtest/PlaytestPolicyFactory";
 import { selectAutoGraveTopCandidate } from "../../engine/playtest/GraveTopAutoSelector";
 import { GraveTopCoordinator } from "../../engine/rules/GraveTopCoordinator";
-import { act, Board, codes, fieldOf, refresh, saveAndLoad, setGrave, Side, submit, unitOf, waiting } from "./extraGame";
+import { act, Board, codes, fieldOf, play, refresh, saveAndLoad, setGrave, setHand, Side, submit, unitOf, waiting } from "./extraGame";
 import { choices, choose, expectSameCards, graveTop, pairBoard, passToChoice, stage, trumpsOf } from "./extraPairs";
 
 const start = (field: string[], grave: string[], theirs: Side = {}, trumps: string[] = []) => {
@@ -95,6 +95,35 @@ describe("一番上でないカードを取り出したとき", () => {
     submit(b.session, 1); // 世代交代より先に、再生
     expect([trumpsOf(b.me), waiting(b.session).source]).toMatchObject([["SJ"], { type: "ZONE_TOP_SELECTION", playerId: b.myKey }]);
     expect([choices(b.session)[0], [...choices(b.session)].sort()]).toEqual([graveTop(b.me), codes(b.me.grave).sort()]);
+  });
+});
+
+describe("取り出した後すぐに、キーカードが墓地に乗るとき", () => {
+  /** キーカード2枚でリクエストし、墓地から ♠9 を選ぶ */
+  const useKeys = (action: string, keys: string[], field: string[]) => {
+    const b = pairBoard({ field, hand: keys });
+    setGrave(b.me, "C7", "S9", "D4");
+    refresh(b.session);
+    play(b.session, b.me, action, keys);
+    passToChoice(b.session);
+    choose(b.session, "S9");
+    return b;
+  };
+
+  it.each([["リアニメイト", "action.reanimate", ["S3", "H4"], ["C5"]], ["再会", "action.reunion", ["H3", "H4"], []]])("%sでは、選び直しを聞かない。聞かれるのは、乗ったキーカード2枚の、どちらを一番上にするかだけ", (_, action, keys, field) => {
+    const b = useKeys(action, keys, field);
+    expect([waiting(b.session).source, [...choices(b.session)].sort()]).toMatchObject([{ type: "ZONE_TOP_SELECTION", reason: "MULTI_CARD_GRAVE_MOVE" }, [...keys].sort()]);
+    choose(b.session, keys[1]);
+    expect([waiting(b.session).source.type, graveTop(b.me)]).toEqual(["ACTION_REQUEST", keys[1]]);
+  });
+
+  it("キーカードを使う自分のアップがステージに残っていても、今の転生召喚（キーカードなし）では聞く", () => {
+    const b = start(["SJ+H5", "S4"], ["S9", "HK", "C7"]);
+    setHand(b.me, ["H8", "D3"]);
+    refresh(b.session);
+    play(b.session, b.me, "action.up", ["H8"], unitOf(b.me, "S4").unitId);
+    takeOut(b, "HK");
+    expect([waiting(b.session).source, stage(b.session)]).toMatchObject([{ type: "ZONE_TOP_SELECTION", reason: "CARD_REMOVED" }, ["up"]]);
   });
 });
 

@@ -3,6 +3,7 @@ import { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import { LegalPattern } from "../../domain/decision/LegalPattern";
 import { DecisionCatalog } from "../../domain/decision/DecisionCatalog";
 import { ObservationFactory } from "../decision/ObservationFactory";
+import { getRequestKeyCards } from "./keyCardUtils";
 import { createUnitId } from "./unitIds";
 import {
   enumeratePhysicalCardsInGrave,
@@ -52,6 +53,15 @@ function recordZoneTopChanged(
       cardId,
     });
   }
+}
+
+/**
+ * 今、ステージで解決しているリクエストのキーカードが、すぐ後に、この人の墓地の一番上に乗るか（リアニメイト、再会）。
+ * 召喚のキーカードは場に出るので、墓地には乗らない（リアニメーター召喚）。即時のリクエストはステージにないので、ここには当たらない。
+ */
+function isSoonCovered(state: any, playerKey: string): boolean {
+  const request = state?.stage?.requests?.at(-1);
+  return request?.status === "resolving" && request.controller === playerKey && request.action?.type !== "summon" && getRequestKeyCards(request).length > 0;
 }
 
 /**
@@ -419,6 +429,7 @@ export class GraveTopCoordinator {
    * - 残存1枚: 残存1枚が墓地TOP (Rule 20: Decision不要)。
    * - TOP離脱かつ残存2枚以上: 墓地TOPをクリアし、残存全カードから所有者がTOPを選択するDecisionを登録。
    * - 非TOP離脱かつ残存2枚以上: 墓地TOPはそのまま残し、残存全カードから所有者がTOPを選び直せるDecisionを登録（今のTOPが先頭）。
+   *   すぐ後にキーカードが乗るときは、選んでも隠れるので、聞かない。
    */
   static removeCardFromGrave(
     player: any,
@@ -468,7 +479,7 @@ export class GraveTopCoordinator {
         (p: PendingGraveTopSelection) => p.playerId !== playerKey || p.reason !== "CARD_REMOVED"
       );
       if (isTopRemoved) player.graveTopCardId = undefined;
-      if (isTopRemoved || !pendings.some((p) => p.playerId === playerKey)) {
+      if (isTopRemoved || (!isSoonCovered(state, playerKey) && !pendings.some((p) => p.playerId === playerKey))) {
         const others = remaining.map((c: any) => c.id).filter((id: string) => id !== previousTop);
         pendings.push({
           playerId: playerKey,

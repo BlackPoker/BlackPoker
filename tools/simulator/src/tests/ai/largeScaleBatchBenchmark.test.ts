@@ -200,14 +200,13 @@ describe("LargeScaleBatchBenchmark Stage 1 Evidence Gate", () => {
         // RandomPolicy の乱数消費系列が決定論的に遷移する。
         if (idx === 0) {
           // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。215手・14ターン・p2 → 184手・12ターン・p2
-          // #738 で取り直した（一番上でないカードを墓地から取り出したときも、一番上を選ぶようになり、乱数を1回多く使うため。source/common/common-etc.rst）。184手・12ターン・p2 → 142手・9ターン・p2
           expect(simRes.completed).toBe(true);
           expect(simRes.winner).toBe("p2");
-          expect(simRes.totalDecisions).toBe(142);
-          expect(simRes.turnCount).toBe(9);
-          expect(simRes.finalStateHash).toBe("sh3-3cbe0d8970123b02");
+          expect(simRes.totalDecisions).toBe(184);
+          expect(simRes.turnCount).toBe(12);
+          expect(simRes.finalStateHash).toBe("sh3-d6a515449220d461");
           expect(replayedTraceDigest).toBe(
-            "03fadd37399c6cc8bebfb75beac110b946ae5e61f64922d74e54d0914e68c110"
+            "9fd4de7bd14f7cc3de7deaa6fc5e16efeba450c54c41b2ecb00bca55e32b4ee4"
           );
         } else if (idx === 250) {
           // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。190手・14ターン・p2 → 240手・16ターン・p2
@@ -377,14 +376,13 @@ describe("LargeScaleBatchBenchmark Stage 1 Evidence Gate", () => {
         // RandomPolicy の乱数消費系列が決定論的に遷移する。
         if (idx === 0) {
           // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。215手・14ターン・p2 → 184手・12ターン・p2
-          // #738 で取り直した（一番上でないカードを墓地から取り出したときも、一番上を選ぶようになり、乱数を1回多く使うため。source/common/common-etc.rst）。184手・12ターン・p2 → 142手・9ターン・p2
           expect(simRes.completed).toBe(true);
           expect(simRes.winner).toBe("p2");
-          expect(simRes.totalDecisions).toBe(142);
-          expect(simRes.turnCount).toBe(9);
-          expect(simRes.finalStateHash).toBe("sh3-3cbe0d8970123b02");
+          expect(simRes.totalDecisions).toBe(184);
+          expect(simRes.turnCount).toBe(12);
+          expect(simRes.finalStateHash).toBe("sh3-d6a515449220d461");
           expect(replayedTraceDigest).toBe(
-            "03fadd37399c6cc8bebfb75beac110b946ae5e61f64922d74e54d0914e68c110"
+            "9fd4de7bd14f7cc3de7deaa6fc5e16efeba450c54c41b2ecb00bca55e32b4ee4"
           );
         } else if (idx === 500) {
           // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。126手・8ターン・p2 → 218手・16ターン・p2
@@ -557,36 +555,33 @@ describe("LargeScaleBatchBenchmark Stage 1 Evidence Gate", () => {
         // RandomPolicy の乱数消費系列が決定論的に遷移する。
         if (idx === 0) {
           // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。215手・14ターン・p2 → 184手・12ターン・p2
-          // #738 で取り直した（一番上でないカードを墓地から取り出したときも、一番上を選ぶようになり、乱数を1回多く使うため。source/common/common-etc.rst）。184手・12ターン・p2 → 142手・9ターン・p2
           expect(simRes.completed).toBe(true);
           expect(simRes.winner).toBe("p2");
-          expect(simRes.totalDecisions).toBe(142);
-          expect(simRes.turnCount).toBe(9);
-          expect(simRes.finalStateHash).toBe("sh3-3cbe0d8970123b02");
+          expect(simRes.totalDecisions).toBe(184);
+          expect(simRes.turnCount).toBe(12);
+          expect(simRes.finalStateHash).toBe("sh3-d6a515449220d461");
           expect(replayedTraceDigest).toBe(
-            "03fadd37399c6cc8bebfb75beac110b946ae5e61f64922d74e54d0914e68c110"
+            "9fd4de7bd14f7cc3de7deaa6fc5e16efeba450c54c41b2ecb00bca55e32b4ee4"
           );
         } else if (idx === 5000) {
           // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。143手・9ターン・p2 → 274手・17ターン・p2
-          // #738 で取り直した（一番上でないカードを墓地から取り出したときも、一番上を選ぶようになり、乱数を1回多く使うため。source/common/common-etc.rst）。274手・17ターン・p2 → 257手・16ターン・p2
           expect(simRes.completed).toBe(true);
           expect(simRes.winner).toBe("p2");
-          expect(simRes.totalDecisions).toBe(257);
-          expect(simRes.turnCount).toBe(16);
-          expect(simRes.finalStateHash).toBe("sh3-d4e0d7b81b5968cc");
+          expect(simRes.totalDecisions).toBe(274);
+          expect(simRes.turnCount).toBe(17);
+          expect(simRes.finalStateHash).toBe("sh3-4972be60702985fd");
           expect(replayedTraceDigest).toBe(
-            "40c08289685d8009d9e97381feedb028e98e267629888cf18ca34b8dd8b4517c"
+            "16bb9ee9f6fff21f7f392ec3743cfba3556508f9874062913307ac91010eac20"
           );
         } else if (idx === 9999) {
           // #718 で取り直した（選択肢の並び順、勝敗判定の時機、ツイストの選択が変わったため）。241手・19ターン・p2 → 219手・14ターン・p2
-          // #738 で取り直した（一番上でないカードを墓地から取り出したときも、一番上を選ぶようになり、乱数を1回多く使うため。source/common/common-etc.rst）。219手・14ターン・p2 → 247手・18ターン・p1
           expect(simRes.completed).toBe(true);
-          expect(simRes.winner).toBe("p1");
-          expect(simRes.totalDecisions).toBe(247);
-          expect(simRes.turnCount).toBe(18);
-          expect(simRes.finalStateHash).toBe("sh3-d2cba656edabf17c");
+          expect(simRes.winner).toBe("p2");
+          expect(simRes.totalDecisions).toBe(219);
+          expect(simRes.turnCount).toBe(14);
+          expect(simRes.finalStateHash).toBe("sh3-3295a330b999a7a4");
           expect(replayedTraceDigest).toBe(
-            "45802ece7c92b23142170dfd8854fe17766b0229cc782266cb2730a5fa289f68"
+            "1ccd48deb31c0906cb530421607b6825eb0200aa00eda514975f559687b1752d"
           );
         } else {
           expect(simRes.completed).toBe(recordedMatch.completed);

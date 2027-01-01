@@ -59,11 +59,9 @@ describe("墓地から、一番上でないカードを場に出した後の画�
     expect([s.request().source.type, top(), autoLogs()]).toEqual(["ACTION_REQUEST", before, []]);
   });
 
-  it("リアニメイト：選び直しを聞かれて、そのすぐ後に、キーカード2枚のどちらを一番上にするかも聞かれる", async () => {
+  it("リアニメイト：すぐキーカードが乗るので、選び直しは聞かれない。キーカード2枚のどちらを一番上にするかだけを聞かれる", async () => {
     const s = await reanimate("manual");
     await s.press(buttons(s).find((b) => textOf(b).includes("Q]"))!, "♢Q");
-    await decide(s);
-    expect(s.request().source).toMatchObject({ type: "ZONE_TOP_SELECTION", reason: "CARD_REMOVED" });
     await decide(s);
     expect(s.request().source).toMatchObject({ type: "ZONE_TOP_SELECTION", reason: "MULTI_CARD_GRAVE_MOVE" });
   });

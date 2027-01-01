@@ -1836,7 +1836,7 @@ B・J の効果を、最後まで行う（めくる、ヒットかスタンド�
 | 誘発した通常のメインは、ステージが空でなければ捨てる | `rules/requestBufferUtils.ts` の `discardIfStageIsOccupied` |
 | 誘発したアクションを処理する順番。同じ人の、同じスピードとタイミングのものは、その人が選ぶ | `rules/TriggerProcessingCoordinator.ts` の `compareRequests`、`rules/triggerOrder.ts` |
 | 解決した後に、キーカードを墓地に移す | `rules/CommandRegistry.ts` の `finalizeRequestKeyCards` |
-| 墓地の一番上のカードを選ぶ。2枚以上が同時に墓地へ移ったときと、墓地からカードを取り出して2枚以上残ったとき | `rules/GraveTopCoordinator.ts` |
+| 墓地の一番上のカードを選ぶ。2枚以上が同時に墓地へ移ったときと、墓地からカードを取り出して2枚以上残ったとき（すぐ後にキーカードが乗るなら、今の一番上のままにして、聞かない） | `rules/GraveTopCoordinator.ts` |
 
 また、次の `id` は、コードが名前で見分けています。**名前を変えると、動きが変わります。**
 
