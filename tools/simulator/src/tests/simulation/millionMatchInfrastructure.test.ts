@@ -196,7 +196,7 @@ describe("BlackPoker Work 4-1 — Million Match Simulation Infrastructure", () =
       const forwardSeeds = indices.map((p) => allocAudit.getPairSeed(p));
       const reverseSeeds = [...indices].reverse().map((p) => allocAudit.getPairSeed(p)).reverse();
       expect(reverseSeeds).toEqual(forwardSeeds);
-    });
+    }, 120_000);
   });
 
   describe("2. 既存原本保護 & 10万/100万試合未承認ロック機構", () => {

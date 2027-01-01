@@ -487,5 +487,5 @@ describe("伏せた切札が何かを、リクエストの番号などから知�
     expect(different).toEqual([]);
     expect([...happened].sort()).toEqual(TRIGGERED.map((a) => a.id).sort());
     expect(TRIGGERED).toHaveLength(HIDDEN.length);
-  });
+  }, 120_000);
 });

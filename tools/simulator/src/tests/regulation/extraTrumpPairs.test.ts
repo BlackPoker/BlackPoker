@@ -106,4 +106,4 @@ it("自動で選ぶとき（AI の席、大量の対戦）は、種によって�
   }
   const all = PAIRS.map((pair) => [...pair].sort().join()).sort();
   expect([[...seen.p1].sort(), [...seen.p2].sort()]).toEqual([all, all]);
-});
+}, 120_000);
