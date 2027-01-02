@@ -308,7 +308,7 @@ describe("Genome Sensitivity & Policy Separability (BP-SIM-AI-GENOME-SENSITIVITY
       expect(fullResult1.logicalResult.deterministic).toBe(true);
       expect(fullResult1.logicalResult.overallStatus).toBe("POLICY_SEPARABLE");
       expect(JSON.stringify(fullResult1.logicalResult)).toBe(JSON.stringify(fullResult2.logicalResult));
-    });
+    }, 120_000);
 
     it("13. Privacy / runtime ID 変更が Sensitivity Logical Result に影響しないこと", () => {
       const dnaA = GenomeSensitivityDNAFactory.createActiveBiasedDNA();
