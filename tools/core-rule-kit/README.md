@@ -1,6 +1,6 @@
 # コアルールキットWeb
 
-Node.js 22.12以降とnpmを使用します。このディレクトリで `npm ci`、`npm run dev` を実行し、表示されたURLの `/BlackPoker/local/core-rule-kit/` を開きます。検証は `npm run check`、`npm test`、`npm run build` です。`dist/` に各ページのHTMLが生成されます。
+Node.js 22.23.4以降とnpmを使用します。このディレクトリで `npm ci`、`npm run dev` を実行し、表示されたURLの `/BlackPoker/local/core-rule-kit/` を開きます。検証は `npm run check`、`npm test`、`npm run build` です。`dist/` に各ページのHTMLが生成されます。
 
 Astroが静的HTMLを生成し、絞り込み、動く盤面（`src/components/Player.astro`）だけをブラウザーのTypeScriptで動かします。これらはDOM操作で完結するためReactの実行環境は追加していません。
 
