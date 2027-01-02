@@ -40,3 +40,13 @@ blockquote {
     margin-top: 0.5em;  /* 上下の余白を適正化 */
     margin-bottom: 0.5em;
 }
+
+/* 検索結果：左に文書の絵を出す（Sphinx 5 のときの形） */
+ul.search {
+    margin: 10px 0 0 20px;
+    padding: 0;
+}
+ul.search li {
+    padding: 5px 0 5px 20px;
+    background: url(file.png) no-repeat 0 7px;
+}

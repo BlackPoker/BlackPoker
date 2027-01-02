@@ -35,12 +35,12 @@ PlantUMLによる図の生成と、全ファイル再ビルド（警告の完全
 
 // turbo
 ```
-docker run --rm -v "${PWD}:/work" -w /work python:3.9-slim bash -c "apt-get update -q && apt-get install -y -q graphviz plantuml default-jre && pip install -q -r requirements.txt && sphinx-build -E -a -b html ./source ./build/_html"
+docker run --rm -v "${PWD}:/work" -w /work python:3.13-slim bash -c "apt-get update -q && apt-get install -y -q graphviz plantuml default-jre && pip install -q -r requirements.txt && sphinx-build -E -a -b html ./source ./build/_html"
 ```
 
 ※ 依存パッケージのインストールをスキップし、高速に確認したい場合は以下の簡易コマンドも使用できます（PlantUMLの警告が出ます）:
 ```
-docker run --rm -v "${PWD}:/work" -w /work python:3.9-slim bash -c "pip install -q -r requirements.txt && sphinx-build -b html ./source ./build/_html"
+docker run --rm -v "${PWD}:/work" -w /work python:3.13-slim bash -c "pip install -q -r requirements.txt && sphinx-build -b html ./source ./build/_html"
 ```
 
 全ビルド（HTML）の結果は `build/_html/` に出力されます。

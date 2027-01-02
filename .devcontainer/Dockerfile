@@ -1,6 +1,6 @@
-# Python 3.8 ベースの dev コンテナイメージを利用する
-ARG VARIANT="3.8"
-FROM mcr.microsoft.com/vscode/devcontainers/python:0-${VARIANT}
+# Python 3.13 ベースの dev コンテナイメージを利用する
+ARG VARIANT="3.13"
+FROM mcr.microsoft.com/devcontainers/python:3-${VARIANT}-bookworm
 
 # `PIP_TARGET` を削除し、代わりに `--user` を使う
 ENV PATH="/home/vscode/.local/bin:${PATH}"

@@ -48,7 +48,7 @@ sphinx-autobuildをDocker経由で起動し、ブラウザでライブプレビ�
 
 コマンドで直接実行する場合:
 ```
-docker run --rm -v "${PWD}:/work" -w /work -p 8000:8000 python:3.9-slim bash -c 'pip install -r requirements.txt && sphinx-autobuild --host 0.0.0.0 --port 8000 ./source ./build/_html'
+docker run --rm -v "${PWD}:/work" -w /work -p 8000:8000 python:3.13-slim bash -c 'pip install -r requirements.txt && python tools/dev/rule-preview.py --host 0.0.0.0 --port 8000 ./source ./build/_html'
 ```
 
 起動後、ブラウザで http://localhost:8000 にアクセスしてプレビューを確認できます。
@@ -93,13 +93,13 @@ docker run --rm -v "${PWD}:/project" -w /project/tools/actionlist maven:3.6.2-jd
 
 ## pythonインストール
 
-pythonは3.7系がsphinx-autobuildが利用できるためおすすめです。
+pythonは3.13以降を使います（Sphinx 9.2が3.13以降で動くため）。
 
 すでに入っている方は、飛ばしてください。
 
 ### window (choco使用時)
 ```
-choco install -y python --version=3.7.5
+choco install -y python313
 ```
 ### mac (brew使用時)
 ```
@@ -115,8 +115,8 @@ fi
 ```
 pythonをバージョン指定してインストールし
 ```
-$ pyenv install 3.7.7
-$ pyenv global 3.7.7
+$ pyenv install 3.13
+$ pyenv global 3.13
 ```
 
 ## plantumlインストール
