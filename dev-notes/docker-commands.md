@@ -36,12 +36,12 @@ MSYS_NO_PATHCONV=1 docker run --rm -v "${PWD}:/project" -w /project/tools/action
 
 **実行コマンド (PowerShell / macOS・Linux bash):**
 ```bash
-docker run --rm -it -v "${PWD}:/work" -w /work -p 8000:8000 python:3.13-slim bash -c "pip install -q -r requirements.txt && sphinx-autobuild -q --host 0.0.0.0 --port 8000 source build/_html"
+docker run --rm -it -v "${PWD}:/work" -w /work -p 8000:8000 python:3.13-slim bash -c "pip install -q -r requirements.txt && python tools/dev/rule-preview.py -q --host 0.0.0.0 --port 8000 source build/_html"
 ```
 
 **Git Bash (Windows) で実行する場合:**
 ```bash
-MSYS_NO_PATHCONV=1 docker run --rm -it -v "${PWD}:/work" -w /work -p 8000:8000 python:3.13-slim bash -c "pip install -q -r requirements.txt && sphinx-autobuild -q --host 0.0.0.0 --port 8000 source build/_html"
+MSYS_NO_PATHCONV=1 docker run --rm -it -v "${PWD}:/work" -w /work -p 8000:8000 python:3.13-slim bash -c "pip install -q -r requirements.txt && python tools/dev/rule-preview.py -q --host 0.0.0.0 --port 8000 source build/_html"
 ```
 起動後、ブラウザで [http://localhost:8000](http://localhost:8000) にアクセスすることで、リアルタイムにプレビューを確認できます。
 

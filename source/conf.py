@@ -340,7 +340,7 @@ latex_elements = {
   {\long\def\spx@boxes@fcolorbox@rectangle##1{\bprectanglebox{##1}\hskip8pt}\begin{sphinxShadowBox}[contents]}
   {\end{sphinxShadowBox}}
 \makeatother
-%% 注釈は、上下の線と太字の見出しにする。参考は、太字の見出しだけにする
+%% 注釈（note、hint、tip、important）は、上下の線と太字の見出しにする。参考は、太字の見出しだけにする
 \renewenvironment{sphinxnote}[1]{\begin{sphinxlightbox}\sphinxstrong{#1} }{\end{sphinxlightbox}}
 \renewenvironment{sphinxhint}[1]{\begin{sphinxlightbox}\sphinxstrong{#1} }{\end{sphinxlightbox}}
 \renewenvironment{sphinxtip}[1]{\begin{sphinxlightbox}\sphinxstrong{#1} }{\end{sphinxlightbox}}
@@ -372,6 +372,28 @@ def ruby_role(name, rawtext, text, lineno, inliner, options={}, content=[]):
     
     return [html_node, latex_node], []
 
+# 見出しなどの「¶」に出る説明。Sphinx 9 の日本語訳が空なので、ここで日本語にする
+PERMALINK_TITLES = {
+    'Link to this heading': 'この見出しへのパーマリンク',
+    'Link to this image': 'この画像へのパーマリンク',
+    'Link to this table': 'このテーブルへのパーマリンク',
+}
+
+def adjust_page(app, pagename, templatename, context, doctree):
+    for english, japanese in PERMALINK_TITLES.items():
+        if 'body' in context:
+            context['body'] = context['body'].replace(f'title="{english}"', f'title="{japanese}"')
+
+    # 検索のページにだけ、検索結果の出し方を決めるスクリプトと、題名に付ける章の番号を入れる
+    if pagename == 'search':
+        numbers = {
+            docname: '.'.join(map(str, sections['']))
+            for docname, sections in app.env.toc_secnumbers.items() if sections.get('')
+        }
+        app.add_js_file(None, body=f'const SECTION_NUMBERS = {json.dumps(numbers)};')
+        app.add_js_file('search-results.js', defer='defer')
+
 def setup(app):
     app.add_role('ruby', ruby_role)
     app.add_css_file('custom.css')
+    app.connect('html-page-context', adjust_page)

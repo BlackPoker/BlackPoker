@@ -4,7 +4,7 @@
         {
             "label": "Sphinx LiveHTML (Docker)",
             "type": "shell",
-            "command": "docker run --rm -v \"${workspaceFolder}:/work\" -w /work -p 8000:8000 python:3.13-slim bash -c 'pip install -r requirements.txt && sphinx-autobuild --host 0.0.0.0 --port 8000 ./source ./build/_html'",
+            "command": "docker run --rm -v \"${workspaceFolder}:/work\" -w /work -p 8000:8000 python:3.13-slim bash -c 'pip install -r requirements.txt && python tools/dev/rule-preview.py --host 0.0.0.0 --port 8000 ./source ./build/_html'",
             "isBackground": true,
             "problemMatcher": {
                 "pattern": {
@@ -16,7 +16,7 @@
                 },
                 "background": {
                     "activeOnStart": true,
-                    "beginsPattern": "^\\[sphinx-autobuild\\]",
+                    "beginsPattern": "^\\[sphinx-autobuild\\] (Starting|Rebuilding)",
                     "endsPattern": "^.*Serving on.*$"
                 }
             },

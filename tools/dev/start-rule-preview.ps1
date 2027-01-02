@@ -28,7 +28,7 @@ $runArguments = @(
     'run', '--rm', '-d', '--name', $containerName, '--publish', '127.0.0.1::8000',
     '--user', 'root', '--volume', "$($worktree):/work", '--workdir', '/work',
     '--pull', 'never', '--', $Image,
-    'sphinx-autobuild', '--host', '0.0.0.0', '--port', '8000', './source', './build/rule-preview/html'
+    'python3', 'tools/dev/rule-preview.py', '--host', '0.0.0.0', '--port', '8000', './source', './build/rule-preview/html'
 )
 $containerId = docker @runArguments
 if ($LASTEXITCODE -ne 0) {

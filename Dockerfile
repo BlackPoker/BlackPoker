@@ -20,6 +20,7 @@ FROM blackpoker/blackpoker-doc-base:latest
 # ------------------------------
 # pip
 # ------------------------------
+# libffi は、土台に古い 3.2 が入っている。版を書かないと上がらず、Python の ctypes が読めない
 RUN apk update && \
     apk del python3 py3-pip && \
     apk add --no-cache "libffi>=3.3" libssl1.1 libcrypto1.1 zlib libbz2 xz-libs
