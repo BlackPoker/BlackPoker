@@ -48,7 +48,7 @@ sphinx-autobuildをDocker経由で起動し、ブラウザでライブプレビ�
 
 コマンドで直接実行する場合:
 ```
-docker run --rm -v "${PWD}:/work" -w /work -p 8000:8000 python:3.9-slim bash -c 'pip install -r requirements.txt && sphinx-autobuild --host 0.0.0.0 --port 8000 ./source ./build/_html'
+docker run --rm -v "${PWD}:/work" -w /work -p 8000:8000 python:3.13-slim bash -c 'pip install -r requirements.txt && sphinx-autobuild --host 0.0.0.0 --port 8000 ./source ./build/_html'
 ```
 
 起動後、ブラウザで http://localhost:8000 にアクセスしてプレビューを確認できます。

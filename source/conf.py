@@ -153,6 +153,25 @@ html_favicon = '_static/favicon.ico'
 # LaTeX の docclass 設定
 latex_docclass = {'manual': 'jsbook'}
 
+# 表は、けい線だけの形にする（Sphinx の既定は、灰色のしまの表）
+latex_table_style = []
+
+# 目次とコードの囲み、注釈の線の形。Sphinx の既定は、灰色の角丸の囲みと、色つきの見出しの注釈
+latex_sphinxsetup = ', '.join(
+    ['VerbatimColor={rgb}{1,1,1}', 'pre_border-radius=0pt', 'pre_border-width=0.4pt', 'pre_padding=3pt']
+    + [f'div.{box}_{style}' for box in ('topic', 'contents') for style in (
+        'border-radius=0pt',
+        'border-width=0.4pt',
+        'padding=5pt',
+        'box-shadow=4pt 4pt',
+        'box-decoration-break=clone',
+        'background-TeXcolor={rgb}{1,1,1}',
+        'border-TeXcolor={rgb}{0,0,0}',
+        'box-shadow-TeXcolor={rgb}{0,0,0}',
+    )]
+    + [f'{notice}BorderColor={{rgb}}{{0,0,0}}' for notice in ('note', 'hint', 'tip', 'important')]
+)
+
 # PDF ロゴをビルド時に取り込む設定
 latex_additional_files = [
     '_static/blackpoker_logo.pdf',  # 実際のファイル名に合わせる
@@ -201,6 +220,7 @@ latex_elements = {
     # A5サイズ設定と余白調整
 'papersize': 'a5paper',
     'pointsize': '8pt',
+    'sphinxsetup': latex_sphinxsetup,
     'geometry': r'\usepackage[a5paper, top=15mm, bottom=15mm, left=15mm, right=15mm]{geometry}',
 
     'maketitle': r'''
@@ -308,6 +328,24 @@ latex_elements = {
 }
 
 \makeatother
+
+%% ページの下の余りが高さの2割より少ないときは、見出しを次のページへ送る（Sphinx の既定は6行分）
+\renewcommand\bottomtitlespace{0.2\textheight}
+%% 目次の囲みは、見出しに色を付けず、影まで本文の幅に収める（影の幅 4pt の2つ分だけ、囲みを狭くする）
+\renewcommand*\sphinxstyletopictitle[1]{\textbf{#1}\par\medskip}
+\renewcommand*\sphinxstylecontentstitle[1]{\textbf{#1}\par\medskip}
+\makeatletter
+\let\bprectanglebox\spx@boxes@fcolorbox@rectangle
+\renewenvironment{sphinxcontents}
+  {\long\def\spx@boxes@fcolorbox@rectangle##1{\bprectanglebox{##1}\hskip8pt}\begin{sphinxShadowBox}[contents]}
+  {\end{sphinxShadowBox}}
+\makeatother
+%% 注釈は、上下の線と太字の見出しにする。参考は、太字の見出しだけにする
+\renewenvironment{sphinxnote}[1]{\begin{sphinxlightbox}\sphinxstrong{#1} }{\end{sphinxlightbox}}
+\renewenvironment{sphinxhint}[1]{\begin{sphinxlightbox}\sphinxstrong{#1} }{\end{sphinxlightbox}}
+\renewenvironment{sphinxtip}[1]{\begin{sphinxlightbox}\sphinxstrong{#1} }{\end{sphinxlightbox}}
+\renewenvironment{sphinximportant}[1]{\begin{sphinxlightbox}\sphinxstrong{#1} }{\end{sphinxlightbox}}
+\renewenvironment{sphinxseealso}[1]{\sphinxstrong{#1}\par\nopagebreak}{\par}
 ''',
     'printindex': r'\printindex' + colophon_latex,
 }
