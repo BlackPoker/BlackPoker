@@ -26,7 +26,8 @@ const VISIBLE: Record<string, { owner: Rule; opponent: Rule }> = {
   grave: { owner: always, opponent: never }, // 一番上の1枚だけは、下の visibleCardIds で足す
   trump: { owner: always, opponent: faceUp },
   trumps: { owner: always, opponent: faceUp },
-  pack: { owner: (_, p) => p.pack?.opened === true, opponent: never },
+  // 開封したパックは裏返すので、一番上の1枚だけは、墓地のように相手にも見える（もりくまの裁定、2027-01-02）
+  pack: { owner: (_, p) => p.pack?.opened === true, opponent: (card, p) => p.pack?.opened === true && card === p.pack.cards[p.pack.cards.length - 1] },
   rareCards: { owner: always, opponent: never },
 };
 

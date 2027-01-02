@@ -79,9 +79,11 @@ describe("Playtest Auto Grave Top Integration (Phase 5B)", () => {
     });
 
     const headerMenu = renderer.root.findByType(MobileHeaderMenu);
-    expect(headerMenu.props.graveTopSelectionMode).toBe("manual");
+    expect(headerMenu.props.graveTopSelectionMode).toBe("auto");
 
-    // 自動選択ボタンをクリック
+    // 手動選択にしてから、自動選択ボタンをクリック
+    act(() => renderer.root.findByProps({ "data-testid": "grave-top-mode-manual" }).props.onClick());
+    expect(renderer.root.findByType(MobileHeaderMenu).props.graveTopSelectionMode).toBe("manual");
     const autoBtn = renderer.root.findByProps({ "data-testid": "grave-top-mode-auto" });
     act(() => {
       autoBtn.props.onClick();

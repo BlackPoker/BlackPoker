@@ -28,16 +28,20 @@ export const ALLOWED_FONT_SCALES: readonly FontScalePercentage[] = [
 /**
  * ユーザー設定インターフェース
  * schemaVersion: 1
- * 将来の拡張用スロットとして graveTopSelectionMode を受容可能に設計
  */
 export interface PlaytestUserPreferences {
   readonly schemaVersion: 1;
   fontScale: FontScalePercentage;
+  /** 墓地の一番上の選び方。省くと auto */
   graveTopSelectionMode?: "manual" | "auto";
   /** デスクトップの盤面の見た目。table は実際の対戦のような卓、list は一覧。狭い画面はいつも一覧 */
   boardStyle?: BoardStyle;
   /** アニメーションモード（卓の盤面だけ）。オフのときは書かない */
   animeMode?: boolean;
+  /** カードを押して遊ぶ（卓の盤面で、AI と対戦するときだけ）。オフのときは書かない */
+  pressCards?: boolean;
+  /** カードを押して遊ぶときに、右の欄（対戦ログなど）を消す。出すときは書かない */
+  hidesSidePane?: boolean;
 }
 
 export type BoardStyle = "table" | "list";
@@ -53,7 +57,7 @@ export const PLAYTEST_PREFERENCES_STORAGE_KEY = "blackpoker.playtest.preferences
 export const DEFAULT_PLAYTEST_USER_PREFERENCES: PlaytestUserPreferences = {
   schemaVersion: 1,
   fontScale: "100%",
-  graveTopSelectionMode: "manual",
+  graveTopSelectionMode: "auto",
   boardStyle: "table",
 };
 
@@ -84,7 +88,7 @@ export function validateAndNormalizePreferences(raw: unknown): PlaytestUserPrefe
       : DEFAULT_PLAYTEST_USER_PREFERENCES.fontScale;
 
   // graveTopSelectionMode の検証（未指定または manual / auto のみ許可）
-  let graveTopSelectionMode: "manual" | "auto" = DEFAULT_PLAYTEST_USER_PREFERENCES.graveTopSelectionMode ?? "manual";
+  let graveTopSelectionMode: "manual" | "auto" = DEFAULT_PLAYTEST_USER_PREFERENCES.graveTopSelectionMode ?? "auto";
   if (obj.graveTopSelectionMode === "manual" || obj.graveTopSelectionMode === "auto") {
     graveTopSelectionMode = obj.graveTopSelectionMode;
   }
@@ -97,6 +101,8 @@ export function validateAndNormalizePreferences(raw: unknown): PlaytestUserPrefe
     graveTopSelectionMode,
     boardStyle,
     ...(obj.animeMode === true && { animeMode: true }),
+    ...(obj.pressCards === true && { pressCards: true }),
+    ...(obj.hidesSidePane === true && { hidesSidePane: true }),
   };
 }
 
@@ -124,6 +130,8 @@ export function loadPlaytestUserPreferences(): PlaytestUserPreferences {
     try {
       const parsed = JSON.parse(raw);
       const normalized = validateAndNormalizePreferences(parsed);
+      // 手動が初めの設定だったころは、ほかの設定を変えただけでも manual が書かれた。印のない manual は、今の初めの設定に合わせる
+      if (normalized.graveTopSelectionMode === "manual" && parsed.choseGraveTopManual !== true) normalized.graveTopSelectionMode = "auto";
       inMemoryPreferences = normalized;
       return normalized;
     } catch {
@@ -149,7 +157,7 @@ export function savePlaytestUserPreferences(prefs: PlaytestUserPreferences): voi
 
   try {
     if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.setItem(PLAYTEST_PREFERENCES_STORAGE_KEY, JSON.stringify(normalized));
+      window.localStorage.setItem(PLAYTEST_PREFERENCES_STORAGE_KEY, JSON.stringify({ ...normalized, ...(normalized.graveTopSelectionMode === "manual" && { choseGraveTopManual: true }) }));
     }
   } catch (e) {
     console.warn("PlaytestUserPreferences: Failed to write to localStorage, saved in-memory only", e);

@@ -56,9 +56,39 @@ export interface MobileHeaderMenuProps {
   /** アニメーションモードの切り替え。使えない画面（狭い画面、一覧の盤面）では渡さない */
   readonly animeMode?: boolean;
   readonly onSelectAnimeMode?: (isOn: boolean) => void;
+  readonly pressCards?: boolean;
+  readonly onSelectPressCards?: (isOn: boolean) => void;
+  readonly hidesSidePane?: boolean;
+  readonly onSelectHidesSidePane?: (isHidden: boolean) => void;
   readonly graveTopSelectionMode?: "manual" | "auto";
   readonly onSelectGraveTopSelectionMode?: (mode: "manual" | "auto") => void;
 }
+
+/** 2つから1つを選ぶ設定のボタン */
+const OnOffButtons: React.FC<{
+  name: string;
+  value: boolean;
+  options: readonly (readonly [boolean, string, string])[];
+  onSelect: (isOn: boolean) => void;
+}> = ({ name, value, options, onSelect }) => (
+  <div className="grid grid-cols-2 gap-1.5 mt-1 font-mono">
+    {options.map(([isOn, label, note]) => (
+      <button
+        key={label}
+        type="button"
+        onClick={() => onSelect(isOn)}
+        data-testid={`${name}-${isOn ? "on" : "off"}`}
+        aria-pressed={value === isOn}
+        className={`min-h-[36px] py-1 px-1.5 rounded text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border cursor-pointer ${
+          value === isOn ? "bg-zinc-950 text-white border-zinc-950 shadow-sm ring-1 ring-zinc-950 font-black" : "bg-white text-zinc-800 border-zinc-300 hover:bg-zinc-100"
+        }`}
+      >
+        <span>{label}</span>
+        <span className="text-[9px] opacity-75 font-normal">{note}</span>
+      </button>
+    ))}
+  </div>
+);
 
 export const MobileHeaderMenu: React.FC<MobileHeaderMenuProps> = ({
   isOpen,
@@ -104,7 +134,11 @@ export const MobileHeaderMenu: React.FC<MobileHeaderMenuProps> = ({
   boardStyle = "table",
   animeMode = false,
   onSelectAnimeMode,
-  graveTopSelectionMode = "manual",
+  pressCards = false,
+  onSelectPressCards,
+  hidesSidePane = false,
+  onSelectHidesSidePane,
+  graveTopSelectionMode = "auto",
   onSelectGraveTopSelectionMode,
 }) => {
   // ESC キー押下時のメニュー終了 & フォーカス復帰
@@ -285,6 +319,30 @@ export const MobileHeaderMenu: React.FC<MobileHeaderMenuProps> = ({
           </div>
         )}
 
+        {/* カードを押して遊ぶ (卓の盤面で、AI と対戦するときだけ) */}
+        {onSelectPressCards && (
+          <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-zinc-50 border border-zinc-200">
+            <span className="text-xs font-bold text-zinc-950 font-mono">👆 カードを押して遊ぶ</span>
+            <OnOffButtons
+              name="press-cards"
+              value={pressCards}
+              options={[[false, "オフ", "右の一覧から選ぶ"], [true, "オン", "札と行き先を押す"]]}
+              onSelect={onSelectPressCards}
+            />
+            {pressCards && onSelectHidesSidePane && (
+              <>
+                <span className="text-xs font-bold text-zinc-950 font-mono mt-1">右の欄（対戦ログなど）</span>
+                <OnOffButtons
+                  name="hides-side-pane"
+                  value={hidesSidePane}
+                  options={[[false, "出す", "ログを見ながら遊ぶ"], [true, "消す", "盤面を広く使う"]]}
+                  onSelect={onSelectHidesSidePane}
+                />
+              </>
+            )}
+          </div>
+        )}
+
         {/* アニメーションモード (卓の盤面だけ) */}
         {onSelectAnimeMode && (
           <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-zinc-50 border border-zinc-200">
@@ -330,7 +388,7 @@ export const MobileHeaderMenu: React.FC<MobileHeaderMenuProps> = ({
                 onClick={() => onSelectGraveTopSelectionMode("manual")}
                 data-testid="grave-top-mode-manual"
                 className={`min-h-[36px] py-1 px-1.5 rounded text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border cursor-pointer ${
-                  (graveTopSelectionMode || "manual") === "manual"
+                  graveTopSelectionMode === "manual"
                     ? "bg-zinc-950 text-white border-zinc-950 shadow-sm ring-1 ring-zinc-950 font-black"
                     : "bg-white text-zinc-800 border-zinc-300 hover:bg-zinc-100"
                 }`}

@@ -8,8 +8,9 @@ import { cardsText, describeFog, describeTrump, fogCards } from "../game/TrumpPr
 import { trumpLabel } from "../game/TrumpZone";
 import { isBulwarkUnit } from "../game/UnitPresenter";
 import { graveTopLabel } from "../game/ZoneModals";
-import { PlayingCard } from "./PlayingCard";
+import { cardName, PlayingCard } from "./PlayingCard";
 import { fanCards, fogAngle, fogStep, handPlacedTilt, handRoom, PACK, pileLayers, RARE, rowScale, rowWidth, sideRooms, TABLE_WIDTH, TRUMP_PEEK, TRUMP_STEP, unitWidth } from "./tableLayout";
+import { BULWARKS, FIELD, MarkLabel, markClass, PACK_TOKEN, PressMark, pressProps, PressZone, RARE_TOKEN, TablePress } from "./tablePress";
 import { BattleRelationMap, fogsOn, OpenDetail, SelectionMarkers } from "./tableTypes";
 import { SelectionBadge, TableUnit } from "./TableUnit";
 
@@ -27,6 +28,8 @@ export interface TableSideProps {
   readonly isNewUnit: (unitId: string) => boolean;
   /** アニメーションモード。viewer は、画面を見ている人 */
   readonly anime?: { readonly viewer?: string };
+  /** 「カードを押して遊ぶ」 */
+  readonly press?: TablePress;
 }
 
 const len = (length: number): string => `calc(var(--c) * ${Number(length.toFixed(3))})`;
@@ -56,7 +59,7 @@ const Pile: React.FC<{ count: number | undefined; card?: any; owner: string; nam
   );
 
 /** 卓の片側。自分側の向きで組み立て、相手側は全体を180度回す（公式の配置図と同じ） */
-export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTop, hasTrumpZone, allPlayersFog, markers, battleRelationMap, onUnitClick, onOpen, isNewUnit, anime }) => {
+export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTop, hasTrumpZone, allPlayersFog, markers, battleRelationMap, onUnitClick, onOpen, isNewUnit, anime, press }) => {
   const seatViewer = useSeatViewer();
   const viewer = anime?.viewer ?? seatViewer;
   const say = useSeatWords();
@@ -66,13 +69,14 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
   const showsTrumpZone = hasTrumpZone || trumps.length > 0;
   const soldiers = (fieldUnits as readonly UnitView[]).filter((u) => !isBulwarkUnit(u));
   const bulwarks = (fieldUnits as readonly UnitView[]).filter(isBulwarkUnit);
-  const widthOf = (units: readonly UnitView[]) => rowWidth(units.map((u) => unitWidth(u.cards?.length ?? 1, u.state === "drive")));
+  const widthOf = (units: readonly UnitView[]) => rowWidth(units.map((u) => unitWidth(u.cards?.length ?? 1, u.state === "drive" || Boolean(markers?.get(u.unitId)?.press?.isAttacker))));
   const rooms = sideRooms({ hasTrumpZone: showsTrumpZone, hasPack: Boolean(pack), fogCount: fog.length });
   const soldierWidth = Math.min(widthOf(soldiers), rooms.soldiers);
   const bulwarkWidth = Math.min(widthOf(bulwarks), rooms.bulwarks);
   const fan = fanCards(handCount, handRoom(bulwarkWidth, rooms.fieldRight));
   const rareCard = viewModel.canViewRareCards ? viewModel.rareCards?.[0] : undefined;
   const graveTop = graveTopLabel(viewModel);
+  const packTop = pack?.topCard;
   // 場の枠は、フォグの枠の右まで。ユニットが増えたら、並んだ分だけ左へ広げる
   const zoneLeft = Math.min(rooms.fogLeft + 1.35, TABLE_WIDTH - rooms.fieldRight - Math.max(soldierWidth, bulwarkWidth) - 0.12);
   const showsFogZone = fog.length > 0 || zoneLeft >= rooms.fogLeft + 1.25;
@@ -120,6 +124,16 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
     };
   });
 
+  /** 手前の人だけが押す所（パック、レアカード） */
+  const ownMark = (token: string): PressMark | undefined => (isTop ? undefined : press?.marks?.get(token));
+  const lifeMark = press?.marks?.get(`player:${playerKey}`);
+  /** 札を置く所。並んでいる札のすぐ左に、空いている幅だけ */
+  const zoneStyle = (rowRight: number, top: number, left: number): React.CSSProperties => {
+    const right = rooms.fieldRight + rowRight + (rowRight > 0 ? 0.14 : 0);
+    return { right: len(right), top: len(top), width: len(Math.min(2.4, Math.max(1.3, TABLE_WIDTH - right - left))) };
+  };
+  const handRight = 0.62 + (fan[fan.length - 1]?.x ?? 0) + 1;
+
   return (
     <section
       data-testid={`player-board-${playerKey}`}
@@ -146,7 +160,7 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
               data-anchor={`unit:${unit.unitId}`}
               data-face={trump.isFaceUp ? "up" : "down"}
               aria-label={trumpLabel(trump)}
-              className={`bp-spot bp-trump ${isSelectable ? "bp-selectable" : ""} ${marker?.isSelected ? "bp-selected" : ""}`}
+              className={`bp-spot bp-trump ${isSelectable && !marker!.press?.isQuiet ? "bp-selectable" : ""} ${marker?.isSelected ? "bp-selected" : ""}`}
               style={{ right: len(1.15), top: len(SOLDIER_TOP + i * TRUMP_STEP), width: len(TRUMP_PEEK), height: len(isCovered ? TRUMP_STEP : 1), zIndex: i + 1 }} // 名前が、隣の兵士の札に隠れないように、場の札より上
               onClick={() => (isSelectable ? onUnitClick!(unit.unitId) : onOpen({ kind: "trump", playerKey, unitId: unit.unitId }))}
             >
@@ -168,7 +182,8 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
         })}
       </div>
 
-      <div className="bp-spot bp-life" style={{ right: len(0.15), top: len(SOLDIER_TOP) }}>
+      <div className={`bp-spot bp-life ${markClass(lifeMark)}`.trim()} style={{ right: len(0.15), top: len(SOLDIER_TOP) }} {...pressProps(press, `player:${playerKey}`, say(`${viewModel.name} のライフ`))}>
+        <MarkLabel mark={lifeMark} />
         <Pile count={viewModel.lifeCount} owner={playerKey} name="ライフ" />
         <Label className="bp-pile-name bp-edge-name">ライフ <b>{viewModel.lifeDisplay}</b></Label>
       </div>
@@ -184,6 +199,8 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
         {row(soldiers, SOLDIER_TOP, rooms.soldiers, "player-board-soldier-row")}
         {row(bulwarks, BULWARK_TOP, rooms.bulwarks, "player-board-bulwark-row")}
       </div>
+      {!isTop && <PressZone press={press} token={FIELD} style={zoneStyle(soldierWidth, SOLDIER_TOP + 0.04, rooms.fogLeft)} />}
+      {!isTop && <PressZone press={press} token={BULWARKS} style={zoneStyle(bulwarkWidth, BULWARK_TOP + 0.04, handRight)} />}
 
       {/* フォグ。札は重ねてずらし、名前は重ならないように、1つずつ縦に並べる */}
       {fogs.length > 0 && (
@@ -216,7 +233,7 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
       )}
 
       {rareCount > 0 && (
-        <div className="bp-spot bp-rare" aria-label={`レアカード ${rareCount}枚`} style={{ left: len(RARE.left), top: len(RARE.top) }}>
+        <div className={`bp-spot bp-rare ${markClass(ownMark(RARE_TOKEN))}`.trim()} aria-label={`レアカード ${rareCount}枚`} style={{ left: len(RARE.left), top: len(RARE.top) }} {...(ownMark(RARE_TOKEN) && pressProps(press, RARE_TOKEN, `レアカード ${rareCount}枚`))}>
           <div style={{ transform: `rotate(${RARE.angle}deg)` }}>
             {rareCard ? (
               <div className="bp-peek">
@@ -232,11 +249,11 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
       )}
 
       {pack && (
-        <button type="button" className="bp-spot bp-pack" aria-label={say(`${viewModel.name} のパック ${pack.count}枚 ${pack.opened ? "開封済" : "未開封"}`)} style={{ left: len(PACK.left), top: len(PACK.top) }} onClick={() => onOpen({ kind: "pack", playerKey })}>
+        <button type="button" className={`bp-spot bp-pack ${markClass(ownMark(PACK_TOKEN))}`.trim()} data-anchor={ownMark(PACK_TOKEN) && PACK_TOKEN} aria-label={say(`${viewModel.name} のパック ${pack.count}枚 ${pack.opened ? "開封済" : "未開封"}${packTop ? ` 一番上は ${cardName(packTop)}` : ""}`)} style={{ left: len(PACK.left), top: len(PACK.top) }} onClick={() => (ownMark(PACK_TOKEN) ? press!.onPress(PACK_TOKEN) : onOpen({ kind: "pack", playerKey }))}>
           <div style={{ transform: `rotate(${PACK.angle}deg)` }}>
-            <Pile count={pack.count} owner={playerKey} name="パック" />
+            <Pile count={pack.count} card={packTop} owner={playerKey} name="パック" />
           </div>
-          <Label className="bp-pack-name">パック <b>{pack.count}</b> {pack.opened ? "開封済" : "未開封"}</Label>
+          <Label className={`bp-pack-name ${packTop ? "bp-pack-name-low" : ""}`.trim()}>パック <b>{pack.count}</b> {pack.opened ? "開封済" : "未開封"}</Label>
         </button>
       )}
 
@@ -244,8 +261,9 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
       <div className="bp-hand" data-testid={isViewer ? "player-board-hand-section" : `table-hand-back-${playerKey}`} aria-label={`手札 ${handCount}枚`}>
         {fan.map(({ x, y, angle }, i) => {
           const card = isViewer ? handCards[i] : undefined;
+          const token = `card:${card?.cardInstanceId}`;
           return (
-            <div key={card?.cardInstanceId ?? i} className="bp-hand-card" style={{ left: len(x), top: len(y), transform: `rotate(${angle.toFixed(2)}deg)` }}>
+            <div key={card?.cardInstanceId ?? i} className={`bp-hand-card ${markClass(ownMark(token))}`.trim()} {...(ownMark(token) && pressProps(press, token, `手札 ${cardsText([card])}`))} style={{ left: len(x), top: len(y), transform: `rotate(${angle.toFixed(2)}deg)` }}>
               <PlayingCard card={card} faceDown={!card || Boolean(card.faceDown)} owner={playerKey} />
             </div>
           );

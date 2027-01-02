@@ -114,6 +114,7 @@ function findPlay(isWanted: (request: DecisionRequest) => boolean) {
 async function playUntil(isWanted: (request: DecisionRequest) => boolean) {
   const { seed, refs } = findPlay(isWanted);
   const s = await play("light-pack", seed);
+  await s.run(() => s.menu().onSelectGraveTopSelectionMode("manual")); // refs は、墓地の一番上も手で選ぶときの手順
   for (const ref of refs) await s.choose(ref);
   expect(isWanted(s.request())).toBe(true);
   return s;

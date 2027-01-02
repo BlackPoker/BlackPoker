@@ -28,15 +28,15 @@ describe("Playtest Auto Grave Top 10 Scenarios (Phase 5C Verification)", () => {
     }
   });
 
-  // シナリオ1: 手動選択時の正常動作
-  it("シナリオ1: 手動選択（manual）設定時、ZONE_TOP_SELECTION 要求に対して自動送信は行われないこと", () => {
+  // シナリオ1: 初めの設定（手動のときに自動送信しないことは、behavior/graveTopReselectScreen.test.tsx）
+  it("シナリオ1: 何も選んでいなければ、自動選択（auto）になっていること", () => {
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
       renderer = TestRenderer.create(<CoreBattlePlaytest />);
     });
 
     const menu = renderer.root.findByType(MobileHeaderMenu);
-    expect(menu.props.graveTopSelectionMode).toBe("manual");
+    expect(menu.props.graveTopSelectionMode).toBe("auto");
   });
 
   // シナリオ2: 自動選択時の即時反映
@@ -268,6 +268,10 @@ describe("Playtest Auto Grave Top 10 Scenarios (Phase 5C Verification)", () => {
     });
 
     let menu = renderer.root.findByType(MobileHeaderMenu);
+    act(() => {
+      menu.props.onSelectGraveTopSelectionMode?.("manual");
+    });
+    menu = renderer.root.findByType(MobileHeaderMenu);
     expect(menu.props.graveTopSelectionMode).toBe("manual");
 
     // auto に切り替え

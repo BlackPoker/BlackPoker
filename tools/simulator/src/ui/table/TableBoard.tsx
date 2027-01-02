@@ -16,8 +16,9 @@ import { PlayingCardDefs } from "./PlayingCard";
 import "./table.css";
 import { TableArrows, TableLink } from "./TableArrows";
 import { TableSide } from "./TableSide";
+import type { TablePress } from "./tablePress";
 import { TableStage } from "./TableStage";
-import { BattleRelationMap, fogsOn, OpenedDetail, SelectionMarkers } from "./tableTypes";
+import { BattleRelationMap, fogsOn, OpenedDetail, SelectionMarker, SelectionMarkers } from "./tableTypes";
 
 export interface TableBoardProps {
   /** 奥（相手側）と手前（自分側） */
@@ -41,7 +42,13 @@ export interface TableBoardProps {
     readonly onSkip: () => void;
     readonly onSkipAll: () => void;
   };
+  /** 「カードを押して遊ぶ」。省くと、卓に何も足さない */
+  readonly press?: TablePress;
 }
+
+/** 押せる所のうち、ユニットと切札の分を、選ぶ欄の印と同じ形にする */
+const unitMarkersOf = ({ marks }: TablePress): SelectionMarkers | undefined =>
+  marks && new Map([...marks].flatMap(([token, { label = "", isOn = false, isQuiet, isAttacker }]): [string, SelectionMarker][] => (token.startsWith("unit:") ? [[token.slice("unit:".length), { badge: label, isSelected: isOn, press: { isQuiet, isAttacker } }]] : [])));
 
 /** ステージの対象と、ブロックの相手。文でも出しているものを、線でも結ぶ */
 export function tableLinks(requests: readonly ActionRequest[], relations?: BattleRelationMap): TableLink[] {
@@ -75,10 +82,11 @@ export const TableBoard: React.FC<TableBoardProps> = ({
   battleRelationMap,
   onUnitClick,
   anime,
+  press,
 }) => {
   const [opened, setOpened] = useState<OpenedDetail | null>(null);
   const close = () => setOpened(null);
-  const links = useMemo(() => tableLinks(waitingRequest ? [...requests, waitingRequest] : requests, battleRelationMap), [requests, waitingRequest, battleRelationMap]);
+  const links = useMemo(() => [...tableLinks(waitingRequest ? [...requests, waitingRequest] : requests, battleRelationMap), ...(press?.links ?? [])], [requests, waitingRequest, battleRelationMap, press?.links]);
 
   // 前に描いたことのあるユニット。最初の画面や視点の入れ替えでは動かさず、後から場に出たものだけを「置く」動きで見せる
   const seen = useRef<ReadonlySet<string> | null>(null);
@@ -87,6 +95,10 @@ export const TableBoard: React.FC<TableBoardProps> = ({
   });
   const isNewUnit = (unitId: string) => seen.current !== null && !seen.current.has(unitId);
 
+  const pressMarkers = press && unitMarkersOf(press);
+  const markers = pressMarkers ?? unitSelectionMarkers;
+  const clickUnit = pressMarkers ? (unitId: string) => press!.onPress(`unit:${unitId}`) : onUnitClick;
+
   const side = (viewModel: PlayerBoardViewModel, isTop: boolean) => (
     <TableSide
       playerKey={viewModel.playerKey}
@@ -94,12 +106,13 @@ export const TableBoard: React.FC<TableBoardProps> = ({
       isTop={isTop}
       hasTrumpZone={hasTrumpZone}
       allPlayersFog={allPlayersFog}
-      markers={unitSelectionMarkers}
+      markers={markers}
       battleRelationMap={battleRelationMap}
-      onUnitClick={onUnitClick}
+      onUnitClick={clickUnit}
       onOpen={setOpened}
       isNewUnit={isNewUnit}
       anime={anime}
+      press={press}
     />
   );
 
@@ -110,9 +123,10 @@ export const TableBoard: React.FC<TableBoardProps> = ({
         <div className="bp-table-top">
           {side(top, true)}
           {side(bottom, false)}
-          <TableStage requests={requests} waitingRequest={waitingRequest} highlightedRequestId={highlightedRequestId} battleRelationMap={battleRelationMap} viewerPlayerId={bottom.playerKey} anime={anime} />
+          <TableStage requests={requests} waitingRequest={waitingRequest} highlightedRequestId={highlightedRequestId} battleRelationMap={battleRelationMap} viewerPlayerId={bottom.playerKey} anime={anime} press={press} />
           <TableArrows links={links} />
           {anime?.playing && <AnimeCutIn playing={anime.playing} bottomPlayer={bottom.playerKey} onSkip={anime.onSkip} onSkipAll={anime.onSkipAll} />}
+          {press?.overlay(setOpened)}
         </div>
       </div>
       {opened && <OpenedWindow opened={opened} viewModel={opened.playerKey === top.playerKey ? top : bottom} allPlayersFog={allPlayersFog} battleRelationMap={battleRelationMap} onClose={close} />}

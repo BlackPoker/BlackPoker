@@ -20,6 +20,9 @@ function sourceRequestOf(request: Request) {
   return [observation?.effectSourceRequest, ...(observation?.stageRequests ?? [])].find((r) => r?.requestId === source.sourceRequestRef);
 }
 
+/** 相手のリクエストの効果の途中か */
+export const isOpponentsEffect = (request: Request): boolean => (sourceRequestOf(request)?.controller ?? request.playerId) !== request.playerId;
+
 /** 効果を行っているリクエストが対象にしているユニット（瞬殺の、対象の兵士）。切札や、もう場にないものは undefined */
 export function targetUnitOf(request: Request): UnitView | undefined {
   const targetUnitId = sourceRequestOf(request)?.target?.targetUnitId;
@@ -30,7 +33,7 @@ export function targetUnitOf(request: Request): UnitView | undefined {
 export const nameOwnUnit = (unit: UnitView, field: readonly UnitView[]): string => `${getUnitDisplayName(unit, field)} ${unit.cards.map(formatCardDisplay).join("+")}`.trim();
 
 /** 効果の対象のユニット（例: ♠9（一般兵））。相手のものには「相手の」を付け、相手の伏せた防壁の札は書かない */
-function nameTargetUnit(unit: UnitView, request: Request): string {
+export function nameTargetUnit(unit: UnitView, request: Request): string {
   const owner = request.observation?.players.find((p) => p.field.includes(unit));
   const name = getUnitDisplayName(unit, owner?.field);
   const cards = unit.cards.filter((c) => c.visibility === "KNOWN").map(formatCardDisplay).join("+");
@@ -108,7 +111,7 @@ const looksAtTop = ({ source }: Request): boolean =>
   effectStepsOf(source.sourceActionId!).some(([name, args]) => name === source.effectStepId && args.top !== undefined);
 
 /** 何をいくつ選ぶか。書くことがなければ undefined */
-function describeWhatToChoose(request: Request): string | undefined {
+export function describeWhatToChoose(request: Request): string | undefined {
   const search = cardSearchOf(request);
   if (search) {
     const looked = search.lookedZones.length > 0 ? `${search.lookedZones.map(zoneLabel).join("と")}には、ありませんでした。` : "";

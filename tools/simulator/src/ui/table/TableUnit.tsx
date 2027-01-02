@@ -7,6 +7,8 @@ import { cardsText, fogCards, unitMarks } from "../game/TrumpPresenter";
 import { describeUnitAppearance } from "../game/UnitPresenter";
 import { PlayingCard } from "./PlayingCard";
 import { CARD_HEIGHT, handPlacedTilt, stackStep, unitWidth } from "./tableLayout";
+import { MarkLabel } from "./tablePress";
+import type { SelectionMarker } from "./tableTypes";
 
 export interface TableUnitProps {
   readonly unit: UnitView;
@@ -14,7 +16,7 @@ export interface TableUnitProps {
   readonly fogs: readonly FogView[];
   /** 伏せた札の中身を見てよいか（持ち主の画面） */
   readonly showCardDetails: boolean;
-  readonly marker?: { readonly badge: string; readonly isSelected: boolean };
+  readonly marker?: SelectionMarker;
   readonly battle?: UnitBattleDisplayInfo;
   readonly owner: string;
   /** 手で置いたような傾きの元。置き場所が変わらない間は、同じ傾きにする */
@@ -28,21 +30,23 @@ export interface TableUnitProps {
 const byCard = (length: number): string => `calc(var(--card) * ${Number(length.toFixed(3))})`;
 
 /** 選ぶ番号の印。番号のない切札は、選んだときの ✓ だけ */
-export const SelectionBadge: React.FC<{ marker: { readonly badge: string; readonly isSelected: boolean } }> = ({ marker }) =>
-  marker.badge || marker.isSelected ? (
+export const SelectionBadge: React.FC<{ marker: SelectionMarker }> = ({ marker }) =>
+  marker.press ? <MarkLabel mark={{ label: marker.badge }} /> : marker.badge || marker.isSelected ? (
     <span className={`bp-badge ${marker.isSelected ? "bp-badge-on" : ""}`} data-testid="table-selection-badge">{`${marker.badge}${marker.isSelected ? "✓" : ""}`}</span>
   ) : null;
 
 /** 場のユニット。チャージは縦、ドライブは横、伏せた札は裏向きに置く */
 export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCardDetails, marker, battle, owner, tiltName, isNew = false, onSelect, onOpen }) => {
   const [animatesIn] = useState(isNew);
-  const { isBulwark, isFaceDown, isDrive, isHidden, displaySize } = describeUnitAppearance(unit, showCardDetails);
+  const { isBulwark, isFaceDown, isHidden, displaySize, ...appearance } = describeUnitAppearance(unit, showCardDetails);
+  const isAttacker = Boolean(marker?.press?.isAttacker);
+  const isDrive = appearance.isDrive || isAttacker; // アタッカーは、ドライブして指定する
   const cards = unit.cards ?? [];
   const step = stackStep(cards.length);
   const spread = step * Math.max(0, cards.length - 1);
   const name = getUnitDisplayName(unit as any, field as any);
   const known = isHidden ? "" : cardsText(cards);
-  const role = battle?.role ?? unit.battle?.role;
+  const role = isAttacker ? "attacker" : battle?.role ?? unit.battle?.role;
   const marks = [...(unit.grantedLabels ?? []).map((label) => `<${label}>`), ...(isBulwark || isHidden ? [] : unitMarks(unit))];
   const isSelectable = Boolean(marker && onSelect);
   const title = isBulwark ? `防壁${battle?.bulwarkPosition ?? ""}` : name;
@@ -64,9 +68,9 @@ export const TableUnit: React.FC<TableUnitProps> = ({ unit, field, fogs, showCar
       data-testid={`unit-card-${unit.unitId}`}
       data-anchor={`unit:${unit.unitId}`}
       data-state={isDrive ? "drive" : "charge"}
-      aria-label={[title, known, isBulwark ? "" : `サイズ${isHidden ? "?" : displaySize}`, isDrive ? "ドライブ状態" : "チャージ状態", ...chips.map((c) => `${c.text} ${c.card}`), ...marks, roleText].filter(Boolean).join(" ")}
+      aria-label={[title, known, isBulwark ? "" : `サイズ${isHidden ? "?" : displaySize}`, isDrive ? "ドライブ状態" : "チャージ状態", ...chips.map((c) => `${c.text} ${c.card}`), ...marks, roleText, marker?.press && marker.badge].filter(Boolean).join(" ")}
       aria-pressed={isSelectable ? marker!.isSelected : undefined}
-      className={`bp-unit ${animatesIn ? "bp-new" : ""} ${isSelectable ? "bp-selectable" : ""} ${marker?.isSelected ? "bp-selected" : ""} ${role ? `bp-role-${role}` : ""}`}
+      className={`bp-unit ${animatesIn ? "bp-new" : ""} ${isSelectable && !marker!.press?.isQuiet ? `bp-selectable${marker!.press ? " bp-lit" : ""}` : ""} ${marker?.isSelected ? "bp-selected" : ""} ${role ? `bp-role-${role}` : ""}`}
       style={{ width: byCard(unitWidth(cards.length, isDrive)), height: byCard(CARD_HEIGHT) }}
       onClick={(e) => {
         e.currentTarget.blur(); // 押した札にフォーカスを残さない。残すと、次の Enter（決定）が、この札を押したことになる

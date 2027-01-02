@@ -126,7 +126,7 @@ export class ObservationFactory {
           ? [graveTopCard]
           : [];
 
-        // 7. パックの処理（未開封時は両者非公開、開封済時はオーナーのみKNOWN、相手はHIDDEN）
+        // 7. パックの処理（未開封時は両者非公開。開封済時は、一番上の1枚は両者に、ほかはオーナーだけに見える）
         let pack: PackView | undefined = undefined;
         if (p.pack) {
           const rawPack = p.pack;
@@ -142,9 +142,12 @@ export class ObservationFactory {
               canViewCards: false,
             };
           } else {
+            // 開封したパックは裏返すので、一番下だった札が上になる。始めに混ぜてあるので、どの札になるかは運しだい
+            const top = rawCards[rawCards.length - 1];
             pack = {
               count,
               opened: true,
+              ...(top && { topCard: this.mapKnownCard(top) }),
               cards: isViewer ? rawCards.map((c: any) => this.mapCard(c, true)) : [],
               canViewCards: isViewer,
             };
