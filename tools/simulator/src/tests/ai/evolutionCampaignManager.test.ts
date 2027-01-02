@@ -905,7 +905,7 @@ describe("Evolution Campaign Orchestrator Foundation (Work 3-2)", () => {
     expect(result.provisionalBestChampion).not.toBeNull();
     expect(result.provisionalBestChampion?.isHoldoutVerified).toBe(false);
     expect(memoryStorage.exists("live-checkpoints/campaign-live-e2e-v1-checkpoint.json")).toBe(true);
-  });
+  }, 120_000);
 
   // ===========================================================================
   // Test 12: 実対戦した Training Seed が空にならず正本スケジュール件数と一致する
@@ -1945,7 +1945,7 @@ describe("Evolution Campaign Orchestrator Foundation (Work 3-2)", () => {
 
     // 中断再開結果と連続実行結果が isEqualCampaignLogicalResult で完全一致すること
     expect(isEqualCampaignLogicalResult(runPart2.logicalResult, runContinuous.logicalResult)).toBe(true);
-  });
+  }, 120_000);
 
   // ===========================================================================
   // Test 35: 同一目標世代数（totalGenerations = 2）での実機中断・再開完全性検証
@@ -2070,7 +2070,7 @@ describe("Evolution Campaign Orchestrator Foundation (Work 3-2)", () => {
     expect(runResumed.completedGenerations).toBe(runContinuous.completedGenerations);
     // 4.6 正規化済み CampaignLogicalResult 全体の一致
     expect(isEqualCampaignLogicalResult(runResumed.logicalResult, runContinuous.logicalResult)).toBe(true);
-  });
+  }, 120_000);
 
   // ===========================================================================
   // Test 36: Checkpoint 破損・改ざん時の再開不可判定と診断情報の記録

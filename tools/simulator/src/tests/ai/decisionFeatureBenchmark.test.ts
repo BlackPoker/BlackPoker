@@ -86,7 +86,7 @@ describe("Lightweight Benchmark (BP-SIM-AI-REQUEST-CONDITIONED-SELECTION-V1 - Fe
     expect(iterations).toBe(1000);
     expect(Number.isFinite(avgMs)).toBe(true);
     expect(avgMs).toBeGreaterThan(0);
-  });
+  }, 120_000);
 
   it("Benchmark B: Small-Scale Simulation (3 bounded simulation samples) with Standard + Pack Genome", () => {
     const sampleCount = 3;

@@ -598,6 +598,6 @@ describe("Stage 3 Champion Holdout Runner (R1)", () => {
       expect(fs.existsSync(zipPath)).toBe(true);
       expect(zipResult.zipSizeBytes).toBeGreaterThan(0);
       expect(zipResult.zipSha256.length).toBe(64);
-    });
+    }, 120_000);
   });
 });

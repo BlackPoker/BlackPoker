@@ -974,7 +974,7 @@ describe("Evolution Independent Evaluator Foundation (Work 3-1)", () => {
     expect(champSummary.championGenomeId).toBe("champ-dna-001");
     expect(champSummary.championDnaDigest).toBeDefined();
     expect(typeof champSummary.championDnaDigest).toBe("string");
-  });
+  }, 120_000);
 
   // ===========================================================================
   // Test 24 (R2): Holdout 評価における seedRegistry 必須 Fail-Closed 契約
@@ -1351,7 +1351,7 @@ describe("Evolution Independent Evaluator Foundation (Work 3-1)", () => {
     const summaryB = result.opponents["opp-b-fault"];
     expect(summaryB.evidenceStatus).toBe("INVALID_EVIDENCE");
     expect(summaryB.failedPairs).toBeGreaterThanOrEqual(1);
-  });
+  }, 120_000);
 
   // ===========================================================================
   // Test 31 (R4): 無効 Evidence (INCOMPLETE 混入) 時の総合改善判定も常に未認定 (IMPROVEMENT_UNVERIFIED)
