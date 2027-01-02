@@ -738,7 +738,8 @@ describe("BP-SIM-REG-5.0-D-PRO-REUNION: Pro Action Reunion Implementation & Spec
   // 7. Grave TOP Invariants (Sections 14, 27, 28, 29)
   // =========================================================================
   describe("7. Grave TOP Invariants (Sections 14, 27, 28, 29)", () => {
-    it("27.1: Non-TOP removal - graveTopCardId remains unchanged and no decision requested", () => {
+    it("27.1: Non-TOP removal - graveTopCardId remains unchanged until the owner answers, and all remaining cards can be chosen", () => {
+      // 「墓地に残ったカードの中から任意の1枚を選んで一番上に置くことができます。」（source/common/common-etc.rst、#738）
       const registry = new CommandRegistry();
       const expr = new ExpressionEvaluator();
       const ability = new AbilityEvaluator();
@@ -770,7 +771,9 @@ describe("BP-SIM-REG-5.0-D-PRO-REUNION: Pro Action Reunion Implementation & Spec
       expect(state.players.p1.hand.map((c: any) => c.id)).toContain("c-a");
       // TOP is still cC
       expect(state.players.p1.graveTopCardId).toBe("c-c");
-      expect(state.pendingGraveTopSelections).toBeUndefined();
+      expect(state.pendingGraveTopSelections).toEqual([
+        { playerId: "p1", candidateCardIds: ["c-c", "c-b"], previousTopCardId: "c-c", reason: "CARD_REMOVED" },
+      ]);
     });
 
     it("28.1: TOP removal with 1 remaining card - remaining card automatically becomes TOP without decision", () => {

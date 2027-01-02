@@ -7,6 +7,7 @@ import { FormattedLogEntry } from "../session/playtest/GameEventFormatter";
 import { ViewerAwareGameEventFormatter } from "../session/playtest/ViewerAwareGameEventFormatter";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import { PlaytestPresentationEvent } from "../session/playtest/PlaytestPresentationEvent";
+import { createUnaskedAnswerer, submitWithUnaskedChoices, UnaskedDecision } from "./submitWithUnaskedChoices";
 
 /**
  * 1回の AI 自動意思決定におけるスナップショット記録
@@ -20,6 +21,8 @@ export interface AutomatedDecisionRecord {
   readonly nextState: any;
   readonly nextStep: GameSessionStep;
   readonly generatedEvents: readonly PlaytestPresentationEvent[];
+  /** この手に続けて、画面に出さずに答えた判断。nextState と generatedEvents には、その分も入っている */
+  readonly unasked?: readonly UnaskedDecision[];
 }
 
 /**
@@ -109,6 +112,7 @@ export async function advanceAutomatedDecisions(
   const maxDecisions = options?.maxAutomatedDecisions ?? 500;
   const maxProgressSteps = options?.maxProgressSteps ?? 1000;
   const records: AutomatedDecisionRecord[] = [];
+  const answerUnasked = createUnaskedAnswerer(seatControllers, policies);
   let currentStep = initialStep;
   let decisionCount = 0;
   let progressCount = 0;
@@ -222,12 +226,13 @@ export async function advanceAutomatedDecisions(
       // 同一の session.submitDecision 経路で進行 (Core 例外境界)
       let nextStep: GameSessionStep;
       let nextState: any;
+      let unasked: readonly UnaskedDecision[];
       let generatedEvents: readonly PlaytestPresentationEvent[];
       const prevState = JSON.parse(JSON.stringify(session.state));
 
       try {
         const prevLogCount = session.logRecorder.getMatchLog().events.length;
-        nextStep = session.submitDecision(response);
+        ({ step: nextStep, unasked } = submitWithUnaskedChoices(session, response, answerUnasked));
         nextState = JSON.parse(JSON.stringify(session.state));
         const matchEvents = session.logRecorder.getMatchLog().events;
         generatedEvents = ViewerAwareGameEventFormatter.formatStateTransition(
@@ -255,6 +260,7 @@ export async function advanceAutomatedDecisions(
         nextState,
         nextStep,
         generatedEvents,
+        unasked,
       });
 
       currentStep = nextStep;

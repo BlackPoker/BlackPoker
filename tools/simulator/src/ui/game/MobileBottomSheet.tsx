@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { SeatText } from "../anime/seat";
 
 export type SheetMode = "collapsed" | "half" | "expanded";
 
@@ -34,7 +35,8 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   }, [isVisible, onClose]);
 
   // 高さと scrim のクラス設定
-  const heightClass = mode === "expanded" ? "max-h-[88vh] h-[85vh]" : "max-h-[58vh] h-[55vh]";
+  // 画面の低いスマホでは、55vh だと選ぶ欄がほとんど残らないので、26rem までは広げる
+  const heightClass = mode === "expanded" ? "max-h-[88vh] h-[85vh]" : "max-h-[85vh] h-[max(55vh,26rem)]";
   const scrimClass = mode === "expanded" ? "bg-black/40 backdrop-blur-sm" : "bg-black/15";
 
   return (
@@ -63,7 +65,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-zinc-950 animate-pulse" />
               <h3 className="text-xs font-bold text-zinc-950 font-serif tracking-wide truncate max-w-[160px] sm:max-w-xs md:max-w-md">
-                {title || "行動の選択"}
+                <SeatText text={title || "行動の選択"} />
               </h3>
             </div>
 

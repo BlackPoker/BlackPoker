@@ -25,6 +25,7 @@ const DECISION_KINDS: Record<DecisionSource["type"], DecisionKindView> = {
   ACTION_REQUEST: { layout: "action", badge: "DECISION", title: "行動選択", sheetTitle: "行動選択" },
   EFFECT_RESOLUTION: { layout: "choice", badge: "EFFECT SELECTION", sheetTitle: "効果・対象選択", dockLabel: "効果選択", dockBadge: "EFFECT", dockButton: "効果・割当てを選択" },
   ZONE_TOP_SELECTION: { layout: "choice", badge: "ZONE TOP SELECTION", title: "墓地TOPを選択", sheetTitle: "墓地TOP選択", dockLabel: "墓地TOP", dockBadge: "ZONE TOP", dockButton: "効果・割当てを選択" },
+  TRIGGER_ORDER: { layout: "choice", badge: "TRIGGER ORDER", title: "誘発の順番を選択", sheetTitle: "誘発の順番", dockLabel: "誘発の順番", dockBadge: "TRIGGER", dockButton: "順番を選ぶ" },
   // 操作パネルは SetupSelectionPanel が出す（見出しと文は、何を選ぶかで決まる）
   SETUP_SELECTION: { layout: "choice", badge: "SETUP", title: "始める前の選択", sheetTitle: "始める前の選択", dockLabel: "始める前の選択", dockBadge: "SETUP", dockButton: "選択肢を見る" },
 };

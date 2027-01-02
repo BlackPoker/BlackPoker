@@ -139,6 +139,12 @@ export class ViewerAwareGameEventFormatter {
       return nextState.players?.[pKey]?.name || (pKey === "p1" ? "Player A" : "Player B");
     };
 
+    /** 効果のもとのアクションの名前。演出の見出しにする */
+    const sourceActionName = (requestId: string | undefined): string | undefined => {
+      const started = matchEvents.find((e) => e.type === "request.resolve.started" && e.requestId === requestId);
+      return started?.type === "request.resolve.started" ? actionNameOf(started.actionRef) : undefined;
+    };
+
     // 1. ターン交代の検知
     const turnChangedAt = indexOf((e) => e.type === "turn.changed");
     if (prevState.turnPlayer !== nextState.turnPlayer) {
@@ -609,7 +615,7 @@ export class ViewerAwareGameEventFormatter {
       at = change.at;
       events.push(createEvent("TRUMP_CHANGED", `[切札] ${change.text}`, "event", {
         actorPlayerId: change.playerKey as PlayerKey, actorName: getPlayerName(change.playerKey),
-        unitId: change.unitId, unitLabel: change.label, toState: change.to, sourceRequestId: change.requestId, flash: { badge: "切札", text: change.text },
+        unitId: change.unitId, unitLabel: change.label, toState: change.to, sourceRequestId: change.requestId, actionName: sourceActionName(change.requestId), flash: { badge: "切札", text: change.text },
       }));
     }
 
@@ -632,7 +638,7 @@ export class ViewerAwareGameEventFormatter {
       const keys = (request?.keyCards ?? []).map((c: any) => formatCardCodeDisplay(`${c.suit}${c.rank}`)).join(", ");
       const text = `「${actionNameOf(created.requestedBy.actionId)}」で ${actorName} が「${actionNameOf(created.actionRef)}」をリクエストしました${keys && ` (キーカード: ${keys})`}`;
       events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", {
-        actorPlayerId: created.controller as PlayerKey, actorName, requestId: created.requestId, flash: { badge: "リクエスト", text },
+        actorPlayerId: created.controller as PlayerKey, actorName, requestId: created.requestId, actionName: actionNameOf(created.requestedBy.actionId), flash: { badge: "リクエスト", text },
       }));
     }
 
@@ -835,7 +841,7 @@ export class ViewerAwareGameEventFormatter {
       const unitLabel = `${pName} の ${unitName(unit, field)}`;
       const text = `${unitLabel} が${origins.size > 1 ? `、${[...origins].join("と")}を合わせて` : from ? `${findPlayerZone(from)?.label ?? from}から` : ""}場に出ました`;
       events.push(createEvent("GENERIC", `[STATE] ${text}`, "event", {
-        actorPlayerId: playerId as PlayerKey, actorName: pName, unitId: unit.unitId, unitLabel, sourceRequestId: moved.cause?.requestId, flash: { badge: "場へ", text, isMain: true },
+        actorPlayerId: playerId as PlayerKey, actorName: pName, unitId: unit.unitId, unitLabel, sourceRequestId: moved.cause?.requestId, actionName: sourceActionName(moved.cause?.requestId), flash: { badge: "場へ", text, isMain: true },
       }));
     }
 

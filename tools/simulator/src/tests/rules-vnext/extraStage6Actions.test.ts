@@ -429,6 +429,7 @@ describe("修繕：装備アクションの対象にできる兵士なら、同�
     repair(b, "S5");
     const life = b.me.life.length;
     choose(b.session, "S9");
+    submit(b.session, 0); // 墓地の残りから一番上を選び直せる（#738）。今のままにする
     const [request] = b.session.state.stage.requests;
     expect([stage(b.session), codes(request.keyCards), request.targets[0].unitId, request.controller]).toEqual([["action.mountSoldier"], ["S9"], unitOf(b.me, "S5").unitId, b.myKey]);
     expect([b.me.life.length, unitOf(b.me, "H4").state, codes(b.me.grave).includes("S9"), request.cost]).toEqual([life, "charge", false, undefined]);
@@ -469,6 +470,7 @@ describe("修繕：装備アクションの対象にできる兵士なら、同�
     const b = start(["S5"], ["S9", "H3"], {}, { field: ["-C5"], hand: ["C9", "D3"] });
     repair(b, "S5");
     choose(b.session, "S9");
+    submit(b.session, 0); // 墓地の残りから一番上を選び直せる（#738）。今のままにする
     pass(b.session);
     expect(waiting(b.session).playerId).toBe(b.foeKey);
     act(b.session, { action: "action.counter" });

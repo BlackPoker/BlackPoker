@@ -442,9 +442,11 @@ describe("伏せた切札が何かを、リクエストの番号などから知�
     setHand(mine, ["S9", "D2", "D3", "H3", "C2"]);
     setHand(foe, ["S8", "D6", "D8", "H6", "C3"]);
     // 比べる札は、どれもライフの一番下に置く。引くカードは変わらない
-    foe.life.push(...["S4", ...HIDDEN].map((c) => takeCard(foe, c)));
+    const compared = ["S4", ...HIDDEN].map((c) => takeCard(foe, c));
+    foe.life.push(...compared);
     [["S5", "-D5"], ["H2", `-${hidden}`]].forEach((pair, i) => pair.forEach((spec, j) => putTrump([mine, foe][i], spec, `trump-${i}-${j}`)));
     session.pendingDecision = undefined;
+    const comparedInLife = compared.filter((c) => foe.life.some((l: any) => l.id === c.id));
 
     // 相手の切札が表なら誘発する出来事が、本当に起きたか
     const happened = new Set<string>();
@@ -458,8 +460,9 @@ describe("伏せた切札が何かを、リクエストの番号などから知�
     const random = new SeededRandom(seed);
     const seen: string[] = [];
     let step = session.advance();
-    // 比べる札がライフの上に出てくる前に止める
-    for (let n = 0; n < 300 && foe.life.length > HIDDEN.length + 2 && step.type === "WAITING_FOR_DECISION"; n++) {
+    // 比べる札がライフの上に出てくる前に止める（援軍がライフの一番下へ戻す札の分、枚数が残っていても上に出てくる）
+    const isBelowTop = (c: any) => foe.life.findIndex((l: any) => l.id === c.id) > 2;
+    for (let n = 0; n < 300 && comparedInLife.every(isBelowTop) && step.type === "WAITING_FOR_DECISION"; n++) {
       const { request } = step;
       if (request.playerId === me) seen.push(requestText(request));
       const actionOf = (ref: number) => request.catalog.actions[request.patterns[ref]?.actionSelectionRef!]?.actionId;

@@ -261,7 +261,8 @@ describe("Official Regulation: Grave TOP Foundation 1.0 Comprehensive Tests", ()
       expect((p1ViewFromP2.grave[0] as any).cardInstanceId).toBe("c-inner-B");
     });
 
-    it("Invariant 11: Non-TOP removal -> TOP unchanged, no decision requested", () => {
+    it("Invariant 11: Non-TOP removal with 2+ remaining -> TOP unchanged until the owner answers, pending decision with ALL remaining cards (current TOP first)", () => {
+      // 「墓地に残ったカードの中から任意の1枚を選んで一番上に置くことができます。」（source/common/common-etc.rst、#738）
       const c1 = { id: "c-1", suit: "S", rank: "A", value: 1 };
       const c2 = { id: "c-2", suit: "H", rank: "2", value: 2 };
       const c3 = { id: "c-top", suit: "D", rank: "3", value: 3 };
@@ -283,7 +284,9 @@ describe("Official Regulation: Grave TOP Foundation 1.0 Comprehensive Tests", ()
       const removedCard = GraveTopCoordinator.removeCardFromGrave(state.players.p1, "c-1", state, "p1");
       expect(removedCard.id).toBe("c-1");
       expect(state.players.p1.graveTopCardId).toBe("c-top");
-      expect(state.pendingGraveTopSelections).toBeUndefined();
+      expect(state.pendingGraveTopSelections).toEqual([
+        { playerId: "p1", candidateCardIds: ["c-top", "c-2"], previousTopCardId: "c-top", reason: "CARD_REMOVED" },
+      ]);
       validateGraveTopInvariant(state.players.p1);
     });
 

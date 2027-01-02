@@ -643,6 +643,7 @@ describe("魔王の囁き：自分の場に「魔王」があり、自分がエ�
     bossOf(b.me).state = "drive";
     refresh(b.session);
     act(b.session, { action: "action.end" });
+    submit(b.session, 0); // どちらを先にするかを選ぶ（[5-D-2]）
     expect([count(b.session, "darkWhisper"), count(b.session, "satisfaction"), bossOf(b.me).state, stage(b.session)]).toEqual([1, 1, "charge", ["end"]]);
   });
 });

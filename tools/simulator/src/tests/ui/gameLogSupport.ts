@@ -1,4 +1,5 @@
 /** 対戦の画面と同じやり方で記録を作る、試験だけの部品 */
+import { createUnaskedAnswerer, submitWithUnaskedChoices } from "../../engine/playtest/submitWithUnaskedChoices";
 import { GameSession } from "../../engine/session/GameSession";
 import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/ViewerAwareGameEventFormatter";
 import { ActionFeedbackComposer, ActionFeedbackItem } from "../../engine/session/playtest/ActionFeedbackComposer";
@@ -8,6 +9,9 @@ import { act, extraGame, isActionRequest, refresh, submit, Trumps, waiting } fro
 const copy = (value: any) => JSON.parse(JSON.stringify(value));
 type Log = Record<"both" | "p1" | "p2", string[]> & { events: PlaytestPresentationEvent[]; flashes: ActionFeedbackItem[] };
 
+/** 「墓地の一番上を自動で選ぶ」設定の、人どうしの画面。自分で選ぶ設定の知らせは behavior/graveTopNotice.test.tsx */
+const answerUnasked = createUnaskedAnswerer({ p1: { kind: "HUMAN" }, p2: { kind: "HUMAN" } }, {}, true);
+
 /** 1つの判断ごとに、対戦の画面と同じやり方で、記録と、画面の上に出す知らせを作る。見る人は、2人とも・p1・p2 の3通り（知らせは2人とものとき） */
 export function record(session: GameSession): Log {
   const log: Log = { both: [], p1: [], p2: [], events: [], flashes: [] };
@@ -15,7 +19,7 @@ export function record(session: GameSession): Log {
   session.submitDecision = (response: any) => {
     const before = copy(session.state);
     const seen = session.logRecorder.getMatchLog().events.length;
-    const step = original(response);
+    const { step } = submitWithUnaskedChoices({ submitDecision: original } as GameSession, response, answerUnasked);
     const after = copy(session.state);
     const all = session.logRecorder.getMatchLog().events, events = all.slice(seen);
     for (const viewer of ["both", "p1", "p2"] as const) {

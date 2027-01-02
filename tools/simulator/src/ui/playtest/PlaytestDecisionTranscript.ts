@@ -1,5 +1,6 @@
 import { DecisionResponse } from "../../domain/decision/DecisionResponse";
 import { AutomatedDecisionRecord } from "../../engine/playtest/HumanVsPolicyController";
+import { UnaskedDecision } from "../../engine/playtest/submitWithUnaskedChoices";
 
 /**
  * 意思決定履歴レコード (Transcript v1)
@@ -62,6 +63,18 @@ export function createDecisionTranscriptEntry(
   };
 }
 
+/** 画面に出さずに答えた判断の、意思決定履歴エントリを生成する */
+export function createUnaskedTranscriptEntry(seq: number, { request, response, policy }: UnaskedDecision): PlaytestDecisionTranscriptEntryV1 {
+  return createDecisionTranscriptEntry(seq, {
+    actor: policy ? "policy" : "autoGraveTop",
+    playerId: request.playerId as "p1" | "p2",
+    decisionId: request.decisionId,
+    stateVersion: request.stateVersion,
+    response,
+    policy,
+  });
+}
+
 /**
  * advanceAutomatedDecisions が返した AutomatedDecisionRecord 配列から
  * 連続する transcript エントリ群と次シーケンス番号を生成する Pure Function。
@@ -89,7 +102,7 @@ export function createAutomatedDecisionTranscriptEntries(
         policyVersion: rec.policyDescriptor.policyVersion,
       },
     });
-    entries.push(entry);
+    entries.push(entry, ...(rec.unasked ?? []).map((unasked) => createUnaskedTranscriptEntry(currentSeq++, unasked)));
   }
 
   return {

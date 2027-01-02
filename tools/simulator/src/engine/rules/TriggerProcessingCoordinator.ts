@@ -4,6 +4,7 @@ import { ActionRequestValidator } from "./ActionRequestValidator";
 import { CostResolver } from "./CostResolver";
 import { getRequestKeyCards } from "./keyCardUtils";
 import { discardIfStageIsOccupied, isMainTiming, pushRequestToStage } from "./requestBufferUtils";
+import { distinctTriggers } from "./triggerOrder";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
 import type { DecisionRequest } from "../../domain/decision/DecisionRequest";
 import type { EffectContinuation } from "../session/GameSession";
@@ -21,6 +22,16 @@ export interface TriggerProcessingResult {
   readonly normalQueuedCount: number;
   readonly stagedRequests: readonly ActionRequest[];
   readonly interruptedImmediateResolution?: InterruptedImmediateResolution;
+  /** 次に処理するものを、そのコントローラーが選ぶのを待って止まったときの、選べる誘発（先に誘発した順）。選んだものを chosenTriggerId で渡して続ける */
+  readonly orderChoices?: readonly TriggeredActionRequest[];
+}
+
+export interface TriggerProcessingOptions {
+  readonly isGameFinished?: () => boolean;
+  /** 同じ組の誘発が2つ以上あるとき、どれから処理するかを聞く（[5-D-2]）。省くと、先に誘発したものから処理する */
+  readonly asksOrder?: boolean;
+  /** 前に止まったときに選ばれた誘発の id。これを初めに処理する */
+  readonly chosenTriggerId?: string;
 }
 
 /** 誘発したリクエストの、処理の組（[5-5]・[5-6]・[5-10]・[5-11] のどれを、だれの分として行うか） */
@@ -62,7 +73,7 @@ export class TriggerProcessingCoordinator {
 
   /**
    * 誘発リクエストを処理する順に並べる比較関数。current は、今処理している組。
-   * 同じ組の中は、誘発した順（[5-D-2] では対象プレイヤーが選ぶが、Simulator はまだ聞かない）。
+   * 同じ組の中は、誘発した順（[5-D-2] で対象プレイヤーに聞くときの、選択肢の順になる）。
    */
   static compareRequests(
     a: TriggeredActionRequest,
@@ -98,6 +109,16 @@ export class TriggerProcessingCoordinator {
     return sorted[0];
   }
 
+  /** first と同じ組の誘発から、対象プレイヤーが次に処理するものとして選べるもの（[5-D-2]）。first が先頭 */
+  private listOrderChoices(state: any, first: TriggeredActionRequest): TriggeredActionRequest[] {
+    const { speed, controller, timing } = groupOf(first);
+    const sameGroup = (state.requestBuffer as RequestBuffer).requests.filter((r) => {
+      const own = groupOf(r);
+      return own.speed === speed && own.controller === controller && own.timing === timing;
+    });
+    return distinctTriggers(sameGroup.sort((a, b) => (a.sequence || 0) - (b.sequence || 0)));
+  }
+
   /**
    * バッファ内の指定されたリクエスト（または最優先リクエスト）を1件取り出します。
    */
@@ -127,6 +148,8 @@ export class TriggerProcessingCoordinator {
    *   残りの誘発リクエストはバッファに残り、続きが解決した後の次の呼び出しで、今の組（requestBuffer.current）から処理する
    * - normal: stage へ積載 (未解決)
    *
+   * options.asksOrder のとき、今の組に、区別のつく誘発が2つ以上あれば、orderChoices を返して止まります（コアフロー[5-D-2]）。
+   *
    * options.isGameFinished を渡すと、即時誘発を1件解決するごとに勝敗を確認し（コアフロー[5-D-5]）、
    * 決着していれば残りの誘発リクエストを処理せずに戻ります。
    */
@@ -134,7 +157,7 @@ export class TriggerProcessingCoordinator {
     state: any,
     rulePackage: RulePackage,
     registry: CommandRegistry,
-    options?: { readonly isGameFinished?: () => boolean }
+    options: TriggerProcessingOptions = {}
   ): TriggerProcessingResult {
     let immediateResolvedCount = 0;
     let normalQueuedCount = 0;
@@ -150,9 +173,17 @@ export class TriggerProcessingCoordinator {
       registry.triggerResolver.confirmHeld({ state, playerKey: state.turnPlayer, components: rulePackage.components, logRecorder: registry.logRecorder });
 
       // 1. 最優先候補を peek（バッファはまだ破壊しない）
-      const triggeredReq = this.peekNextRequest(state);
-      if (!triggeredReq) break;
-      if (discardIfStageIsOccupied(state, triggeredReq, registry.logRecorder)) continue;
+      const firstReq = this.peekNextRequest(state);
+      if (!firstReq) break;
+      if (discardIfStageIsOccupied(state, firstReq, registry.logRecorder)) continue;
+
+      // [5-D-2] どのリクエストを取り出すかは、対象プレイヤーが決める
+      const orderChoices = options.asksOrder ? this.listOrderChoices(state, firstReq) : [firstReq];
+      const chosenReq = orderChoices.find((r) => r.id === options.chosenTriggerId);
+      if (orderChoices.length > 1 && !chosenReq) {
+        return { immediateResolvedCount, normalQueuedCount, stagedRequests, orderChoices };
+      }
+      const triggeredReq = chosenReq ?? firstReq;
 
       const isImmediate = triggeredReq.action.request?.speed === "immediate";
 
@@ -247,7 +278,7 @@ export class TriggerProcessingCoordinator {
         immediateResolvedCount++;
 
         // [5-D-5] 即時誘発を1件解決するごとの勝敗判定（決着したら残りの誘発は処理しない）
-        if (options?.isGameFinished?.()) {
+        if (options.isGameFinished?.()) {
           break;
         }
       } else {

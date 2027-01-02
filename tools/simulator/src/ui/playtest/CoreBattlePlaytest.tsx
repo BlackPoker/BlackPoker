@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from "react"
 import { GameSession, GameSessionStep } from "../../engine/session/GameSession";
 import { DecisionResponse } from "../../domain/decision/DecisionResponse";
 import { PlayerKey } from "../../domain/decision/DecisionSource";
+import { isGraveTopReselection } from "../../domain/decision/defaultPattern";
 import { loadRulePackageForBrowser } from "../../engine/rules/BrowserRuleLoader";
 import { getPlaytestRulePackage } from "../../engine/rules/RulePackageSelector";
 import { loadRegulationCatalogForBrowser } from "../../engine/regulation/BrowserRegulationLoader";
@@ -41,6 +42,7 @@ import { PlaytestPolicyFactory } from "../../engine/playtest/PlaytestPolicyFacto
 import {
   advanceAutomatedDecisions,
 } from "../../engine/playtest/HumanVsPolicyController";
+import { createUnaskedAnswerer, submitWithUnaskedChoices } from "../../engine/playtest/submitWithUnaskedChoices";
 import { ViewerAwareGameEventFormatter } from "../../engine/session/playtest/ViewerAwareGameEventFormatter";
 import { ObservationFactory } from "../../engine/decision/ObservationFactory";
 import { describeEmptyChoice, describeSelfDamage } from "../../engine/session/playtest/EmptyChoice";
@@ -52,6 +54,7 @@ import { hasTrumps } from "../game/TrumpPresenter";
 import { StagePanel } from "../game/StagePanel";
 import { TableBoard } from "../table/TableBoard";
 import { AnimeSceneSource, composeAnimeScenes } from "../anime/animeScenes";
+import { SeatText, SeatViewerProvider } from "../anime/seat";
 import { useAnimeQueue } from "../anime/useAnimeQueue";
 import { MatchSetupScreen } from "./MatchSetupScreen";
 import { DecisionPanel, DecisionPanelDraftState } from "../decision/DecisionPanel";
@@ -92,6 +95,7 @@ import {
   PlaytestDecisionTranscriptEntryV1,
   createDecisionTranscriptEntry,
   createAutomatedDecisionTranscriptEntries,
+  createUnaskedTranscriptEntry,
 } from "./PlaytestDecisionTranscript";
 import {
   selectAutoGraveTopCandidate,
@@ -120,6 +124,7 @@ import {
 import { verifyDiagnosticReplayBundleV1 } from "./ReplayVerificationService";
 import { PlaytestPerspectiveResolver } from "./PlaytestPerspectiveResolver";
 import { judgeKeptAutoPass, type KeptAutoPass } from "./keepAutoPass";
+import { canStillAnswer } from "./canStillAnswer";
 import {
   ScenarioBuilderModal,
   ScenarioStartOptions,
@@ -299,6 +304,9 @@ export const CoreBattlePlaytest: React.FC = () => {
   // 対戦中実行時エラー通知 (AI障害等)
   const [runtimeNotice, setRuntimeNotice] = useState<SetupNotice | null>(null);
 
+  // 人の操作でエラーが起きた回数。操作パネルは同じ判断を2度送れないので、増えるたびに作り直して、選び直せるようにする
+  const [submitErrorCount, setSubmitErrorCount] = useState(0);
+
   // AI 意思決定処理中インジケータ
   const [isAiProcessing, setIsAiProcessing] = useState<boolean>(false);
 
@@ -321,6 +329,9 @@ export const CoreBattlePlaytest: React.FC = () => {
     reset: resetFlashQueue,
     skipCurrent: skipFeedbackFlash,
   } = useActionFeedbackQueue();
+
+  /** 墓地の一番上を自動で選ぶ設定か。選び直しは、画面に出さずに、今の一番上のままにする */
+  const keepsGraveTop = userPreferences.graveTopSelectionMode === "auto";
 
   // アニメーションモード（卓の盤面だけ）。端末の「動きを減らす」がオンなら、演出の代わりに、今までの短い知らせを出す
   const { playing: playingScene, controller: animeController } = useAnimeQueue();
@@ -348,6 +359,8 @@ export const CoreBattlePlaytest: React.FC = () => {
     animeController.reset();
   }, [resetFlashQueue, animeController]);
   const [highlightedRequestId, setHighlightedRequestId] = useState<string | null>(null);
+  // 描き直すたびに新しい関数を渡すと、操作パネルが強調を消してしまう
+  const handleHighlightRequest = useCallback((requestId?: string) => setHighlightedRequestId(requestId || null), []);
 
   // 環境切替時のフラッシュキューリセット
   useEffect(() => {
@@ -455,6 +468,15 @@ export const CoreBattlePlaytest: React.FC = () => {
     setLogs((prev) => [...prev, entry]);
     if (privateDetail) setPrivateLogDetails((prev) => [...prev, { logId: entry.id, ...privateDetail }]);
   }, []);
+
+  // 対戦中の例外を知らせる。例外の文には、相手の札の ID が入ることがある。画面とログには message だけを書き、
+  // 例外の文は、もともと全部の札があるデバッグと診断データにだけ残す
+  const reportError = useCallback((err: any, category: string, title: string, message: string, match: ActiveMatchContext | null) => {
+    const state = sessionRef.current?.state;
+    addTrace(category, `${err}\n${err?.stack ?? ""}`, state); // Safari の stack には、例外の文が入らない
+    addLog(`[${category}] ${message}`, "system", state);
+    setRuntimeNotice({ type: "TECHNICAL_ERROR", title, message, environmentName: match?.environmentName ?? "", seed: match?.seed });
+  }, [addTrace, addLog]);
 
   // 対戦環境選択ハンドラ (環境変更時は、対戦の前に選んだ札をリセットし、その形式の AI に合わせる)
   const handleSelectEnvironment = useCallback((envId: string) => {
@@ -695,16 +717,7 @@ export const CoreBattlePlaytest: React.FC = () => {
           }
 
           if (aiResult.status === "TECHNICAL_ERROR") {
-            setRuntimeNotice({
-              type: "TECHNICAL_ERROR",
-              title: "AI Policy 実行時エラー",
-              message: aiResult.error.message,
-              details: aiResult.error.stack,
-              environmentName: newActiveMatch.environmentName,
-              seed: newActiveMatch.seed,
-            });
-            addLog(`[AI_ERROR] ${aiResult.error.message}`, "system");
-            addTrace("AI_ERROR", aiResult.error.message, session.state);
+            reportError(aiResult.error, "AI_ERROR", "AI Policy 実行時エラー", "AI の手番でエラーが起きました。", newActiveMatch);
             setCurrentStep(aiResult.lastStep || step);
             setGameState(JSON.parse(JSON.stringify(session.state)));
             return;
@@ -769,7 +782,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         setCurrentStep(step);
       }
     },
-    [seedMode, seedInput, enablePassAndPlay, showFeedback, addLog, addTrace]
+    [seedMode, seedInput, enablePassAndPlay, showFeedback, addLog, addTrace, reportError]
   );
 
   // 新しい対戦の開始 (Pending 設定を元に対戦開始を試行)
@@ -852,7 +865,7 @@ export const CoreBattlePlaytest: React.FC = () => {
           outcome.activeMatch.rulePackage
         );
       } catch (err: any) {
-        setRuntimeNotice({
+        setSetupNotice({
           type: "TECHNICAL_ERROR",
           title: "AI Policy 初期化エラー",
           message: err.message,
@@ -923,15 +936,18 @@ export const CoreBattlePlaytest: React.FC = () => {
       });
 
       if (result.status !== "READY") {
-        setRuntimeNotice({
+        console.error("handleStartScenario エラー:", result.error);
+        const isAiError = result.title.includes("AI");
+        setSetupNotice({
           type: "TECHNICAL_ERROR",
           title: result.title,
-          message: result.error,
+          // 対戦中の画面にも出る。例外の文には、見えない札の ID が入ることがあるので、書かない
+          message: `${isAiError ? "この AI " : "この初期盤面"}では、対戦を始められませんでした。別のものに替えて、もう一度始めてください。`,
           environmentName: definition.environmentId,
           seed: definition.seed,
         });
-        if (result.title.includes("AI")) {
-          addLog(`[AI_ERROR] ${result.error}`, "system");
+        if (isAiError) {
+          addLog(`[AI_ERROR] ${result.title}`, "system");
         }
         return;
       }
@@ -1201,6 +1217,10 @@ export const CoreBattlePlaytest: React.FC = () => {
         return;
       }
 
+      // 前のエラーの知らせは、次の手を出したら消す。手を出した後に消すと、その手で出たエラーの知らせまで消える
+      setRuntimeNotice(null);
+      setSetupNotice(null);
+
       // モバイル Bottom Sheet を最小化
       setSheetMode("collapsed");
 
@@ -1232,7 +1252,8 @@ export const CoreBattlePlaytest: React.FC = () => {
       );
 
       const prevLogEventCount = session.logRecorder.getMatchLog().events.length;
-      let nextStep = session.submitDecision(response);
+      const submitted = submitWithUnaskedChoices(session, response, createUnaskedAnswerer(activeSeatControllers, activePolicies, keepsGraveTop));
+      let nextStep = submitted.step;
       let nextState = JSON.parse(JSON.stringify(session.state));
       const matchEvents = session.logRecorder.getMatchLog().events;
 
@@ -1245,14 +1266,14 @@ export const CoreBattlePlaytest: React.FC = () => {
           stateVersion: response.stateVersion,
           response,
         });
-        decisionTranscriptRef.current.push(entry);
+        decisionTranscriptRef.current.push(entry, ...submitted.unasked.map((u) => createUnaskedTranscriptEntry(decisionSeqRef.current++, u)));
       }
 
       // 選択状態をリセット
       setSelectedUnitIds([]);
 
-      // 墓地TOP自動選択時のアクションログ出力
-      if (actorType === "autoGraveTop") {
+      // 墓地TOP自動選択時のアクションログ出力（一番上でないカードを取り出して、そのままにしたときは出さない）
+      if (actorType === "autoGraveTop" && !(currentStep?.type === "WAITING_FOR_DECISION" && isGraveTopReselection(currentStep.request))) {
         const cardDisplay = options?.cardName ? ` [${toLogSuits(options.cardName)}]` : "";
         const source = currentStep?.type === "WAITING_FOR_DECISION" ? currentStep.request.source : undefined;
         const owner = source?.type === "ZONE_TOP_SELECTION" ? `${source.playerId === "p1" ? "Player A" : "Player B"} の` : "";
@@ -1448,16 +1469,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         }
 
         if (aiResult.status === "TECHNICAL_ERROR") {
-          setRuntimeNotice({
-            type: "TECHNICAL_ERROR",
-            title: "AI Policy 実行時エラー",
-            message: aiResult.error.message,
-            details: aiResult.error.stack,
-            environmentName: activeMatch?.environmentName || "",
-            seed: activeMatch?.seed,
-          });
-          addLog(`[AI_ERROR] ${aiResult.error.message}`, "system");
-          addTrace("AI_ERROR", aiResult.error.message, session.state);
+          reportError(aiResult.error, "AI_ERROR", "AI Policy 実行時エラー", "AI の手番でエラーが起きました。", activeMatch);
           setCurrentStep(aiResult.lastStep || nextStep);
           setGameState(JSON.parse(JSON.stringify(session.state)));
           return;
@@ -1519,12 +1531,31 @@ export const CoreBattlePlaytest: React.FC = () => {
       activePolicies,
       activeMatch,
       enablePassAndPlay,
+      keepsGraveTop,
       currentStep,
       showFeedback,
       animeController,
       addLog,
       addTrace,
+      reportError,
     ]
+  );
+
+  // 人が選んだ手を出す。エンジンの例外は、ここで1回だけ受けて知らせる（墓地TOPの自動選択の例外は、自動選択の側で受ける）
+  const handleHumanSubmit = useCallback(
+    async (response: DecisionResponse, options?: { autoPass?: boolean }) => {
+      try {
+        await handleDecisionSubmit(response, options);
+      } catch (err: any) {
+        console.error("handleDecisionSubmit エラー:", err);
+        const message = canStillAnswer(sessionRef.current, response)
+          ? "エラーが起きたため、選んだ操作を受け付けませんでした。対戦は続けられます。"
+          : "操作の途中でエラーが起きました。";
+        reportError(err, "DECISION_ERROR", "操作エラー", message, activeMatch);
+        setSubmitErrorCount((n) => n + 1);
+      }
+    },
+    [handleDecisionSubmit, activeMatch, reportError]
   );
 
   // 意思決定履歴から取り消し可能な Human Decision が存在するか判定 (Scenario 起点時は未対応のため不可)
@@ -1567,16 +1598,8 @@ export const CoreBattlePlaytest: React.FC = () => {
     );
 
     if (recon.status !== "SUCCESS") {
-      setRuntimeNotice({
-        type: "TECHNICAL_ERROR",
-        title: "Undo 失敗",
-        message:
-          recon.status === "DIVERGED"
-            ? `Undo 再シミュレーションで乖離が発生しました: ${recon.message}`
-            : `Undo 中にエラーが発生しました: ${recon.error}`,
-        environmentName: activeMatch.environmentName,
-        seed: activeMatch.seed,
-      });
+      const reason = recon.status === "DIVERGED" ? recon.message : `${recon.error}\n${recon.stack ?? ""}`;
+      reportError(reason, "UNDO_ERROR", "Undo 失敗", "1つ前の判断に戻せませんでした。", activeMatch);
       return;
     }
 
@@ -1606,13 +1629,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         }
         newPolicies = freshPolicies;
       } catch (err: any) {
-        setRuntimeNotice({
-          type: "TECHNICAL_ERROR",
-          title: "AI Policy 状態復元エラー",
-          message: err?.message || String(err),
-          environmentName: activeMatch.environmentName,
-          seed: activeMatch.seed,
-        });
+        reportError(err, "UNDO_ERROR", "AI Policy 状態復元エラー", "AI の状態を戻せないため、1つ前の判断に戻せませんでした。", activeMatch);
         return;
       }
     }
@@ -1641,6 +1658,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     resetFeedbackFlash();
     setIsAiProcessing(false);
     setRuntimeNotice(null);
+    setSetupNotice(null);
     setSheetMode("collapsed");
     setLatestEventMessage("Undo により直前の判断へ戻りました");
 
@@ -1693,6 +1711,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     catalog,
     fullRulePackage,
     resetFeedbackFlash,
+    reportError,
   ]);
 
   // Pass-and-Play 準備完了ハンドラ
@@ -1779,17 +1798,8 @@ export const CoreBattlePlaytest: React.FC = () => {
       handleDecisionSubmit(response, { actor: "autoGraveTop", cardName })
         .catch((err: any) => {
           console.error("AutoGraveTop handleDecisionSubmit エラー:", err);
-          addLog(
-            `[AUTO_GRAVE_TOP_ERROR] 墓地TOP自動選択の送信中にエラーが発生しました: ${err?.message || String(err)}`,
-            "system"
-          );
-          setRuntimeNotice({
-            type: "TECHNICAL_ERROR",
-            title: "墓地TOP自動送信エラー",
-            message: `墓地TOPの自動送信中にエラーが発生しました: ${err?.message || String(err)}。手動で操作を行ってください。`,
-            environmentName: activeMatch?.environmentName ?? "Core Battle",
-            seed: activeMatch?.seed,
-          });
+          const message = `墓地TOPの自動送信中にエラーが発生しました。${canStillAnswer(sessionRef.current, response) ? "手動で操作を行ってください。" : ""}`;
+          reportError(err, "AUTO_GRAVE_TOP_ERROR", "墓地TOP自動送信エラー", message, activeMatch);
         })
         .finally(() => {
           autoGraveTopSubmittingRef.current = false;
@@ -1798,17 +1808,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     } catch (err: any) {
       autoGraveTopSubmittingRef.current = false;
       console.error("AutoGraveTop 実行エラー:", err);
-      addLog(
-        `[AUTO_GRAVE_TOP_ERROR] 墓地TOP自動選択でエラーが発生しました: ${err?.message || String(err)}`,
-        "system"
-      );
-      setRuntimeNotice({
-        type: "TECHNICAL_ERROR",
-        title: "墓地TOP自動選択エラー",
-        message: `墓地TOPの自動選択中にエラーが発生しました: ${err?.message || String(err)}。手動で選択を行ってください。`,
-        environmentName: activeMatch?.environmentName ?? "Core Battle",
-        seed: activeMatch?.seed,
-      });
+      reportError(err, "AUTO_GRAVE_TOP_ERROR", "墓地TOP自動選択エラー", "墓地TOPの自動選択中にエラーが発生しました。手動で選択を行ってください。", activeMatch);
     }
   }, [
     currentStep,
@@ -1820,6 +1820,7 @@ export const CoreBattlePlaytest: React.FC = () => {
     isPassAndPlayWaiting,
     autoGraveTopDoneCount,
     handleDecisionSubmit,
+    reportError,
   ]);
 
 
@@ -2008,6 +2009,9 @@ export const CoreBattlePlaytest: React.FC = () => {
     (activeMatchMode === "humanVsHuman" || currentStep.request.playerId === activeHumanSeat) &&
     !isAiProcessing;
 
+  // 画面に出ている判断に人が答えて、対戦を続けられるか。エラーの知らせに「停止しました」と書くのは、続けられないときだけ
+  const canContinue = isHumanTurnWaiting && canStillAnswer(sessionRef.current, currentStep.request);
+
   // 選択肢から1つ選ぶ判断（効果の選択、墓地TOP、始める前の選択など）が来たら Bottom Sheet を自動展開
   const lastAutoOpenedDecisionIdRef = useRef<string | null>(null);
 
@@ -2053,7 +2057,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         if ((e.key === "p" || e.key === "P") && !e.ctrlKey && !e.metaKey && !e.altKey) {
           if (passIndex !== -1) {
             e.preventDefault();
-            handleDecisionSubmit({
+            handleHumanSubmit({
               decisionId: currentStep.request.decisionId,
               stateVersion: currentStep.request.stateVersion,
               selectedPatternRef: passIndex,
@@ -2069,7 +2073,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         window.removeEventListener("keydown", handleKeyDown);
       };
     }
-  }, [currentStep, isPassAndPlayWaiting, isAiProcessing, isHumanTurnWaiting, isModalOpen, handleDecisionSubmit]);
+  }, [currentStep, isPassAndPlayWaiting, isAiProcessing, isHumanTurnWaiting, isModalOpen, handleHumanSubmit]);
 
   if (presetValidationErrors.length > 0) {
     return (
@@ -2121,23 +2125,23 @@ export const CoreBattlePlaytest: React.FC = () => {
   // DecisionPanel のコンテンツ生成 (人間待機中のみ表示し、AI Step の patterns は非表示)
   const decisionPanelContent = isHumanTurnWaiting && currentStep.request.source?.type === "SETUP_SELECTION" ? (
     <SetupSelectionPanel
-      key={currentStep.request.decisionId}
+      key={`${currentStep.request.decisionId}:${submitErrorCount}`}
       request={currentStep.request}
-      onSubmit={handleDecisionSubmit}
+      onSubmit={handleHumanSubmit}
       onUndo={handleUndo}
       canUndo={canUndo}
       disabled={isModalOpen}
     />
   ) : isHumanTurnWaiting ? (
     <DecisionPanel
-      key={currentStep.request.decisionId}
+      key={`${currentStep.request.decisionId}:${submitErrorCount}`}
       request={currentStep.request}
-      onSubmit={handleDecisionSubmit}
+      onSubmit={handleHumanSubmit}
       onSelectionMarkersChange={setUnitSelectionMarkers}
       selectedUnitIdsFromBoard={selectedUnitIds}
       lastBoardUnitClick={lastBoardUnitClick}
       draftStateRef={decisionDraftStateRef}
-      onHighlightRequest={(reqId) => setHighlightedRequestId(reqId || null)}
+      onHighlightRequest={handleHighlightRequest}
       battleRelationMap={battleRelationMap}
       onUndo={handleUndo}
       canUndo={canUndo}
@@ -2163,7 +2167,9 @@ export const CoreBattlePlaytest: React.FC = () => {
   // 卓はデスクトップだけ。狭い画面は、今までどおり一覧の盤面
   const showsTable = isDesktop && userPreferences.boardStyle !== "list";
 
+  // AI との対戦では、画面の名前を「あなた」「相手」にする
   return (
+    <SeatViewerProvider value={activeMatch && activeMatchMode === "humanVsAi" ? activeHumanSeat : undefined}>
     <div
       data-testid="playtest-root-container"
       className={`flex flex-col min-h-screen ${
@@ -2423,12 +2429,14 @@ export const CoreBattlePlaytest: React.FC = () => {
                   <span>{runtimeNotice.title}</span>
                 </div>
                 <p className="text-xs mt-1">{runtimeNotice.message}</p>
-                {runtimeNotice.details && (
-                  <p className="text-[11px] text-zinc-600 mt-0.5">{runtimeNotice.details}</p>
+                {!canContinue && (
+                  <p className="text-xs text-zinc-500 mt-2">
+                    ※ 対戦が安全に停止しました。上部の
+                    <span className="hidden sm:inline">「対戦を中断」</span>
+                    <span className="sm:hidden">「⋯」を開き、「対戦を中断して対戦設定に戻る」</span>
+                    を押すと、対戦設定に戻って始め直せます。
+                  </p>
                 )}
-                <p className="text-xs text-zinc-500 mt-2">
-                  ※ 対戦が安全に停止しました。上部の「新しい対戦」ボタンから再開できます。
-                </p>
                 {isDiagnosticAvailable && (
                   <div className="mt-2.5 flex items-center gap-2">
                     <button
@@ -2499,7 +2507,7 @@ export const CoreBattlePlaytest: React.FC = () => {
                     </span>
                   </div>
                   <span className="text-xs text-zinc-600">
-                    Challenger: {activeChallenge.challenger === "p1" ? "Player A (P1)" : "Player B (P2)"}
+                    Challenger: <SeatText text={activeChallenge.challenger === "p1" ? "Player A (P1)" : "Player B (P2)"} />
                   </span>
                 </div>
                 <p className="text-xs mt-1">
@@ -2703,7 +2711,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         <MobileDecisionDock
           request={currentStep.request}
           onOpenSheet={() => setSheetMode("half")}
-          onSubmit={handleDecisionSubmit}
+          onSubmit={handleHumanSubmit}
           sheetMode={sheetMode}
           onUndo={handleUndo}
           canUndo={canUndo}
@@ -2905,7 +2913,7 @@ export const CoreBattlePlaytest: React.FC = () => {
         feedbacks={feedbacks}
         onAddFeedback={(fb) => setFeedbacks((prev) => [...prev, fb])}
         onDeleteFeedback={(id) => setFeedbacks((prev) => prev.filter((f) => f.feedbackId !== id))}
-        diagnosticBundle={buildCurrentDiagnosticBundle()}
+        diagnosticBundle={isFeedbackModalOpen ? buildCurrentDiagnosticBundle() : null}
         matchSeed={activeMatch?.seed}
         aiGenomeId={
           activePlaytestSettings?.policyId === "gen8-champion-candidate"
@@ -2965,6 +2973,6 @@ export const CoreBattlePlaytest: React.FC = () => {
         initialRareCardSelections={pendingSelections.rareCardSelections}
       />
     </div>
-
+    </SeatViewerProvider>
   );
 };

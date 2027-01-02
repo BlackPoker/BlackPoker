@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { PLAYER_NAMES, SeatText, seatWord, useSeatViewer } from "../anime/seat";
 
 export interface GameOverOverlayProps {
   winnerKey?: string;
@@ -25,6 +26,9 @@ export const GameOverOverlay: React.FC<GameOverOverlayProps> = ({
 }) => {
   const [minimized, setMinimized] = useState(false);
   const [copied, setCopied] = useState(false);
+  const viewer = useSeatViewer();
+  /** 見ている人が決まっていれば「あなたの勝ち」「相手の勝ち」 */
+  const winText = (original: string) => (viewer && winnerKey && PLAYER_NAMES[winnerKey] ? `${seatWord(winnerKey, PLAYER_NAMES[winnerKey], viewer)}の勝ち` : original);
 
   const handleCopyLogs = () => {
     const text = logs.map((l) => `[${l.timestamp}] ${l.message}`).join("\n");
@@ -38,7 +42,7 @@ export const GameOverOverlay: React.FC<GameOverOverlayProps> = ({
       <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2.5 p-3 bg-white/95 border border-zinc-300 rounded shadow-xl backdrop-blur-md animate-in slide-in-from-bottom duration-200 font-mono">
         <div>
           <div className="text-[10px] text-zinc-500 font-bold uppercase">MATCH END</div>
-          <div className="text-xs font-bold text-zinc-950 font-serif">{winnerName || winnerKey} WIN!</div>
+          <div className="text-xs font-bold text-zinc-950 font-serif">{winText(`${winnerName || winnerKey} WIN!`)}</div>
         </div>
         <button
           onClick={handleCopyLogs}
@@ -126,11 +130,11 @@ export const GameOverOverlay: React.FC<GameOverOverlayProps> = ({
           style={{ fontFamily: '"Times New Roman", Times, serif', fontWeight: 700 }}
           className="text-xl text-zinc-950 mb-2 tracking-wide font-bold"
         >
-          {winnerName || winnerKey} WIN
+          {winText(`${winnerName || winnerKey} WIN`)}
         </div>
 
         <p className="text-xs text-zinc-800 bg-zinc-50 border border-zinc-200 p-2.5 rounded mb-3 w-full font-mono">
-          {reason}
+          <SeatText text={reason} />
         </p>
 
         <div className="flex gap-2 w-full mb-3 font-mono">

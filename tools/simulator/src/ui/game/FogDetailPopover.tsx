@@ -1,4 +1,5 @@
 import React from "react";
+import { SeatText, useSeatWords } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 import { FOG_GROUP_TARGETS } from "../../domain/rules/FogTargets";
 import { cardsText, describeFog, fogCards } from "./TrumpPresenter";
@@ -21,6 +22,7 @@ export const FogDetailPopover: React.FC<FogDetailPopoverProps> = ({
   isViewer = true,
   onClose,
 }) => {
+  const say = useSeatWords();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 font-sans">
       <div className="w-full max-w-md bg-white border border-zinc-300 rounded shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
@@ -28,7 +30,7 @@ export const FogDetailPopover: React.FC<FogDetailPopoverProps> = ({
           <div className="flex items-center gap-1.5">
             <span className="text-[10px] font-mono font-bold bg-zinc-200 border border-zinc-300 px-1 py-0.2 rounded text-zinc-800">FOG</span>
             <h3 className="font-bold text-xs tracking-wide text-zinc-950">
-              {playerName} の FOG 詳細 ({fogs.length}件)
+              <SeatText text={`${playerName} の FOG 詳細 (${fogs.length}件)`} />
             </h3>
           </div>
 
@@ -83,11 +85,11 @@ export const FogDetailPopover: React.FC<FogDetailPopoverProps> = ({
                   <div className="text-[10px] text-zinc-600 grid grid-cols-2 gap-2 pt-1 border-t border-zinc-200">
                     <div>
                       <span className="text-zinc-400 font-bold block text-[9px]">対象:</span>
-                      <span className="font-semibold text-zinc-900"><RichCardText text={targetLabel} /></span>
+                      <span className="font-semibold text-zinc-900"><RichCardText text={say(targetLabel)} /></span>
                     </div>
                     <div>
                       <span className="text-zinc-400 font-bold block text-[9px]">作成者:</span>
-                      <span className="font-semibold text-zinc-900">{ownerName}</span>
+                      <span className="font-semibold text-zinc-900"><SeatText text={ownerName} /></span>
                     </div>
                   </div>
                 </div>

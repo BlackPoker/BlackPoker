@@ -1,7 +1,7 @@
 import React from "react";
 import type { FogView, UnitView } from "../../domain/decision/PlayerObservation";
 import { FOG_GROUP_TARGETS } from "../../domain/rules/FogTargets";
-import { SeatTag, seatWord } from "../anime/seat";
+import { SeatTag, seatWord, useSeatViewer, useSeatWords } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 import type { PlayerBoardViewModel } from "../game/PlayerObservationPresenter";
 import { cardsText, describeFog, describeTrump, fogCards } from "../game/TrumpPresenter";
@@ -57,6 +57,9 @@ const Pile: React.FC<{ count: number | undefined; card?: any; owner: string; nam
 
 /** 卓の片側。自分側の向きで組み立て、相手側は全体を180度回す（公式の配置図と同じ） */
 export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTop, hasTrumpZone, allPlayersFog, markers, battleRelationMap, onUnitClick, onOpen, isNewUnit, anime }) => {
+  const seatViewer = useSeatViewer();
+  const viewer = anime?.viewer ?? seatViewer;
+  const say = useSeatWords();
   const { fieldUnits, isViewer, handCount, handCards, pack, rareCount = 0 } = viewModel;
   const fog: readonly FogView[] = viewModel.fog ?? [];
   const trumps = viewModel.trumps ?? [];
@@ -105,7 +108,7 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
     const { target, amount } = f.bindings ?? {};
     const isOwn = [...fieldUnits, ...trumps].some((u) => u.unitId === target);
     // 「自分の兵士全て」の自分は、フォグの持ち主。相手のフォグでは、持ち主の名前で書く（FogDetailPopover と同じ）
-    const groupName = FOG_GROUP_TARGETS.get(target)?.replace(/^自分の/, isViewer ? "自分の" : `${viewModel.name} の`);
+    const groupName = FOG_GROUP_TARGETS.get(target)?.replace(/^自分の/, isViewer ? "自分の" : say(`${viewModel.name} の`));
     return {
       key: f.fogId || i,
       cards: fogCards(f),
@@ -120,7 +123,7 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
   return (
     <section
       data-testid={`player-board-${playerKey}`}
-      aria-label={`${viewModel.name} の場`}
+      aria-label={say(`${viewModel.name} の場`)}
       className={`bp-side ${isTop ? "bp-side-top" : "bp-side-bottom"} ${viewModel.isChancePlayer ? "bp-side-chance" : ""}`}
     >
       {/* 場とフォグの枠（公式の配置図の点線） */}
@@ -170,7 +173,7 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
         <Label className="bp-pile-name bp-edge-name">ライフ <b>{viewModel.lifeDisplay}</b></Label>
       </div>
 
-      <button type="button" className="bp-spot bp-grave" data-testid={`table-grave-${playerKey}`} aria-label={`${viewModel.name} の墓地${viewModel.graveCount === undefined ? "" : ` ${viewModel.graveCount}枚`}`} style={{ right: len(0.15), top: len(BULWARK_TOP) }} onClick={() => onOpen({ kind: "grave", playerKey })}>
+      <button type="button" className="bp-spot bp-grave" data-testid={`table-grave-${playerKey}`} aria-label={say(`${viewModel.name} の墓地${viewModel.graveCount === undefined ? "" : ` ${viewModel.graveCount}枚`}`)} style={{ right: len(0.15), top: len(BULWARK_TOP) }} onClick={() => onOpen({ kind: "grave", playerKey })}>
         <div style={{ transform: `rotate(${handPlacedTilt(`${playerKey}${viewModel.graveCount}`).toFixed(2)}deg)` }}>
           <Pile count={viewModel.graveCount} card={viewModel.graveTopCard} owner={playerKey} name="墓地" />
         </div>
@@ -188,7 +191,7 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
           type="button"
           className="bp-spot bp-fog"
           data-testid={`table-fog-${playerKey}`}
-          aria-label={`${viewModel.name} のフォグ ${fogs.map((f) => `${f.name} ${f.amount} ${cardsText(f.cards)}${f.targetName && ` → ${f.targetName}`}`).join("、")}`}
+          aria-label={say(`${viewModel.name} のフォグ ${fogs.map((f) => `${f.name} ${f.amount} ${cardsText(f.cards)}${f.targetName && ` → ${f.targetName}`}`).join("、")}`)}
           style={{ left: len(rooms.fogLeft + 0.25), top: len(SOLDIER_TOP + 0.15) }}
           onClick={() => onOpen({ kind: "fog", playerKey })}
         >
@@ -229,7 +232,7 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
       )}
 
       {pack && (
-        <button type="button" className="bp-spot bp-pack" aria-label={`${viewModel.name} のパック ${pack.count}枚 ${pack.opened ? "開封済" : "未開封"}`} style={{ left: len(PACK.left), top: len(PACK.top) }} onClick={() => onOpen({ kind: "pack", playerKey })}>
+        <button type="button" className="bp-spot bp-pack" aria-label={say(`${viewModel.name} のパック ${pack.count}枚 ${pack.opened ? "開封済" : "未開封"}`)} style={{ left: len(PACK.left), top: len(PACK.top) }} onClick={() => onOpen({ kind: "pack", playerKey })}>
           <div style={{ transform: `rotate(${PACK.angle}deg)` }}>
             <Pile count={pack.count} owner={playerKey} name="パック" />
           </div>
@@ -250,9 +253,9 @@ export const TableSide: React.FC<TableSideProps> = ({ playerKey, viewModel, isTo
         <Label className="bp-hand-name">手札 <b>{handCount}</b></Label>
       </div>
 
-      <div className={`bp-label bp-plate ${anime?.viewer ? "bp-plate-seated" : ""}`.trim()} data-testid="player-board-header">
-        {anime && <SeatTag playerKey={playerKey}>{seatWord(playerKey, viewModel.name, anime.viewer)}</SeatTag>}
-        {(!anime || anime.viewer) && <span className="bp-plate-name">{viewModel.name}</span>}
+      <div className={`bp-label bp-plate ${viewer ? "bp-plate-seated" : ""}`.trim()} data-testid="player-board-header">
+        {(anime || viewer) && <SeatTag playerKey={playerKey}>{seatWord(playerKey, viewModel.name, viewer)}</SeatTag>}
+        {(!anime || viewer) && <span className="bp-plate-name">{viewModel.name}</span>}
         <span className="bp-plate-key">{playerKey.toUpperCase()}</span>
         {viewModel.openingOrder && <span className="bp-plate-mark">{viewModel.openingOrder}</span>}
         {viewModel.isTurnPlayer && <span className="bp-plate-mark">TURN</span>}

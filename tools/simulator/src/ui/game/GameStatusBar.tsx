@@ -1,4 +1,5 @@
 import React from "react";
+import { PLAYER_NAMES, SeatTag, SeatText, seatWord, useSeatViewer } from "../anime/seat";
 
 export interface GameStatusBarProps {
   turnPlayer: string;
@@ -26,6 +27,10 @@ export const GameStatusBar: React.FC<GameStatusBarProps> = ({
   matchSeed,
   stateVersion,
 }) => {
+  const viewer = useSeatViewer();
+  /** 見ている人が決まっていれば「あなた」「相手」の札。決まっていなければ、今までの名前 */
+  const who = (key: string, original: React.ReactNode) =>
+    viewer && PLAYER_NAMES[key] ? <SeatTag playerKey={key}>{seatWord(key, PLAYER_NAMES[key], viewer)}</SeatTag> : original;
   const turnPlayerName = players[turnPlayer]?.name || (turnPlayer === "p1" ? "Player A" : "Player B");
   const chancePlayerName =
     chancePlayer === "system"
@@ -84,18 +89,20 @@ export const GameStatusBar: React.FC<GameStatusBarProps> = ({
           <div className="flex items-center gap-1 px-1.5 xl:px-2 py-0.5 rounded bg-zinc-100 border border-zinc-300 shadow-sm">
             <span className="text-[10px] text-zinc-500 font-bold">{openingPlayer ? "先攻:" : "手番:"}</span>
             <span className="text-[10.5px] xl:text-xs font-bold text-zinc-900">
-              {turnPlayerName}
+              {who(turnPlayer, turnPlayerName)}
             </span>
-            <span className="text-[9px] font-mono text-zinc-500 font-bold">
-              ({turnPlayer.toUpperCase()})
-            </span>
+            {!viewer && (
+              <span className="text-[9px] font-mono text-zinc-500 font-bold">
+                ({turnPlayer.toUpperCase()})
+              </span>
+            )}
           </div>
 
           {/* チャンスプレイヤーバッジ (最重要・反転黒地白文字で強調)。始まる前はチャンスがないので、選ぶ人を出す */}
           <div className="flex items-center gap-1 xl:gap-1.5 px-1.5 xl:px-2.5 py-0.5 rounded bg-zinc-950 text-white shadow-sm font-bold">
             <span className="text-[10px] font-black uppercase tracking-wider">{openingPlayer ? "選ぶ人:" : "CHANCE:"}</span>
             <span className="text-[10.5px] xl:text-xs font-black">
-              {openingPlayer ? `${openingPlayerName} (${openingPlayer.toUpperCase()})` : <>{chancePlayerName} ({chancePlayer.toUpperCase()})</>}
+              {openingPlayer ? who(openingPlayer, `${openingPlayerName} (${openingPlayer.toUpperCase()})`) : who(chancePlayer, <>{chancePlayerName} ({chancePlayer.toUpperCase()})</>)}
             </span>
           </div>
 
@@ -104,7 +111,7 @@ export const GameStatusBar: React.FC<GameStatusBarProps> = ({
             <div className="flex items-center gap-1 xl:gap-1.5 px-1.5 xl:px-2 py-0.5 rounded bg-white border-2 border-zinc-950 text-zinc-950 shadow-sm font-bold">
               <span className="text-[10px] font-black uppercase tracking-wider text-zinc-700">FOCUS:</span>
               <span className="text-[10.5px] xl:text-xs font-black">
-                {focusPlayer ? `${focusPlayerName} (${focusPlayer.toUpperCase()})` : "未設定"}
+                {focusPlayer ? who(focusPlayer, `${focusPlayerName} (${focusPlayer.toUpperCase()})`) : "未設定"}
               </span>
             </div>
           )}
@@ -115,7 +122,7 @@ export const GameStatusBar: React.FC<GameStatusBarProps> = ({
       <div className="flex items-center justify-between gap-1.5 px-2 py-0.5 rounded bg-zinc-50 border border-zinc-200 text-[11px] text-zinc-800 font-mono">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-[10px] font-bold text-zinc-600 border border-zinc-300 px-1 py-0.2 rounded bg-zinc-100 shrink-0">EVENT</span>
-          <span className="font-sans truncate text-zinc-900">{latestEventMessage || "待機中"}</span>
+          <span className="font-sans truncate text-zinc-900"><SeatText text={latestEventMessage || "待機中"} /></span>
         </div>
         <div className="text-[10px] text-zinc-500 font-mono italic shrink-0 hidden sm:block">
           {stateVersion !== undefined ? `v${stateVersion} | ` : ""}{openingPlayer ? "始める前の選択" : "Action Request or PASS"}

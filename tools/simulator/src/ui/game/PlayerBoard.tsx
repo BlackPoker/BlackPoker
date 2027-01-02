@@ -9,6 +9,7 @@ import { TrumpZone } from "./TrumpZone";
 import { PlayerBoardViewModel } from "./PlayerObservationPresenter";
 import type { UnitBattleDisplayInfo } from "./BattleRelationPresenter";
 import { formatCardDisplay } from "../../engine/rules/cardUtils";
+import { SeatText } from "../anime/seat";
 import { RichCardText } from "../common/RichCardText";
 
 export interface PlayerBoardProps {
@@ -216,7 +217,7 @@ export const PlayerBoard: React.FC<PlayerBoardProps> = ({
       >
         <div className="flex items-center gap-1.5">
           <span className="text-[12.5px] lg:text-xs font-bold text-zinc-950 tracking-wide">
-            {name}
+            <SeatText text={name} />
           </span>
           <span className="text-[9.5px] lg:text-[9px] font-mono font-bold px-1 py-0.2 rounded bg-zinc-100 text-zinc-700 border border-zinc-300">
             {(playerKey || viewModel.playerKey || "").toUpperCase()}
